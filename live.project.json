@@ -64,6 +64,14 @@
         "$path": "Heights/Cockpit.lua",
         "$ignoreUnknownInstances": true
       },
+      "OrbitalStation": {
+        "$path": "Heights/OrbitalStation.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "ShipWeapons": {
+        "$path": "Heights/ShipWeapons.lua",
+        "$ignoreUnknownInstances": true
+      },
       "$ignoreUnknownInstances": true
     },
     "StarterPlayer": {
@@ -154,6 +162,10 @@
       },
       "AsterShipyard": {
         "$path": "Heights/Dock.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "CapitalBlocks": {
+        "$path": "Heights/CapitalBlocks.lua",
         "$ignoreUnknownInstances": true
       },
       "$ignoreUnknownInstances": true

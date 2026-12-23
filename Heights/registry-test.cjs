@@ -10,13 +10,18 @@ local Enum={CreatorType={User="User"}}
 local now=0 local os={clock=function()now+=.25 return now end}
 local close
 local location=vector.create(0,0,0)
-local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" then return {Position=location} end return self end}
+local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} end return self end}
 local Instance={new=function()return {FireClient=function(_,p,msg)p.msg=msg end,OnServerEvent={Connect=function(_,f)handler=f end}}end}
 local saved={}
 local store={}
 function store:GetAsync(k)return saved[k]end
 function store:UpdateAsync(k,fn)local value=fn(saved[k]) if value then saved[k]=value end return value end
-local game={GameId=1,CreatorId=7300278,Players={PlayerRemoving={Connect=function(_,fn)close=fn end}},ReplicatedStorage={WaitForChild=function()end}}
+local CB=(function()
+${load("CapitalBlocks")}
+end)()
+local game={GameId=1,CreatorId=7300278,Players={PlayerRemoving={Connect=function(_,fn)close=fn end}},ReplicatedStorage={WaitForChild=function(_,n) if n=="CapitalBlocks" then return CB end end,FindFirstChild=function(_,n) if n=="CapitalBlocks" then return CB end end}}
+local _origRequire=require
+local function require(m) if m==CB then return CB end return _origRequire(m) end
 function game:BindToClose()end
 local token=0
 function game:GetService()return {GetDataStore=function()return store end,IsStudio=function()return false end,
@@ -41,7 +46,7 @@ for f=1,3 do for g=1,6 do
  assert(q.Faction==f and q.GloveColor==catalog.colors[g][2] and q.OriginCity==catalog.houses[f][2])
 end end
 local dev=guest(8) register(dev) assert(dev.Developer)
-assert(dev.ToolTier==1 and dev.Stock9==0 and dev.Stock10==1 and dev.Ore==0)
+assert(dev.ToolTier==1 and dev.Stock9==0 and dev.Stock10==1 and dev.Stock18==2 and dev.Stock32==1 and dev.Stock34==2 and dev.Ore==0)
 handler(dev,2,4,3) handler(dev,"Credit",20000) handler(dev,"Deposit",1200)
 assert(dev.Credits==18800 and dev.Bank==1200)
 handler(dev,"Withdraw",-7) handler(dev,"Withdraw",0/0) assert(dev.Bank==1200)
@@ -68,24 +73,39 @@ end
 assert(dev.Credits==13290-expectedSpend)
 -- Grant & Buy devParts (indices 17..19)
 for i=17,19 do handler(dev,"Buy",i) assert(dev["Stock"..(i-15)]==1) handler(dev,"Grant",i) assert(dev["Stock"..(i-15)]==2) end
--- Test Sell Market for Ore + Coffee grades
+-- Test Sell Market for Ore + Coffee grades (base rates before approaching OrbitalExchange)
+local atOrbital=false
+local _origFFC=workspace.FindFirstChild
+workspace.FindFirstChild=function(self,name)
+ if name=="OrbitalExchange" then return atOrbital and {Position=location} or nil end
+ return _origFFC(self,name)
+end
 local cBefore=dev.Credits
 dev:SetAttribute("Ore",10) dev:SetAttribute("RoastedCoffee",2) dev:SetAttribute("GroundCoffee",1) dev:SetAttribute("InfusedCoffee",1)
-handler(dev,"Sell","Ore",4) assert(dev.Ore==6 and dev.Credits==cBefore+4*14)
-handler(dev,"Sell","RoastedCoffee","All") assert(dev.RoastedCoffee==0 and dev.Credits==cBefore+56+64)
-handler(dev,"Sell","GroundCoffee",1) assert(dev.GroundCoffee==0 and dev.Credits==cBefore+56+64+58)
-handler(dev,"Sell","InfusedCoffee",1) assert(dev.InfusedCoffee==0 and dev.Credits==cBefore+56+64+58+125)
+handler(dev,"Sell","Ore",4) assert(dev.Ore==6 and dev.Credits==cBefore+4*14,"sell ore "..tostring(dev.Credits-cBefore))
+handler(dev,"Sell","RoastedCoffee","All") assert(dev.RoastedCoffee==0 and dev.Credits==cBefore+56+64,"sell roasted")
+handler(dev,"Sell","GroundCoffee",1) assert(dev.GroundCoffee==0 and dev.Credits==cBefore+56+64+58,"sell ground")
+handler(dev,"Sell","InfusedCoffee",1) assert(dev.InfusedCoffee==0 and dev.Credits==cBefore+56+64+58+125,"sell infused")
+-- Test BuyBlock / GrantBlock for capital blocks (18..100) + CapitalKit + Orbital +15% bonus
+handler(dev,"BuyBlock",32) assert(dev.Stock32==2,"expected BuyBlock Airlock Door -> Stock32==2")
+handler(dev,"GrantBlock",74,2) assert(dev.Stock74==2,"expected GrantBlock Turret -> Stock74==2")
+handler(dev,"DevTool","RefinedAlloy",4) assert(dev.RefinedAlloy==4,"dev alloy")
+handler(dev,"DevTool","CapitalKit") assert((dev.Stock18 or 0)>=22 and (dev.Stock81 or 0)>=2 and (dev.Stock59 or 0)>=1,"capital kit")
+atOrbital=true
+local cbBefore=dev.Credits
+handler(dev,"Sell","RefinedAlloy",2) assert(dev.RefinedAlloy==2 and dev.Credits==cbBefore+math.ceil(2*45*1.15),"expected +15% orbital bonus sell")
+atOrbital=false
 local savedCredits=dev.Credits
 dev:SetAttribute("Ore",42) dev:SetAttribute("InfusedCoffee",3)
 dev.Character.PrimaryPart.Position=vector.create(99,0,0)
-handler(dev,"Deposit","All") assert(dev.Bank==1000)
-register.blueprint(dev,{{1,2,3,6}},{{1,2,2}}) close(dev)
+handler(dev,"Deposit","All") assert(dev.Bank==1000,"deposit blocked")
+register.blueprint(dev,{{1,2,3,6,2}},{{1,2,2}}) close(dev)
 local back=guest(8) register(back)
-assert(back.ToolTier==4 and back.Stock2==2 and back.Stock3==2 and back.Stock4==2 and back.Stock9==1 and back.Stock10==2 and back.Stock17==1)
-assert(back.MiningDrills==1 and back.Batteries==1 and back.ShieldCaps==1 and back.Ore==42 and back.InfusedCoffee==3 and back.CompanionBots==1)
-assert(back.Bank==1000 and back.Credits==savedCredits and back.Suit==3 and back.GloveColor==catalog.colors[4][2])
+assert(back.ToolTier==4 and back.Stock2==2 and back.Stock3==2 and back.Stock4==2 and back.Stock9==1 and back.Stock10==2 and back.Stock17==1 and back.Stock32==6 and back.Stock74==4 and back.RefinedAlloy==2,"back stocks")
+assert(back.MiningDrills==1 and back.Batteries==1 and back.ShieldCaps==1 and back.Ore==42 and back.InfusedCoffee==3 and back.CompanionBots==1,"back attrs")
+assert(back.Bank==1000 and back.Credits==savedCredits and back.Suit==3 and back.GloveColor==catalog.colors[4][2],"back bank/credits")
 local bp,links=register.blueprint(back)
-assert(bp[1][4]==6 and links and links[1][1]==1 and links[1][2]==2 and links[1][3]==2)
+assert(bp[1][4]==6 and bp[1][5]==2 and links and links[1][1]==1 and links[1][2]==2 and links[1][3]==2,"back bp/links")
 handler(back,"Reset") assert(not back.respawn) handler(back,"Reset") assert(back.respawn and not back.Faction)
 close(back)
 local clean=guest(8) register(clean)

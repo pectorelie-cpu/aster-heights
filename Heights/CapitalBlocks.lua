@@ -1,0 +1,1665 @@
+-- CapitalBlocks.lua
+-- Shared 100-block catalog, pure-Luau spatial & 3D flood-fill pressurization helpers,
+-- and parametric Star-Citizen-grade multi-part 3D sculptor for Aster Heights.
+-- Compatible with both Roblox Studio and standalone Luau (tools/luau.exe).
+-- Zero HttpService dependency. Zero raw .Magnitude / .Unit / :Dot() / :Lerp() calls.
+
+local CB = {}
+
+local hasRoblox = (Instance ~= nil) and (Enum ~= nil)
+local M = hasRoblox and Enum.Material or setmetatable({}, {__index = function(_, k) return k end})
+local V = (Vector3 ~= nil) and Vector3.new or function(x, y, z) return {x = x, y = y, z = z} end
+local CF = (CFrame ~= nil) and CFrame.new or nil
+local CFA = (CFrame ~= nil) and CFrame.Angles or nil
+local C3 = (Color3 ~= nil) and Color3.fromHex or nil
+
+CB.CELL = 3
+
+-- Industrial Star-Citizen-inspired palette matching Bays.lua
+CB.palette = {
+ ink = "101c29",
+ steel = "354757",
+ slate = "243442",
+ ivory = "bcc5bf",
+ brass = "a5673e",
+ copper = "c0743f",
+ cyan = "84f5ed",
+ amber = "ffb967",
+ violet = "c6a4ff",
+ green = "66e896",
+ red = "ff6758",
+ glass = "8fd6f2",
+ solar = "1d4268",
+ ore = "8ef0b8",
+ cargo = "b47455",
+ white = "fff1d6",
+ o2 = "7ec8e3",
+}
+
+local P = CB.palette
+
+-- 8 ordered categories covering all 100 blocks
+CB.categories = {
+ {id = "Structure", label = "HULL & DOORS", short = "HULL", color = "84f5ed"},
+ {id = "Power", label = "POWER & REACTORS", short = "PWR", color = "66e896"},
+ {id = "Propulsion", label = "PROPULSION & WARP", short = "PROP", color = "ffb967"},
+ {id = "Command", label = "BRIDGE & CREW", short = "CMD", color = "84f5ed"},
+ {id = "Weapons", label = "WEAPONS & SHIELDS", short = "WPN", color = "ff6758"},
+ {id = "Life", label = "LIFE & PRESSURIZATION", short = "LIFE", color = "7ec8e3"},
+ {id = "Industry", label = "MINING & INDUSTRY", short = "IND", color = "d2a97e"},
+ {id = "Logic", label = "LOGIC & ALARMS", short = "LOG", color = "c6a4ff"},
+}
+
+-- Complete 100-block catalog (IDs 1..100, unique, no gaps).
+-- IDs 1..17 preserve 100% backward compatibility with original Bays/Origins/Dock IDs.
+CB.blocks = {
+ -- === 1..17 ORIGINAL CORE BLOCKS ===
+ {id=1,  name="Hull plate",             cat="Structure",  sx=1,sy=1,sz=1, hp=110, price=150,   airtight=true, scale="standard", starter=2, accent=P.cyan},
+ {id=2,  name="Cockpit",                cat="Command",    sx=1,sy=2,sz=1, hp=100, price=1200,  role="helm", airtight=true, enclosed=true, starter=1, accent=P.cyan},
+ {id=3,  name="Reactor",                cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=900,   role="engine", thrust=47, starter=1, accent=P.cyan},
+ {id=4,  name="Gyroscope",              cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=700,   role="gyro", torque=1, starter=1, accent=P.cyan},
+ {id=5,  name="Retro thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=450,   role="retro", brake=1, starter=2, accent=P.amber},
+ {id=6,  name="O2 tank",                cat="Life",       sx=1,sy=1,sz=1, hp=100, price=680,   role="o2", o2=120, accent=P.o2},
+ {id=7,  name="Fuel tank",              cat="Life",       sx=1,sy=1,sz=1, hp=100, price=850,   role="fuel", fuel=80, accent=P.amber},
+ {id=8,  name="Cargo pod",              cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1100,  role="cargo", cargo=25, airtight=true, accent=P.cargo},
+ {id=9,  name="Mining drill",           cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=750,   role="drill", drillYield=1, requiresTool=4, accent=P.cyan},
+ {id=10, name="Battery pack",           cat="Power",      sx=1,sy=1,sz=1, hp=100, price=520,   role="battery", energy=150, starter=1, accent=P.green},
+ {id=11, name="Solar generator",        cat="Power",      sx=1,sy=1,sz=1, hp=100, price=1350,  role="generator", genRate=18, accent=P.green},
+ {id=12, name="Crew seat",              cat="Command",    sx=1,sy=1,sz=1, hp=100, price=600,   role="crewSeat", accent=P.cyan},
+ {id=13, name="Coffee roaster",         cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1250,  role="roaster", batch=1, accent=P.amber},
+ {id=14, name="Grinder & infuser",      cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1650,  role="infuser", batch=1, accent=P.violet},
+ {id=15, name="Spotlight array",        cat="Logic",      sx=1,sy=1,sz=1, hp=100, price=380,   role="spotlight", accent=P.white},
+ {id=16, name="Armor wing",             cat="Structure",  sx=1,sy=1,sz=1, hp=220, price=320,   airtight=true, accent=P.cyan},
+ {id=17, name="Shield capacitor",       cat="Weapons",    sx=1,sy=1,sz=1, hp=120, price=1800,  role="shield", shield=0.25, accent=P.violet},
+
+ -- === 18..36 STRUCTURE (19 new -> 21 total) ===
+ {id=18, name="Micro Hull Tile",            cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=90,   scale="micro", airtight=true, starter=2, accent=P.cyan},
+ {id=19, name="Micro Slope",                cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=95,   scale="micro", airtight=true, accent=P.cyan},
+ {id=20, name="Micro Corner",               cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=100,  scale="micro", airtight=true, accent=P.cyan},
+ {id=21, name="Reinforced Heavy Hull",      cat="Structure", sx=1,sy=1,sz=1, hp=280, price=380,  airtight=true, accent=P.brass},
+ {id=22, name="Reinforced Slope",           cat="Structure", sx=1,sy=1,sz=1, hp=240, price=360,  airtight=true, accent=P.brass},
+ {id=23, name="Reinforced Corner",          cat="Structure", sx=1,sy=1,sz=1, hp=240, price=360,  airtight=true, accent=P.brass},
+ {id=24, name="Panoramic Glass Window",     cat="Structure", sx=1,sy=1,sz=1, hp=120, price=220,  scale="micro", airtight=true, accent=P.glass},
+ {id=25, name="Armored Glass Canopy",       cat="Structure", sx=1,sy=1,sz=1, hp=180, price=410,  airtight=true, accent=P.glass},
+ {id=26, name="Walkable Floor Deck",        cat="Structure", sx=1,sy=1,sz=1, hp=110, price=120,  scale="micro", airtight=true, accent=P.cyan},
+ {id=27, name="Walkable Corridor Tube",     cat="Structure", sx=1,sy=2,sz=1, hp=160, price=440,  hollow=true, airtight=true, accent=P.cyan},
+ {id=28, name="Interior Staircase",         cat="Structure", sx=1,sy=1,sz=2, hp=120, price=260,  accent=P.amber},
+ {id=29, name="Utility Ladder",             cat="Structure", sx=1,sy=2,sz=1, hp=90,  price=180,  accent=P.amber},
+ {id=30, name="Observation Catwalk",        cat="Structure", sx=1,sy=1,sz=1, hp=95,  price=140,  scale="micro", accent=P.cyan},
+ {id=31, name="Bulkhead Wall",              cat="Structure", sx=1,sy=1,sz=1, hp=140, price=110,  scale="micro", airtight=true, accent=P.brass},
+ {id=32, name="Pressurized Airlock Door",   cat="Structure", sx=1,sy=2,sz=1, hp=180, price=540,  role="door", airtight=true, starter=1, accent=P.cyan},
+ {id=33, name="Capital Hangar Gate",        cat="Structure", sx=3,sy=2,sz=1, hp=420, price=2400, role="hangarDoor", airtight=true, accent=P.amber},
+ {id=34, name="Small Landing Gear",         cat="Structure", sx=1,sy=1,sz=1, hp=160, price=320,  scale="micro", role="landingGear", starter=2, accent=P.amber},
+ {id=35, name="Heavy Capital Landing Gear", cat="Structure", sx=1,sy=2,sz=1, hp=340, price=1150, role="landingGear", accent=P.amber},
+ {id=36, name="Structural Truss Beam",      cat="Structure", sx=1,sy=1,sz=1, hp=110, price=130,  accent=P.brass},
+
+ -- === 37..46 POWER (10 new -> 12 total) ===
+ {id=37, name="Micro Battery Cell",         cat="Power", sx=1,sy=1,sz=1, hp=80,  price=240,   scale="micro", role="battery", energy=60, accent=P.green},
+ {id=38, name="Heavy Battery Bank",         cat="Power", sx=2,sy=1,sz=1, hp=180, price=1400,  role="battery", energy=420, accent=P.green},
+ {id=39, name="Capital Capacitor Bank",     cat="Power", sx=2,sy=2,sz=1, hp=260, price=3100,  role="battery", energy=950, accent=P.green},
+ {id=40, name="Folding Solar Wing",         cat="Power", sx=2,sy=1,sz=1, hp=100, price=1950,  role="generator", genRate=32, accent=P.cyan},
+ {id=41, name="Hydrogen Generator",         cat="Power", sx=1,sy=1,sz=1, hp=130, price=1450,  role="generator", genRate=28, usesFuel=true, accent=P.amber},
+ {id=42, name="Small Fission Core",         cat="Power", sx=1,sy=1,sz=1, hp=160, price=2200,  role="generator", genRate=45, energy=80, accent=P.green},
+ {id=43, name="Medium Fission Reactor",     cat="Power", sx=2,sy=2,sz=2, hp=300, price=5400,  role="generator", genRate=140, energy=220, airtight=true, accent=P.green},
+ {id=44, name="Large Fusion Reactor",       cat="Power", sx=2,sy=2,sz=2, hp=360, price=9800,  role="generator", genRate=280, energy=500, airtight=true, accent=P.cyan},
+ {id=45, name="Antimatter Core XL",         cat="Power", sx=3,sy=3,sz=3, hp=500, price=24000, role="generator", genRate=750, energy=1800, airtight=true, accent=P.violet},
+ {id=46, name="Power Bus Breaker",          cat="Power", sx=1,sy=1,sz=1, hp=100, price=260,   scale="micro", role="breaker", accent=P.amber},
+
+ -- === 47..58 PROPULSION (12 new -> 15 total) ===
+ {id=47, name="Micro Ion Thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=380,   scale="micro", role="engine", thrust=24, accent=P.cyan},
+ {id=48, name="Standard Ion Thruster",      cat="Propulsion", sx=1,sy=1,sz=1, hp=110, price=760,   role="engine", thrust=48, accent=P.cyan},
+ {id=49, name="Large Ion Engine",           cat="Propulsion", sx=2,sy=2,sz=2, hp=240, price=3200,  role="engine", thrust=160, accent=P.cyan},
+ {id=50, name="Medium Plasma Drive",        cat="Propulsion", sx=1,sy=1,sz=2, hp=180, price=2400,  role="engine", thrust=115, accent=P.amber},
+ {id=51, name="Large Plasma Thruster",      cat="Propulsion", sx=2,sy=2,sz=2, hp=300, price=5800,  role="engine", thrust=240, accent=P.amber},
+ {id=52, name="Capital Plasma Drive XL",    cat="Propulsion", sx=3,sy=3,sz=3, hp=460, price=15500, role="engine", thrust=520, accent=P.amber},
+ {id=53, name="Micro Retro Nozzle",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=260,   scale="micro", role="retro", brake=0.7, accent=P.amber},
+ {id=54, name="Heavy Retro Thruster",       cat="Propulsion", sx=2,sy=1,sz=1, hp=200, price=1180,  role="retro", brake=2.5, accent=P.amber},
+ {id=55, name="Lateral RCS Thruster",       cat="Propulsion", sx=1,sy=1,sz=1, hp=90,  price=520,   scale="micro", role="gyro", torque=0.8, accent=P.cyan},
+ {id=56, name="Heavy Gyroscope",            cat="Propulsion", sx=2,sy=1,sz=1, hp=210, price=1900,  role="gyro", torque=3, accent=P.cyan},
+ {id=57, name="Capital Gyro Array",         cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=4600,  role="gyro", torque=7, accent=P.cyan},
+ {id=58, name="Warp Jump Capacitor",        cat="Propulsion", sx=2,sy=2,sz=1, hp=260, price=7200,  role="warp", energy=150, accent=P.violet},
+
+ -- === 59..68 COMMAND (10 new -> 12 total) ===
+ {id=59, name="Captain's Bridge Chair",     cat="Command", sx=1,sy=2,sz=1, hp=160, price=1850, role="helm", enclosed=false, accent=P.amber},
+ {id=60, name="Armored Bridge Cockpit",     cat="Command", sx=2,sy=2,sz=2, hp=320, price=4200, role="helm", enclosed=true, airtight=true, accent=P.cyan},
+ {id=61, name="Gunner Control Seat",        cat="Command", sx=1,sy=1,sz=1, hp=120, price=950,  role="gunnerSeat", accent=P.red},
+ {id=62, name="Engineer Station Seat",      cat="Command", sx=1,sy=1,sz=1, hp=120, price=980,  role="engineerSeat", accent=P.green},
+ {id=63, name="Passenger Bench",            cat="Command", sx=2,sy=1,sz=1, hp=140, price=720,  role="crewSeat", accent=P.ivory},
+ {id=64, name="Crew Bunk & Med Pod",        cat="Command", sx=1,sy=1,sz=2, hp=180, price=1450, role="medPod", accent=P.green},
+ {id=65, name="Holographic Nav Console",    cat="Command", sx=1,sy=1,sz=1, hp=100, price=680,  role="decor", accent=P.cyan},
+ {id=66, name="Tactical Bridge Table",      cat="Command", sx=2,sy=1,sz=2, hp=160, price=1350, role="decor", accent=P.cyan},
+ {id=67, name="Onboard Espresso Bar",       cat="Command", sx=1,sy=1,sz=1, hp=110, price=820,  role="espresso", accent=P.amber},
+ {id=68, name="EVA Locker & Cabin Light",   cat="Command", sx=1,sy=1,sz=1, hp=110, price=460,  role="cabinLight", accent=P.white},
+
+ -- === 69..80 WEAPONS (12 new -> 13 total) ===
+ {id=69, name="Fixed Gatling Cannon",       cat="Weapons", sx=1,sy=1,sz=1, hp=120, price=1100,  role="weapon", wpnType="gatling", damage=14, cooldown=0.14, range=450, energyCost=1.2, accent=P.amber},
+ {id=70, name="Fixed Autocannon",           cat="Weapons", sx=1,sy=1,sz=1, hp=160, price=1850,  role="weapon", wpnType="autocannon", damage=38, cooldown=0.45, range=650, energyCost=4, accent=P.red},
+ {id=71, name="Heavy Railgun",              cat="Weapons", sx=1,sy=1,sz=3, hp=240, price=5600,  role="weapon", wpnType="railgun", damage=145, cooldown=1.6, range=1200, energyCost=22, accent=P.cyan},
+ {id=72, name="Plasma Cannon",              cat="Weapons", sx=1,sy=1,sz=2, hp=200, price=4100,  role="weapon", wpnType="plasma", damage=85, cooldown=0.9, range=750, energyCost=14, accent=P.violet},
+ {id=73, name="Guided Missile Pod",         cat="Weapons", sx=1,sy=1,sz=2, hp=180, price=4800,  role="weapon", wpnType="missile", damage=110, cooldown=1.8, range=950, energyCost=10, accent=P.red},
+ {id=74, name="Gatling Ball Turret",        cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=2100,  role="turret", wpnType="gatling", damage=16, cooldown=0.15, range=500, energyCost=1.8, accent=P.amber},
+ {id=75, name="Twin Autocannon Turret",     cat="Weapons", sx=2,sy=1,sz=2, hp=260, price=4900,  role="turret", wpnType="autocannon", damage=46, cooldown=0.42, range=720, energyCost=5.5, accent=P.red},
+ {id=76, name="Capital Railgun Turret",     cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=11200, role="turret", wpnType="railgun", damage=190, cooldown=1.85, range=1400, energyCost=30, accent=P.cyan},
+ {id=77, name="Point-Defense Laser",        cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=2600,  role="turret", wpnType="laser", damage=24, cooldown=0.28, range=620, energyCost=4.5, accent=P.red},
+ {id=78, name="Munitions Bay",              cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=1400,  role="ammo", ammo=250, airtight=true, accent=P.amber},
+ {id=79, name="Targeting Radar & Flares",   cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=1750,  role="radar", accent=P.green},
+ {id=80, name="Capital Shield Dome Gen",    cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=12500, role="shield", shield=0.45, airtight=true, accent=P.violet},
+
+ -- === 81..88 LIFE (8 new -> 10 total) ===
+ {id=81, name="Artificial Gravity Gen",     cat="Life", sx=1,sy=1,sz=1, hp=180, price=3200, role="gravity", airtight=false, accent=P.cyan},
+ {id=82, name="Pressurization Air Vent",    cat="Life", sx=1,sy=1,sz=1, hp=120, price=1100, scale="micro", role="airVent", accent=P.o2},
+ {id=83, name="O2/H2 Ice Generator",        cat="Life", sx=1,sy=1,sz=1, hp=170, price=2400, role="o2Gen", airtight=true, accent=P.o2},
+ {id=84, name="Compact O2 Canister",        cat="Life", sx=1,sy=1,sz=1, hp=80,  price=360,  scale="micro", role="o2", o2=60, accent=P.o2},
+ {id=85, name="Large O2 Tank",              cat="Life", sx=2,sy=2,sz=1, hp=240, price=2150, role="o2", o2=450, airtight=true, accent=P.o2},
+ {id=86, name="Compact Fuel Cell",          cat="Life", sx=1,sy=1,sz=1, hp=80,  price=420,  scale="micro", role="fuel", fuel=45, accent=P.amber},
+ {id=87, name="Large Fuel Tank",            cat="Life", sx=2,sy=2,sz=1, hp=240, price=2650, role="fuel", fuel=340, airtight=true, accent=P.amber},
+ {id=88, name="Breach Alarm Sensor",        cat="Life", sx=1,sy=1,sz=1, hp=90,  price=650,  scale="micro", role="breachSensor", accent=P.red},
+
+ -- === 89..96 INDUSTRY (8 new -> 12 total) ===
+ {id=89, name="Heavy Mining Drill",         cat="Industry", sx=2,sy=1,sz=2, hp=260, price=3400, role="drill", drillYield=3, requiresTool=4, accent=P.cyan},
+ {id=90, name="Orbital Extraction Laser",   cat="Industry", sx=2,sy=2,sz=2, hp=300, price=7800, role="drill", drillYield=5, range=160, requiresTool=4, accent=P.violet},
+ {id=91, name="Ore Refinery",               cat="Industry", sx=2,sy=2,sz=1, hp=280, price=4600, role="refinery", airtight=true, accent=P.ore},
+ {id=92, name="Compact Cargo Box",          cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=480,  scale="micro", role="cargo", cargo=12, airtight=true, accent=P.cargo},
+ {id=93, name="Capital Cargo Container XL", cat="Industry", sx=2,sy=2,sz=2, hp=320, price=4900, role="cargo", cargo=180, airtight=true, accent=P.cargo},
+ {id=94, name="Industrial Coffee Roaster L",cat="Industry", sx=2,sy=2,sz=1, hp=220, price=4200, role="roaster", batch=5, accent=P.amber},
+ {id=95, name="Capital Grinder & Infuser XL",cat="Industry",sx=2,sy=2,sz=1, hp=220, price=5800, role="infuser", batch=5, accent=P.violet},
+ {id=96, name="Ship Docking Connector",     cat="Industry", sx=1,sy=1,sz=1, hp=200, price=2100, role="dockConnector", airtight=true, accent=P.amber},
+
+ -- === 97..100 LOGIC (4 new -> 5 total) ===
+ {id=97,  name="Wall Push Button",          cat="Logic", sx=1,sy=1,sz=1, hp=80, price=220, scale="micro", role="button", accent=P.green},
+ {id=98,  name="Proximity Motion Sensor",   cat="Logic", sx=1,sy=1,sz=1, hp=80, price=390, scale="micro", role="sensor", accent=P.cyan},
+ {id=99,  name="Logic Timer / Gate",        cat="Logic", sx=1,sy=1,sz=1, hp=80, price=440, scale="micro", role="timer", accent=P.violet},
+ {id=100, name="Red Alert Siren & Beacon",  cat="Logic", sx=1,sy=1,sz=1, hp=90, price=320, scale="micro", role="siren", accent=P.red},
+}
+
+-- Fast lookup map by block ID
+local byId = {}
+for _, spec in ipairs(CB.blocks) do
+ byId[spec.id] = spec
+end
+
+function CB.get(kind)
+ return byId[kind]
+end
+
+-- Normalized block unpacker accepting both {x=,y=,z=,kind=,rot=} and {x,y,z,kind,rot}
+local function unpackBlock(b)
+ if b.kind ~= nil then
+  return b.x or 0, b.y or 0, b.z or 0, b.kind, (b.rot or 0) % 4
+ end
+ return b[1] or 0, b[2] or 0, b[3] or 0, b[4], (b[5] or 0) % 4
+end
+
+function CB.size(kind, rot)
+ local spec = byId[kind]
+ if not spec then return 1, 1, 1 end
+ if ((rot or 0) % 2) == 1 then
+  return spec.sz, spec.sy, spec.sx
+ end
+ return spec.sx, spec.sy, spec.sz
+end
+
+function CB.bounds(block)
+ local x, y, z, kind, rot = unpackBlock(block)
+ local sx, sy, sz = CB.size(kind, rot)
+ return x, x + sx - 1, y, y + sy - 1, z, z + sz - 1
+end
+
+function CB.cells(block)
+ local minX, maxX, minY, maxY, minZ, maxZ = CB.bounds(block)
+ local out = {}
+ for cx = minX, maxX do
+  for cy = minY, maxY do
+   for cz = minZ, maxZ do
+    out[#out + 1] = {cx = cx, cy = cy, cz = cz}
+   end
+  end
+ end
+ return out
+end
+
+-- Local forward (-Z) mapped by CCW +90° steps around +Y
+function CB.forwardDir(rot)
+ local r = (rot or 0) % 4
+ if r == 1 then return -1, 0
+ elseif r == 2 then return 0, 1
+ elseif r == 3 then return 1, 0
+ end
+ return 0, -1
+end
+
+function CB.isHelm(kind)
+ return kind == 2 or kind == 59 or kind == 60
+end
+
+function CB.isEngine(kind)
+ local s = byId[kind]
+ return s ~= nil and s.role == "engine"
+end
+
+function CB.isRetro(kind)
+ local s = byId[kind]
+ return s ~= nil and s.role == "retro"
+end
+
+function CB.isGyro(kind)
+ local s = byId[kind]
+ return s ~= nil and s.role == "gyro"
+end
+
+function CB.isController(kind)
+ local s = byId[kind]
+ if not s then return false end
+ local r = s.role
+ return r == "helm" or r == "crewSeat" or r == "gunnerSeat" or r == "engineerSeat"
+  or r == "button" or r == "sensor" or r == "timer"
+end
+
+function CB.isControllable(kind)
+ local s = byId[kind]
+ if not s then return false end
+ local r = s.role
+ return r == "engine" or r == "retro" or r == "drill" or r == "roaster" or r == "infuser"
+  or r == "spotlight" or r == "shield" or r == "door" or r == "hangarDoor"
+  or r == "landingGear" or r == "weapon" or r == "turret" or r == "gravity"
+  or r == "airVent" or r == "warp" or r == "siren" or r == "breaker" or r == "dockConnector"
+end
+
+function CB.defaultChannel(kind)
+ local s = byId[kind]
+ if not s then return 4 end
+ local r = s.role
+ if r == "drill" or r == "refinery" then return 1
+ elseif r == "roaster" or r == "infuser" or r == "espresso" then return 2
+ elseif r == "spotlight" or r == "door" or r == "hangarDoor" or r == "landingGear" or r == "cabinLight" then return 3
+ elseif r == "weapon" or r == "turret" or r == "shield" or r == "warp" or r == "siren" then return 4
+ end
+ return 4
+end
+
+local function cellKey(cx, cy, cz)
+ return tostring(cx) .. "," .. tostring(cy) .. "," .. tostring(cz)
+end
+
+-- True 3D flood-fill pressurization solver.
+-- Pads the ship/station bounding box by 1 cell on all 6 faces as exterior vacuum.
+-- Airtight non-hollow blocks (and closed door/hangarDoor blocks) seal against airflow.
+-- Open doors (doorStates[i] == true), empty air, hollow corridors (27), and interior
+-- fittings (vents, seats, consoles, gravity gens, stairs, ladders, lamps, etc.) are breathable.
+function CB.computePressurization(blocks, doorStates)
+ local emptyRes = {
+  pressurized = {},
+  cellCount = 0,
+  sealedPockets = 0,
+  ventCount = 0,
+  breached = false,
+  isCellPressurized = function() return false end,
+ }
+ if not blocks or #blocks == 0 then
+  return emptyRes
+ end
+
+ doorStates = doorStates or {}
+ local minX, maxX = math.huge, -math.huge
+ local minY, maxY = math.huge, -math.huge
+ local minZ, maxZ = math.huge, -math.huge
+
+ local sealed = {}
+ local vents = {}
+ local ventCount = 0
+
+ for i, blk in ipairs(blocks) do
+  local _, _, _, kind, _ = unpackBlock(blk)
+  local spec = byId[kind]
+  local bx0, bx1, by0, by1, bz0, bz1 = CB.bounds(blk)
+  if bx0 < minX then minX = bx0 end
+  if bx1 > maxX then maxX = bx1 end
+  if by0 < minY then minY = by0 end
+  if by1 > maxY then maxY = by1 end
+  if bz0 < minZ then minZ = bz0 end
+  if bz1 > maxZ then maxZ = bz1 end
+
+  if spec then
+   local isDoor = (spec.role == "door" or spec.role == "hangarDoor")
+   local isOpen = isDoor and (doorStates[i] == true)
+   local blocksAir = (spec.airtight == true) and (not spec.hollow) and (not isOpen)
+   for cx = bx0, bx1 do
+    for cy = by0, by1 do
+     for cz = bz0, bz1 do
+      local k = cellKey(cx, cy, cz)
+      if blocksAir then
+       sealed[k] = true
+      end
+      if spec.role == "airVent" then
+       vents[k] = {cx, cy, cz}
+       ventCount += 1
+      end
+     end
+    end
+   end
+  end
+ end
+
+ -- Pad bounding box by 1 cell on all 6 faces for guaranteed exterior vacuum shell
+ local gx0, gx1 = minX - 1, maxX + 1
+ local gy0, gy1 = minY - 1, maxY + 1
+ local gz0, gz1 = minZ - 1, maxZ + 1
+
+ -- Step 1: BFS vacuum flood-fill from exterior corner (gx0, gy0, gz0)
+ local vacuum = {}
+ local dirs = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}
+ local qx, qy, qz = {gx0}, {gy0}, {gz0}
+ local qh, qt = 1, 1
+ vacuum[cellKey(gx0, gy0, gz0)] = true
+
+ while qh <= qt do
+  local x, y, z = qx[qh], qy[qh], qz[qh]
+  qh += 1
+  for d = 1, 6 do
+   local dir = dirs[d]
+   local nx, ny, nz = x + dir[1], y + dir[2], z + dir[3]
+   if nx >= gx0 and nx <= gx1 and ny >= gy0 and ny <= gy1 and nz >= gz0 and nz <= gz1 then
+    local nk = cellKey(nx, ny, nz)
+    if not vacuum[nk] and not sealed[nk] then
+     vacuum[nk] = true
+     qt += 1
+     qx[qt], qy[qt], qz[qt] = nx, ny, nz
+    end
+   end
+  end
+ end
+
+ -- Check if any air vent was exposed to exterior vacuum
+ local breached = false
+ for vk in pairs(vents) do
+  if vacuum[vk] then
+   breached = true
+   break
+  end
+ end
+
+ -- Step 2: Discover connected sealed interior pockets and pressurize those with >= 1 airVent
+ local visited = {}
+ local pressurized = {}
+ local cellCount = 0
+ local sealedPockets = 0
+
+ for x = minX, maxX do
+  for y = minY, maxY do
+   for z = minZ, maxZ do
+    local k = cellKey(x, y, z)
+    if not vacuum[k] and not sealed[k] and not visited[k] then
+     sealedPockets += 1
+     local pocketKeys = {k}
+     local hasVent = (vents[k] ~= nil)
+     visited[k] = true
+     local px, py, pz = {x}, {y}, {z}
+     local ph, pt = 1, 1
+     while ph <= pt do
+      local cx, cy, cz = px[ph], py[ph], pz[ph]
+      ph += 1
+      for d = 1, 6 do
+       local dir = dirs[d]
+       local nx, ny, nz = cx + dir[1], cy + dir[2], cz + dir[3]
+       if nx >= minX and nx <= maxX and ny >= minY and ny <= maxY and nz >= minZ and nz <= maxZ then
+        local nk = cellKey(nx, ny, nz)
+        if not vacuum[nk] and not sealed[nk] and not visited[nk] then
+         visited[nk] = true
+         pocketKeys[#pocketKeys + 1] = nk
+         if vents[nk] then hasVent = true end
+         pt += 1
+         px[pt], py[pt], pz[pt] = nx, ny, nz
+        end
+       end
+      end
+     end
+     if hasVent then
+      for _, pk in ipairs(pocketKeys) do
+       pressurized[pk] = true
+       cellCount += 1
+      end
+     end
+    end
+   end
+  end
+ end
+
+ return {
+  pressurized = pressurized,
+  cellCount = cellCount,
+  sealedPockets = sealedPockets,
+  ventCount = ventCount,
+  breached = breached,
+  isCellPressurized = function(cx, cy, cz)
+   return pressurized[cellKey(cx, cy, cz)] == true
+  end,
+ }
+end
+
+-- === ROTATION & GEOMETRY HELPERS FOR SCULPTOR ===
+local function rotXZ(dx, dz, rot)
+ if rot == 1 then return dz, -dx
+ elseif rot == 2 then return -dx, -dz
+ elseif rot == 3 then return -dz, dx
+ end
+ return dx, dz
+end
+
+local function setShape(a, shapeName)
+ if hasRoblox and a and Enum.PartType[shapeName] then
+  a.Shape = Enum.PartType[shapeName]
+ end
+ return a
+end
+
+local function setTrans(a, t)
+ if a then a.Transparency = t end
+ return a
+end
+
+local function setName(a, n)
+ if a then a.Name = n end
+ return a
+end
+
+local function setAttr(a, k, v)
+ if a and a.SetAttribute then
+  a:SetAttribute(k, v)
+ end
+ return a
+end
+
+local function setSolid(a, s)
+ if a then
+  a.CanCollide = (s == true)
+  a.CanQuery = true
+ end
+ return a
+end
+
+-- Place oriented CFrame relative to block center (cx, cy, cz), local offsets rotated by rot*90° around +Y,
+-- plus optional local Euler tilt (rxDeg, ryDeg, rzDeg) BEFORE block rotation.
+local function orientPart(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, rxDeg, ryDeg, rzDeg)
+ if not a then return nil end
+ if hasRoblox and CF and CFA then
+  a.Size = V(w, h, d)
+  a.CFrame = CF(cx + rdx, cy + dy, cz + rdz)
+   * CFA(0, ryawRad, 0)
+   * CFA(math.rad(rxDeg or 0), math.rad(ryDeg or 0), math.rad(rzDeg or 0))
+ end
+ return a
+end
+
+-- Replace a standard Part with a real WedgePart preserving attributes & properties (for razor-sharp slopes)
+local function makeWedge(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, rxDeg, ryDeg, rzDeg)
+ if not (hasRoblox and a and CF and CFA) then return a end
+ local wp = Instance.new("WedgePart")
+ wp.Name = a.Name
+ wp.Anchored = a.Anchored
+ wp.Material = a.Material
+ wp.Color = a.Color
+ wp.Transparency = a.Transparency
+ wp.CanCollide = a.CanCollide
+ wp.CanQuery = a.CanQuery
+ wp.CanTouch = a.CanTouch
+ wp.CastShadow = a.CastShadow
+ if a.GetAttributes then
+  for k, v in pairs(a:GetAttributes()) do
+   wp:SetAttribute(k, v)
+  end
+ end
+ wp.Size = V(w, h, d)
+ wp.CFrame = CF(cx + rdx, cy + dy, cz + rdz)
+  * CFA(0, ryawRad, 0)
+  * CFA(math.rad(rxDeg or 0), math.rad(ryDeg or 0), math.rad(rzDeg or 0))
+ wp.Parent = a.Parent
+ a:Destroy()
+ return wp
+end
+
+-- Corner wedge variant for hull corners (20, 23)
+local function makeCornerWedge(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, ryDeg)
+ if not (hasRoblox and a and CF and CFA) then return a end
+ local cw = Instance.new("CornerWedgePart")
+ cw.Name = a.Name
+ cw.Anchored = a.Anchored
+ cw.Material = a.Material
+ cw.Color = a.Color
+ cw.Transparency = a.Transparency
+ cw.CanCollide = a.CanCollide
+ cw.CanQuery = a.CanQuery
+ cw.CanTouch = a.CanTouch
+ cw.CastShadow = a.CastShadow
+ if a.GetAttributes then
+  for k, v in pairs(a:GetAttributes()) do
+   cw:SetAttribute(k, v)
+  end
+ end
+ cw.Size = V(w, h, d)
+ cw.CFrame = CF(cx + rdx, cy + dy, cz + rdz) * CFA(0, ryawRad + math.rad(ryDeg or 0), 0)
+ cw.Parent = a.Parent
+ a:Destroy()
+ return cw
+end
+
+-- Parametric multi-part 3D sculptor for all 100 blocks.
+-- (cx, cy, cz) is the world center of the block's full rotated bounding box.
+-- partFn(dx, dy, dz, w, h, d, hexColor, material, solid?) places a part at (cx+dx, cy+dy, cz+dz).
+-- CB.sculpt handles rotating local offsets (dx, dz) and dimensions (w, d) by rot * 90° around +Y.
+function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
+ ctx = ctx or {}
+ rot = (rot or 0) % 4
+ local ryawRad = rot * (math.pi * 0.5)
+ local spec = byId[kind]
+ local idx = ctx.index
+ local hull = ctx.hull or P.steel
+ local accent = ctx.accent or (spec and spec.accent) or P.cyan
+
+ -- Axis-aligned local box rotated by rot*90°
+ local function p(dx, dy, dz, w, h, d, hex, mat, solid)
+  local rdx, rdz = rotXZ(dx, dz, rot)
+  local rw, rd = ((rot % 2) == 1) and d or w, ((rot % 2) == 1) and w or d
+  local a = partFn(rdx, dy, rdz, rw, h, rd, hex or hull, mat or M.Metal, solid)
+  if solid ~= nil then setSolid(a, solid) end
+  return a
+ end
+
+ -- Tilted/arbitrary-rotation local box (preserves exact unswapped w,h,d + Euler rotation)
+ local function tp(dx, dy, dz, w, h, d, hex, mat, solid, rx, ry, rz)
+  local rdx, rdz = rotXZ(dx, dz, rot)
+  local a = partFn(rdx, dy, rdz, w, h, d, hex or hull, mat or M.Metal, solid)
+  if solid ~= nil then setSolid(a, solid) end
+  return orientPart(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, rx, ry, rz)
+ end
+
+ -- Local cylinder (axis: "X" = along left/right, "Y" = vertical, "Z" = along fore/aft)
+ local function cyl(dx, dy, dz, len, diam, hex, mat, axis, solid)
+  axis = axis or "Z"
+  local rx, ry, rz = 0, 0, 0
+  if axis == "Y" then rz = 90
+  elseif axis == "Z" then ry = 90
+  end
+  local a = tp(dx, dy, dz, len, diam, diam, hex, mat, solid, rx, ry, rz)
+  return setShape(a, "Cylinder")
+ end
+
+ local function ball(dx, dy, dz, diam, hex, mat, solid)
+  local a = p(dx, dy, dz, diam, diam, diam, hex, mat, solid)
+  return setShape(a, "Ball")
+ end
+
+ local function wedge(dx, dy, dz, w, h, d, hex, mat, solid, rx, ry, rz)
+  local rdx, rdz = rotXZ(dx, dz, rot)
+  local a = partFn(rdx, dy, rdz, w, h, d, hex or hull, mat or M.Metal, solid)
+  if solid ~= nil then setSolid(a, solid) end
+  return makeWedge(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, rx, ry, rz)
+ end
+
+ local function cwedge(dx, dy, dz, w, h, d, hex, mat, solid, ry)
+  local rdx, rdz = rotXZ(dx, dz, rot)
+  local a = partFn(rdx, dy, rdz, w, h, d, hex or hull, mat or M.Metal, solid)
+  if solid ~= nil then setSolid(a, solid) end
+  return makeCornerWedge(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, ry)
+ end
+
+ local function neon(dx, dy, dz, w, h, d, hex)
+  return p(dx, dy, dz, w, h, d, hex or accent, M.Neon, false)
+ end
+
+ local function glassBox(dx, dy, dz, w, h, d, hex, trans, solid)
+  local a = p(dx, dy, dz, w, h, d, hex or P.glass, M.Glass, solid)
+  setTrans(a, trans or 0.52)
+  return a
+ end
+
+ -- Helper: armored chassis base matching footprint (sx, sz)
+ local function basePad(w, d, y, h, hex)
+  p(0, y, 0, w, h, d, hex or hull, M.Metal, true)
+  p(0, y + h * 0.5 + 0.04, 0, w * 0.9, 0.08, d * 0.9, P.ink, M.Metal, false)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * (w * 0.42), y + h * 0.5 + 0.06, sz * (d * 0.42), 0.22, 0.1, 0.22, P.brass, M.Metal, false)
+   end
+  end
+ end
+
+ -- Helper: sculpted thruster nozzle stack oriented along -Z (rear = +Z)
+ local function thrusterCluster(scaleX, scaleY, scaleZ, glowHex, isRetro, isIon)
+  local dir = isRetro and -1 or 1
+  local w = 2.9 * scaleX
+  local h = 2.9 * scaleY
+  local len = 2.9 * scaleZ
+  local diam = math.min(w, h)
+  -- Shroud housing
+  cyl(0, 0, -dir * len * 0.22, len * 0.44, diam * 0.92, hull, M.Metal, "Z", true)
+  cyl(0, 0, dir * len * 0.04, len * 0.12, diam * 0.98, P.brass, M.Metal, "Z", true)
+  cyl(0, 0, dir * len * 0.24, len * 0.34, diam * 0.80, P.ink, M.Metal, "Z", true)
+  cyl(0, 0, dir * len * 0.40, len * 0.14, diam * 0.90, P.slate, M.Metal, "Z", true)
+  -- Glowing exhaust core & ring
+  local ring = cyl(0, 0, dir * len * 0.46, len * 0.06, diam * 0.72, glowHex, M.Neon, "Z", false)
+  setName(ring, "ThrusterGlow")
+  local throat = cyl(0, 0, dir * len * 0.49, len * 0.05, diam * 0.44, isIon and P.cyan or P.white, M.Neon, "Z", false)
+  setName(throat, "ThrusterGlow")
+  -- Structural cowling ribs (4 corners)
+  for _, s1 in ipairs({-1, 1}) do
+   for _, s2 in ipairs({-1, 1}) do
+    p(s1 * diam * 0.34, s2 * diam * 0.34, -dir * len * 0.02, diam * 0.14, diam * 0.14, len * 0.72, P.slate, M.Metal, true)
+    neon(s1 * diam * 0.36, s2 * diam * 0.36, dir * len * 0.18, diam * 0.05, diam * 0.05, len * 0.18, glowHex)
+   end
+  end
+ end
+
+ -- Helper: armored reactor cube with glowing plasma core
+ local function reactorBlock(scale, coreHex, isAntimatter)
+  local s = 2.9 * scale
+  local half = s * 0.5
+  -- Top & bottom armored plinths
+  p(0, -half + s * 0.1, 0, s * 0.94, s * 0.2, s * 0.94, hull, M.Metal, true)
+  p(0, half - s * 0.1, 0, s * 0.94, s * 0.2, s * 0.94, hull, M.Metal, true)
+  -- Brass containment trim
+  p(0, -half + s * 0.22, 0, s * 0.98, s * 0.06, s * 0.98, P.brass, M.Metal, false)
+  p(0, half - s * 0.22, 0, s * 0.98, s * 0.06, s * 0.98, P.brass, M.Metal, false)
+  -- 4 corner containment pillars
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * s * 0.36, 0, sz * s * 0.36, s * 0.2, s * 0.72, s * 0.2, P.slate, M.Metal, true)
+    neon(sx * s * 0.41, 0, sz * s * 0.41, s * 0.04, s * 0.46, s * 0.04, coreHex)
+   end
+  end
+  -- Glass containment cylinder + glowing core
+  local glassCyl = cyl(0, 0, 0, s * 0.62, s * 0.66, P.glass, M.Glass, "Y", false)
+  setTrans(glassCyl, 0.56)
+  local core = ball(0, 0, 0, s * (isAntimatter and 0.48 or 0.40), coreHex, M.Neon, false)
+  setName(core, "ReactorCore")
+  -- Equatorial magnetic rings
+  for _, yOff in ipairs({-s * 0.18, 0, s * 0.18}) do
+   cyl(0, yOff, 0, s * 0.05, s * 0.72, isAntimatter and P.brass or P.ink, M.Metal, "Y", false)
+  end
+  if isAntimatter then
+   for j = 0, 5 do
+    local t = math.rad(j * 60)
+    local fin = tp(math.cos(t) * s * 0.38, 0, math.sin(t) * s * 0.38, s * 0.06, s * 0.56, s * 0.18, P.violet, M.Neon, false, 0, -j * 60, 0)
+    setName(fin, "AntimatterRing")
+   end
+  end
+ end
+
+ -- Helper: chair builder for Command seats
+ local function buildSeat(cxOff, yBase, seatColor, consoleHex, hasArmrests, isCaptain)
+  local w = isCaptain and 1.9 or 1.65
+  p(cxOff, yBase + 0.18, 0.1, w, 0.36, 1.5, P.ink, M.Fabric, true)
+  p(cxOff, yBase + 1.15, 0.82, w * 0.94, 1.85, 0.3, hull, M.Fabric, true)
+  p(cxOff, yBase + 1.25, 0.64, w * 0.72, 1.38, 0.14, seatColor, M.Fabric, false)
+  p(cxOff, yBase + 2.28, 0.72, w * 0.58, 0.46, 0.26, P.ink, M.Fabric, false)
+  p(cxOff, yBase + 1.78, 1.0, w * 1.02, 0.16, 0.14, P.ivory, M.Metal, false)
+  if hasArmrests then
+   for _, s in ipairs({-1, 1}) do
+    p(cxOff + s * (w * 0.54), yBase + 0.62, -0.05, 0.22, 0.65, 1.55, P.slate, M.Metal, true)
+    p(cxOff + s * (w * 0.54), yBase + 0.98, -0.18, 0.28, 0.12, 1.35, P.ink, M.Metal, false)
+    neon(cxOff + s * (w * 0.54), yBase + 1.06, -0.58, 0.18, 0.06, 0.44, consoleHex)
+   end
+  end
+ end
+
+ -- Helper: turret mount + head + barrels
+ local function buildTurret(scale, wpnType, barrelCount, glowHex)
+  local s = 2.9 * scale
+  local half = s * 0.5
+  -- Armored base ring
+  cyl(0, -half + s * 0.14, 0, s * 0.28, s * 0.86, hull, M.Metal, "Y", true)
+  cyl(0, -half + s * 0.30, 0, s * 0.08, s * 0.74, P.brass, M.Metal, "Y", false)
+  -- Turret head housing
+  local head = p(0, -half + s * 0.56, s * 0.08, s * 0.56, s * 0.40, s * 0.60, P.slate, M.Metal, true)
+  setName(head, "TurretHead")
+  setAttr(head, "TurretIndex", idx)
+  setAttr(head, "TurretKind", wpnType)
+  local visor = neon(0, -half + s * 0.64, -s * 0.23, s * 0.36, s * 0.08, 0.06, glowHex)
+  setName(visor, "TurretHead")
+  setAttr(visor, "TurretIndex", idx)
+  setAttr(visor, "TurretKind", wpnType)
+  local cap = p(0, -half + s * 0.79, s * 0.08, s * 0.42, s * 0.08, s * 0.44, P.ivory, M.Metal, false)
+  setName(cap, "TurretHead")
+  setAttr(cap, "TurretIndex", idx)
+  -- Twin or single barrel(s)
+  local offsets = (barrelCount == 2) and {-s * 0.18, s * 0.18} or {0}
+  for _, ox in ipairs(offsets) do
+   local br = cyl(ox, -half + s * 0.54, -s * 0.44, s * 0.68, s * (wpnType == "railgun" and 0.16 or 0.12), P.ink, M.Metal, "Z", false)
+   setName(br, "TurretBarrel")
+   setAttr(br, "TurretIndex", idx)
+   setAttr(br, "TurretKind", wpnType)
+   local tip = cyl(ox, -half + s * 0.54, -s * 0.78, s * 0.08, s * 0.15, glowHex, M.Neon, "Z", false)
+   setName(tip, "TurretBarrel")
+   setAttr(tip, "TurretIndex", idx)
+   setAttr(tip, "TurretKind", wpnType)
+   if wpnType == "railgun" then
+    for _, sy in ipairs({-1, 1}) do
+     local rail = p(ox, -half + s * 0.54 + sy * s * 0.11, -s * 0.44, s * 0.07, s * 0.05, s * 0.74, P.brass, M.Metal, false)
+     setName(rail, "TurretBarrel")
+     setAttr(rail, "TurretIndex", idx)
+    end
+   end
+  end
+ end
+
+ -- ================= BLOCK DISPATCH (1..100) =================
+
+ -- 1: Hull plate (sleek beveled plate with porcelain top & brass mid-seam)
+ if kind == 1 then
+  p(0, 0, 0, 2.97, 2.72, 2.97, hull, M.Metal, true)
+  p(0, 1.40, 0, 2.78, 0.16, 2.78, P.ivory, M.Metal, true)
+  p(0, -1.40, 0, 2.86, 0.14, 2.86, P.slate, M.Metal, true)
+  p(0, -0.78, 0, 2.99, 0.22, 2.99, P.brass, M.Metal, false)
+  p(0, 0.86, 0, 2.99, 0.10, 2.99, P.ink, M.Metal, false)
+  for _, sx in ipairs({-1, 1}) do
+   p(sx * 1.49, 0, 0, 0.06, 1.48, 0.20, P.slate, M.Metal, false)
+  end
+
+ -- 2: Cockpit (1x2x1 enclosed command pod with canopy & helm console)
+ elseif kind == 2 then
+  p(0, -2.72, 0, 2.94, 0.52, 2.94, hull, M.Metal, true)
+  p(0, 2.72, 0, 2.86, 0.52, 2.86, hull, M.Metal, true)
+  p(0, 0, 1.24, 2.92, 5.2, 0.48, hull, M.Metal, true)
+  for _, sx in ipairs({-1, 1}) do
+   p(sx * 1.32, -0.8, 0.1, 0.32, 3.6, 2.5, hull, M.Metal, true)
+   tp(sx * 1.26, 1.45, -0.58, 0.22, 2.6, 0.22, P.brass, M.Metal, false, 24, 0, 0)
+  end
+  glassBox(0, 1.05, -1.16, 2.38, 2.9, 0.16, P.glass, 0.56, true)
+  p(0, -0.85, -1.24, 2.76, 2.6, 0.48, P.slate, M.Metal, true)
+  neon(0, -0.1, -0.96, 2.1, 0.14, 0.08, P.cyan)
+  buildSeat(0, -2.42, P.ink, P.cyan, true, false)
+
+ -- 3: Reactor (original 1x1x1 main engine)
+ elseif kind == 3 then
+  thrusterCluster(1, 1, 1, P.cyan, false, true)
+
+ -- 4: Gyroscope
+ elseif kind == 4 then
+  ball(0, 0, 0, 1.6, P.cyan, M.Neon, false)
+  for j = 0, 11 do
+   local t = math.rad(j * 30)
+   tp(math.cos(t) * 1.24, math.sin(t) * 1.24, 0, 0.33, 0.68, 1.92, (j % 3 == 0) and P.brass or hull, M.Metal, true, 0, 0, j * 30)
+  end
+  for _, s in ipairs({-1, 1}) do
+   p(0, s * 1.38, 0, 2.4, 0.2, 2.4, P.ivory, M.Metal, true)
+  end
+
+ -- 5: Retro thruster
+ elseif kind == 5 then
+  thrusterCluster(1, 1, 1, P.amber, true, false)
+
+ -- 6: O2 tank
+ elseif kind == 6 then
+  for _, s in ipairs({-1, 1}) do
+   cyl(s * 0.68, 0, 0, 2.36, 1.24, P.ivory, M.Metal, "Y", true)
+   for _, j in ipairs({-1, 1}) do
+    cyl(s * 0.68, j, 0, 0.18, 1.31, P.o2, M.Neon, "Y", false)
+    cyl(s * 0.68, j * 1.31, 0, 0.26, 0.84, hull, M.Metal, "Y", true)
+   end
+   cyl(s * 0.68, 0, 0, 0.52, 1.27, P.o2, M.Metal, "Y", false)
+  end
+
+ -- 7: Fuel tank
+ elseif kind == 7 then
+  for _, s in ipairs({-1, 1}) do
+   cyl(s * 0.68, 0, 0, 2.36, 1.24, P.ivory, M.Metal, "Y", true)
+   for _, j in ipairs({-1, 1}) do
+    cyl(s * 0.68, j, 0, 0.18, 1.31, P.amber, M.Neon, "Y", false)
+    cyl(s * 0.68, j * 1.31, 0, 0.26, 0.84, hull, M.Metal, "Y", true)
+   end
+   cyl(s * 0.68, 0, 0, 0.52, 1.27, P.amber, M.Metal, "Y", false)
+  end
+
+ -- 8: Cargo pod
+ elseif kind == 8 then
+  p(0, 0, 0, 2.7, 2.7, 2.7, hull, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 0.96, 0, 0, 0.18, 2.86, 2.86, P.brass, M.Metal, true)
+   p(0, 0, s * 1.39, 1.56, 1.31, 0.1, P.cargo, M.Metal, false)
+   p(0, 0, s * 1.46, 1.08, 0.12, 0.04, P.ivory, M.Metal, false)
+  end
+
+ -- 9: Mining drill
+ elseif kind == 9 then
+  p(0, 0, 1.22, 2.72, 2.72, 0.38, hull, M.Metal, true)
+  p(0, 0, 0.45, 2.24, 1.94, 1.28, P.ink, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(0, s * 0.86, -0.36, 0.52, 0.22, 1.16, hull, M.Metal, true)
+   p(s * 1.26, 0, 0.38, 0.36, 1.18, 1.38, hull, M.Metal, true)
+   neon(s * 1.26, 0.48, -0.32, 0.18, 0.12, 0.08, P.cyan)
+  end
+  for _, r in ipairs({{-0.18, 0.42, 1.92, hull}, {-0.46, 0.18, 1.72, P.copper}, {-0.68, 0.32, 1.48, P.ink}, {-0.90, 0.16, 1.32, P.copper}, {-1.10, 0.30, 1.06, hull}, {-1.28, 0.12, 0.92, P.copper}, {-1.48, 0.34, 0.66, P.ink}}) do
+   cyl(0, 0, r[1], r[2], r[3], r[4], M.Metal, "Z", true)
+  end
+  local tip = cyl(0, 0, -1.74, 0.28, 0.44, P.cyan, M.Neon, "Z", false)
+  setAttr(tip, "DrillTip", true)
+
+ -- 10: Battery pack
+ elseif kind == 10 then
+  p(0, -1.18, 0, 2.78, 0.36, 2.72, hull, M.Metal, true)
+  p(0, 1.14, 0, 2.52, 0.22, 1.96, P.ink, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 0.68, -0.04, 0, 1.12, 2.08, 2.14, P.ink, M.Metal, true)
+   for _, z in ipairs({-1.09, 1.09}) do
+    setName(neon(s * 0.68, 0.02, z, 0.24, 1.52, 0.08, P.green), "BatteryGlow")
+   end
+   setName(neon(s * 0.68, 1.28, 0, 0.64, 0.1, 1.36, P.green), "BatteryGlow")
+   p(s * 0.68, 1.18, 0.82, 0.42, 0.24, 0.28, P.copper, M.Metal, false)
+  end
+  p(0, 1.32, 0, 1.88, 0.1, 0.26, P.brass, M.Metal, false)
+
+ -- 11: Solar generator
+ elseif kind == 11 then
+  p(0, -1.14, 0, 1.72, 0.44, 2.08, hull, M.Metal, true)
+  cyl(0, 0, 0, 2.45, 1.28, hull, M.Metal, "Z", true)
+  cyl(0, 0, 0, 0.42, 1.52, P.brass, M.Metal, "Z", false)
+  cyl(0, 0, 0, 0.18, 1.40, P.cyan, M.Neon, "Z", false)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 0.56, 0.42, 0, 0.22, 0.62, 1.8, hull, M.Metal, true)
+   tp(s * 0.98, 0.66, 0, 1.18, 0.12, 2.76, P.solar, M.Metal, true, 0, 0, s * 18)
+   tp(s * 1.48, 0.82, 0, 0.14, 0.16, 2.82, P.brass, M.Metal, false, 0, 0, s * 18)
+   tp(s * 0.98, 0.72, 0, 1.12, 0.06, 0.16, P.cyan, M.Neon, false, 0, 0, s * 18)
+  end
+
+ -- 12: Crew seat
+ elseif kind == 12 then
+  basePad(2.82, 2.82, -1.22, 0.32, hull)
+  buildSeat(-0.2, -1.04, P.ink, P.cyan, false, false)
+  p(0.96, -0.16, -0.32, 0.72, 1.36, 1.92, hull, M.Metal, true)
+  neon(0.96, 0.66, -0.78, 0.64, 0.12, 0.58, P.cyan)
+  p(0, -0.48, -1.24, 2.52, 0.62, 0.28, P.ink, M.Metal, true)
+  neon(0, -0.24, -1.39, 2.1, 0.12, 0.06, P.cyan)
+
+ -- 13: Coffee roaster
+ elseif kind == 13 then
+  basePad(2.76, 2.76, -1.18, 0.36, hull)
+  cyl(0, -0.14, -0.08, 1.52, 1.62, P.copper, M.Metal, "Y", true)
+  for _, s in ipairs({-1, 1}) do
+   cyl(s * 0.82, -0.14, -0.08, 0.18, 1.76, P.brass, M.Metal, "Y", false)
+   neon(s * 0.56, -0.92, -0.08, 0.22, 0.16, 1.44, P.amber)
+  end
+  p(0, 0.88, -0.08, 1.36, 0.42, 1.36, hull, M.Metal, true)
+  p(0, 1.22, -0.08, 1.68, 0.3, 1.68, P.brass, M.Metal, true)
+  cyl(0, 0.42, 1.04, 1.98, 0.54, P.ink, M.Metal, "Y", true)
+  neon(0, -0.14, -1.04, 1.12, 0.22, 0.36, P.amber)
+
+ -- 14: Grinder & infuser
+ elseif kind == 14 then
+  basePad(2.72, 2.72, -1.16, 0.38, hull)
+  p(0, -0.1, 0.86, 1.88, 1.88, 0.84, P.ink, M.Metal, true)
+  p(0, 0.98, -0.12, 1.28, 0.42, 1.28, P.brass, M.Metal, true)
+  p(0, 1.30, -0.12, 1.64, 0.24, 1.64, hull, M.Metal, true)
+  glassBox(0, -0.24, -0.12, 1.26, 1.22, 1.22, P.glass, 0.48, true)
+  cyl(0, -0.24, -0.12, 0.72, 0.92, P.violet, M.Neon, "Y", false)
+  cyl(0, -0.52, -1.04, 0.84, 0.34, P.brass, M.Metal, "Z", false)
+  cyl(0, -0.62, -1.44, 0.16, 0.44, P.cyan, M.Neon, "Z", false)
+
+ -- 15: Spotlight array (with ShipSpotLight)
+ elseif kind == 15 then
+  p(0, -1.08, 0, 2.54, 0.44, 2.04, hull, M.Metal, true)
+  p(0, -0.58, 0.36, 2.32, 0.46, 0.52, P.ink, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 1.08, 0.04, 0.22, 0.28, 1.56, 0.62, hull, M.Metal, true)
+   p(s * 0.56, 0.2, -0.04, 0.92, 1.06, 1.38, P.ink, M.Metal, true)
+   p(s * 0.56, 0.2, -0.78, 0.98, 1.12, 0.18, hull, M.Metal, true)
+   local lens = neon(s * 0.56, 0.2, -0.90, 0.76, 0.88, 0.10, P.white)
+   if hasRoblox and lens then
+    pcall(function()
+     local sl = Instance.new("SpotLight")
+     sl.Name = "ShipSpotLight"
+     sl.Face = Enum.NormalId.Front
+     sl.Enabled = false
+     sl.Range = 120
+     sl.Brightness = 4
+     sl.Angle = 55
+     sl.Color = C3(P.white)
+     sl.Parent = lens
+    end)
+   end
+  end
+  p(0, 0.2, 0.2, 1.42, 0.26, 0.44, P.brass, M.Metal, false)
+
+ -- 16: Armor wing
+ elseif kind == 16 then
+  p(0, -0.24, 0.12, 2.98, 0.56, 2.62, hull, M.Metal, true)
+  p(0, 0.12, 0.24, 2.46, 0.22, 1.98, P.ivory, M.Metal, true)
+  p(0, -0.18, -1.28, 2.99, 0.66, 0.44, P.brass, M.Metal, true)
+  p(0, -0.56, 0.08, 2.84, 0.16, 2.14, P.ink, M.Metal, false)
+  for _, s in ipairs({-1, 1}) do
+   setName(neon(s * 1.46, -0.16, 0.06, 0.10, 0.22, 1.62, P.cyan), "WingStrobe")
+   tp(s * 0.56, 0.08, 0.96, 1.22, 0.34, 0.82, hull, M.Metal, true, -18, 0, 0)
+  end
+
+ -- 17: Shield capacitor
+ elseif kind == 17 then
+  p(0, -1.18, 0, 2.78, 0.36, 2.78, hull, M.Metal, true)
+  p(0, 1.20, 0, 2.48, 0.24, 2.48, P.ink, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 0.96, 0, 0, 0.52, 2.24, 1.32, hull, M.Metal, true)
+   for _, y in ipairs({-0.68, 0, 0.68}) do
+    p(s * 0.96, y, 0, 0.68, 0.24, 1.52, P.brass, M.Metal, false)
+   end
+   neon(s * 1.26, 0, 0, 0.12, 1.64, 0.36, P.violet)
+  end
+  for j = 0, 7 do
+   local t = math.rad(j * 45)
+   tp(0, math.sin(t) * 0.84, math.cos(t) * 0.84, 0.36, 0.30, 0.54, P.violet, M.Neon, false, j * 45, 0, 0)
+  end
+  ball(0, 0, 0, 0.92, P.violet, M.Neon, false)
+
+ -- === 18..36 STRUCTURE ===
+ elseif kind == 18 then -- Micro Hull Tile (thin sleek 0.48 panel)
+  p(0, -1.24, 0, 2.98, 0.48, 2.98, hull, M.Metal, true)
+  p(0, -0.97, 0, 2.66, 0.08, 2.66, P.ivory, M.Metal, true)
+  p(0, -1.01, 0, 2.99, 0.08, 2.99, P.brass, M.Metal, false)
+
+ elseif kind == 19 then -- Micro Slope (45° wedge)
+  wedge(0, -0.68, 0, 2.96, 1.56, 2.96, hull, M.Metal, true, 0, 0, 0)
+  tp(0, -0.62, 0, 2.74, 0.08, 3.22, P.ivory, M.Metal, false, -28, 0, 0)
+
+ elseif kind == 20 then -- Micro Corner
+  cwedge(0, -0.68, 0, 2.96, 1.56, 2.96, hull, M.Metal, true, 0)
+
+ elseif kind == 21 then -- Reinforced Heavy Hull
+  p(0, 0, 0, 2.98, 2.96, 2.98, P.slate, M.Metal, true)
+  p(0, 0, 0, 3.00, 0.44, 3.00, P.brass, M.Metal, false)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 1.28, 0, sz * 1.28, 0.44, 3.00, 0.44, hull, M.Metal, true)
+   end
+  end
+  p(0, 1.48, 0, 2.52, 0.08, 2.52, P.ivory, M.DiamondPlate, false)
+
+ elseif kind == 22 then -- Reinforced Slope
+  wedge(0, 0, 0, 2.98, 2.96, 2.98, P.slate, M.Metal, true, 0, 0, 0)
+  p(0, -1.32, 0, 3.00, 0.30, 3.00, P.brass, M.Metal, false)
+  for _, sx in ipairs({-1, 1}) do
+   tp(sx * 1.38, 0.06, 0, 0.24, 0.22, 4.1, P.brass, M.Metal, false, -45, 0, 0)
+  end
+
+ elseif kind == 23 then -- Reinforced Corner
+  cwedge(0, 0, 0, 2.98, 2.96, 2.98, P.slate, M.Metal, true, 0)
+  p(0, -1.32, 0, 3.00, 0.30, 3.00, P.brass, M.Metal, false)
+
+ elseif kind == 24 then -- Panoramic Glass Window
+  glassBox(0, 0, 0, 2.86, 2.74, 0.24, P.glass, 0.56, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 1.42, 0, 0, 0.16, 2.98, 0.44, hull, M.Metal, true)
+   p(0, s * 1.42, 0, 2.98, 0.16, 0.44, hull, M.Metal, true)
+  end
+  neon(0, -1.34, -0.22, 2.2, 0.05, 0.06, P.cyan)
+
+ elseif kind == 25 then -- Armored Glass Canopy
+  glassBox(0, 0.1, 0, 2.72, 2.52, 2.72, P.glass, 0.48, true)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 1.36, 0, sz * 1.36, 0.28, 2.96, 0.28, P.slate, M.Metal, true)
+   end
+  end
+  p(0, -1.36, 0, 2.98, 0.28, 2.98, hull, M.Metal, true)
+  p(0, 1.42, 0, 2.98, 0.18, 2.98, P.brass, M.Metal, true)
+
+ elseif kind == 26 then -- Walkable Floor Deck
+  p(0, -1.26, 0, 2.98, 0.44, 2.98, P.slate, M.DiamondPlate, true)
+  for _, s in ipairs({-1, 1}) do
+   p(0, -1.04, s * 1.38, 2.98, 0.08, 0.20, P.brass, M.Metal, false)
+   neon(s * 1.38, -1.02, 0, 0.08, 0.05, 2.4, P.cyan)
+  end
+
+ elseif kind == 27 then -- Walkable Corridor Tube (1x2x1 hollow archway along local Z!)
+  -- Solid walkable floor & ceiling
+  p(0, -2.74, 0, 2.98, 0.50, 2.98, P.slate, M.DiamondPlate, true)
+  p(0, 2.74, 0, 2.98, 0.50, 2.98, hull, M.Metal, true)
+  -- Left & right ribbed airtight walls (leaving wide 2.3m interior walkthrough along Z)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 1.34, 0, 0, 0.30, 5.02, 2.98, hull, M.Metal, true)
+   for _, rz in ipairs({-1.15, 0, 1.15}) do
+    p(s * 1.14, 0, rz, 0.16, 4.96, 0.22, P.slate, M.Metal, true)
+    p(s * 0.94, 2.34, rz, 0.54, 0.24, 0.22, P.brass, M.Metal, false)
+   end
+   neon(s * 1.12, -2.30, 0, 0.06, 0.08, 2.76, P.cyan)
+   neon(s * 1.12, 2.36, 0, 0.06, 0.08, 2.76, P.white)
+  end
+  p(0, 2.46, 0, 2.0, 0.08, 2.76, P.ink, M.Metal, false)
+
+ elseif kind == 28 then -- Interior Staircase (1x1x2)
+  local steps = 6
+  for i = 0, steps - 1 do
+   local t = i / (steps - 1)
+   local sy = -1.25 + t * 2.5
+   local sz = 2.45 - t * 4.9
+   p(0, sy, sz, 2.48, 0.28, 0.98, P.slate, M.DiamondPlate, true)
+   neon(0, sy + 0.14, sz - 0.44, 2.28, 0.04, 0.06, P.amber)
+  end
+  for _, s in ipairs({-1, 1}) do
+   tp(s * 1.34, 0, 0, 0.18, 0.34, 6.4, hull, M.Metal, true, 26, 0, 0)
+   tp(s * 1.34, 0.92, 0, 0.10, 0.10, 6.2, P.brass, M.Metal, false, 26, 0, 0)
+  end
+
+ elseif kind == 29 then -- Utility Ladder (1x2x1)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 0.72, 0, 1.18, 0.16, 5.8, 0.22, P.brass, M.Metal, true)
+   p(s * 0.72, -1.8, 1.36, 0.22, 0.22, 0.24, hull, M.Metal, true)
+   p(s * 0.72, 1.8, 1.36, 0.22, 0.22, 0.24, hull, M.Metal, true)
+  end
+  for i = 0, 7 do
+   local ry = -2.45 + i * 0.70
+   cyl(0, ry, 1.18, 1.32, 0.12, P.amber, M.Metal, "X", true)
+  end
+
+ elseif kind == 30 then -- Observation Catwalk
+  p(0, -1.32, 0, 2.94, 0.26, 2.94, P.slate, M.DiamondPlate, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 1.38, -0.58, 0, 0.10, 0.10, 2.92, P.brass, M.Metal, true)
+   for _, sz in ipairs({-1.36, 0, 1.36}) do
+    p(s * 1.38, -0.94, sz, 0.10, 0.72, 0.10, hull, M.Metal, true)
+   end
+   neon(s * 1.38, -1.16, 0, 0.06, 0.06, 2.6, P.cyan)
+  end
+
+ elseif kind == 31 then -- Bulkhead Wall (thin vertical airtight partition)
+  p(0, 0, 0, 2.98, 2.98, 0.52, hull, M.Metal, true)
+  p(0, 0, 0, 2.74, 2.66, 0.56, P.slate, M.Metal, false)
+  p(0, -1.32, 0, 2.99, 0.34, 0.62, P.brass, M.Metal, true)
+  p(0, 1.32, 0, 2.99, 0.34, 0.62, P.brass, M.Metal, true)
+  neon(0, 0.42, -0.29, 1.8, 0.06, 0.04, P.cyan)
+
+ elseif kind == 32 then -- Pressurized Airlock Door (1x2x1 animated sliding leaves!)
+  -- Heavy bulkhead frame
+  p(0, -2.74, 0, 2.98, 0.50, 1.08, hull, M.Metal, true)
+  p(0, 2.74, 0, 2.98, 0.50, 1.08, hull, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 1.30, 0, 0, 0.38, 5.04, 1.12, P.slate, M.Metal, true)
+   p(s * 1.30, 0, 0, 0.42, 5.04, 0.28, P.brass, M.Metal, false)
+   local status = neon(s * 1.30, 1.15, -0.58, 0.16, 0.52, 0.08, P.cyan)
+   setName(status, "DoorStatusLed")
+   setAttr(status, "DoorIndex", idx)
+  end
+  -- Sliding doors: DoorLeafL (dir=-1), DoorLeafR (dir=1)
+  for _, specLeaf in ipairs({{"DoorLeafL", -1}, {"DoorLeafR", 1}}) do
+   local leafName, dir = specLeaf[1], specLeaf[2]
+   local leaf = p(dir * 0.56, 0, 0, 1.10, 4.94, 0.44, hull, M.Metal, true)
+   setName(leaf, leafName)
+   setAttr(leaf, "DoorIndex", idx)
+   setAttr(leaf, "DoorDir", dir)
+   setAttr(leaf, "DoorTravel", 1.08)
+   local stripe = neon(dir * 0.56, 0.28, -0.24, 0.82, 0.10, 0.04, P.amber)
+   setName(stripe, leafName)
+   setAttr(stripe, "DoorIndex", idx)
+   setAttr(stripe, "DoorDir", dir)
+   setAttr(stripe, "DoorTravel", 1.08)
+   local win = glassBox(dir * 0.56, 1.10, 0, 0.56, 0.96, 0.48, P.glass, 0.48, false)
+   setName(win, leafName)
+   setAttr(win, "DoorIndex", idx)
+   setAttr(win, "DoorDir", dir)
+   setAttr(win, "DoorTravel", 1.08)
+  end
+
+ elseif kind == 33 then -- Capital Hangar Gate (3x2x1 massive sliding blast doors!)
+  p(0, -2.74, 0, 8.96, 0.52, 1.48, P.slate, M.Metal, true)
+  p(0, 2.74, 0, 8.96, 0.52, 1.48, P.slate, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 4.22, 0, 0, 0.54, 5.04, 1.56, hull, M.Metal, true)
+   p(s * 4.22, 0, 0, 0.60, 5.04, 0.34, P.brass, M.Metal, false)
+   local led = neon(s * 4.22, 1.5, -0.80, 0.24, 0.92, 0.08, P.amber)
+   setName(led, "DoorStatusLed")
+   setAttr(led, "DoorIndex", idx)
+  end
+  for _, specLeaf in ipairs({{"DoorLeafL", -1}, {"DoorLeafR", 1}}) do
+   local leafName, dir = specLeaf[1], specLeaf[2]
+   local leaf = p(dir * 1.98, 0, 0, 3.92, 4.94, 0.62, hull, M.Metal, true)
+   setName(leaf, leafName)
+   setAttr(leaf, "DoorIndex", idx)
+   setAttr(leaf, "DoorDir", dir)
+   setAttr(leaf, "DoorTravel", 3.65)
+   local hazard = p(dir * 1.98, -1.86, -0.34, 3.80, 0.36, 0.06, P.amber, M.Metal, false)
+   setName(hazard, leafName)
+   setAttr(hazard, "DoorIndex", idx)
+   setAttr(hazard, "DoorDir", dir)
+   setAttr(hazard, "DoorTravel", 3.65)
+   local rib = p(dir * 1.98, 0.48, -0.35, 3.52, 0.22, 0.08, P.brass, M.Metal, false)
+   setName(rib, leafName)
+   setAttr(rib, "DoorIndex", idx)
+   setAttr(rib, "DoorDir", dir)
+   setAttr(rib, "DoorTravel", 3.65)
+   local glow = neon(dir * 1.98, 1.55, -0.35, 2.8, 0.12, 0.05, P.cyan)
+   setName(glow, leafName)
+   setAttr(glow, "DoorIndex", idx)
+   setAttr(glow, "DoorDir", dir)
+   setAttr(glow, "DoorTravel", 3.65)
+  end
+
+ elseif kind == 34 then -- Small Landing Gear (1x1x1)
+  p(0, 1.18, 0, 2.24, 0.56, 2.24, hull, M.Metal, true)
+  p(0, 0.84, 0, 1.62, 0.22, 1.62, P.brass, M.Metal, false)
+  local piston = cyl(0, 0.02, 0, 1.68, 0.56, P.ivory, M.Metal, "Y", true)
+  setName(piston, "LandingLeg")
+  setAttr(piston, "GearIndex", idx)
+  local shock = cyl(0, -0.36, 0, 0.92, 0.72, P.ink, M.Metal, "Y", true)
+  setName(shock, "LandingLeg")
+  setAttr(shock, "GearIndex", idx)
+  local pad = p(0, -1.24, 0, 2.24, 0.38, 2.24, P.slate, M.Metal, true)
+  setName(pad, "LandingLeg")
+  setAttr(pad, "GearIndex", idx)
+  local glow = neon(0, -1.04, -1.12, 1.4, 0.08, 0.06, P.amber)
+  setName(glow, "LandingLeg")
+  setAttr(glow, "GearIndex", idx)
+
+ elseif kind == 35 then -- Heavy Capital Landing Gear (1x2x1)
+  p(0, 2.48, 0, 2.78, 0.92, 2.78, hull, M.Metal, true)
+  p(0, 1.88, 0, 2.34, 0.34, 2.34, P.brass, M.Metal, false)
+  for _, s in ipairs({-1, 1}) do
+   local strut = cyl(s * 0.62, 0.22, 0, 3.4, 0.58, P.ivory, M.Metal, "Y", true)
+   setName(strut, "LandingLeg")
+   setAttr(strut, "GearIndex", idx)
+   local sleeve = cyl(s * 0.62, -0.68, 0, 1.8, 0.80, P.ink, M.Metal, "Y", true)
+   setName(sleeve, "LandingLeg")
+   setAttr(sleeve, "GearIndex", idx)
+  end
+  local brace = p(0, -0.45, 0, 2.1, 0.42, 0.92, P.brass, M.Metal, true)
+  setName(brace, "LandingLeg")
+  setAttr(brace, "GearIndex", idx)
+  local foot = p(0, -2.56, 0, 2.86, 0.68, 2.94, P.slate, M.Metal, true)
+  setName(foot, "LandingLeg")
+  setAttr(foot, "GearIndex", idx)
+  local strip = neon(0, -2.20, -1.46, 2.2, 0.14, 0.08, P.amber)
+  setName(strip, "LandingLeg")
+  setAttr(strip, "GearIndex", idx)
+
+ elseif kind == 36 then -- Structural Truss Beam
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 1.24, 0, sz * 1.24, 0.34, 2.96, 0.34, hull, M.Metal, true)
+    p(sx * 1.24, 0, sz * 1.24, 0.40, 0.24, 0.40, P.brass, M.Metal, false)
+   end
+   tp(sx * 1.24, 0, 0, 0.22, 0.22, 3.4, P.slate, M.Metal, true, 45, 0, 0)
+   tp(sx * 1.24, 0, 0, 0.22, 0.22, 3.4, P.slate, M.Metal, true, -45, 0, 0)
+  end
+  for _, sy in ipairs({-1, 1}) do
+   p(0, sy * 1.24, 0, 2.84, 0.28, 2.84, P.ink, M.Metal, true)
+  end
+
+ -- === 37..46 POWER ===
+ elseif kind == 37 then -- Micro Battery Cell
+  p(0, -1.22, 0, 2.24, 0.42, 2.24, hull, M.Metal, true)
+  p(0, -0.58, 0, 1.72, 1.02, 1.72, P.ink, M.Metal, true)
+  p(0, 0.02, 0, 1.84, 0.18, 1.84, P.copper, M.Metal, false)
+  setName(neon(0, -0.58, -0.88, 0.92, 0.44, 0.06, P.green), "BatteryGlow")
+
+ elseif kind == 38 then -- Heavy Battery Bank (2x1x1)
+  basePad(5.72, 2.74, -1.22, 0.36, hull)
+  for _, ox in ipairs({-1.85, 0, 1.85}) do
+   p(ox, -0.02, 0, 1.56, 2.08, 2.22, P.ink, M.Metal, true)
+   p(ox, 1.06, 0, 1.66, 0.20, 2.30, hull, M.Metal, true)
+   for _, sz in ipairs({-1.13, 1.13}) do
+    setName(neon(ox, 0.02, sz, 0.32, 1.48, 0.08, P.green), "BatteryGlow")
+   end
+  end
+  p(0, 1.24, 0, 5.4, 0.18, 0.36, P.copper, M.Metal, false)
+
+ elseif kind == 39 then -- Capital Capacitor Bank (2x2x1)
+  basePad(5.78, 2.82, -2.72, 0.48, hull)
+  p(0, 2.72, 0, 5.78, 0.48, 2.82, hull, M.Metal, true)
+  for _, ox in ipairs({-1.9, 0, 1.9}) do
+   cyl(ox, 0, 0, 4.92, 1.48, P.ink, M.Metal, "Y", true)
+   for _, ry in ipairs({-1.4, 0, 1.4}) do
+    cyl(ox, ry, 0, 0.22, 1.66, P.copper, M.Metal, "Y", false)
+    setName(cyl(ox, ry + 0.56, 0, 0.12, 1.56, P.green, M.Neon, "Y", false), "BatteryGlow")
+   end
+  end
+
+ elseif kind == 40 then -- Folding Solar Wing (2x1x1)
+  basePad(2.4, 2.4, -1.16, 0.42, hull)
+  cyl(0, 0, 0, 5.6, 0.56, P.brass, M.Metal, "X", true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 1.65, 0.22, 0, 2.52, 0.14, 2.72, P.solar, M.Metal, true)
+   p(s * 1.65, 0.30, 0, 2.42, 0.06, 0.18, P.cyan, M.Neon, false)
+   p(s * 2.88, 0.24, 0, 0.14, 0.22, 2.82, P.brass, M.Metal, false)
+  end
+
+ elseif kind == 41 then -- Hydrogen Generator
+  basePad(2.74, 2.74, -1.20, 0.36, hull)
+  cyl(0, -0.05, 0, 1.96, 2.12, P.slate, M.Metal, "Y", true)
+  cyl(0, 0.48, 0, 0.24, 2.28, P.amber, M.Neon, "Y", false)
+  cyl(0, -0.48, 0, 0.24, 2.28, P.brass, M.Metal, "Y", false)
+  p(0, 1.16, 0, 1.88, 0.36, 1.88, P.ivory, M.Metal, true)
+
+ elseif kind == 42 then -- Small Fission Core (1x1x1)
+  reactorBlock(1, P.green, false)
+
+ elseif kind == 43 then -- Medium Fission Reactor (2x2x2)
+  reactorBlock(2, P.green, false)
+
+ elseif kind == 44 then -- Large Fusion Reactor (2x2x2)
+  reactorBlock(2, P.cyan, false)
+
+ elseif kind == 45 then -- Antimatter Core XL (3x3x3)
+  reactorBlock(3, P.violet, true)
+
+ elseif kind == 46 then -- Power Bus Breaker
+  p(0, 0, 1.18, 1.48, 1.92, 0.56, P.slate, M.Metal, true)
+  p(0, 0.58, 0.88, 0.92, 0.28, 0.16, P.brass, M.Metal, false)
+  p(0, -0.18, 0.86, 0.36, 0.72, 0.22, P.red, M.Metal, false)
+  neon(0, 0.26, 0.88, 0.84, 0.12, 0.06, P.amber)
+
+ -- === 47..58 PROPULSION ===
+ elseif kind == 47 then -- Micro Ion Thruster (1x1x1 micro)
+  thrusterCluster(0.68, 0.68, 0.78, P.cyan, false, true)
+
+ elseif kind == 48 then -- Standard Ion Thruster (1x1x1)
+  thrusterCluster(1, 1, 1, P.cyan, false, true)
+
+ elseif kind == 49 then -- Large Ion Engine (2x2x2)
+  thrusterCluster(2, 2, 2, P.cyan, false, true)
+
+ elseif kind == 50 then -- Medium Plasma Drive (1x1x2)
+  thrusterCluster(1, 1, 2, P.amber, false, false)
+
+ elseif kind == 51 then -- Large Plasma Thruster (2x2x2)
+  thrusterCluster(2, 2, 2, P.amber, false, false)
+
+ elseif kind == 52 then -- Capital Plasma Drive XL (3x3x3)
+  thrusterCluster(3, 3, 3, P.amber, false, false)
+
+ elseif kind == 53 then -- Micro Retro Nozzle (1x1x1 micro)
+  thrusterCluster(0.64, 0.64, 0.72, P.amber, true, false)
+
+ elseif kind == 54 then -- Heavy Retro Thruster (2x1x1)
+  for _, sx in ipairs({-1.45, 1.45}) do
+   local diam = 2.4
+   cyl(sx, 0, 0.22, 1.32, diam, hull, M.Metal, "Z", true)
+   cyl(sx, 0, -0.52, 0.48, diam * 0.84, P.brass, M.Metal, "Z", true)
+   cyl(sx, 0, -0.94, 0.44, diam * 0.72, P.ink, M.Metal, "Z", true)
+   setName(cyl(sx, 0, -1.16, 0.14, diam * 0.62, P.amber, M.Neon, "Z", false), "ThrusterGlow")
+  end
+  p(0, 0, 0.42, 3.2, 2.2, 1.2, P.slate, M.Metal, true)
+
+ elseif kind == 55 then -- Lateral RCS Thruster (1x1x1 micro)
+  p(0, 0, 0, 1.38, 1.38, 1.38, hull, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   cyl(s * 0.88, 0, 0, 0.44, 0.56, P.ink, M.Metal, "X", false)
+   neon(s * 1.12, 0, 0, 0.08, 0.34, 0.34, P.cyan)
+   cyl(0, s * 0.88, 0, 0.44, 0.56, P.ink, M.Metal, "Y", false)
+   neon(0, s * 1.12, 0, 0.34, 0.08, 0.34, P.cyan)
+  end
+
+ elseif kind == 56 then -- Heavy Gyroscope (2x1x1)
+  p(0, -1.24, 0, 5.6, 0.42, 2.6, P.ivory, M.Metal, true)
+  p(0, 1.24, 0, 5.6, 0.42, 2.6, P.ivory, M.Metal, true)
+  for _, ox in ipairs({-1.45, 1.45}) do
+   ball(ox, 0, 0, 1.68, P.cyan, M.Neon, false)
+   cyl(ox, 0, 0, 0.36, 2.38, P.brass, M.Metal, "Y", true)
+   cyl(ox, 0, 0, 0.36, 2.38, hull, M.Metal, "Z", true)
+  end
+
+ elseif kind == 57 then -- Capital Gyro Array (2x2x2)
+  for _, s in ipairs({-1, 1}) do
+   p(0, s * 2.74, 0, 5.4, 0.46, 5.4, P.ivory, M.Metal, true)
+  end
+  ball(0, 0, 0, 2.6, P.cyan, M.Neon, false)
+  for j = 0, 11 do
+   local t = math.rad(j * 30)
+   tp(math.cos(t) * 2.32, math.sin(t) * 2.32, 0, 0.48, 0.92, 4.2, (j % 3 == 0) and P.brass or hull, M.Metal, true, 0, 0, j * 30)
+  end
+  for j = 0, 7 do
+   local t = math.rad(j * 45)
+   tp(0, math.sin(t) * 2.1, math.cos(t) * 2.1, 3.8, 0.42, 0.62, P.slate, M.Metal, false, j * 45, 0, 0)
+  end
+
+ elseif kind == 58 then -- Warp Jump Capacitor (2x2x1)
+  p(0, -2.68, 0, 5.6, 0.54, 2.76, hull, M.Metal, true)
+  p(0, 2.68, 0, 5.6, 0.54, 2.76, hull, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 2.38, 0, 0, 0.78, 4.86, 2.42, P.slate, M.Metal, true)
+   neon(s * 1.94, 0, -1.1, 0.14, 3.8, 0.16, P.violet)
+  end
+  for j = 0, 11 do
+   local t = math.rad(j * 30)
+   tp(math.cos(t) * 1.56, math.sin(t) * 1.56, 0, 0.42, 0.78, 1.32, P.violet, M.Neon, false, 0, 0, j * 30)
+  end
+  ball(0, 0, 0, 1.36, P.white, M.Neon, false)
+
+ -- === 59..68 COMMAND ===
+ elseif kind == 59 then -- Captain's Bridge Chair (1x2x1 open helm!)
+  p(0, -2.68, 0, 2.86, 0.54, 2.86, P.slate, M.DiamondPlate, true)
+  cyl(0, -1.96, 0.12, 0.92, 1.24, hull, M.Metal, "Y", true)
+  cyl(0, -1.52, 0.12, 0.22, 1.56, P.brass, M.Metal, "Y", false)
+  buildSeat(0, -1.42, P.ink, P.amber, true, true)
+  -- Dual glowing wrap-around captain consoles
+  for _, s in ipairs({-1, 1}) do
+   tp(s * 1.06, -0.45, -1.06, 0.88, 0.16, 0.62, P.ink, M.Metal, true, -24, s * 28, 0)
+   tp(s * 1.06, -0.36, -1.06, 0.76, 0.05, 0.48, P.cyan, M.Neon, false, -24, s * 28, 0)
+  end
+
+ elseif kind == 60 then -- Armored Bridge Cockpit (2x2x2!)
+  p(0, -2.72, 0, 5.92, 0.56, 5.92, hull, M.Metal, true)
+  p(0, 2.72, 0, 5.84, 0.54, 5.84, hull, M.Metal, true)
+  p(0, 0, 2.66, 5.88, 5.1, 0.64, hull, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 2.68, -0.8, 0.2, 0.58, 3.6, 5.2, hull, M.Metal, true)
+   tp(s * 2.58, 1.52, -1.46, 0.36, 3.1, 0.36, P.brass, M.Metal, false, 28, 0, 0)
+  end
+  glassBox(0, 1.18, -2.52, 4.98, 2.9, 0.24, P.glass, 0.52, true)
+  p(0, -0.96, -2.62, 5.56, 2.86, 0.66, P.slate, M.Metal, true)
+  neon(0, -0.22, -2.08, 4.6, 0.16, 0.12, P.cyan)
+  neon(0, 0.28, -2.26, 3.8, 0.10, 0.08, P.amber)
+  buildSeat(0, -2.42, P.ink, P.cyan, true, true)
+  for _, sx in ipairs({-1.6, 1.6}) do
+   buildSeat(sx, -2.42, P.slate, P.amber, false, false)
+  end
+
+ elseif kind == 61 then -- Gunner Control Seat
+  basePad(2.82, 2.82, -1.22, 0.32, hull)
+  buildSeat(0, -1.04, P.ink, P.red, true, false)
+  p(0, -0.35, -1.16, 2.24, 0.72, 0.34, P.slate, M.Metal, true)
+  neon(0, -0.02, -1.34, 1.6, 0.14, 0.06, P.red)
+
+ elseif kind == 62 then -- Engineer Station Seat
+  basePad(2.82, 2.82, -1.22, 0.32, hull)
+  buildSeat(0, -1.04, P.ink, P.green, true, false)
+  p(0, -0.35, -1.16, 2.42, 0.78, 0.36, P.slate, M.Metal, true)
+  neon(0, -0.02, -1.36, 1.8, 0.14, 0.06, P.green)
+
+ elseif kind == 63 then -- Passenger Bench (2x1x1)
+  basePad(5.72, 2.64, -1.22, 0.32, hull)
+  p(0, -0.78, 0.24, 5.2, 0.42, 1.48, P.ivory, M.Fabric, true)
+  p(0, 0.12, 0.92, 5.2, 1.38, 0.34, P.slate, M.Fabric, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 2.68, -0.38, 0.12, 0.22, 0.92, 1.68, P.brass, M.Metal, true)
+  end
+
+ elseif kind == 64 then -- Crew Bunk & Med Pod (1x1x2)
+  p(0, -1.16, 0, 2.76, 0.56, 5.76, hull, M.Metal, true)
+  p(0, -0.72, 0, 2.38, 0.32, 5.28, P.ivory, M.Fabric, true)
+  p(0, -0.46, -2.02, 1.72, 0.24, 0.92, P.o2, M.Fabric, false)
+  glassBox(0, 0.38, 0, 2.46, 1.86, 5.28, P.glass, 0.62, false)
+  p(0, 1.32, 0, 2.72, 0.26, 5.66, P.slate, M.Metal, true)
+  neon(0, 1.24, -2.66, 1.8, 0.10, 0.06, P.green)
+
+ elseif kind == 65 then -- Holographic Nav Console
+  basePad(2.44, 2.44, -1.22, 0.32, hull)
+  p(0, -0.36, 0, 1.64, 1.42, 1.64, P.slate, M.Metal, true)
+  p(0, 0.42, 0, 1.96, 0.18, 1.96, P.brass, M.Metal, true)
+  local holo = ball(0, 1.02, 0, 0.92, P.cyan, M.ForceField, false)
+  setTrans(holo, 0.35)
+  neon(0, 1.02, 0, 0.30, 0.30, 0.30, P.amber)
+
+ elseif kind == 66 then -- Tactical Bridge Table (2x1x2)
+  basePad(5.2, 5.2, -1.24, 0.36, hull)
+  p(0, -0.38, 0, 3.8, 1.36, 3.8, P.slate, M.Metal, true)
+  p(0, 0.38, 0, 4.96, 0.22, 4.96, P.brass, M.Metal, true)
+  neon(0, 0.50, 0, 4.4, 0.04, 4.4, P.cyan)
+  local globe = ball(0, 1.08, 0, 1.24, P.cyan, M.ForceField, false)
+  setTrans(globe, 0.38)
+  cyl(0, 0.72, 0, 0.06, 2.6, P.amber, M.Neon, "Y", false)
+
+ elseif kind == 67 then -- Onboard Espresso Bar
+  basePad(2.74, 2.74, -1.22, 0.32, hull)
+  p(0, -0.38, 0.24, 2.58, 1.38, 1.96, P.slate, M.Metal, true)
+  p(0, 0.36, 0.18, 2.72, 0.16, 2.22, P.ivory, M.Metal, true)
+  p(-0.56, 0.86, 0.36, 1.12, 0.86, 0.98, P.copper, M.Metal, true)
+  neon(-0.56, 0.92, -0.15, 0.72, 0.12, 0.06, P.amber)
+  cyl(0.66, 0.62, 0.24, 0.38, 0.28, P.ivory, M.SmoothPlastic, "Y", false)
+
+ elseif kind == 68 then -- EVA Locker & Cabin Light
+  p(0, 0, 0.88, 2.56, 2.86, 1.12, hull, M.Metal, true)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 0.62, -0.12, 0.28, 1.12, 2.38, 0.12, P.slate, M.Metal, false)
+   p(s * 0.20, -0.12, 0.20, 0.08, 0.42, 0.08, P.brass, M.Metal, false)
+  end
+  neon(0, 1.24, 0.26, 2.1, 0.18, 0.12, P.white)
+
+ -- === 69..80 WEAPONS ===
+ elseif kind == 69 then -- Fixed Gatling Cannon
+  p(0, -0.92, 0.62, 2.12, 0.96, 1.56, hull, M.Metal, true)
+  p(0, -0.12, 0.48, 1.28, 0.96, 1.48, P.slate, M.Metal, true)
+  for j = 0, 5 do
+   local t = math.rad(j * 60)
+   cyl(math.cos(t) * 0.24, -0.12 + math.sin(t) * 0.24, -0.68, 1.68, 0.14, P.ink, M.Metal, "Z", false)
+  end
+  cyl(0, -0.12, -1.32, 0.14, 0.68, P.brass, M.Metal, "Z", false)
+  neon(0, 0.44, 0.24, 0.46, 0.10, 0.42, P.amber)
+
+ elseif kind == 70 then -- Fixed Autocannon
+  p(0, -0.88, 0.56, 2.34, 1.06, 1.72, hull, M.Metal, true)
+  p(0, 0.04, 0.42, 1.48, 1.12, 1.88, P.slate, M.Metal, true)
+  cyl(0, 0.08, -0.82, 1.72, 0.34, P.ink, M.Metal, "Z", false)
+  cyl(0, 0.08, -1.48, 0.22, 0.44, P.brass, M.Metal, "Z", false)
+  neon(0, 0.64, 0.24, 0.56, 0.10, 0.52, P.red)
+
+ elseif kind == 71 then -- Heavy Railgun (1x1x3!)
+  p(0, -0.92, 1.8, 2.66, 1.06, 5.1, hull, M.Metal, true)
+  p(0, 0.12, 2.2, 2.04, 1.46, 3.8, P.slate, M.Metal, true)
+  for _, sy in ipairs({-0.36, 0.46}) do
+   p(0, sy, -1.1, 0.72, 0.38, 6.2, P.ink, M.Metal, true)
+   p(0, sy, -1.1, 0.80, 0.12, 5.8, P.brass, M.Metal, false)
+  end
+  neon(0, 0.05, -1.1, 0.28, 0.30, 5.8, P.cyan)
+
+ elseif kind == 72 then -- Plasma Cannon (1x1x2)
+  p(0, -0.92, 0.8, 2.48, 0.98, 4.1, hull, M.Metal, true)
+  p(0, 0.06, 0.9, 1.82, 1.38, 3.1, P.slate, M.Metal, true)
+  cyl(0, 0.06, -1.3, 2.4, 0.78, P.ink, M.Metal, "Z", false)
+  for _, rz in ipairs({-0.6, -1.2, -1.8}) do
+   cyl(0, 0.06, rz, 0.16, 0.92, P.violet, M.Neon, "Z", false)
+  end
+
+ elseif kind == 73 then -- Guided Missile Pod (1x1x2)
+  p(0, 0, 0, 2.68, 2.42, 5.4, hull, M.Metal, true)
+  p(0, 0, -2.72, 2.74, 2.48, 0.18, P.slate, M.Metal, true)
+  for _, sx in ipairs({-0.62, 0.62}) do
+   for _, sy in ipairs({-0.54, 0.54}) do
+    cyl(sx, sy, -2.76, 0.22, 0.72, P.ink, M.Metal, "Z", false)
+    neon(sx, sy, -2.86, 0.42, 0.42, 0.08, P.red)
+   end
+  end
+  p(0, 1.24, 0, 2.4, 0.14, 4.8, P.brass, M.Metal, false)
+
+ elseif kind == 74 then -- Gatling Ball Turret
+  buildTurret(1, "gatling", 1, P.amber)
+
+ elseif kind == 75 then -- Twin Autocannon Turret (2x1x2)
+  buildTurret(2, "autocannon", 2, P.red)
+
+ elseif kind == 76 then -- Capital Railgun Turret (2x2x2)
+  buildTurret(2, "railgun", 2, P.cyan)
+
+ elseif kind == 77 then -- Point-Defense Laser
+  buildTurret(1, "laser", 1, P.red)
+
+ elseif kind == 78 then -- Munitions Bay
+  p(0, 0, 0, 2.86, 2.86, 2.86, P.slate, M.Metal, true)
+  p(0, 0, 0, 2.92, 0.46, 2.92, P.amber, M.Metal, false)
+  for _, sx in ipairs({-1, 1}) do
+   p(sx * 1.46, 0.56, 0, 0.08, 0.34, 1.84, P.brass, M.Metal, false)
+  end
+  neon(0, 0.88, -1.45, 1.2, 0.14, 0.06, P.red)
+
+ elseif kind == 79 then -- Targeting Radar & Flares
+  basePad(2.44, 2.44, -1.22, 0.36, hull)
+  cyl(0, -0.32, 0, 1.42, 0.72, P.slate, M.Metal, "Y", true)
+  tp(0, 0.62, 0, 2.52, 0.92, 0.24, P.ivory, M.Metal, true, -24, 0, 0)
+  neon(0, 0.72, -0.14, 2.2, 0.12, 0.08, P.green)
+  ball(0, 1.26, 0, 0.32, P.red, M.Neon, false)
+
+ elseif kind == 80 then -- Capital Shield Dome Gen (2x2x2)
+  p(0, -2.52, 0, 5.78, 0.88, 5.78, hull, M.Metal, true)
+  p(0, -1.98, 0, 5.2, 0.28, 5.2, P.brass, M.Metal, false)
+  for _, s in ipairs({-1, 1}) do
+   p(s * 2.1, 0.1, 0, 0.92, 4.1, 2.6, P.slate, M.Metal, true)
+   neon(s * 2.58, 0.2, 0, 0.14, 3.2, 0.48, P.violet)
+  end
+  for j = 0, 7 do
+   local t = math.rad(j * 45)
+   tp(0, math.sin(t) * 1.92, math.cos(t) * 1.92, 0.62, 0.52, 1.02, P.violet, M.Neon, false, j * 45, 0, 0)
+  end
+  ball(0, 0.2, 0, 2.1, P.violet, M.Neon, false)
+
+ -- === 81..88 LIFE ===
+ elseif kind == 81 then -- Artificial Gravity Gen (floating GravityCore)
+  basePad(2.68, 2.68, -1.22, 0.36, hull)
+  p(0, 1.22, 0, 2.48, 0.32, 2.48, hull, M.Metal, true)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 0.98, 0, sz * 0.98, 0.24, 2.18, 0.24, P.slate, M.Metal, true)
+   end
+  end
+  local core = ball(0, 0, 0, 1.18, P.cyan, M.Neon, false)
+  setName(core, "GravityCore")
+  local ring = cyl(0, 0, 0, 0.12, 1.98, P.amber, M.Neon, "Y", false)
+  setName(ring, "GravityCore")
+
+ elseif kind == 82 then -- Pressurization Air Vent (louver grille + VentLed)
+  p(0, 0, 1.16, 2.38, 2.38, 0.56, hull, M.Metal, true)
+  p(0, 0, 0.92, 1.96, 1.96, 0.16, P.ink, M.Metal, false)
+  for i = -2, 2 do
+   p(0, i * 0.34, 0.84, 1.72, 0.10, 0.14, P.ivory, M.Metal, false)
+  end
+  local led = neon(0, 1.02, 0.82, 0.96, 0.14, 0.08, P.o2)
+  setName(led, "VentLed")
+  setAttr(led, "VentIndex", idx)
+
+ elseif kind == 83 then -- O2/H2 Ice Generator
+  p(0, 0, 0, 2.86, 2.86, 2.86, hull, M.Metal, true)
+  glassBox(0, 0.1, -1.42, 1.88, 1.48, 0.14, P.o2, 0.42, false)
+  cyl(-0.56, 0.1, -0.96, 1.32, 0.56, P.o2, M.Neon, "Y", false)
+  cyl(0.56, 0.1, -0.96, 1.32, 0.56, P.amber, M.Neon, "Y", false)
+  p(0, 1.46, 0, 2.4, 0.18, 2.4, P.brass, M.Metal, false)
+
+ elseif kind == 84 then -- Compact O2 Canister
+  cyl(0, 0, 0, 2.28, 1.42, P.ivory, M.Metal, "Y", true)
+  cyl(0, 0.56, 0, 0.24, 1.50, P.o2, M.Neon, "Y", false)
+  cyl(0, -0.56, 0, 0.24, 1.50, P.brass, M.Metal, "Y", false)
+
+ elseif kind == 85 then -- Large O2 Tank (2x2x1)
+  p(0, 0, 0, 5.76, 5.76, 2.76, hull, M.Metal, true)
+  for _, ox in ipairs({-1.36, 1.36}) do
+   cyl(ox, 0, 0, 4.92, 2.18, P.ivory, M.Metal, "Y", true)
+   for _, ry in ipairs({-1.4, 0, 1.4}) do
+    cyl(ox, ry, 0, 0.26, 2.30, P.o2, M.Neon, "Y", false)
+   end
+  end
+
+ elseif kind == 86 then -- Compact Fuel Cell
+  cyl(0, 0, 0, 2.28, 1.42, P.ivory, M.Metal, "Y", true)
+  cyl(0, 0.56, 0, 0.24, 1.50, P.amber, M.Neon, "Y", false)
+  cyl(0, -0.56, 0, 0.24, 1.50, P.brass, M.Metal, "Y", false)
+
+ elseif kind == 87 then -- Large Fuel Tank (2x2x1)
+  p(0, 0, 0, 5.76, 5.76, 2.76, hull, M.Metal, true)
+  for _, ox in ipairs({-1.36, 1.36}) do
+   cyl(ox, 0, 0, 4.92, 2.18, P.ivory, M.Metal, "Y", true)
+   for _, ry in ipairs({-1.4, 0, 1.4}) do
+    cyl(ox, ry, 0, 0.26, 2.30, P.amber, M.Neon, "Y", false)
+   end
+  end
+
+ elseif kind == 88 then -- Breach Alarm Sensor (AlarmLed)
+  p(0, 0, 1.16, 1.42, 1.84, 0.48, P.slate, M.Metal, true)
+  local led = ball(0, 0.36, 0.84, 0.56, P.red, M.Neon, false)
+  setName(led, "AlarmLed")
+  setAttr(led, "AlarmIndex", idx)
+  neon(0, -0.44, 0.90, 0.92, 0.14, 0.06, P.amber)
+
+ -- === 89..96 INDUSTRY ===
+ elseif kind == 89 then -- Heavy Mining Drill (2x1x2)
+  p(0, 0, 2.1, 5.4, 2.72, 1.42, hull, M.Metal, true)
+  for _, sx in ipairs({-1.56, 1.56}) do
+   cyl(sx, 0, 0.2, 2.1, 2.18, P.ink, M.Metal, "Z", true)
+   cyl(sx, 0, -1.1, 0.62, 1.86, P.copper, M.Metal, "Z", true)
+   cyl(sx, 0, -1.72, 0.62, 1.34, hull, M.Metal, "Z", true)
+   setAttr(cyl(sx, 0, -2.28, 0.48, 0.68, P.cyan, M.Neon, "Z", false), "DrillTip", true)
+  end
+
+ elseif kind == 90 then -- Orbital Extraction Laser (2x2x2)
+  p(0, 0, 1.8, 5.6, 5.6, 2.1, hull, M.Metal, true)
+  cyl(0, 0, -0.2, 2.6, 3.6, P.slate, M.Metal, "Z", true)
+  cyl(0, 0, -1.68, 0.42, 2.8, P.brass, M.Metal, "Z", true)
+  local emitter = cyl(0, 0, -2.02, 0.28, 1.62, P.violet, M.Neon, "Z", false)
+  setAttr(emitter, "DrillTip", true)
+  for j = 0, 3 do
+   local t = math.rad(j * 90 + 45)
+   p(math.cos(t) * 2.1, math.sin(t) * 2.1, -1.1, 0.56, 0.56, 2.4, P.ivory, M.Metal, true)
+  end
+
+ elseif kind == 91 then -- Ore Refinery (2x2x1)
+  p(0, 0, 0, 5.76, 5.76, 2.76, hull, M.Metal, true)
+  for _, ox in ipairs({-1.5, 1.5}) do
+   cyl(ox, 0.36, -0.78, 3.6, 1.48, P.slate, M.Metal, "Y", true)
+   cyl(ox, -0.4, -0.78, 0.26, 1.62, P.ore, M.Neon, "Y", false)
+  end
+  p(0, -1.8, -1.42, 4.6, 0.68, 0.16, P.brass, M.Metal, false)
+  neon(0, 2.1, -1.42, 3.8, 0.16, 0.08, P.ore)
+
+ elseif kind == 92 then -- Compact Cargo Box
+  p(0, -0.58, 0, 2.04, 1.72, 2.04, P.cargo, M.Metal, true)
+  p(0, -0.58, 0, 2.14, 0.24, 2.14, P.brass, M.Metal, false)
+  p(0, -1.32, 0, 2.18, 0.26, 2.18, hull, M.Metal, true)
+
+ elseif kind == 93 then -- Capital Cargo Container XL (2x2x2)
+  p(0, 0, 0, 5.76, 5.76, 5.76, hull, M.Metal, true)
+  for _, sx in ipairs({-1, 1}) do
+   p(sx * 2.90, 0, 0, 0.12, 4.2, 4.6, P.cargo, M.Metal, false)
+   p(0, 0, sx * 2.90, 4.6, 4.2, 0.12, P.cargo, M.Metal, false)
+   p(sx * 2.0, 0, 0, 0.26, 5.88, 5.88, P.brass, M.Metal, false)
+  end
+
+ elseif kind == 94 then -- Industrial Coffee Roaster L (2x2x1)
+  p(0, -2.52, 0, 5.72, 0.72, 2.76, hull, M.Metal, true)
+  cyl(0, 0.08, -0.06, 3.92, 2.96, P.copper, M.Metal, "X", true)
+  for _, sx in ipairs({-1.96, 1.96}) do
+   cyl(sx, 0.08, -0.06, 0.26, 3.24, P.brass, M.Metal, "X", false)
+  end
+  p(0, 2.12, -0.06, 3.2, 1.12, 2.1, hull, M.Metal, true)
+  neon(0, -1.52, -1.38, 4.2, 0.24, 0.10, P.amber)
+
+ elseif kind == 95 then -- Capital Grinder & Infuser XL (2x2x1)
+  p(0, -2.52, 0, 5.72, 0.72, 2.76, hull, M.Metal, true)
+  p(0, 0.12, 0.68, 4.86, 4.64, 1.24, P.ink, M.Metal, true)
+  for _, ox in ipairs({-1.36, 1.36}) do
+   glassBox(ox, 0.22, -0.46, 1.92, 3.4, 1.48, P.glass, 0.46, true)
+   cyl(ox, 0.22, -0.46, 2.6, 1.12, P.violet, M.Neon, "Y", false)
+  end
+  p(0, 2.28, -0.1, 5.2, 0.84, 2.4, P.brass, M.Metal, true)
+  neon(0, -1.8, -1.38, 4.2, 0.18, 0.10, P.cyan)
+
+ elseif kind == 96 then -- Ship Docking Connector
+  p(0, 0, 0.86, 2.86, 2.86, 1.16, hull, M.Metal, true)
+  cyl(0, 0, -0.24, 1.16, 2.42, P.slate, M.Metal, "Z", true)
+  cyl(0, 0, -0.92, 0.34, 2.68, P.brass, M.Metal, "Z", true)
+  cyl(0, 0, -1.16, 0.22, 1.92, P.ink, M.Metal, "Z", false)
+  for j = 0, 3 do
+   local t = math.rad(j * 90)
+   neon(math.cos(t) * 1.12, math.sin(t) * 1.12, -1.10, 0.22, 0.22, 0.12, P.amber)
+  end
+
+ -- === 97..100 LOGIC ===
+ elseif kind == 97 then -- Wall Push Button
+  p(0, 0, 1.22, 1.12, 1.12, 0.42, P.slate, M.Metal, true)
+  neon(0, 0, 0.96, 0.62, 0.62, 0.18, P.green)
+
+ elseif kind == 98 then -- Proximity Motion Sensor
+  p(0, 0, 1.18, 1.28, 1.28, 0.46, P.slate, M.Metal, true)
+  cyl(0, 0, 0.84, 0.32, 0.82, P.ink, M.Metal, "Z", false)
+  neon(0, 0, 0.64, 0.48, 0.48, 0.12, P.cyan)
+
+ elseif kind == 99 then -- Logic Timer / Gate
+  p(0, 0, 1.18, 1.56, 1.56, 0.46, P.slate, M.Metal, true)
+  for _, sx in ipairs({-0.42, 0, 0.42}) do
+   neon(sx, 0.28, 0.92, 0.18, 0.42, 0.08, P.violet)
+  end
+  p(0, -0.34, 0.90, 1.12, 0.18, 0.08, P.brass, M.Metal, false)
+
+ elseif kind == 100 then -- Red Alert Siren & Beacon (SirenBeacon)
+  p(0, 0, 1.18, 1.28, 1.62, 0.46, hull, M.Metal, true)
+  local dome = cyl(0, 0.18, 0.80, 0.48, 0.96, P.red, M.Neon, "Z", false)
+  setName(dome, "SirenBeacon")
+  setAttr(dome, "SirenIndex", idx)
+  p(0, -0.52, 0.88, 0.96, 0.22, 0.14, P.amber, M.Metal, false)
+
+ else
+  -- Safe fallback for any unexpected ID
+  p(0, 0, 0, 2.8, 2.8, 2.8, hull, M.Metal, true)
+ end
+end
+
+return CB

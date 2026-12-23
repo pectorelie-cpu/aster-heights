@@ -1,7 +1,85 @@
-local V,C=Vector3.new,Color3.fromHex
+local V,F,C=Vector3.new,CFrame.new,Color3.fromHex
 local M=Enum.Material
 local dark,metal,bone,gold,cyan="131e27","354953","d8d6c6","d78d48","68ede7"
 local module={}
+local function sqDist(a,b)
+ local d=a-b
+ return d.X*d.X+d.Y*d.Y+d.Z*d.Z
+end
+local function rotXZ(dx,dz,rot)
+ local r=(rot or 0)%4
+ if r==1 then return dz,-dx
+ elseif r==2 then return -dx,-dz
+ elseif r==3 then return -dz,dx
+ end
+ return dx,dz
+end
+local function applySeatCF(seat,pos,rot)
+ seat.Position=pos
+ local r=(rot or 0)%4
+ if r~=0 and CFrame and CFrame.Angles then
+  seat.CFrame=F(pos)*CFrame.Angles(0,r*(math.pi*0.5),0)
+ else
+  seat.CFrame=F(pos)
+ end
+end
+local function resolveSeatPos(baseOrPos,ox,oy,oz,rot)
+ if type(baseOrPos)=="function" then
+  local rdx,rdz=rotXZ(ox or 0,oz or 0,rot)
+  local tmp=baseOrPos(rdx,oy or 0,rdz,0.1,0.1,0.1,dark)
+  local pos=tmp and tmp.Position or V(0,0,0)
+  if tmp and tmp.Destroy then tmp:Destroy() end
+  return pos
+ elseif type(baseOrPos)=="table" or typeof and typeof(baseOrPos)=="Instance" then
+  if baseOrPos.Position then return baseOrPos.Position+V(ox or 0,oy or 0.29,oz or 0) end
+ elseif typeof and typeof(baseOrPos)=="Vector3" then
+  return baseOrPos
+ elseif type(baseOrPos)=="vector" then
+  return baseOrPos
+ end
+ return V(0,0,0)
+end
+local function bindPilotSeat(b,index,kind,seatPos,rot,signal,objText,actionText)
+ local seat=Instance.new("Seat")
+ seat.Name="PilotSeat" seat.Size=V(2,.22,1.64)
+ applySeatCF(seat,seatPos,rot)
+ seat.Anchored=true seat.CanCollide=false seat.CanTouch=false seat.Transparency=1
+ seat:SetAttribute("Module",index)
+ seat:SetAttribute("ModuleKind",kind or 2)
+ seat.Parent=b.build b.seat=seat
+ local q=Instance.new("ProximityPrompt",seat)
+ b.prompt=q q.KeyboardKeyCode=Enum.KeyCode.F q.HoldDuration=.22 q.RequiresLineOfSight=false
+ q.ObjectText=objText or "Cockpit   /   Flight ready"
+ q.ActionText=actionText or "Board"
+ q.MaxActivationDistance=10
+ q.Triggered:Connect(function(pl)
+  if pl~=b.owner or not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
+  local char=pl.Character local root=char and char.PrimaryPart local h=char and char:FindFirstChild("Humanoid")
+  if not h or h.Health<=0 or h.Sit or not root or root.Anchored or sqDist(root.Position,seat.Position)>121 then return end
+  q.Enabled=false
+  h.PlatformStand=false
+  seat:Sit(h)
+  task.delay(.25,function()
+   if not seat.Parent or b.seat~=seat then return end
+   if seat.Occupant~=h then
+    q.Enabled=true signal:FireClient(pl,"Seat unavailable. Step closer and press F again.","Chime") return
+   end
+   b.jump=h:GetStateEnabled(Enum.HumanoidStateType.Jumping)
+   h:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
+   b.pilot=char h.AutoRotate=false
+   char:SetAttribute("PlanetLanded",nil)
+   char:SetAttribute("ZeroGEVA",nil)
+   char:SetAttribute("Piloting",true)
+  end)
+ end)
+ seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+  if not seat.Occupant and seat.Parent then
+   q.Enabled=true
+   if b.pilot and not b.pilot:GetAttribute("Flying") then module.exit(b,b.pilot) end
+  end
+ end)
+ return seat
+end
 function module.exit(b,char)
  if not char then return end
  char:SetAttribute("Piloting",nil)
@@ -19,6 +97,7 @@ function module.exitCrew(seat,char)
  if not char then return end
  char:SetAttribute("CrewShip",nil)
  char:SetAttribute("CrewSeatModule",nil)
+ char:SetAttribute("CrewRole",nil)
  local h=char:FindFirstChild("Humanoid")
  if h then
   local weld=seat and seat:FindFirstChild("SeatWeld")
@@ -27,7 +106,104 @@ function module.exitCrew(seat,char)
   h:SetStateEnabled(Enum.HumanoidStateType.Jumping,true)
  end
 end
-function module.fit(b,index,v,part,signal)
+function module.fitHelm(b,index,v,part,signal,kind,rot)
+ kind=kind or (v and v[4]) or 2
+ rot=rot~=nil and rot or (v and v[5]) or 0
+ if not b.assembled then return end
+ local ox,oy,oz=0,0,0
+ if kind==59 then
+  ox,oy,oz=0,-0.82,0.1
+ elseif kind==60 then
+  ox,oy,oz=0,-1.82,0.1
+ else
+  ox,oy,oz=0,-0.46,0.28
+ end
+ local seatPos=resolveSeatPos(part,ox,oy,oz,rot)
+ local objText=kind==59 and "Captain's Bridge Chair   /   Flight ready"
+  or kind==60 and "Armored Bridge Cockpit   /   Flight ready"
+  or "Cockpit   /   Flight ready"
+ local actionText=(kind==59 or kind==60) and "Board helm" or "Board"
+ return bindPilotSeat(b,index,kind,seatPos,rot,signal,objText,actionText)
+end
+function module.fitCrewSeat(b,index,v,part,role,signal,rot)
+ if not b.assembled then return end
+ role=role or "Crew"
+ local kind=v and v[4] or 12
+ rot=rot~=nil and rot or (v and v[5]) or 0
+ local seatPos
+ if type(part)=="function" then
+  local ox,oy,oz=0,-0.44,0.1
+  if kind==12 then ox,oy,oz=-0.2,-0.5,0.2
+  elseif kind==63 then ox,oy,oz=0,-0.32,0.24
+  end
+  seatPos=resolveSeatPos(part,ox,oy,oz,rot)
+ else
+  seatPos=resolveSeatPos(part,0,0.28,0,0)
+ end
+ local seat=Instance.new("Seat")
+ seat.Name="CrewSeat"
+ seat.Size=(kind==63) and V(4.4,.24,1.45) or V(1.85,.24,1.55)
+ applySeatCF(seat,seatPos,rot)
+ seat.Anchored=true seat.CanCollide=false seat.CanTouch=false seat.Transparency=1
+ seat:SetAttribute("Module",index)
+ seat:SetAttribute("ModuleKind",kind)
+ seat:SetAttribute("SeatRole",role)
+ seat.Parent=b.build
+ b.crewSeats=b.crewSeats or {}
+ b.crewSeats[index]=seat
+ local q=Instance.new("ProximityPrompt",seat)
+ q.KeyboardKeyCode=Enum.KeyCode.F q.HoldDuration=.22 q.RequiresLineOfSight=false
+ if role=="Gunner" then
+  q.ObjectText="Gunner station" q.ActionText="Board gunner seat"
+ elseif role=="Engineer" then
+  q.ObjectText="Engineer station" q.ActionText="Board engineer seat"
+ else
+  q.ObjectText=kind==63 and "Passenger bench" or "Crew station"
+  q.ActionText="Board crew seat"
+ end
+ q.MaxActivationDistance=10
+ local occupant
+ q.Triggered:Connect(function(pl)
+  if not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
+  local char=pl.Character local root=char and char.PrimaryPart local h=char and char:FindFirstChild("Humanoid")
+  if not h or h.Health<=0 or h.Sit or not root or root.Anchored then return end
+  if sqDist(root.Position,seat.Position)>121 then return end
+  q.Enabled=false
+  h.PlatformStand=false
+  seat:Sit(h)
+  task.delay(.25,function()
+   if not seat.Parent or not b.crewSeats or b.crewSeats[index]~=seat then return end
+   if seat.Occupant~=h then
+    q.Enabled=true
+    if signal then signal:FireClient(pl,"Seat unavailable. Step closer and press F again.","Chime") end
+    return
+   end
+   h:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
+   h.AutoRotate=false
+   occupant=char
+   if b.owner then char:SetAttribute("CrewShip",b.owner.UserId) end
+   char:SetAttribute("CrewSeatModule",index)
+   char:SetAttribute("CrewRole",role)
+   char:SetAttribute("PlanetLanded",nil)
+   char:SetAttribute("ZeroGEVA",nil)
+  end)
+ end)
+ seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+  if not seat.Occupant and seat.Parent then
+   q.Enabled=true
+   if occupant then
+    local c=occupant occupant=nil
+    if not c:GetAttribute("Flying") then module.exitCrew(seat,c) end
+   end
+  end
+ end)
+ return seat
+end
+function module.fit(b,index,v,part,signal,kind,rot)
+ local k=kind or (v and v[4]) or 2
+ if k==59 or k==60 then
+  return module.fitHelm(b,index,v,part,signal,k,rot)
+ end
  local function piece(x,y,z,w,h,d,c,m)
   local a=part(x,y,z,w,h,d,c,m)
   if y>1.49 then a:SetAttribute("Cell",V(v[1],v[2]+1,v[3])) end
@@ -61,38 +237,6 @@ function module.fit(b,index,v,part,signal)
  piece(0,4.03,-1.35,2.57,.1,.13,b.assembled and cyan or gold,M.Neon)
  local base=piece(0,-.75,.28,2.15,.42,1.7,dark,M.Fabric)
  if not b.assembled then return end
- local seat=Instance.new("Seat")
- seat.Name="PilotSeat" seat.Size=V(2,.22,1.64) seat.Position=base.Position+V(0,.29,0)
- seat.Anchored=true seat.CanCollide=false seat.CanTouch=false seat.Transparency=1
- seat:SetAttribute("Module",index) seat.Parent=b.build b.seat=seat
- local q=Instance.new("ProximityPrompt",seat)
- b.prompt=q q.KeyboardKeyCode=Enum.KeyCode.F q.HoldDuration=.22 q.RequiresLineOfSight=false
- q.ObjectText="Cockpit   /   Flight ready" q.ActionText="Board" q.MaxActivationDistance=10
- q.Triggered:Connect(function(pl)
-  if pl~=b.owner or not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
-  local char=pl.Character local root=char and char.PrimaryPart local h=char and char:FindFirstChild("Humanoid")
-  if not h or h.Health<=0 or h.Sit or not root or root.Anchored or (root.Position-seat.Position).Magnitude>11 then return end
-  q.Enabled=false
-  h.PlatformStand=false
-  seat:Sit(h)
-  task.delay(.25,function()
-   if not seat.Parent or b.seat~=seat then return end
-   if seat.Occupant~=h then
-    q.Enabled=true signal:FireClient(pl,"Seat unavailable. Step closer and press F again.","Chime") return
-   end
-   b.jump=h:GetStateEnabled(Enum.HumanoidStateType.Jumping)
-   h:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
-   b.pilot=char h.AutoRotate=false
-   char:SetAttribute("PlanetLanded",nil)
-   char:SetAttribute("ZeroGEVA",nil)
-   char:SetAttribute("Piloting",true)
-  end)
- end)
- seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-  if not seat.Occupant and seat.Parent then
-   q.Enabled=true
-   if b.pilot and not b.pilot:GetAttribute("Flying") then module.exit(b,b.pilot) end
-  end
- end)
+ return bindPilotSeat(b,index,2,base.Position+V(0,.29,0),0,signal,"Cockpit   /   Flight ready","Board")
 end
 return module

@@ -1,0 +1,147 @@
+const fs=require('fs'),cp=require('child_process')
+const pre=fs.readFileSync('tools/check-flow.cjs','utf8').split("const pre=`")[1].split("`.replace")[0]
+const load=n=>fs.readFileSync('Heights/'+n+'.lua','utf8').replace(/^\uFEFF/,'')
+const file='Heights/verify-capital.tmp.luau'
+fs.writeFileSync(file,pre+`
+cf.__add=function(a,b)return CFrame.new(a.Position+b)end
+local _origV=V
+V=function(x,y,z) if type(x)=="vector" then return x elseif type(x)=="table" then return x.Position or _origV(0,0,0) end return _origV(x or 0,y or 0,z or 0) end
+Vector3.new=V
+CFrame.new=function(x,y,z)
+ local pos=type(x)=="vector" and x or (type(x)=="table" and x.Position) or _origV(x or 0,y or 0,z or 0)
+ return setmetatable({Position=pos,VectorToWorldSpace=function(_,p)return p end},cf)
+end
+CFrame.fromMatrix=function(pos) return CFrame.new(pos) end
+UDim2.new=function() return {} end
+function methods:GetDescendants()
+ local out={}
+ local function walk(node)
+  for _,c in node.children or {} do table.insert(out,c) walk(c) end
+ end
+ walk(self)
+ return out
+end
+cf.__index={RightVector=V(1,0,0),UpVector=V(0,1,0),LookVector=V(0,0,-1),Rotation=CFrame.new(),Inverse=function(a)return CFrame.new(-a.Position)end,PointToObjectSpace=function(a,p)return p-a.Position end,PointToWorldSpace=function(a,p)return a.Position+p end,VectorToObjectSpace=function(_,v)return v end,VectorToWorldSpace=function(_,v)return v end,ToObjectSpace=function(a,b)return CFrame.new(b.Position-a.Position)end}
+CFrame.Angles=function()return CFrame.new()end
+CFrame.lookAt=function(at)return CFrame.new(at)end
+local origReq=require
+local CB=(function()
+${load('CapitalBlocks')}
+end)()
+local origins=(function()
+${load('Origins')}
+end)()
+game.ReplicatedStorage.CapitalBlocks=CB
+game.ReplicatedStorage.Origins=origins
+local script={Parent={CapitalBlocks=CB}}
+local function require(m) if m==CB then return CB elseif m==origins then return origins end return m end
+local Airframe=(function()
+${load('Airframe')}
+end)()
+local SW=(function()
+${load('ShipWeapons')}
+end)()
+local OS=(function()
+${load('OrbitalStation')}
+end)()
+
+-- 1. Verify exact 100 unique blocks across 8 categories
+assert(#CB.categories==8,"expected 8 categories")
+assert(#CB.blocks==100,"expected EXACTLY 100 blocks, got "..#CB.blocks)
+local seenCats={}
+for i=1,100 do
+ local sp=CB.get(i)
+ assert(sp and sp.id==i and type(sp.name)=="string" and sp.price>0,"invalid block "..i)
+ seenCats[sp.cat]=true
+end
+for _,cat in CB.categories do assert(seenCats[cat.id],"empty category "..cat.id) end
+
+-- 2. Verify relaxed Airframe rules + multi-cell + rotations + Bridge Chair
+-- Retro behind cockpit passes when exhaust is clear
+assert(Airframe.validate({{0,0,0,2},{0,0,1,3},{0,0,2,4},{1,0,1,5}}),"retro beside/behind cockpit should pass when clear")
+-- Retro blocked directly in front fails
+assert(not Airframe.validate({{0,0,0,2},{0,0,1,3},{0,0,2,4},{0,0,3,5}}),"retro blocked by reactor should fail")
+-- Captain's Bridge Chair (59) & Armored Bridge Cockpit (60) accepted as helm
+assert(Airframe.validate({{0,0,0,59},{0,0,1,3},{0,0,2,4}}),"Bridge Chair 59 should be valid helm")
+assert(Airframe.validate({{0,0,0,60},{0,0,2,3},{0,0,3,4}}),"Armored Cockpit 60 should be valid helm")
+-- Open Bridge Chair ignores front block windscreen check
+assert(Airframe.validate({{0,0,0,59},{0,0,-1,1},{0,0,1,3},{0,0,2,4}}),"Open Bridge Chair should ignore windscreen check")
+-- Multi-cell overlap detection (2x2x2 Fusion Reactor 44 vs Hull 1)
+assert(not Airframe.validate({{0,0,0,59},{0,0,1,44},{1,1,2,1},{0,0,-1,4}}),"overlapping 2x2x2 block should fail")
+-- Rotation footprint swaps sx and sz on odd rotations (Hangargate 33 is 3x2x1 -> 1x2x3 at rot=1)
+local sx0,sy0,sz0=CB.size(33,0)
+local sx1,sy1,sz1=CB.size(33,1)
+assert(sx0==3 and sz0==1 and sx1==1 and sz1==3,"rotation should swap X/Z footprint")
+
+-- 3. Verify 3D BFS flood-fill pressurization
+local room={}
+for x=-1,1 do for y=-1,1 do for z=-1,1 do
+ if x==0 and y==0 and z==0 then
+  table.insert(room,{x,y,z,82}) -- Air Vent inside!
+ elseif x==0 and y==0 and z==-1 then
+  table.insert(room,{x,y,z,32}) -- Airlock Door!
+ else
+  table.insert(room,{x,y,z,18}) -- Airtight hull shell
+ end
+end end end
+local doorIdx
+for i,blk in room do if blk[4]==32 then doorIdx=i end end
+local pClosed=CB.computePressurization(room,{})
+assert(pClosed.cellCount>=1 and pClosed.sealedPockets>=1 and not pClosed.breached,"sealed room with closed door + vent must be pressurized")
+local pOpen=CB.computePressurization(room,{[doorIdx]=true})
+assert(pOpen.cellCount==0 and pOpen.breached,"opening airlock door must depressurize room!")
+-- Remove a center face wall block (1,0,0) -> depressurized!
+local roomBreach={}
+for _,blk in room do
+ if not (blk[1]==1 and blk[2]==0 and blk[3]==0) then table.insert(roomBreach,blk) end
+end
+local pBreach=CB.computePressurization(roomBreach,{})
+assert(pBreach.cellCount==0 and pBreach.breached,"removing hull wall must depressurize room!")
+
+-- 4. Verify Aetheria Orbital Yard + 6 Landing Pads + 4 Mega-Bays + Line S1 Shuttle
+local hb=event()
+game.RunService={Heartbeat=hb}
+workspace.GetServerTimeNow=function()return 0 end
+local signal=Instance.new("RemoteEvent")
+OS(signal)
+local station=workspace:FindFirstChild("OrbitalStation")
+assert(station,"Workspace.OrbitalStation missing")
+assert(#OS.landingPads==6,"expected 6 Aetheria landing pads")
+local bayCount=0 for k=13,16 do if OS.capitalBays[k] then bayCount+=1 end end
+assert(bayCount==4,"expected 4 Aetheria mega-bays 13..16")
+local foundTerms={}
+for _,d in station:GetDescendants() do
+ if d.Name=="CapitalFoundry" or d.Name=="ArmoryTerminal" or d.Name=="OrbitalExchange" then foundTerms[d.Name]=true end
+end
+assert(foundTerms.CapitalFoundry and foundTerms.ArmoryTerminal and foundTerms.OrbitalExchange,"expected all 3 orbital commerce terminals")
+local shuttle
+for _,d in station:GetDescendants() do if d.Name=="LineS1_Shuttle" then shuttle=d break end end
+assert(shuttle,"expected LineS1_Shuttle")
+local seatCount=0
+for _,c in shuttle:GetDescendants() do if c.ClassName=="Seat" then seatCount+=1 end end
+assert(seatCount==8,"expected 8 seats on LineS1_Shuttle, got "..seatCount)
+
+-- 5. Verify ShipWeapons session, door toggle, gravity, weapons, refinery & XL coffee
+local shipPl=Instance.new("Player") shipPl.UserId=42
+shipPl:SetAttribute("Ore",10) shipPl:SetAttribute("Coffee",10) shipPl:SetAttribute("RoastedCoffee",0) shipPl:SetAttribute("GroundCoffee",0) shipPl:SetAttribute("InfusedCoffee",0) shipPl:SetAttribute("RefinedAlloy",0)
+local b={owner=shipPl,blocks=room,doorStates={},build=Instance.new("Model")}
+table.insert(b.blocks,{2,0,0,91}) -- Refinery
+table.insert(b.blocks,{3,0,0,94}) -- XL Roaster
+table.insert(b.blocks,{4,0,0,81}) -- Gravity Gen
+local sess=SW.newSession(shipPl,b,1,signal,function()end)
+assert(sess.pressurized,"ShipWeapons session should start pressurized")
+SW.toggleDoor(sess,b,doorIdx,true)
+assert(not sess.pressurized and sess.breachAlert,"opening door via ShipWeapons must breach pressure")
+SW.toggleDoor(sess,b,doorIdx,false)
+assert(sess.pressurized,"closing door must re-pressurize")
+local bins={{{1,180,180}},{{1,100,100}},{{1,10,25}},{{1,500,500}}}
+local function adjust(bank,delta) bank[1][2]=math.clamp(bank[1][2]+delta,0,bank[1][3]) end
+local function totals(bank) return bank[1][2],bank[1][3] end
+local hp={} for i=1,#b.blocks do hp[i]=100 end
+SW.stepIndustry(sess,b,shipPl,10,hp,500,bins,adjust,totals,function()return true end,function()end)
+assert((shipPl:GetAttribute("RefinedAlloy") or 0)>=1,"Refinery should produce RefinedAlloy")
+assert((shipPl:GetAttribute("RoastedCoffee") or 0)>=5,"XL Roaster should batch-roast 5 kg")
+
+print("Capital: 100 blocks, 8 categories, relaxed Airframe, 3D flood-fill pressurization, Aetheria (6 pads, 4 mega-bays, 3 shops, Line S1 8-seat shuttle), ShipWeapons & XL industry OK")
+`)
+try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}

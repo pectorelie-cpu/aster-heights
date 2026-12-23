@@ -40,7 +40,8 @@ do
  assert(type(d)=="table" and d[1]=="Mining drill" and d[2]==750 and d[3]=="MiningDrills" and d[4]==8 and d[5]==9 and d[6]==4,"Origins.products[8] must be Mining drill requiring ToolTier 4")
  assert(#origins.products==16,"Origins.products must have 16 items")
  assert(#origins.handTools==4 and origins.handTools[1].name=="Survey Pickaxe" and origins.handTools[4].unlocksShipDrill,"Origins.handTools must have 4 tiers")
- assert(#origins.commodities==5 and origins.commodities[5].sell==125,"Origins.commodities must have 5 grades")
+ assert(#origins.commodities==6 and origins.commodities[5].sell==125 and origins.commodities[6].key=="RefinedAlloy" and origins.commodities[6].sell==45,"Origins.commodities must have 6 grades including RefinedAlloy")
+ assert(type(origins.station)=="table" and origins.station.name=="AETHERIA" and origins.station.bonus==1.15,"Origins.station AETHERIA missing")
  assert(#origins.channels==4,"Origins.channels must have 4 wiring channels")
 end
 game.ReplicatedStorage.Origins=origins
@@ -55,6 +56,9 @@ ${atmoFn}
  assert(atmosphere(V(0,2200,-10000+720.1))=="VACUUM","720.1 should be VACUUM")
  assert(atmosphere(V(0,2200+721,-10000))=="VACUUM","721 should be VACUUM")
  assert(atmosphere(V(0,1700,0))=="DOME","dome check broken")
+ assert(atmosphere(V(2200,2650,-3200))=="AETHERIA","AETHERIA center check broken")
+ assert(atmosphere(V(2200+130,2650,-3200))=="AETHERIA","AETHERIA 130 boundary check broken")
+ assert(atmosphere(V(2200+131,2650,-3200))=="VACUUM","AETHERIA 131 should be VACUUM")
 end
 local deck=(function()
 local C=Color3.fromHex local D={}
@@ -276,7 +280,9 @@ b.blocks={{0,0,0,2},{0,0,1,3},{0,0,2,4}}
 test() assert(rejection and not stopped and velocity< -39)
 table.insert(b.blocks,{0,0,3,5})
 local valid,reason=script.Parent.Airframe.validate(b.blocks)
-assert(not valid and reason:find("ahead"))
+assert(not valid and reason:lower():find("exhaust"),"blocked retro behind hull should fail exhaust check")
+local retroFree={{0,0,0,2},{0,0,1,3},{0,0,2,4},{1,0,1,5}}
+assert(script.Parent.Airframe.validate(retroFree),"relaxed rule: retro beside/behind cockpit with clear exhaust should pass")
 b.blocks[4][3]=-1
 mission=2 clock=0
 test()

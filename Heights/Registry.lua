@@ -1,4 +1,19 @@
 local catalog=require(game.ReplicatedStorage:WaitForChild("Origins"))
+local CB
+local function getCB()
+ if CB then return CB end
+ local rs=game.ReplicatedStorage
+ local inst=rs and rs.FindFirstChild and rs:FindFirstChild("CapitalBlocks")
+ if inst then
+  local ok,m=pcall(require,inst)
+  if ok and type(m)=="table" and type(m.get)=="function" then CB=m return CB end
+ end
+ return nil
+end
+task.spawn(function()
+ local ok,m=pcall(function()return require(game.ReplicatedStorage:WaitForChild("CapitalBlocks",10))end)
+ if ok and type(m)=="table" and type(m.get)=="function" then CB=m end
+end)
 local event=Instance.new("RemoteEvent")
 event.Name="RegisterCitizen"
 event.Parent=game.ReplicatedStorage
@@ -10,7 +25,20 @@ if game.GameId>0 then
 end
 local profiles={}
 local api={}
-local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee"}
+local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy"}
+local STARTER_CAP={[18]=2,[32]=1,[34]=2}
+local CAPITAL_KIT={
+ {18,20},{32,4},{33,2},{34,4},{35,2},{81,2},{82,4},{74,2},{61,2},{43,2},{38,2},
+ {59,1},{60,1},{91,1},{94,1},{95,1},{26,10},{24,10},{27,10},{98,2},{97,2},{100,2}
+}
+local legacyByKind={}
+local devByKind={}
+for _,item in catalog.products do
+ if item[5] then legacyByKind[item[5]]=item end
+end
+for _,item in catalog.devParts do
+ if item[5] then legacyByKind[item[5]]=item devByKind[item[5]]=true end
+end
 local function cloneLinks(links)
  if type(links)~="table" then return nil end
  local out={}
@@ -27,6 +55,47 @@ end
 local function number(n)
  return valid(n,1000000000) and n or 0
 end
+local function cleanCapInv(raw)
+ local out={}
+ if type(raw)~="table" then return out end
+ for k,v in raw do
+  local id=tonumber(k)
+  if id and id%1==0 and id>=18 and id<=100 and type(v)=="number" and v%1==0 and v>0 then
+   out[tostring(id)]=math.min(200,v)
+  end
+ end
+ return out
+end
+local function syncCapStock(p,r,kind)
+ local base=STARTER_CAP[kind] or 0
+ p:SetAttribute("Stock"..kind,base+(r.capInv[tostring(kind)] or 0))
+end
+local function blockInfo(kind)
+ local cb=getCB()
+ local spec=cb and cb.get(kind)
+ local leg=legacyByKind[kind]
+ if type(spec)=="table" then
+  return {
+   name=spec.name or (leg and leg[1]) or ("Block #"..kind),
+   price=(type(spec.price)=="number" and spec.price) or (leg and leg[2]) or 0,
+   requiresTool=spec.requiresTool or (leg and leg[6]),
+   max=spec.max or (leg and leg[4]) or 200,
+   devOnly=(spec.devOnly==true) or (devByKind[kind] and (type(spec.price)~="number" or spec.price<=0)),
+   leg=leg
+  }
+ end
+ if leg then
+  return {
+   name=leg[1],
+   price=leg[2] or 0,
+   requiresTool=leg[6],
+   max=leg[4] or 200,
+   devOnly=devByKind[kind]==true,
+   leg=leg
+  }
+ end
+ return nil
+end
 local function apply(p,r)
  p:SetAttribute("Suit",r.s or 1)
  p:SetAttribute("GloveColor",r.g and catalog.colors[r.g][2])
@@ -38,13 +107,31 @@ local function restore(p,r,v)
  local toolTier=number(v.ToolTier)
  if toolTier<1 then toolTier=1 elseif toolTier>#catalog.handTools then toolTier=#catalog.handTools end
  p:SetAttribute("ToolTier",toolTier)
- r.f=nil r.g=nil r.s=nil r.plan=v.plan r.links=cloneLinks(v.links)
+ local oldInv=r.capInv
+ r.f=nil r.g=nil r.s=nil r.plan=v.plan r.links=cloneLinks(v.links) r.capInv=cleanCapInv(v.capInv)
  if valid(v.f,3) and valid(v.g,#catalog.colors) then
   r.f=v.f r.g=v.g r.s=valid(v.s,#catalog.suits) and v.s or 1
  end
  apply(p,r)
  for i,count in {2+p:GetAttribute("Plates"),1+p:GetAttribute("Cockpits"),1+p:GetAttribute("Reactors"),1+p:GetAttribute("Gyros"),2+p:GetAttribute("Retro"),p:GetAttribute("OxygenTanks"),p:GetAttribute("FuelTanks"),p:GetAttribute("CargoPods"),p:GetAttribute("MiningDrills"),1+p:GetAttribute("Batteries"),p:GetAttribute("Generators"),p:GetAttribute("CrewSeats"),p:GetAttribute("Roasters"),p:GetAttribute("Infusers"),p:GetAttribute("Spotlights"),p:GetAttribute("Wings"),p:GetAttribute("ShieldCaps")} do
   p:SetAttribute("Stock"..i,count)
+ end
+ if oldInv then
+  for k in oldInv do
+   local id=tonumber(k)
+   if id and id>=18 and id<=100 and not STARTER_CAP[id] then
+    p:SetAttribute("Stock"..id,0)
+   end
+  end
+ end
+ for k,count in r.capInv do
+  local id=tonumber(k)
+  if id and id>=18 and id<=100 then
+   p:SetAttribute("Stock"..id,count)
+  end
+ end
+ for id,base in STARTER_CAP do
+  p:SetAttribute("Stock"..id,base+(r.capInv[tostring(id)] or 0))
  end
 end
 local function save(p,reset)
@@ -56,6 +143,9 @@ local function save(p,reset)
  local row={schema=2,revision=r.rev+1,token=game:GetService("HttpService"):GenerateGUID(false)}
  if not reset then
   row.f=r.f row.g=r.g row.s=r.s row.plan=r.plan row.links=r.links
+  local inv={}
+  for k,v in r.capInv or {} do if type(v)=="number" and v>0 then inv[k]=v end end
+  row.capInv=inv
   for _,key in fields do row[key]=number(p:GetAttribute(key)) end
  end
  local ok,value
@@ -101,7 +191,7 @@ local function access(p)
  return false
 end
 local function load(p)
- local r={key="pilot_"..p.UserId,rev=0}
+ local r={key="pilot_"..p.UserId,rev=0,capInv={}}
  profiles[p]=r
  local ok,v=false,nil
  if store and p.UserId>0 then
@@ -129,16 +219,23 @@ local function load(p)
  end)
 end
 local function tell(p,text) event:FireClient(p,text) end
+local function dist(a,b)
+ local d=a-b
+ return math.sqrt(d.X*d.X+d.Y*d.Y+d.Z*d.Z)
+end
 local function near(p,name)
  local c=p.Character local root=c and c.PrimaryPart
  if not root or root.Anchored or c:GetAttribute("Flying") then return false end
  local map=workspace:FindFirstChild("Map")
  local city=map and map:FindFirstChild("Exchange")
  local a=city and city:FindFirstChild(name,true)
- if a and a.Position and (root.Position-a.Position).Magnitude<=10 then return true end
+ if a and a.Position and dist(root.Position,a.Position)<=10 then return true end
  local shop=workspace:FindFirstChild("MiningShop")
  local b=shop and shop:FindFirstChild(name,true)
- if b and b.Position and (root.Position-b.Position).Magnitude<=10 then return true end
+ if b and b.Position and dist(root.Position,b.Position)<=10 then return true end
+ local orb=workspace:FindFirstChild("OrbitalStation")
+ local o=orb and orb:FindFirstChild(name,true)
+ if o and o.Position and dist(root.Position,o.Position)<=10 then return true end
  return false
 end
 event.OnServerEvent:Connect(function(p,action,n,s)
@@ -164,7 +261,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
  elseif action=="Buy" or action=="Grant" then
   if not valid(n,#catalog.products+(action=="Grant" and #catalog.devParts or 0)) then return end
   if action=="Grant" then if not r.dev then return end
-  elseif not (near(p,"PartsTerminal") or near(p,"MiningTerminal")) then return end
+  elseif not (near(p,"PartsTerminal") or near(p,"MiningTerminal") or near(p,"CapitalFoundry") or near(p,"ArmoryTerminal")) then return end
   local item=catalog.products[n] or catalog.devParts[n-#catalog.products]
   if action=="Buy" and item[6] and (p:GetAttribute("ToolTier") or 1)<item[6] then
    tell(p,"Unlock Mk-III Quantum Extractor (Tier 4) first") return
@@ -178,6 +275,45 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    local stock="Stock"..item[5] p:SetAttribute(stock,(p:GetAttribute(stock) or 0)+1)
   end
   tell(p,item[1].." added")
+ elseif action=="BuyBlock" or action=="GrantBlock" then
+  if not valid(n,100) then return end
+  local isGrant=action=="GrantBlock"
+  if isGrant then
+   if not r.dev then return end
+  elseif not (near(p,"PartsTerminal") or near(p,"MiningTerminal") or near(p,"CapitalFoundry") or near(p,"ArmoryTerminal")) then return end
+  local info=blockInfo(n)
+  if not info then
+   if not isGrant or n<18 then tell(p,"Block unavailable") return end
+   info={name="Block #"..n,price=0,max=200}
+  end
+  if not isGrant then
+   if info.devOnly and not r.dev then return end
+   if info.requiresTool and (p:GetAttribute("ToolTier") or 1)<info.requiresTool then
+    tell(p,"Unlock Mk-III Quantum Extractor (Tier "..info.requiresTool..") first") return
+   end
+  end
+  local qty=isGrant and ((type(s)=="number" and s%1==0) and math.clamp(s,1,50) or 1) or 1
+  local price=isGrant and 0 or info.price
+  if cash<price then tell(p,"Insufficient credits") return end
+  if n<=17 and info.leg then
+   local attr=info.leg[3]
+   local cur=p:GetAttribute(attr) or 0
+   local add=math.min(qty,info.max-cur)
+   if add<=0 then tell(p,"Capacity reached") return end
+   p:SetAttribute("Credits",cash-price)
+   p:SetAttribute(attr,cur+add)
+   local stock="Stock"..n p:SetAttribute(stock,(p:GetAttribute(stock) or 0)+add)
+   tell(p,info.name.." added"..(add>1 and (" (x"..add..")") or ""))
+  else
+   local key=tostring(n)
+   local cur=r.capInv[key] or 0
+   local add=math.min(qty,math.min(200,info.max)-cur)
+   if add<=0 then tell(p,"Capacity reached") return end
+   p:SetAttribute("Credits",cash-price)
+   r.capInv[key]=cur+add
+   syncCapStock(p,r,n)
+   tell(p,info.name.." added"..(add>1 and (" (x"..add..")") or ""))
+  end
  elseif action=="UpgradeTool" then
   if r.dev and n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
@@ -197,7 +333,8 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    end
   end
  elseif action=="Sell" then
-  if not (near(p,"MiningTerminal") or near(p,"PartsTerminal") or near(p,"BankTerminal")) then return end
+  local atOrbital=near(p,"OrbitalExchange")
+  if not (atOrbital or near(p,"MiningTerminal") or near(p,"PartsTerminal") or near(p,"BankTerminal")) then return end
   local comm
   for _,row in catalog.commodities do
    if row.key==n then comm=row break end
@@ -206,10 +343,11 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   local have=number(p:GetAttribute(comm.key))
   local qty=s=="All" and have or s
   if not valid(qty,have) then tell(p,"Nothing to sell") return end
-  local earned=qty*comm.sell
+  local bonus=catalog.station and catalog.station.bonus or 1.15
+  local earned=atOrbital and math.ceil(qty*comm.sell*bonus) or (qty*comm.sell)
   p:SetAttribute(comm.key,have-qty)
   p:SetAttribute("Credits",math.min(1000000000,cash+earned))
-  tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." SC")
+  tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." SC"..(atOrbital and " (+15% ORBITAL BONUS)" or ""))
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
@@ -217,14 +355,22 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   elseif valid(n,#catalog.handTools) then
    p:SetAttribute("ToolTier",n)
    tell(p,"Tool tier set to T"..n.." "..catalog.handTools[n].name)
-  elseif n=="Ore" then
+  elseif n=="Ore" or n=="RefinedAlloy" then
    local amt=valid(s,500) and s or 25
-   p:SetAttribute("Ore",math.min(1000000000,(p:GetAttribute("Ore") or 0)+amt))
-   tell(p,"Added "..amt.." kg Ore")
+   p:SetAttribute(n,math.min(1000000000,(p:GetAttribute(n) or 0)+amt))
+   tell(p,"Added "..amt.." kg "..n)
   elseif n=="Coffee" or n=="RoastedCoffee" or n=="GroundCoffee" or n=="InfusedCoffee" then
    local amt=valid(s,250) and s or 25
    p:SetAttribute(n,math.min(250,(p:GetAttribute(n) or 0)+amt))
    tell(p,"Added "..amt.." kg "..n)
+  elseif n=="CapitalKit" then
+   for _,entry in CAPITAL_KIT do
+    local id,amt=entry[1],entry[2]
+    local key=tostring(id)
+    r.capInv[key]=math.min(200,(r.capInv[key] or 0)+amt)
+    syncCapStock(p,r,id)
+   end
+   tell(p,"Capital Kit granted! (22 block types added)")
   else return end
  elseif r.dev and action=="Credit" and valid(n,100000) then
   p:SetAttribute("Credits",math.min(1000000000,cash+n)) tell(p,"Added "..n.." SC")

@@ -7,13 +7,56 @@ local function mag(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
 local function unit(v) local m=mag(v) return m>1e-5 and v/m or V(0,1,0) end
 local function vdot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
 local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME=V(0,2200,-10000),560,1500,720,"NOVA-9"
+local A_CENTER,A_NAME,A_PAD_RAD=V(2200,2650,-3200),"AETHERIA",240
 do
  local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)
- if ok and type(cat)=="table" and type(cat.planet)=="table" then
-  local p=cat.planet
-  P_CENTER=V(p.center[1],p.center[2],p.center[3])
-  P_RAD=p.radius P_SOI=p.soi P_ATMO=p.atmo P_NAME=p.name
+ if ok and type(cat)=="table" then
+  if type(cat.planet)=="table" then
+   local p=cat.planet
+   P_CENTER=V(p.center[1],p.center[2],p.center[3])
+   P_RAD=p.radius P_SOI=p.soi P_ATMO=p.atmo P_NAME=p.name
+  end
+  if type(cat.station)=="table" then
+   local s=cat.station
+   A_CENTER=V(s.center[1],s.center[2],s.center[3])
+   A_NAME=s.name or A_NAME
+   A_PAD_RAD=s.padRadius or A_PAD_RAD
+  end
  end
+end
+local CB
+do
+ local ok,mod=pcall(function()return require(game.ReplicatedStorage.CapitalBlocks)end)
+ if ok and type(mod)=="table" then CB=mod end
+end
+local SW
+do
+ local ok,mod=pcall(function()return require(script.Parent.ShipWeapons)end)
+ if ok and type(mod)=="table" then SW=mod end
+end
+local function isHelm(k)
+ if CB and CB.isHelm then return CB.isHelm(k) end
+ return k==2 or k==59 or k==60
+end
+local function isEngine(k)
+ if CB and CB.isEngine then return CB.isEngine(k) end
+ return k==3 or (k>=47 and k<=52)
+end
+local function isRetro(k)
+ if CB and CB.isRetro then return CB.isRetro(k) end
+ return k==5 or k==53 or k==54
+end
+local function isGyro(k)
+ if CB and CB.isGyro then return CB.isGyro(k) end
+ return k==4 or (k>=55 and k<=57)
+end
+local function blockSpec(k)
+ return CB and CB.get and CB.get(k) or nil
+end
+local function blockMaxHp(k)
+ local s=blockSpec(k)
+ if s and s.hp then return s.hp end
+ return (k==16) and 220 or 100
 end
 local okCockpit,cockpitMod=pcall(function()return require(script.Parent.Cockpit)end)
 if not okCockpit then cockpitMod=nil end
@@ -36,18 +79,23 @@ end
 if game.Players and game.Players.PlayerRemoving then
  game.Players.PlayerRemoving:Connect(function(pl) crewStates[pl]=nil end)
 end
-remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land,disembark,roll,autoLand,drill,chMask)
+remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land,disembark,roll,autoLand,drill,chMask,fireWeapon,aimDir)
  local st=pilots[pl]
  if not st then
   local c=pl.Character
   if c and c.GetAttribute then
    local shipOwnerId=c:GetAttribute("CrewShip")
    local seatMod=c:GetAttribute("CrewSeatModule")
-   if shipOwnerId~=nil and seatMod~=nil and type(chMask)=="number" then
+   if shipOwnerId~=nil and seatMod~=nil then
+    local prev=crewStates[pl]
+    local mask=(type(chMask)=="number") and math.clamp(math.floor(chMask),0,15) or (prev and prev.chMask or 0)
+    local aim=(typeof(aimDir)=="Vector3" and mag(aimDir)>0.1) and unit(aimDir) or (prev and prev.aim or nil)
     crewStates[pl]={
      shipOwnerId=shipOwnerId,
      seatMod=seatMod,
-     chMask=math.clamp(math.floor(chMask),0,15),
+     chMask=mask,
+     fire=fireWeapon==true,
+     aim=aim,
      updated=os.clock()
     }
    end
@@ -68,13 +116,19 @@ remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertica
  else
   st.chMask=st.chMask or 0
  end
+ st.fireWeapon=fireWeapon==true
+ if typeof(aimDir)=="Vector3" and mag(aimDir)>0.1 then
+  st.aimDir=unit(aimDir)
+ else
+  st.aimDir=st.dir
+ end
 end)
 local function cell(v)return V(v[1],v[2],v[3])end
 return function(pl,b,x,signal,say)
  local char=pl.Character local root=char.PrimaryPart
  local cockpit,engine,gyro
  for i,v in b.blocks do
-  if v[4]==2 then cockpit=i elseif v[4]==3 then engine=i elseif v[4]==4 then gyro=i end
+  if isHelm(v[4]) then cockpit=i elseif isEngine(v[4]) then engine=i elseif isGyro(v[4]) then gyro=i end
  end
  if not cockpit or not engine or not gyro then say(pl,"Fit a cockpit, gyroscope and reactor before launch.") return end
  local origin=V(x,1533.9,-521)+cell(b.blocks[cockpit])*3
@@ -84,7 +138,7 @@ return function(pl,b,x,signal,say)
  local c=b.blocks[cockpit]
  local entry=V(x,1551,-569)
  local hp={} local pieces={} local spotLights={}
- for i,v in b.blocks do hp[i]=(v[4]==16) and 220 or 100 pieces[i]={} end
+ for i,v in b.blocks do hp[i]=blockMaxHp(v[4]) pieces[i]={} end
  for _,a in b.build:GetChildren() do
   local mod=a:GetAttribute("Module")
   if mod and pieces[mod] then
@@ -128,11 +182,16 @@ return function(pl,b,x,signal,say)
  local boxes={}
  local radius=0
  for i,v in b.blocks do
-  local off=(cell(v)-cell(c))*3
-  local h=i==cockpit and 2.98 or 1.48
-  if i==cockpit then off+=V(0,1.5,0) end
-  boxes[i]={offset=F(off),size=V(2.96,2*h,2.96)}
-  radius=math.max(radius,off.Magnitude+h+2)
+  local bx0,bx1,by0,by1,bz0,bz1
+  if CB and CB.bounds then
+   bx0,bx1,by0,by1,bz0,bz1=CB.bounds(v)
+  else
+   bx0,bx1,by0,by1,bz0,bz1=v[1],v[1],v[2],v[2]+((i==cockpit) and 1 or 0),v[3],v[3]
+  end
+  local off=V((bx0+bx1)*0.5-c[1],(by0+by1)*0.5-c[2],(bz0+bz1)*0.5-c[3])*3
+  local sz=V((bx1-bx0+1)*3-0.04,(by1-by0+1)*3-0.04,(bz1-bz0+1)*3-0.04)
+  boxes[i]={offset=F(off),size=sz}
+  radius=math.max(radius,mag(off)+mag(sz)*0.5+2)
  end
  local function rotate(from,to)
   local _,angle=from:ToObjectSpace(to):ToAxisAngle()
@@ -163,9 +222,13 @@ return function(pl,b,x,signal,say)
  local vel=V() local cf=F(origin) local t=0 local last=-1 local impact=0
  local gate,cleared,crossed,landed=0,false,false,false
  local planetLanded=false
+ local aetheriaLanded=false
+ local autoLandTarget="NOVA9"
  local departed=false
  local shipParked=false
  local autoLanding=false
+ local gravOn=false
+ local gearDown=true
  local nextDrill=0
  local nextRoast=0
  local nextInfuse=0
@@ -181,12 +244,21 @@ return function(pl,b,x,signal,say)
  -- reserves for last, so losing a full external tank actually costs its contents.
  local bins={{{cockpit,180,180}},{{cockpit,100,100}},{{cockpit,0,5}},{{cockpit,40,40}}}
  for i,v in b.blocks do
-  local kind=v[4]-5
-  if kind>=1 and kind<=3 then
-   local limit=({120,80,25})[kind]
-   table.insert(bins[kind],{i,kind==3 and 0 or limit,limit})
-  elseif v[4]==10 then
-   table.insert(bins[4],{i,150,150})
+  local k=v[4]
+  local spec=blockSpec(k)
+  if k==6 or k==84 or k==85 then
+   local limit=(spec and spec.o2) or (k==84 and 60 or k==85 and 450 or 120)
+   table.insert(bins[1],{i,limit,limit})
+  elseif k==7 or k==86 or k==87 then
+   local limit=(spec and spec.fuel) or (k==86 and 45 or k==87 and 340 or 80)
+   table.insert(bins[2],{i,limit,limit})
+  elseif k==8 or k==92 or k==93 then
+   local limit=(spec and spec.cargo) or (k==92 and 12 or k==93 and 180 or 25)
+   table.insert(bins[3],{i,0,limit})
+  end
+  local eCap=(spec and spec.energy) or (k==10 and 150 or k==37 and 60 or k==38 and 420 or k==39 and 950 or k==42 and 80 or k==43 and 220 or k==44 and 500 or k==45 and 1800 or k==58 and 150 or 0)
+  if eCap>0 then
+   table.insert(bins[4],{i,eCap,eCap})
   end
  end
  local function adjust(bank,delta)
@@ -213,7 +285,43 @@ return function(pl,b,x,signal,say)
   if p.Y>=1588 and (p.X*p.X+p.Z*p.Z)/540^2+((p.Y-1588)/379)^2<=1 then return "DOME" end
   if gate==0 and not cleared and math.abs(p.X-x)<=22 and math.abs(p.Y-1551)<=19 and math.abs(p.Z+521)<=48 then return "BAY" end
   if mag(p-P_CENTER)<=P_ATMO then return P_NAME end
+  if mag(p-A_CENTER)<=130 then return A_NAME end
   return "VACUUM"
+ end
+ local notice,untilTime="",0
+ local function notify(msg)notice=msg untilTime=t+2.4 end
+ local swSess=nil
+ if SW and SW.newSession then
+  local okSW,s=pcall(SW.newSession,pl,b,cockpit,signal,notify)
+  if okSW and s then swSess=s end
+ end
+ local function o2Source(p)
+  local src=atmosphere(p)
+  if src=="VACUUM" and aetheriaLanded then return A_NAME end
+  if src=="VACUUM" and swSess and swSess.pressurized then return "CABIN" end
+  return src
+ end
+ local function findAetheriaPad(pos)
+  local bestPos,bestDist=nil,math.huge
+  local stModel=workspace and workspace.FindFirstChild and workspace:FindFirstChild("OrbitalStation")
+  if stModel and stModel.GetDescendants then
+   for _,d in stModel:GetDescendants() do
+    if d.IsA and d:IsA("BasePart") and (string.find(d.Name,"LandingPad") or (d.GetAttribute and d:GetAttribute("LandingPad"))) then
+     local dp=d.Position+V(0,d.Size.Y*0.5,0)
+     local dist=mag(pos-dp)
+     if dist<bestDist then bestDist=dist bestPos=dp end
+    end
+   end
+  end
+  if not bestPos then
+   for i=0,5 do
+    local ang=i*(math.pi/3)
+    local dp=A_CENTER+V(math.cos(ang)*135,0,math.sin(ang)*135)
+    local dist=mag(pos-dp)
+    if dist<bestDist then bestDist=dist bestPos=dp end
+   end
+  end
+  return bestPos,bestDist
  end
  local function parseLinks()
   if type(b.links)=="table" and #b.links>0 then return b.links end
@@ -257,10 +365,12 @@ return function(pl,b,x,signal,say)
    end
   end
   if hasTarget then return false end
-  if kind==9 then return st.drill or hasBit(st.chMask,1)
-  elseif kind==13 or kind==14 then return hasBit(st.chMask,2)
-  elseif kind==15 then return hasBit(st.chMask,3)
-  elseif kind==17 then return hasBit(st.chMask,4) end
+  if kind==9 or kind==89 or kind==90 then return st.drill or hasBit(st.chMask,1)
+  elseif kind==91 then return hasBit(st.chMask,1)
+  elseif kind==13 or kind==14 or kind==94 or kind==95 or kind==67 then return hasBit(st.chMask,2)
+  elseif kind==15 or kind==32 or kind==33 or kind==34 or kind==35 or kind==68 then return hasBit(st.chMask,3)
+  elseif kind>=69 and kind<=77 then return true
+  elseif kind==17 or kind==80 or kind==58 or kind==88 or kind==96 or kind==100 then return hasBit(st.chMask,4) end
   return false
  end
  local function updateSpotlights(dt)
@@ -287,17 +397,22 @@ return function(pl,b,x,signal,say)
   for i,v in b.blocks do
    if hp[i]<=0 then continue end
    local k=v[4]
-   if k==13 then roasters+=1
-   elseif k==14 then infusers+=1
+   if k==13 or k==94 then roasters+=1
+   elseif k==14 or k==95 then infusers+=1
    elseif k==15 then lights+=1
-   elseif k==17 then shields+=1 end
+   elseif k==17 or k==80 then shields+=1 end
   end
   if type(b.crewSeats)=="table" then
    for _,cs in b.crewSeats do
     if cs and cs.Occupant then crewCount+=1 end
    end
   end
-  local summary={air,fuel,fuelMax,cargo,cargoMax,airMax,atmosphere(cf.Position)}
+  local wCount,tCount=0,0
+  if swSess then
+   for idx in pairs(swSess.weapons or {}) do if hp[idx] and hp[idx]>0 then wCount+=1 end end
+   for idx in pairs(swSess.turrets or {}) do if hp[idx] and hp[idx]>0 then tCount+=1 end end
+  end
+  local summary={air,fuel,fuelMax,cargo,cargoMax,airMax,o2Source(cf.Position)}
   if t>=nextManifest then
    summary[8]=bins
    nextManifest=t+.25
@@ -307,11 +422,10 @@ return function(pl,b,x,signal,say)
   summary[11]=genRate
   summary[12]=st.chMask or 0
   summary[13]={roasters,infusers,lights,shields,crewCount}
+  summary[14]={swSess and swSess.pressurized or false,gravOn or false,gearDown or false,swSess and swSess.ammo or 0,wCount,tCount}
   return summary
  end
  local depleted=false
- local notice,untilTime="",0
- local function notify(msg)notice=msg untilTime=t+2.4 end
  local function shutter(u)
   gate=math.clamp(u,0,1)
   if b.moveGate and b.owner==pl then b.moveGate(gate) end
@@ -332,15 +446,33 @@ return function(pl,b,x,signal,say)
     notify("SYSTEMS ONLINE")
    end
    local brakes,engines,drills,solars=0,0,0,0
+   local engineThrust,gyroTorque,solarGen,reactorGen,drillYieldSum,activeDrillYield,drillRange=0,0,0,0,0,0,95
    for i,v in b.blocks do
     if hp[i]<=0 then continue end
-    if v[4]==5 and v[3]<c[3] then brakes+=1
-    elseif v[4]==3 then
+    local k=v[4]
+    local spec=blockSpec(k)
+    if isRetro(k) then
+     brakes+=(spec and spec.brake) or (k==53 and 0.7 or k==54 and 2.5 or 1)
+    elseif isEngine(k) then
      engines+=1
+     engineThrust+=((spec and spec.thrust) or (k==47 and 24 or k==48 and 48 or k==49 and 160 or k==50 and 115 or k==51 and 240 or k==52 and 520 or 47))/47
      if hp[i]>hp[engine] then engine=i end
-    elseif v[4]==4 and hp[i]>hp[gyro] then gyro=i
-    elseif v[4]==9 then drills+=1
-    elseif v[4]==11 then solars+=1 end
+    elseif isGyro(k) then
+     gyroTorque+=(spec and spec.torque) or (k==55 and 0.8 or k==56 and 3 or k==57 and 7 or 1)
+     if hp[i]>hp[gyro] then gyro=i end
+    elseif k==9 or k==89 or k==90 then
+     drills+=1
+     local dy=(spec and spec.drillYield) or (k==89 and 3 or k==90 and 5 or 1)
+     drillYieldSum+=dy
+     local dr=(spec and spec.range) or (k==90 and 160 or 95)
+     if dr>drillRange then drillRange=dr end
+     if moduleActive(i,k) then activeDrillYield+=dy end
+    elseif k==11 or k==40 then
+     solars+=1
+     solarGen+=(spec and spec.genRate) or (k==40 and 32 or 18)
+    elseif k>=41 and k<=45 then
+     reactorGen+=(spec and spec.genRate) or (k==41 and 28 or k==42 and 45 or k==43 and 140 or k==44 and 280 or k==45 and 750 or 0)
+    end
    end
    if type(b.crewSeats)=="table" then
     local addedCrew=false
@@ -359,7 +491,8 @@ return function(pl,b,x,signal,say)
     end
    end
    local curSource=atmosphere(cf.Position)
-   genRate=1.5+((curSource=="BAY" or curSource=="DOME") and 6 or 18)*solars
+   local o2Env=o2Source(cf.Position)
+   genRate=1.5+((curSource=="BAY" or curSource=="DOME") and (solarGen/3) or solarGen)+reactorGen
    adjust(bins[4],genRate*dt)
    updateSpotlights(dt)
    local fuel=totals(bins[2])
@@ -367,9 +500,11 @@ return function(pl,b,x,signal,say)
    local distance=(cf.Position-entry).Magnitude
    local pVec=cf.Position-P_CENTER
    local pDist=mag(pVec)
+   local aDist=mag(cf.Position-A_CENTER)
    local localUp=unit(pVec)
+   local prevCF=cf
    if shipParked then
-    if curSource~="VACUUM" then adjust(bins[1],12*dt) end
+    if o2Env~="VACUUM" then adjust(bins[1],12*dt) end
     vel=V()
     st.disembark=false st.autoLand=false st.drill=false st.land=false autoLanding=false
     continue
@@ -383,7 +518,7 @@ return function(pl,b,x,signal,say)
      b.planetParked=true
      if cockpitMod and cockpitMod.exit then cockpitMod.exit(b,char) end
      char:SetAttribute("Flying",nil)
-     if planetLanded or pDist<P_SOI then
+     if planetLanded or pDist<P_SOI or aDist<350 then
       char:SetAttribute("PlanetLanded",true)
      else
       char:SetAttribute("ZeroGEVA",true)
@@ -395,11 +530,7 @@ return function(pl,b,x,signal,say)
     end
    end
    local braking=not planetLanded and not autoLanding and live and fuel>0 and st.brake and brakes>0
-   local activeDrills=0
-   for i,v in b.blocks do
-    if hp[i]>0 and v[4]==9 and moduleActive(i,9) then activeDrills+=1 end
-   end
-   if (st.drill or activeDrills>0) and live and drills>0 and not shipParked and t>=nextDrill then
+   if (st.drill or activeDrillYield>0) and live and drills>0 and not shipParked and t>=nextDrill then
     nextDrill=t+.30
     if totals(bins[4])<2.5 then
      notify("LOW ENERGY — ADD BATTERIES / GENERATORS")
@@ -413,7 +544,7 @@ return function(pl,b,x,signal,say)
        rp.FilterDescendantsInstances={workspace.Terrain}
        return rp
       end)
-      if okR and pr then hit=workspace:Raycast(cf.Position,cf.LookVector*95,pr) end
+      if okR and pr then hit=workspace:Raycast(cf.Position,cf.LookVector*drillRange,pr) end
      end
      if hit then
       local hp0=hit.Position
@@ -421,7 +552,7 @@ return function(pl,b,x,signal,say)
       local inOuterAster=hp0.X*hp0.X+hp0.Z*hp0.Z>460*460 or hp0.Y<1515
       if inNova or inOuterAster then
        pcall(function() workspace.Terrain:FillBall(hp0,9,Enum.Material.Air) end)
-       local yield=3*math.min(3,activeDrills>0 and activeDrills or drills)
+       local yield=3*math.min(12,activeDrillYield>0 and activeDrillYield or drillYieldSum)
        pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
        drillHit=hp0
        drillActiveUntil=t+.36
@@ -468,25 +599,31 @@ return function(pl,b,x,signal,say)
     end
    end
    if planetLanded then
-    local source=atmosphere(cf.Position)
+    local source=o2Source(cf.Position)
     adjust(bins[1],(source=="VACUUM" and -1 or 12)*dt)
     vel=V()
     st.inside=false
     st.autoLand=false
     if st.land or st.gas then
-     planetLanded=false st.land=false st.disembark=false autoLanding=false
-     vel=localUp*24
-     cf+=localUp*2.5
+     local liftUp=aetheriaLanded and V(0,1,0) or localUp
+     planetLanded=false aetheriaLanded=false st.land=false st.disembark=false autoLanding=false
+     vel=liftUp*24
+     cf+=liftUp*2.5
      notify("LIFTOFF")
     end
    else
     if st.autoLand then
      st.autoLand=false
-     if pDist<2200 and live and hp[gyro]>0 then
+     if aDist<350 and live and hp[gyro]>0 then
       autoLanding=not autoLanding
+      autoLandTarget="AETHERIA"
+      notify(autoLanding and "AETHERIA AUTO-LAND ENGAGED" or "AUTO-LAND CANCELLED")
+     elseif pDist<2200 and live and hp[gyro]>0 then
+      autoLanding=not autoLanding
+      autoLandTarget="NOVA9"
       notify(autoLanding and "AUTO-LAND ENGAGED" or "AUTO-LAND CANCELLED")
      elseif pDist>=2200 then
-      notify("APPROACH NOVA-9 FIRST")
+      notify("APPROACH NOVA-9 OR AETHERIA")
      end
     end
     local inDoor=math.abs(cf.Position.Z+569)<radius+1 and math.abs(cf.Position.X-x)<22+radius and math.abs(cf.Position.Y-1551)<19+radius
@@ -501,7 +638,7 @@ return function(pl,b,x,signal,say)
     end
     if distance>500 and not inDoor then cleared=false end
     shutter(gate+(cleared and 1 or -1)*dt/.95)
-    local source=atmosphere(cf.Position)
+    local source=o2Source(cf.Position)
     adjust(bins[1],(source=="VACUUM" and -1 or 12)*dt)
     local oxygen=totals(bins[1])
     if oxygen<=0 and hp[cockpit]>0 then depleted=true break end
@@ -510,7 +647,26 @@ return function(pl,b,x,signal,say)
      autoLanding=false
      if st.gas or st.land then st.land=false notify("AUTO-LAND CANCELLED") end
     end
-    if autoLanding then
+    if autoLanding and autoLandTarget=="AETHERIA" then
+     local padPos,padDist=findAetheriaPad(cf.Position)
+     local fwd=cf.LookVector-V(0,cf.LookVector.Y,0)
+     if mag(fwd)<.01 then fwd=V(0,0,-1) end
+     local levelTarget=CFrame.lookAt(cf.Position,cf.Position+unit(fwd),V(0,1,0))
+     cf=rotate(cf,cf:Lerp(levelTarget,1-math.exp(-4.0*dt)))
+     local toPad=(padPos+V(0,4.2,0))-cf.Position
+     local distGoal=mag(toPad)
+     if distGoal<=3.2 or padDist<=5.5 then
+      local park=padPos+V(0,4.2,0)
+      cf=CFrame.lookAt(park,park+unit(fwd),V(0,1,0))
+      vel=V() planetLanded=true aetheriaLanded=true autoLanding=false departed=true notify("AETHERIA PAD LANDED")
+     else
+      local desired=unit(toPad)*math.clamp(distGoal*0.9,8,65)
+      local dv=desired-vel
+      local dvm=mag(dv)
+      if dvm>42*dt then dv=unit(dv)*(42*dt) end
+      vel+=dv
+     end
+    elseif autoLanding then
      local hit
      if workspace.Raycast then
       local okR,pr=pcall(function()
@@ -534,7 +690,7 @@ return function(pl,b,x,signal,say)
      if hit and hit.Distance<=5.6 then
       local park=hit.Position+localUp*4.2
       cf=CFrame.lookAt(park,park+unit(fwd),localUp)
-      vel=V() planetLanded=true autoLanding=false departed=true notify("PLANET LANDED")
+      vel=V() planetLanded=true aetheriaLanded=false autoLanding=false departed=true notify("PLANET LANDED")
      else
       local alt=hit and hit.Distance or math.max(0,pDist-P_RAD)
       local targetDown=math.clamp((alt-4.2)*.65,6,65)
@@ -552,7 +708,8 @@ return function(pl,b,x,signal,say)
        if mag(upRef)<.05 then upRef=V(1,0,0)-st.dir*vdot(V(1,0,0),st.dir) end
       end
       local target=CFrame.lookAt(cf.Position,cf.Position+st.dir,unit(upRef))
-      cf=rotate(cf,cf:Lerp(target,1-math.exp(-4.4*dt)))
+      local turnRate=math.clamp(3.2+gyroTorque*1.2,4.4,8.5)
+      cf=rotate(cf,cf:Lerp(target,1-math.exp(-turnRate*dt)))
      end
      if braking then
       adjust(bins[2],-1.6*dt)
@@ -562,8 +719,8 @@ return function(pl,b,x,signal,say)
       if speed>0 then vel*=math.max(0,1-(52*brakes*dt)/speed) end
       vel+=lift
      elseif live and fuel>0 and hp[engine]>0 and st.gas then
-      local active=math.min(4,engines)
-      adjust(bins[2],-3*active*dt)
+      local active=math.min(12,engineThrust)
+      adjust(bins[2],-3*math.min(4,engineThrust)*dt)
       vel+=cf.LookVector*47*active*dt
       if vel.Magnitude>210 then vel=vel.Unit*210 end
      end
@@ -598,7 +755,16 @@ return function(pl,b,x,signal,say)
     st.inside=inside
     if st.land then
      st.land=false
-     if pDist<760 then
+     if aDist<350 then
+      local padPos,padDist=findAetheriaPad(cf.Position)
+      if padDist<=42 and mag(vel)<45 and live then
+       local fwd=cf.LookVector-V(0,cf.LookVector.Y,0)
+       if mag(fwd)<.01 then fwd=V(0,0,-1) end
+       local park=padPos+V(0,4.2,0)
+       cf=CFrame.lookAt(park,park+unit(fwd),V(0,1,0))
+       vel=V() planetLanded=true aetheriaLanded=true departed=true notify("AETHERIA PAD LANDED")
+      else notify("SLOW < 45 / PAD < 42") end
+     elseif pDist<760 then
       local hit
       if workspace.Raycast then
        local okR,pr=pcall(function()
@@ -617,7 +783,7 @@ return function(pl,b,x,signal,say)
        end
        local park=hit.Position+localUp*4.2
        cf=CFrame.lookAt(park,park+unit(fwd),localUp)
-       vel=V() planetLanded=true departed=true notify("PLANET LANDED")
+       vel=V() planetLanded=true aetheriaLanded=false departed=true notify("PLANET LANDED")
       else notify("SLOW < 45 / ALT < 42") end
      elseif not inside or not live then notify("ENTER YOUR BAY")
      else
@@ -663,13 +829,19 @@ return function(pl,b,x,signal,say)
       if speed>=60 then
        local excess=(speed-60)/100
        local dmg=math.floor(18+(speed-60)*1.15+excess*excess*185)
-       local activeShields=0
+       local activeShieldPow=0
+       local hasCapShield=false
        for i,v in b.blocks do
-        if hp[i]>0 and v[4]==17 and moduleActive(i,17) then activeShields+=1 end
+        local k=v[4]
+        if hp[i]>0 and (k==17 or k==80) and moduleActive(i,k) then
+         local spec=blockSpec(k)
+         activeShieldPow+=(spec and spec.shield) or (k==80 and 0.45 or 0.25)
+         if k==80 then hasCapShield=true end
+        end
        end
        local shieldEnergy=totals(bins[4])
-       if activeShields>0 and shieldEnergy>0 then
-        local absorbFrac=math.min(0.55,0.25*activeShields)
+       if activeShieldPow>0 and shieldEnergy>0 then
+        local absorbFrac=math.min(hasCapShield and 0.75 or 0.55,activeShieldPow)
         local wanted=dmg*absorbFrac
         local affordable=math.min(wanted,shieldEnergy/1.4)
         if affordable>0 then
@@ -696,7 +868,7 @@ return function(pl,b,x,signal,say)
          pieces[idx]={}
          return true
         end
-        local maxHp=(b.blocks[idx] and b.blocks[idx][4]==16) and 220 or 100
+        local maxHp=blockMaxHp(b.blocks[idx] and b.blocks[idx][4] or 1)
         local dmgColor=hp[idx]<maxHp*.38 and Color3.fromHex("6e2218") or Color3.fromHex("b14730")
         for _,a in pieces[idx] do
          if a and a.Parent then a.Color=dmgColor end
@@ -716,6 +888,9 @@ return function(pl,b,x,signal,say)
           end
          end
         end
+       end
+       if blocksBroken>0 and swSess and SW and SW.recomputePressure then
+        pcall(SW.recomputePressure,swSess,b,hp)
        end
        if impactBroke and (b.blocks[impact][4]==3 or b.blocks[impact][4]==7) and speed>=145 then
         catastrophic=true
@@ -756,6 +931,34 @@ return function(pl,b,x,signal,say)
     end
    end
    b.build:PivotTo(cf)
+   if swSess then
+    pcall(function()
+     local activePlayers=(game.Players and game.Players.GetPlayers and game.Players:GetPlayers()) or {}
+     local eDrain,gActive=SW.stepGravity(swSess,b,prevCF,cf,hp,totals(bins[4]),dt,activePlayers)
+     gravOn=gActive==true
+     if eDrain and eDrain>0 then adjust(bins[4],-eDrain) end
+     SW.stepSensors(swSess,b,cf,t,activePlayers)
+     gearDown=planetLanded or releasing or distance<120 or pDist<(P_RAD+90) or aDist<200
+     SW.stepLandingGear(swSess,b,gearDown,dt)
+     if live then
+      local gunnerInputs={}
+      if type(b.crewSeats)=="table" then
+       for seatIdx,seatObj in b.crewSeats do
+        local crewPl=getCrewPlayer(seatObj)
+        local cs=crewPl and crewStates[crewPl]
+        if cs and cs.shipOwnerId==pl.UserId then
+         gunnerInputs[seatIdx]={fire=cs.fire==true,aim=cs.aim}
+        end
+       end
+      end
+      local wRes=SW.stepWeapons(swSess,b,cf,t,dt,hp,totals(bins[4]),st.fireWeapon,st.aimDir or cf.LookVector,moduleActive,signal,gunnerInputs)
+      if type(wRes)=="table" and wRes.energyUsed and wRes.energyUsed>0 then
+       adjust(bins[4],-wRes.energyUsed)
+      end
+      SW.stepIndustry(swSess,b,pl,t,hp,totals(bins[4]),bins,adjust,totals,moduleActive,notify)
+     end
+    end)
+   end
    if hp[cockpit]==0 then root.CFrame=cf end
    if not shipParked and t-last>.05 then
     for _,p in controls do

@@ -48,7 +48,7 @@ function mapping(){
  const tree=project.tree
  check(Object.keys(tree).filter(k=>!k.startsWith('$')).every(k=>['ReplicatedStorage','ServerScriptService','StarterPlayer'].includes(k)),'Unexpected service')
  visit(tree,'')
- check(Object.keys(nodes).length===35 && new Set(Object.values(nodes)).size===35,'Review managed scripts')
+ check(Object.keys(nodes).length===38 && new Set(Object.values(nodes)).size===38,'Review managed scripts')
  return nodes
 }
 function test(){
@@ -76,7 +76,7 @@ async function audit(){
  }
  visit(info.rootInstanceId,'')
  check(!Object.keys(nodes).length,'Missing scripts')
- console.log('Aster Live verified: 35 matching sources, unknown children preserved.')
+ console.log('Aster Live verified: 38 matching sources, unknown children preserved.')
 }
 async function cli(){
  const [cmd,name]=process.argv.slice(2)

@@ -464,7 +464,15 @@ local function buildMiningShop()
  print(string.format("[MiningShop] Built 2 MiningTerminal kiosks and %d OreNodes",#oreNodes))
 end
 task.spawn(buildMiningShop)
+local orbitalStation
 signal.OnServerEvent:Connect(function(pl,key,on)
+ if key=="DoorToggle" then return end
+ if key=="ShuttleQuick" then
+  if orbitalStation and type(orbitalStation.quickTransfer)=="function" and (on=="Aetheria" or on=="Aster") then
+   orbitalStation.quickTransfer(pl,on)
+  end
+  return
+ end
  if key=="PropInteract" then
   local now=os.clock()
   if (lastPropInteract[pl] or 0)+0.65>now then return end
@@ -651,6 +659,10 @@ local function join(pl)
  pl:SetAttribute("Stock9",0)
  pl:SetAttribute("Stock10",1)
  pl:SetAttribute("Ore",0)
+ pl:SetAttribute("RefinedAlloy",0)
+ pl:SetAttribute("Stock18",2)
+ pl:SetAttribute("Stock32",1)
+ pl:SetAttribute("Stock34",2)
  pl:SetAttribute("RoastedCoffee",0)
  pl:SetAttribute("GroundCoffee",0)
  pl:SetAttribute("InfusedCoffee",0)
@@ -676,10 +688,14 @@ players.PlayerAdded:Connect(join)
 players.PlayerRemoving:Connect(function(pl)active[pl]=nil lastDig[pl]=nil lastPropInteract[pl]=nil buffTokens[pl]=nil Hotel.release(pl)end)
 for _,pl in players:GetPlayers() do join(pl) end
 task.spawn(function()require(script.Parent.Bays)(signal)end)
+task.spawn(function()
+ local ok,osMod=pcall(function()return require(script.Parent.OrbitalStation)end)
+ if ok and osMod then orbitalStation=osMod osMod(signal) else warn("OrbitalStation init failed",osMod) end
+end)
 while task.wait(.5) do
  for pl in pairs(active) do
   local char=pl.Character local root=char and char.PrimaryPart
-  if root and char:GetAttribute("CheckedIn") and not char:GetAttribute("Flying") and not char:GetAttribute("Piloting") and not char:GetAttribute("PlanetLanded") and not char:GetAttribute("ZeroGEVA") and root.Position.X*root.Position.X+root.Position.Z*root.Position.Z<950*950 and root.Position.Y<1460 then
+  if root and char:GetAttribute("CheckedIn") and not char:GetAttribute("Flying") and not char:GetAttribute("Piloting") and not char:GetAttribute("PlanetLanded") and not char:GetAttribute("ZeroGEVA") and not char:GetAttribute("OnShipGravity") and root.Position.X*root.Position.X+root.Position.Z*root.Position.Z<950*950 and root.Position.Y<1460 then
    root.AssemblyLinearVelocity=Vector3.zero char:PivotTo(Hotel.start(pl))
    Hotel.message(pl,"Rescue beacon active. You are back in your suite.","Chime")
   end

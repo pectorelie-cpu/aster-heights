@@ -227,6 +227,246 @@ local function spawnExplosion(pos,intensity,catastrophic,blocksBroken)
   end
  end
 end
+local function spawnWeaponFire(wpnType,muzzlePos,hitPos,hitNormal,damage)
+ if typeof(muzzlePos)~="Vector3" or typeof(hitPos)~="Vector3" then return end
+ local delta=hitPos-muzzlePos
+ local dist=delta.Magnitude
+ if dist<.05 then return end
+ local dir=delta/dist
+ local normal=(typeof(hitNormal)=="Vector3" and hitNormal.Magnitude>1e-3) and hitNormal.Unit or (-dir)
+ local wt=tostring(wpnType or "laser")
+ local function mkFx(shape,size,col,trans,mat)
+  local p=Instance.new("Part")
+  p.Shape=shape
+  p.Size=size
+  p.Color=C(col)
+  p.Transparency=trans or 0
+  p.Material=mat or Enum.Material.Neon
+  p.Anchored=true
+  p.CanCollide=false
+  p.CanQuery=false
+  p.CanTouch=false
+  p.CastShadow=false
+  p.Parent=workspace
+  return p
+ end
+ local function mkSoundAt(pos,life)
+  local p=Instance.new("Part")
+  p.Size=V(.2,.2,.2)
+  p.Transparency=1
+  p.Anchored=true
+  p.CanCollide=false
+  p.CanQuery=false
+  p.CanTouch=false
+  p.Position=pos
+  p.Parent=workspace
+  debris:AddItem(p,life or 1.2)
+  return p
+ end
+ local cam=workspace.CurrentCamera
+ local camPos=cam and cam.CFrame.Position
+ local canHear=acoustics and acoustics.voice and camPos and (camPos-hitPos).Magnitude<460
+ local mid=muzzlePos+delta*.5
+ local beamCF=CFrame.lookAt(mid,hitPos)*CFrame.Angles(0,math.pi/2,0)
+ if wt=="gatling" then
+  local len=math.min(dist,24)
+  local bolt=mkFx(Enum.PartType.Block,V(.18,.18,len),"ffbb44",.05)
+  local travel=math.clamp(dist/520,.04,.18)
+  bolt.CFrame=CFrame.lookAt(muzzlePos+dir*(len*.5),hitPos)
+  tweenService:Create(bolt,TweenInfo.new(travel,Enum.EasingStyle.Linear),{
+   CFrame=CFrame.lookAt(hitPos-dir*(len*.5),hitPos+dir),
+   Transparency=.85,
+  }):Play()
+  debris:AddItem(bolt,travel+.05)
+  local mFlash=mkFx(Enum.PartType.Ball,V(.85,.85,.85),"ffd888",.1)
+  mFlash.Position=muzzlePos
+  tweenService:Create(mFlash,TweenInfo.new(.06,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(.1,.1,.1),Transparency=1}):Play()
+  debris:AddItem(mFlash,.1)
+  local spark=mkFx(Enum.PartType.Ball,V(.6,.6,.6),"ffbb44",.05)
+  spark.Position=hitPos
+  tweenService:Create(spark,TweenInfo.new(.12,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(2.4,2.4,2.4),Transparency=1}):Play()
+  debris:AddItem(spark,.16)
+  for i=1,2 do
+   local sDir=(normal+V(math.random()-.5,math.random()-.5,math.random()-.5)*.9)
+   sDir=sDir.Magnitude>1e-3 and sDir.Unit or normal
+   local sp=mkFx(Enum.PartType.Block,V(.09,.09,1.2),"ffe6a8",0)
+   sp.CFrame=CFrame.lookAt(hitPos+sDir*.4,hitPos+sDir*2)
+   tweenService:Create(sp,TweenInfo.new(.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+    CFrame=CFrame.lookAt(hitPos+sDir*4.2,hitPos+sDir*6),
+    Size=V(0,0,0),
+    Transparency=1,
+   }):Play()
+   debris:AddItem(sp,.22)
+  end
+  if canHear then
+   local sp=mkSoundAt(muzzlePos,.35)
+   acoustics.voice(sp,"click",.26,1.62+math.random()*.22,.09,260)
+   acoustics.voice(sp,"thud",.20,1.32+math.random()*.18,.1,260)
+  end
+ elseif wt=="autocannon" then
+  local len=math.min(dist,32)
+  local travel=math.clamp(dist/400,.05,.24)
+  local outer=mkFx(Enum.PartType.Block,V(.42,.42,len),"ff9c38",.08)
+  outer.CFrame=CFrame.lookAt(muzzlePos+dir*(len*.5),hitPos)
+  tweenService:Create(outer,TweenInfo.new(travel,Enum.EasingStyle.Linear),{
+   CFrame=CFrame.lookAt(hitPos-dir*(len*.5),hitPos+dir),
+   Transparency=.85,
+  }):Play()
+  debris:AddItem(outer,travel+.06)
+  local inner=mkFx(Enum.PartType.Block,V(.18,.18,len*.92),"ffe8b0",0)
+  inner.CFrame=outer.CFrame
+  tweenService:Create(inner,TweenInfo.new(travel,Enum.EasingStyle.Linear),{
+   CFrame=CFrame.lookAt(hitPos-dir*(len*.5),hitPos+dir),
+   Transparency=1,
+  }):Play()
+  debris:AddItem(inner,travel+.05)
+  local flash=mkFx(Enum.PartType.Ball,V(.9,.9,.9),"fff2cc",0)
+  flash.Position=hitPos
+  local fl=Instance.new("PointLight",flash)
+  fl.Color=C("ff9c38") fl.Range=22 fl.Brightness=6
+  tweenService:Create(flash,TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(3.8,3.8,3.8),Transparency=1}):Play()
+  tweenService:Create(fl,TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Brightness=0}):Play()
+  debris:AddItem(flash,.18)
+  local puff=mkFx(Enum.PartType.Ball,V(1.2,1.2,1.2),"ff9c38",.16)
+  puff.Position=hitPos
+  tweenService:Create(puff,TweenInfo.new(.28,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(6.8,6.8,6.8),Color=C("9e3818"),Transparency=1}):Play()
+  debris:AddItem(puff,.34)
+  if canHear then
+   local sp=mkSoundAt(hitPos,.65)
+   acoustics.voice(sp,"thud",.44,.82+math.random()*.08,.22,340)
+   acoustics.voice(sp,"bang",.26,1.42+math.random()*.12,.2,340)
+  end
+ elseif wt=="railgun" then
+  local core=mkFx(Enum.PartType.Cylinder,V(dist,.38,.38),"d8ffff",0)
+  core.CFrame=beamCF
+  tweenService:Create(core,TweenInfo.new(.36,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(dist,.02,.02),Transparency=1}):Play()
+  debris:AddItem(core,.42)
+  local halo=mkFx(Enum.PartType.Cylinder,V(dist,1.15,1.15),"4df5ff",.42)
+  halo.CFrame=beamCF
+  tweenService:Create(halo,TweenInfo.new(.42,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(dist,2.2,2.2),Transparency=1}):Play()
+  debris:AddItem(halo,.48)
+  local mOrb=mkFx(Enum.PartType.Ball,V(2.2,2.2,2.2),"d8ffff",.05)
+  mOrb.Position=muzzlePos
+  tweenService:Create(mOrb,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(7,7,7),Transparency=1}):Play()
+  debris:AddItem(mOrb,.22)
+  local iOrb=mkFx(Enum.PartType.Ball,V(1.8,1.8,1.8),"d8ffff",0)
+  iOrb.Position=hitPos
+  local il=Instance.new("PointLight",iOrb)
+  il.Color=C("4df5ff") il.Range=36 il.Brightness=10
+  tweenService:Create(iOrb,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(9,9,9),Transparency=1}):Play()
+  tweenService:Create(il,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Brightness=0}):Play()
+  debris:AddItem(iOrb,.28)
+  local ring=mkFx(Enum.PartType.Cylinder,V(.35,2,2),"4df5ff",.15)
+  ring.CFrame=CFrame.lookAt(hitPos,hitPos+normal)*CFrame.Angles(0,math.pi/2,0)
+  tweenService:Create(ring,TweenInfo.new(.34,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=V(.1,22,22),Transparency=1}):Play()
+  debris:AddItem(ring,.4)
+  if canHear then
+   local sp=mkSoundAt(hitPos,1.1)
+   acoustics.voice(sp,"bang",.72,.62,.65,500)
+   acoustics.voice(sp,"thud",.55,.48,.5,500)
+   acoustics.voice(sp,"tone",.22,2.2,.22,400)
+  end
+ elseif wt=="plasma" then
+  local core=mkFx(Enum.PartType.Cylinder,V(dist,.46,.46),"e2d4ff",0)
+  core.CFrame=beamCF
+  tweenService:Create(core,TweenInfo.new(.28,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(dist,.04,.04),Transparency=1}):Play()
+  debris:AddItem(core,.34)
+  local halo=mkFx(Enum.PartType.Cylinder,V(dist,1.45,1.45),"b478ff",.35)
+  halo.CFrame=beamCF
+  tweenService:Create(halo,TweenInfo.new(.34,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(dist,2.6,2.6),Transparency=1}):Play()
+  debris:AddItem(halo,.4)
+  local orb=mkFx(Enum.PartType.Ball,V(1.6,1.6,1.6),"b478ff",.08)
+  orb.Position=hitPos
+  local ol=Instance.new("PointLight",orb)
+  ol.Color=C("b478ff") ol.Range=28 ol.Brightness=7
+  tweenService:Create(orb,TweenInfo.new(.36,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(10.5,10.5,10.5),Color=C("55e8ff"),Transparency=1}):Play()
+  tweenService:Create(ol,TweenInfo.new(.36,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Brightness=0}):Play()
+  debris:AddItem(orb,.42)
+  local ring=mkFx(Enum.PartType.Cylinder,V(.28,1.2,1.2),"66f0ff",.2)
+  ring.CFrame=CFrame.lookAt(hitPos,hitPos+normal)*CFrame.Angles(0,math.pi/2,0)
+  tweenService:Create(ring,TweenInfo.new(.28,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=V(.08,8,8),Transparency=1}):Play()
+  debris:AddItem(ring,.34)
+  if canHear then
+   local sp=mkSoundAt(hitPos,.75)
+   acoustics.voice(sp,"tone",.36,.92+math.random()*.1,.3,380)
+   acoustics.voice(sp,"bang",.34,1.15,.28,380)
+  end
+ elseif wt=="missile" then
+  local travel=math.clamp(dist/240,.1,.42)
+  local trail=mkFx(Enum.PartType.Cylinder,V(dist,.36,.36),"ff7338",.25)
+  trail.CFrame=beamCF
+  tweenService:Create(trail,TweenInfo.new(.55,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(dist,1.1,1.1),Color=C("ffaa55"),Transparency=1}):Play()
+  debris:AddItem(trail,.62)
+  local head=mkFx(Enum.PartType.Block,V(.55,.55,4.2),"fff0c2",0)
+  head.CFrame=CFrame.lookAt(muzzlePos,hitPos)
+  tweenService:Create(head,TweenInfo.new(travel,Enum.EasingStyle.Linear),{CFrame=CFrame.lookAt(hitPos,hitPos+dir)}):Play()
+  debris:AddItem(head,travel+.03)
+  if canHear then
+   local mp=mkSoundAt(muzzlePos,.6)
+   acoustics.voice(mp,"air",.4,1.35,.38,360)
+  end
+  task.delay(travel,function()
+   local core=mkFx(Enum.PartType.Ball,V(1.2,1.2,1.2),"fff2c8",0)
+   core.Position=hitPos
+   local ml=Instance.new("PointLight",core)
+   ml.Color=C("ff9c38") ml.Range=38 ml.Brightness=10
+   tweenService:Create(core,TweenInfo.new(.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(7,7,7),Transparency=1}):Play()
+   tweenService:Create(ml,TweenInfo.new(.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Brightness=0}):Play()
+   debris:AddItem(core,.24)
+   local fire=mkFx(Enum.PartType.Ball,V(2,2,2),"ff7338",.08)
+   fire.Position=hitPos
+   tweenService:Create(fire,TweenInfo.new(.48,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(14,14,14),Color=C("8f2010"),Transparency=1}):Play()
+   debris:AddItem(fire,.54)
+   for i=1,2 do
+    local sDir=V(math.random()-.5,math.random()*.6+.2,math.random()-.5)
+    sDir=sDir.Magnitude>1e-3 and sDir.Unit or V(0,1,0)
+    local sm=mkFx(Enum.PartType.Ball,V(2.2,2.2,2.2),"221f1f",.3,Enum.Material.SmoothPlastic)
+    sm.Position=hitPos+sDir*1.4
+    tweenService:Create(sm,TweenInfo.new(.85,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+     Position=hitPos+sDir*8+V(0,3,0),
+     Size=V(9.5,9.5,9.5),
+     Transparency=1,
+    }):Play()
+    debris:AddItem(sm,.92)
+   end
+   if canHear then
+    local sp=mkSoundAt(hitPos,1.0)
+    acoustics.voice(sp,"bang",.65,.85,.55,450)
+    acoustics.voice(sp,"thud",.48,.65,.42,450)
+   end
+  end)
+ else
+  local core=mkFx(Enum.PartType.Cylinder,V(dist,.12,.12),"e2fff4",0)
+  core.CFrame=beamCF
+  tweenService:Create(core,TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(dist,.02,.02),Transparency=1}):Play()
+  debris:AddItem(core,.18)
+  local halo=mkFx(Enum.PartType.Cylinder,V(dist,.34,.34),"66ffbe",.28)
+  halo.CFrame=beamCF
+  tweenService:Create(halo,TweenInfo.new(.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(dist,.06,.06),Transparency=1}):Play()
+  debris:AddItem(halo,.22)
+  local spark=mkFx(Enum.PartType.Ball,V(.5,.5,.5),"66ffbe",0)
+  spark.Position=hitPos
+  local sl=Instance.new("PointLight",spark)
+  sl.Color=C("66ffbe") sl.Range=14 sl.Brightness=3.5
+  tweenService:Create(spark,TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(2.8,2.8,2.8),Transparency=1}):Play()
+  tweenService:Create(sl,TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Brightness=0}):Play()
+  debris:AddItem(spark,.18)
+  if canHear then
+   local sp=mkSoundAt(hitPos,.35)
+   acoustics.voice(sp,"tone",.22,2.1+math.random()*.15,.12,280)
+  end
+ end
+ if cam then
+  local cd=(cam.CFrame.Position-hitPos).Magnitude
+  if cd<80 then
+   local falloff=1-cd/80
+   local baseAmp=wt=="railgun" and .95 or wt=="missile" and .85 or wt=="plasma" and .55 or wt=="autocannon" and .36 or wt=="laser" and .18 or .16
+   local baseDur=wt=="railgun" and .30 or wt=="missile" and .28 or wt=="plasma" and .20 or .14
+   shakeAmp=math.max(shakeAmp,baseAmp*falloff)
+   shakeEnd=math.max(shakeEnd,os.clock()+baseDur)
+  end
+ end
+end
 local function fmtVal(n)
  n=tonumber(n) or 0
  if math.abs(n-math.floor(n+.5))<.05 then return tostring(math.floor(n+.5)) end
@@ -263,6 +503,12 @@ signal.OnClientEvent:Connect(function(txt,key,data)
   if type(data)=="table" then spawnExplosion(data[1],data[2],data[3],data[4]) end
   return
  end
+ if key=="WeaponFire" then
+  if type(data)=="table" then
+   spawnWeaponFire(data.wpnType or data[1],data.muzzlePos or data[2],data.hitPos or data[3],data.hitNormal or data[4],data.damage or data[5])
+  end
+  return
+ end
  if key=="DigHit" then
   local gain=(type(data)=="number" and data) or (type(data)=="table" and (data[2] or data.gain or data.delta or data.amount))
   if gain and gain>0 then
@@ -296,6 +542,26 @@ signal.OnClientEvent:Connect(function(txt,key,data)
 end)
 local account=game.ReplicatedStorage:WaitForChild("RegisterCitizen")
 local catalog=require(game.ReplicatedStorage:WaitForChild("Origins"))
+local capitalBlocks
+do
+ local existing=game.ReplicatedStorage:FindFirstChild("CapitalBlocks")
+ if existing then
+  local ok,mod=pcall(require,existing)
+  if ok then capitalBlocks=mod end
+ else
+  task.spawn(function()
+   local inst=game.ReplicatedStorage:WaitForChild("CapitalBlocks",15)
+   if inst then
+    local ok,mod=pcall(require,inst)
+    if ok then capitalBlocks=mod end
+   end
+  end)
+ end
+end
+local function getBlockSpec(id)
+ if capitalBlocks and capitalBlocks.get then return capitalBlocks.get(id) end
+ return nil
+end
 -- 360-degree spherical gravity on-foot controller for NOVA-9
 local pSpec=catalog.planet or {center={0,2200,-10000},radius=560,soi=1500,gravity=128}
 local pc=pSpec.center or {0,2200,-10000}
@@ -347,7 +613,7 @@ local function exitPlanet(keepCam)
  end
 end
 -- Developer / Owner admin tools state (strictly gated by server-verified Developer attribute)
-local noclip,flySpeed,coordsOn,devTab=false,80,false,2
+local noclip,flySpeed,coordsOn,devTab,devCatFilter=false,80,false,2,nil
 local savedCollide={}
 local coordsHud=Instance.new("Frame",gui)
 coordsHud.Name="CoordsHUD" coordsHud.Position=UDim2.fromOffset(16,16)
@@ -481,22 +747,38 @@ local function profileMenu(dev)
     glassBtn(b,i==idx,accentHex,"f2f6fa")
    end
    if idx==1 then
+    local scrollHooks={}
+    local function clearScrollHooks() for _,h in scrollHooks do h:Disconnect() end table.clear(scrollHooks) end
     for i,n in {100,1000,10000} do
-     local b=ui(body,"+ "..n.." SC",0+(i-1)*200,0,192,36,function()account:FireServer("Credit",n)end)
-     b.Font=Enum.Font.GothamBold b.TextSize=12 corner(b,2) glassBtn(b,false,accentHex)
+     local b=ui(body,"+ "..n.." SC",0+(i-1)*200,0,192,30,function()account:FireServer("Credit",n)end)
+     b.Font=Enum.Font.GothamBold b.TextSize=11 corner(b,2) glassBtn(b,false,accentHex)
     end
     local devQuick={
-     {"MAX TOOL (T4)","c6a4ff",function()account:FireServer("DevTool","MaxTool")end},
-     {"+25 ORE","8ef0b8",function()account:FireServer("DevTool","Ore",25)end},
-     {"+25 RAW COFFEE","d2a97e",function()account:FireServer("DevTool","Coffee",25)end},
+     {"MAX TOOL (T4)",0,112,"c6a4ff",false,function()account:FireServer("DevTool","MaxTool")end},
+     {"+25 ORE",116,94,"8ef0b8",false,function()account:FireServer("DevTool","Ore",25)end},
+     {"+25 ALLOY",214,104,"78d2ff",false,function()account:FireServer("DevTool","RefinedAlloy",25)end},
+     {"+25 COFFEE",322,104,"d2a97e",false,function()account:FireServer("DevTool","Coffee",25)end},
+     {"CAPITAL STARTER KIT",430,162,"ffb971",true,function()account:FireServer("DevTool","CapitalKit")end},
     }
-    for i,q in devQuick do
-     local b=ui(body,q[1],0+(i-1)*200,44,192,36,q[3])
-     b.Font=Enum.Font.GothamBold b.TextSize=11 corner(b,2) glassBtn(b,false,q[2])
+    for _,q in devQuick do
+     local b=ui(body,q[1],q[2],35,q[3],30,q[6])
+     b.Font=Enum.Font.GothamBold b.TextSize=10 corner(b,2) glassBtn(b,q[5],q[4],q[5] and "fff1d6" or nil)
     end
+    local CAT_PILLS={
+     {"ALL",nil,"84f5ed"},
+     {"HULL","Structure","84f5ed"},
+     {"PWR","Power","66e896"},
+     {"ENG","Propulsion","ffb967"},
+     {"CMD","Command","84f5ed"},
+     {"WPN","Weapons","ff6758"},
+     {"LIFE","Life","7ec8e3"},
+     {"IND","Industry","d2a97e"},
+     {"LOG","Logic","c6a4ff"},
+    }
+    local pillBtns={}
     local scroll=Instance.new("ScrollingFrame",body)
-    scroll.Position=UDim2.fromOffset(0,88)
-    scroll.Size=UDim2.fromOffset(592,222)
+    scroll.Position=UDim2.fromOffset(0,99)
+    scroll.Size=UDim2.fromOffset(592,223)
     scroll.CanvasSize=UDim2.new(0,0,0,0)
     scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
     scroll.ScrollBarThickness=4
@@ -504,25 +786,63 @@ local function profileMenu(dev)
     scroll.BackgroundTransparency=1
     scroll.BorderSizePixel=0
     local grid=Instance.new("UIGridLayout",scroll)
-    grid.CellSize=UDim2.fromOffset(286,40)
-    grid.CellPadding=UDim2.fromOffset(10,6)
+    grid.CellSize=UDim2.fromOffset(286,34)
+    grid.CellPadding=UDim2.fromOffset(10,5)
     grid.SortOrder=Enum.SortOrder.LayoutOrder
     local scPad=Instance.new("UIPadding",scroll)
     scPad.PaddingRight=UDim.new(0,10)
     scPad.PaddingBottom=UDim.new(0,4)
-    local items={}
-    for i,v in catalog.products do table.insert(items,{idx=i,item=v}) end
-    for i,v in catalog.devParts do table.insert(items,{idx=#catalog.products+i,item=v}) end
-    for slot,entry in ipairs(items) do
-     local item=entry.item
-     local b=ui(scroll,"",0,0,286,40,function()account:FireServer("Grant",entry.idx)end)
-     b.LayoutOrder=slot
-     b.Font=Enum.Font.GothamMedium b.TextSize=12 corner(b,2) glassBtn(b,false,"84f5ed")
-     local attr=item[5] and ("Stock"..item[5]) or item[3]
-     local function stock() b.Text="+ "..item[1].."   •   "..(pl:GetAttribute(attr) or 0).." owned" end
-     stock() table.insert(tabHooks,pl:GetAttributeChangedSignal(attr):Connect(stock))
+    menu.Destroying:Connect(clearScrollHooks)
+    local function populateBlocks(catId)
+     devCatFilter=catId
+     clearScrollHooks()
+     for i,p in CAT_PILLS do
+      glassBtn(pillBtns[i],p[2]==catId,p[3],"f2f6fa")
+     end
+     for _,c in scroll:GetChildren() do
+      if c:IsA("TextButton") then c:Destroy() end
+     end
+     scroll.CanvasPosition=Vector2.new(0,0)
+     local list={}
+     if capitalBlocks and capitalBlocks.blocks then
+      for _,spec in ipairs(capitalBlocks.blocks) do
+       if not catId or spec.cat==catId then
+        table.insert(list,{id=spec.id,name=spec.name,accent=spec.accent or "84f5ed"})
+       end
+      end
+     else
+      local legacy={}
+      for _,v in catalog.products do if v[5] then legacy[v[5]]=v[1] end end
+      for _,v in catalog.devParts do if v[5] then legacy[v[5]]=v[1] end end
+      for id=1,17 do
+       if legacy[id] then table.insert(list,{id=id,name=legacy[id],accent="84f5ed"}) end
+      end
+     end
+     for slot,entry in ipairs(list) do
+      local id=entry.id
+      local grantQty=id<=17 and 1 or 5
+      local acc=entry.accent or "84f5ed"
+      local b=ui(scroll,"",0,0,286,34,function()account:FireServer("GrantBlock",id,grantQty)end)
+      b.LayoutOrder=slot
+      b.Font=Enum.Font.GothamMedium b.TextSize=11 b.TextTruncate=Enum.TextTruncate.AtEnd
+      b.TextXAlignment=Enum.TextXAlignment.Left
+      local bp=Instance.new("UIPadding",b) bp.PaddingLeft=UDim.new(0,10) bp.PaddingRight=UDim.new(0,8)
+      corner(b,2) glassBtn(b,false,acc)
+      local attr="Stock"..id
+      local function stock()
+       b.Text=string.format("+%d  #%02d %s  •  %d",grantQty,id,entry.name,tonumber(pl:GetAttribute(attr)) or 0)
+      end
+      stock()
+      table.insert(scrollHooks,pl:GetAttributeChangedSignal(attr):Connect(stock))
+     end
     end
-    local reset=ui(body,"RESET MY DATA   /   double confirmation",0,320,592,42,function()account:FireServer("Reset")end)
+    for i,p in CAT_PILLS do
+     local pb=ui(body,p[1],(i-1)*66,70,62,24,function()populateBlocks(p[2])end)
+     pb.Font=Enum.Font.GothamBold pb.TextSize=10 corner(pb,2)
+     pillBtns[i]=pb
+    end
+    populateBlocks(devCatFilter)
+    local reset=ui(body,"RESET MY DATA   /   double confirmation",0,328,592,38,function()account:FireServer("Reset")end)
     reset.BackgroundColor3=C("2a1114") reset.BackgroundTransparency=.24
     reset.Font=Enum.Font.GothamBold reset.TextSize=12 reset.TextColor3=C("f5b8bc")
     corner(reset,2) hairline(reset,"e05c64",.55)
@@ -574,11 +894,12 @@ local function profileMenu(dev)
      {"VECTOR PARTS",V(-396,1705,136),false},{"OBSERVATORY DECK",V(-63,1604,-103),false},
      {"CHESS PLAZA",V(66,1604,-104),false},{"NORTH SKYLINE (AIR)",V(-18,1735,220),true},
      {"NOVA-9 PLANET (NORTH)",V(0,2772,-10000),false},{"NOVA-9 PLANET (SOUTH)",V(0,1628,-10000),false},
+     {"AETHERIA ORBITAL YARD",V(2200,2655,-3150),false},{"LINE S1 SHUTTLE PAD",V(-22,1605,-382),false},
     }
     for i,sp in ipairs(spots) do
      local col=(i-1)%2 local row=math.floor((i-1)/2)
-     local b=ui(body,sp[1],col*302,row*58,290,48,function() closeMenu() devTeleport(sp[2],sp[3]) say("Teleported  •  "..sp[1]) end)
-     b.Font=Enum.Font.GothamMedium b.TextSize=13 corner(b,2) glassBtn(b,false,sp[3] and accentHex or "84f5ed")
+     local b=ui(body,sp[1],col*302,row*51,290,44,function() closeMenu() devTeleport(sp[2],sp[3]) say("Teleported  •  "..sp[1]) end)
+     b.Font=Enum.Font.GothamMedium b.TextSize=12 corner(b,2) glassBtn(b,false,(i>=13 or sp[3]) and accentHex or "84f5ed")
     end
    end
   end
@@ -1455,6 +1776,7 @@ do
   RoastedCoffee="ROASTED",
   GroundCoffee="GROUND",
   InfusedCoffee="INFUSED",
+  RefinedAlloy="REFINED ALLOY",
  }
  closeInv=function()
   if not invOpen then return end
@@ -1575,20 +1897,25 @@ do
   table.insert(hooks,pl:GetAttributeChangedSignal("Bank"):Connect(syncFunds))
 
   local commList=catalog.commodities or {}
+  local nComm=math.max(1,#commList)
+  local commGap=nComm>5 and 6 or 8
+  local commW=math.floor((612-commGap*(nComm-1))/nComm)
+  local commStep=commW+commGap
   for i,comm in ipairs(commList) do
    local acc=comm.color or "84f5ed"
    local tile=Instance.new("Frame",frame)
-   tile.Position=UDim2.fromOffset(24+(i-1)*124,174)
-   tile.Size=UDim2.fromOffset(116,66)
+   tile.Position=UDim2.fromOffset(24+(i-1)*commStep,174)
+   tile.Size=UDim2.fromOffset(commW,66)
    tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.30 tile.BorderSizePixel=0
    corner(tile,2) hairline(tile,acc,.72) accentBar(tile,acc,.14,"top")
-   local lbl=ui(tile,COMM_LABELS[comm.key] or string.upper(comm.key),8,9,100,14)
-   lbl.BackgroundTransparency=1 lbl.Font=Enum.Font.GothamBold lbl.TextSize=9
+   local lbl=ui(tile,COMM_LABELS[comm.key] or string.upper(comm.key),7,9,commW-12,14)
+   lbl.BackgroundTransparency=1 lbl.Font=Enum.Font.GothamBold lbl.TextSize=nComm>5 and 8 or 9
+   lbl.TextTruncate=Enum.TextTruncate.AtEnd
    lbl.TextColor3=C("8fa8b8") lbl.TextXAlignment=Enum.TextXAlignment.Left
-   local val=ui(tile,"0",8,23,100,24)
-   val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=19
+   local val=ui(tile,"0",7,23,commW-12,24)
+   val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=nComm>5 and 16 or 19
    val.TextColor3=C("f2f6fa") val.TextXAlignment=Enum.TextXAlignment.Left
-   local priceLbl=ui(tile,tostring(comm.sell).." SC/"..(comm.unit or "kg"),8,48,100,13)
+   local priceLbl=ui(tile,tostring(comm.sell).." SC/"..(comm.unit or "kg"),7,48,commW-12,13)
    priceLbl.BackgroundTransparency=1 priceLbl.Font=Enum.Font.GothamMedium priceLbl.TextSize=9
    priceLbl.TextColor3=C(acc) priceLbl.TextXAlignment=Enum.TextXAlignment.Left
    local function sync() val.Text=fmtVal(pl:GetAttribute(comm.key) or 0).." "..(comm.unit or "kg") end
@@ -1596,8 +1923,8 @@ do
    table.insert(hooks,pl:GetAttributeChangedSignal(comm.key):Connect(sync))
   end
 
-  -- Section 3: SHIPYARD MODULES (Scrollable 17 Stock1..Stock17 + Companion Bots)
-  secHead("SHIPYARD MODULES (17)",24,252,260)
+  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital Blocks 18..100 + Companion Bots)
+  local modHead=secHead("SHIPYARD MODULES (17 CORE)",24,252,360)
   local botReadout=secHead("COMPANION BOTS   0 / 3",396,252,240,Enum.TextXAlignment.Right)
   botReadout.TextColor3=C("9ab8c9")
   local function syncBots()
@@ -1625,28 +1952,57 @@ do
   modPad.PaddingRight=UDim.new(0,10)
   modPad.PaddingBottom=UDim.new(0,4)
 
-  for i,mod in ipairs(MODULES) do
-   local tile=Instance.new("Frame",modScroll)
-   tile.LayoutOrder=i
-   tile.Size=UDim2.fromOffset(194,40)
-   tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.32 tile.BorderSizePixel=0
-   corner(tile,2)
-   local st=hairline(tile,"84f5ed",.80)
-   local mName=ui(tile,mod[1],12,0,136,40)
-   mName.BackgroundTransparency=1 mName.Font=Enum.Font.GothamMedium mName.TextSize=12
-   mName.TextColor3=C("dce6ef") mName.TextXAlignment=Enum.TextXAlignment.Left
-   local mCount=ui(tile,"0",148,0,34,40)
-   mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=14
-   mCount.TextXAlignment=Enum.TextXAlignment.Right
-   local function syncMod()
-    local n=tonumber(pl:GetAttribute(mod[2])) or 0
-    mCount.Text=tostring(n)
-    mCount.TextColor3=C(n>0 and "84f5ed" or "5c7282")
-    st.Transparency=n>0 and .62 or .84
+  local modTiles={}
+  local function updateModHeader()
+   local capOwned=0
+   for k=18,100 do
+    if (tonumber(pl:GetAttribute("Stock"..k)) or 0)>0 then capOwned+=1 end
    end
-   syncMod()
-   table.insert(hooks,pl:GetAttributeChangedSignal(mod[2]):Connect(syncMod))
+   modHead.Text=capOwned>0 and string.format("SHIPYARD MODULES  •  17 CORE + %d CAPITAL",capOwned) or "SHIPYARD MODULES (17 CORE)"
   end
+  local function ensureModTile(k)
+   local entry=modTiles[k]
+   local attr="Stock"..k
+   local n=tonumber(pl:GetAttribute(attr)) or 0
+   if k>17 and n<=0 then
+    if entry then
+     entry.tile:Destroy()
+     modTiles[k]=nil
+    end
+    return
+   end
+   if not entry then
+    local spec=getBlockSpec(k)
+    local name=(spec and spec.name) or (MODULES[k] and MODULES[k][1]) or ("Block #"..k)
+    local acc=(spec and spec.accent) or "84f5ed"
+    local tile=Instance.new("Frame",modScroll)
+    tile.LayoutOrder=k
+    tile.Size=UDim2.fromOffset(194,40)
+    tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.32 tile.BorderSizePixel=0
+    corner(tile,2)
+    local st=hairline(tile,acc,.80)
+    local mName=ui(tile,name,10,0,144,40)
+    mName.BackgroundTransparency=1 mName.Font=Enum.Font.GothamMedium mName.TextSize=11
+    mName.TextTruncate=Enum.TextTruncate.AtEnd
+    mName.TextColor3=C("dce6ef") mName.TextXAlignment=Enum.TextXAlignment.Left
+    local mCount=ui(tile,"0",154,0,30,40)
+    mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=13
+    mCount.TextXAlignment=Enum.TextXAlignment.Right
+    entry={tile=tile,st=st,count=mCount,acc=acc}
+    modTiles[k]=entry
+   end
+   entry.count.Text=tostring(n)
+   entry.count.TextColor3=C(n>0 and entry.acc or "5c7282")
+   entry.st.Transparency=n>0 and .60 or .84
+  end
+  for k=1,100 do
+   ensureModTile(k)
+   table.insert(hooks,pl:GetAttributeChangedSignal("Stock"..k):Connect(function()
+    ensureModTile(k)
+    updateModHeader()
+   end))
+  end
+  updateModHeader()
 
   prompts.Enabled=false
   freeze("InventoryPanel")

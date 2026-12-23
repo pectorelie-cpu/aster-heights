@@ -1,6 +1,11 @@
 local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local pl=game.Players.LocalPlayer
 local D={}
+local CB
+do
+ local ok,mod=pcall(function()return require(game.ReplicatedStorage.CapitalBlocks)end)
+ if ok and type(mod)=="table" then CB=mod end
+end
 -- Readout is available before ignition, without depending on flight telemetry.
 function D.parked(parts,coffee)
  local bins={{{0,180,180}},{{0,100,100}},{{0,0,5}},{{0,40,40}}}
@@ -13,23 +18,34 @@ function D.parked(parts,coffee)
  for i in kinds do table.insert(modules,i) end
  table.sort(modules)
  local limits={180,100,5}
- local batteries,generators=0,0
+ local energyMax=40
+ local genRate=1.5
  for _,i in modules do
   local kind=kinds[i]
-  if kind==2 then
+  local spec=CB and CB.get and CB.get(kind) or nil
+  if kind==2 or kind==59 or kind==60 then
    for _,bank in bins do bank[1][1]=i end
-  elseif kind>=6 and kind<=8 then
-   local category=kind-5
-   local limit=({120,80,25})[category]
-   limits[category]+=limit
-   table.insert(bins[category],{i,category==3 and 0 or limit,limit})
-  elseif kind==10 then
-   batteries+=1
-   table.insert(bins[4],{i,150,150})
-  elseif kind==11 then
-   generators+=1
-  elseif kind==9 then
-   -- Drill rigs are tracked separately from consumables/cargo bins.
+  elseif kind==6 or kind==84 or kind==85 then
+   local limit=(spec and spec.o2) or (kind==84 and 60 or kind==85 and 450 or 120)
+   limits[1]+=limit
+   table.insert(bins[1],{i,limit,limit})
+  elseif kind==7 or kind==86 or kind==87 then
+   local limit=(spec and spec.fuel) or (kind==86 and 45 or kind==87 and 340 or 80)
+   limits[2]+=limit
+   table.insert(bins[2],{i,limit,limit})
+  elseif kind==8 or kind==92 or kind==93 then
+   local limit=(spec and spec.cargo) or (kind==92 and 12 or kind==93 and 180 or 25)
+   limits[3]+=limit
+   table.insert(bins[3],{i,0,limit})
+  end
+  local eCap=(spec and spec.energy) or (kind==10 and 150 or kind==37 and 60 or kind==38 and 420 or kind==39 and 950 or kind==42 and 80 or kind==43 and 220 or kind==44 and 500 or kind==45 and 1800 or kind==58 and 150 or 0)
+  if eCap>0 then
+   energyMax+=eCap
+   table.insert(bins[4],{i,eCap,eCap})
+  end
+  local gRate=(spec and spec.genRate) or (kind==11 and 18 or kind==40 and 32 or kind==41 and 28 or kind==42 and 45 or kind==43 and 140 or kind==44 and 280 or kind==45 and 750 or 0)
+  if gRate>0 then
+   genRate+=gRate
   end
  end
  local remaining=coffee
@@ -37,8 +53,6 @@ function D.parked(parts,coffee)
   row[2]=math.min(row[3],remaining)
   remaining-=row[2]
  end
- local energyMax=40+150*batteries
- local genRate=1.5+18*generators
  return {limits[1],limits[2],limits[2],coffee-remaining,limits[3],limits[1],"BAY",bins,energyMax,genRate}
 end
 
@@ -71,6 +85,10 @@ function D.manifest(gui)
  local source=box(panel,.35,.031,.4,.053,"7ef2eb","")
  box(panel,.8,.031,.17,.053,"f5b864","I   CLOSE")
  local footer=box(panel,.04,.945,.92,.042,"6f8d9c","")
+ local sysStrip=box(panel,.02,.836,.96,.042,"08131d")
+ sysStrip.BackgroundTransparency=.42
+ stroke(sysStrip,"7ef2eb",.7)
+ local sysLabel=box(sysStrip,.02,.08,.96,.84,"7ef2eb","CABIN: VAC   •   GRAV: OFF   •   GEAR: DOWN   •   AMMO: 0")
  local pwrStrip=box(panel,.02,.885,.96,.05,"0a1622")
  pwrStrip.BackgroundTransparency=.42
  stroke(pwrStrip,"68ede7",.68)
@@ -98,8 +116,8 @@ function D.manifest(gui)
   box(panel,x+.01,.12,.293,.051,colors[i],title)
   col.total=box(panel,x+.01,.18,.293,.05,"e6f0f5","")
   for j=1,7 do
-   local y=.255+(j-1)*.088
-   local card=box(panel,x,y,.313,.079,"08131d")
+   local y=.253+(j-1)*.082
+   local card=box(panel,x,y,.313,.074,"08131d")
    card.BackgroundTransparency=.48
    stroke(card,"6f8d9c",.72)
    local name=box(card,.04,.14,.29,.58,"6f8d9c","")
@@ -130,6 +148,18 @@ function D.manifest(gui)
    chMask=0
   end
   pwrLabel.Text=string.format("PWR %d/%d kWh  (+%.1f/s)",math.floor(energy),math.floor(energyMax),genRate)
+  local s14=summary[14]
+  if type(s14)=="table" then
+   local sealed=s14[1]==true
+   local grav=s14[2]==true
+   local gear=s14[3]==true
+   local ammo=math.floor(s14[4] or 0)
+   sysLabel.Text=string.format("CABIN: %s   •   GRAV: %s   •   GEAR: %s   •   AMMO: %d",sealed and "SEALED" or "VAC",grav and "ON" or "OFF",gear and "DOWN" or "UP",ammo)
+   sysLabel.TextColor3=C(sealed and "66e896" or "f5b864")
+  else
+   sysLabel.Text="CABIN: VAC   •   GRAV: OFF   •   GEAR: DOWN   •   AMMO: 0"
+   sysLabel.TextColor3=C("6f8d9c")
+  end
   for k,cp in chPills do
    local on=math.floor(chMask/(2^(k-1)))%2==1
    cp[1].BackgroundColor3=C(on and cp[4] or "101c26")

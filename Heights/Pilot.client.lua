@@ -36,8 +36,39 @@ local chMask=0
 local lastPower=0
 local crewMask=0
 local crewChar=nil
+local crewRole="Crew"
+local crewNextSend=0
+local A_CENTER=Vector3.new(2200,2650,-3200)
+do
+ local okO,orig=pcall(function()return require(game.ReplicatedStorage.Origins)end)
+ if okO and type(orig)=="table" and type(orig.station)=="table" and type(orig.station.center)=="table" then
+  local c=orig.station.center
+  A_CENTER=Vector3.new(c[1],c[2],c[3])
+ end
+end
+local gearHintText=""
+local gearHintUntil=0
 local crewGui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
 crewGui.Name="CrewStationGui" crewGui.ResetOnSpawn=false crewGui.Enabled=false
+local turretReticle=Instance.new("Frame",crewGui)
+turretReticle.Name="GunnerReticle" turretReticle.BackgroundTransparency=1
+turretReticle.AnchorPoint=Vector2.new(.5,.5) turretReticle.Position=UDim2.fromScale(.5,.5)
+turretReticle.Size=UDim2.fromOffset(64,64) turretReticle.Visible=false
+local function retBar(x,y,w,h,hex)
+ local f=Instance.new("Frame",turretReticle)
+ f.BorderSizePixel=0 f.BackgroundColor3=Color3.fromHex(hex) f.BackgroundTransparency=.15
+ f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+ return f
+end
+retBar(0,31,20,2,"ff6758")
+retBar(44,31,20,2,"ff6758")
+retBar(31,0,2,20,"ff6758")
+retBar(31,44,2,20,"ff6758")
+retBar(30,30,4,4,"fff1d6")
+local retLabel=Instance.new("TextLabel",turretReticle)
+retLabel.BackgroundTransparency=1 retLabel.Position=UDim2.fromOffset(-28,68) retLabel.Size=UDim2.fromOffset(120,16)
+retLabel.Font=Enum.Font.Code retLabel.TextSize=11 retLabel.TextColor3=Color3.fromHex("ff6758")
+retLabel.TextStrokeTransparency=.7 retLabel.Text="TURRET ACTIVE"
 local crewBar=Instance.new("Frame",crewGui)
 crewBar.BackgroundColor3=Color3.fromHex("060d14") crewBar.BackgroundTransparency=.22 crewBar.BorderSizePixel=0
 crewBar.Position=UDim2.fromScale(.18,.86) crewBar.Size=UDim2.fromScale(.64,.09)
@@ -83,9 +114,19 @@ end
 local function endCrew()
  if not crewGui.Enabled then return end
  crewGui.Enabled=false
+ turretReticle.Visible=false
  crewChar=nil
+ crewRole="Crew"
  crewMask=0
+ pcall(function() run:UnbindFromRenderStep("GunnerAim") end)
  actions:UnbindAction("CrewControls")
+end
+local function sendCrewState(fireNow)
+ local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
+ if not net then return end
+ local cam=workspace.CurrentCamera
+ local aim=cam and cam.CFrame.LookVector or Vector3.new(0,0,-1)
+ net:FireServer(Vector3.new(0,0,-1),false,false,false,false,0,false,false,0,false,false,crewMask,fireNow==true,aim)
 end
 local function crewControl(_,state,k)
  if state~=Enum.UserInputState.Begin then return Enum.ContextActionResult.Sink end
@@ -95,10 +136,7 @@ local function crewControl(_,state,k)
  if chMap[code] then
   crewMask=toggleBit(crewMask,chMap[code])
   refreshCrewPills()
-  local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
-  if net then
-   net:FireServer(Vector3.new(0,0,-1),false,false,false,false,0,false,false,0,false,false,crewMask)
-  end
+  sendCrewState(false)
  elseif code==Enum.KeyCode.X then
   signal:FireServer("Dock","CrewExit")
   endCrew()
@@ -109,6 +147,31 @@ local function startCrew(c)
  if gui.Enabled or crewGui.Enabled or c~=pl.Character or c:GetAttribute("Piloting") or c:GetAttribute("CrewShip")==nil then return end
  crewChar=c
  crewMask=0
+ crewNextSend=0
+ crewRole=c:GetAttribute("CrewRole") or "Crew"
+ if crewRole=="Gunner" then
+  crewHead.Text="GUNNER TURRET   •   HOLD LMB FIRE   •   [1-4] SYSTEMS   •   [X] LEAVE SEAT"
+  crewStroke.Color=Color3.fromHex("ff6758")
+  turretReticle.Visible=true
+  run:BindToRenderStep("GunnerAim",Enum.RenderPriority.Camera.Value+20,function()
+   if not crewGui.Enabled or not crewChar or crewChar:GetAttribute("CrewShip")==nil then endCrew() return end
+   local now=os.clock()
+   if now>=crewNextSend then
+    crewNextSend=now+.04
+    local firing=not input:GetFocusedTextBox() and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+    retLabel.Text=firing and "FIRING" or "TURRET ACTIVE"
+    sendCrewState(firing)
+   end
+  end)
+ elseif crewRole=="Engineer" then
+  crewHead.Text="ENGINEER STATION   •   [1-4] SYSTEM TOGGLES   •   [X] LEAVE SEAT"
+  crewStroke.Color=Color3.fromHex("66e896")
+  turretReticle.Visible=false
+ else
+  crewHead.Text="CREW STATION   •   [1-4] TOGGLE SYSTEMS   •   [X] LEAVE SEAT"
+  crewStroke.Color=Color3.fromHex("68ede7")
+  turretReticle.Visible=false
+ end
  refreshCrewPills()
  crewGui.Enabled=true
  actions:BindActionAtPriority("CrewControls",crewControl,false,7900,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.X)
@@ -178,6 +241,11 @@ local function control(_,state,k)
   elseif code==Enum.KeyCode.Four then chMask=toggleBit(chMask,4) nextSend=0
   elseif code==Enum.KeyCode.G and char:GetAttribute("Flying") then
    autoLand=true nextSend=0
+  elseif code==Enum.KeyCode.H and char:GetAttribute("Flying") then
+   local s14=craft[18] and craft[18][14]
+   local gDown=s14 and s14[3]==true
+   gearHintText=gDown and "GEAR: DOWN (AUTO)" or "GEAR: UP (AUTO)"
+   gearHintUntil=os.clock()+2.5
   elseif not char:GetAttribute("Flying") then
    if code==Enum.KeyCode.X then signal:FireServer("Dock","Exit") end
   elseif code==Enum.KeyCode.X then
@@ -220,13 +288,17 @@ local function step(dt)
    if rollInput~=0 then shipRot=shipRot*CFrame.Angles(0,0,-rollInput*1.65*dt) end
    if not looking then shipRot=shipRot*CFrame.Angles(-delta.Y*.003,-delta.X*.003,0) end
   end
-  local drill=not rmb and not manifest.Visible and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+  local lmb=not rmb and not manifest.Visible and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+  local drill=lmb
+  local s14=craft[18] and craft[18][14]
+  local hasWpns=type(s14)=="table" and ((s14[5] or 0)>0 or (s14[6] or 0)>0)
+  local fireWeapon=lmb and (hasWpns or (craft[20] or 0)==0)
   if now>nextSend then
    nextSend=now+.04
    local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
    if net then
     local vertical=(input:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
-    net:FireServer(shipRot.LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical,land,disembark,rollInput,autoLand,drill,chMask)
+    net:FireServer(shipRot.LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical,land,disembark,rollInput,autoLand,drill,chMask,fireWeapon,cam.CFrame.LookVector)
     requesting=false land=false disembark=false autoLand=false
    end
   end
@@ -315,7 +387,7 @@ local function start(c)
  bins=craft[18][8]
  info.Text="PILOT ONLINE  /  FLIGHT READY"
  keys.Text="O Power On  /  V Cockpit  /  I Stores  /  [1-4] Systems  /  X Exit"
- actions:BindActionAtPriority("CockpitControls",control,false,8000,Enum.KeyCode.O,Enum.KeyCode.G,Enum.KeyCode.X,Enum.KeyCode.L,Enum.KeyCode.I,Enum.KeyCode.V,Enum.KeyCode.R,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.Q,Enum.KeyCode.A,Enum.KeyCode.E,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four)
+ actions:BindActionAtPriority("CockpitControls",control,false,8000,Enum.KeyCode.O,Enum.KeyCode.G,Enum.KeyCode.H,Enum.KeyCode.X,Enum.KeyCode.L,Enum.KeyCode.I,Enum.KeyCode.V,Enum.KeyCode.R,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.Q,Enum.KeyCode.A,Enum.KeyCode.E,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four)
  if pendingPower>os.clock() then power() end
  pendingPower=-1
  run:BindToRenderStep("Pilot",Enum.RenderPriority.Camera.Value+25,step)
@@ -357,7 +429,18 @@ signal.OnClientEvent:Connect(function(_,key,data)
   end
   pwrTxt=string.format("  PWR %d/%d (+%d/s) [%s]",e,em,math.floor(g+.5),ch~="" and ch or "-")
  end
- info.Text=string.format("%s  %03d SU/s  CAB %d  ENG %d  GYRO %d%s%s",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5],drills,pwrTxt)
+ local sysTxt=""
+ if s18 and type(s18[14])=="table" then
+  local s14=s18[14]
+  local cab=s14[1] and "SEALED" or "VAC"
+  local grv=s14[2] and "GRAV" or ""
+  local amm=(s14[5] or 0)+(s14[6] or 0)>0 and string.format("AMMO %d",s14[4] or 0) or ""
+  sysTxt="  "..cab..(grv~="" and ("/"..grv) or "")..(amm~="" and ("  "..amm) or "")
+ end
+ local aDist=(data[1].Position-A_CENTER).Magnitude
+ local aTxt=aDist<=1500 and string.format("  AETHERIA %d SU",math.round(aDist)) or ""
+ local gHint=now<gearHintUntil and ("  ["..gearHintText.."]") or ""
+ info.Text=string.format("%s  %03d SU/s  CAB %d  ENG %d  GYRO %d%s%s%s%s%s",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5],drills,pwrTxt,sysTxt,aTxt,gHint)
  local near=data[16] and data[16]<=750
  if data[6]=="PLANET LANDED" then
   keys.Text="O Liftoff  /  X Exit Ship  /  V Cockpit  /  [1-4] Systems  /  LMB Drill  /  Hold R Return"

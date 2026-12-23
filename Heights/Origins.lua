@@ -30,7 +30,8 @@ commodities={
  {key="Coffee",name="Raw Coffee Beans",sell=10,unit="kg",color="d2a97e"},
  {key="RoastedCoffee",name="Roasted Aster Beans",sell=32,unit="kg",color="ffb971"},
  {key="GroundCoffee",name="Ground Espresso",sell=58,unit="kg",color="68ede7"},
- {key="InfusedCoffee",name="NOVA-Infused Reserve",sell=125,unit="kg",color="c6a4ff"}
+ {key="InfusedCoffee",name="NOVA-Infused Reserve",sell=125,unit="kg",color="c6a4ff"},
+ {key="RefinedAlloy",name="Refined Aster Alloy",sell=45,unit="kg",color="78d2ff"}
 },
 channels={
  {name="CH 1 • MINING",color="68ede7",key="1"},
@@ -44,5 +45,6 @@ channels={
   {"VESPER UNION","Vesper Reach","c6a4ff","The night shift built a city inside a silent relay. Its founders kept the last message from Earth playing until dawn."}
  },
  colors={{"Graphite","303d48"},{"Porcelain","dfd8c8"},{"Saffron","ce8538"},{"Oxide","ae4940"},{"Lagoon","257c82"},{"Iris","78699a"}},
- planet={name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128}
+ planet={name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128},
+ station={name="AETHERIA",center={2200,2650,-3200},padRadius=240,bonus=1.15}
 }

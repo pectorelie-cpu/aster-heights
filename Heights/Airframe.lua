@@ -1,43 +1,142 @@
 local A={}
-function A.top(v)return v[2]+(v[4]==2 and 1 or 0)end
+local CB
+local FALLBACK_SIZE={
+ [2]={1,2,1},[59]={1,2,1},[60]={2,2,2},
+ [33]={3,2,1},
+ [43]={2,2,2},[44]={2,2,2},[49]={2,2,2},[51]={2,2,2},[57]={2,2,2},
+ [76]={2,2,2},[80]={2,2,2},[90]={2,2,2},[93]={2,2,2},
+ [45]={3,3,3},[52]={3,3,3},
+ [38]={2,1,1},[39]={2,1,1},[40]={2,1,1},[54]={2,1,1},[56]={2,1,1},
+ [63]={2,1,1},[85]={2,1,1},[87]={2,1,1},[91]={2,2,1},[94]={2,2,1},[95]={2,2,1}
+}
+local HELM={[2]=true,[59]=true,[60]=true}
+local ENCLOSED_HELM={[2]=true,[60]=true}
+local PROPULSION={[3]=true,[47]=true,[48]=true,[49]=true,[50]=true,[51]=true,[52]=true}
+local GYRO={[4]=true,[55]=true,[56]=true,[57]=true}
+local RETRO={[5]=true,[53]=true,[54]=true}
+local FORWARD={{0,-1},{1,0},{0,1},{-1,0}}
+local function getCB()
+ if CB then return CB end
+ local ok,m=pcall(function()
+  local rs=game:GetService("ReplicatedStorage")
+  local inst=rs and rs.FindFirstChild and rs:FindFirstChild("CapitalBlocks")
+  return inst and require(inst)
+ end)
+ if ok and type(m)=="table" and (type(m.get)=="function" or type(m.size)=="function") then CB=m end
+ return CB
+end
+local function forwardDir(rot)
+ local r=type(rot)=="number" and (math.floor(rot)%4) or 0
+ local f=FORWARD[r+1]
+ return f[1],f[2]
+end
+local function baseSize(kind)
+ local cb=getCB()
+ if cb then
+  if type(cb.size)=="function" then
+   local a,b,c=cb.size(kind)
+   if type(a)=="table" and #a>=3 then return a[1],a[2],a[3] end
+   if type(a)=="number" and type(b)=="number" and type(c)=="number" then return a,b,c end
+  end
+  if type(cb.get)=="function" then
+   local spec=cb.get(kind)
+   local sz=type(spec)=="table" and spec.size
+   if type(sz)=="table" and #sz>=3 then return sz[1],sz[2],sz[3] end
+   if typeof and typeof(sz)=="Vector3" then return sz.X,sz.Y,sz.Z end
+  end
+ end
+ local f=FALLBACK_SIZE[kind]
+ if f then return f[1],f[2],f[3] end
+ return 1,1,1
+end
+local function rotatedSize(kind,rot)
+ local sx,sy,sz=baseSize(kind)
+ local r=type(rot)=="number" and (math.floor(rot)%4) or 0
+ if r==1 or r==3 then return sz,sy,sx end
+ return sx,sy,sz
+end
+A.forward=forwardDir
+A.size=rotatedSize
+function A.bounds(v)
+ local sx,sy,sz=rotatedSize(v[4],v[5])
+ local x,y,z=v[1],v[2],v[3]
+ return x,x+sx-1,y,y+sy-1,z,z+sz-1
+end
+function A.top(v)
+ local _,_,_,maxY=A.bounds(v)
+ return maxY
+end
 function A.distance(a,b)
- return math.abs(a[1]-b[1])+math.abs(a[3]-b[3])+math.max(0,a[2]-A.top(b),b[2]-A.top(a))
+ local ax0,ax1,ay0,ay1,az0,az1=A.bounds(a)
+ local bx0,bx1,by0,by1,bz0,bz1=A.bounds(b)
+ local gx=math.max(0,ax0-bx1,bx0-ax1)
+ local gy=math.max(0,ay0-by1,by0-ay1)
+ local gz=math.max(0,az0-bz1,bz0-az1)
+ return gx+gy+gz
+end
+local function blockedForward(x0,x1,y0,y1,z0,z1,dx,dz,ax0,ax1,ay0,ay1,az0,az1)
+ if ay0>y1 or ay1<y0 then return false end
+ if dx==0 and dz==-1 then return ax0<=x1 and ax1>=x0 and az1<z0 end
+ if dx==0 and dz==1 then return ax0<=x1 and ax1>=x0 and az0>z1 end
+ if dx==1 and dz==0 then return az0<=z1 and az1>=z0 and ax0>x1 end
+ if dx==-1 and dz==0 then return az0<=z1 and az1>=z0 and ax1<x0 end
+ return false
 end
 function A.validate(blocks)
- local count={}
- for k=1,17 do count[k]=0 end
+ local helmCount,propCount,gyroCount=0,0,0
  local pilot
  for i,v in blocks do
   local kind=v[4]
-  if type(kind)~="number" or kind%1~=0 or kind<1 or kind>17 then return nil,"Invalid module type." end
-  count[kind]+=1
-  if kind==2 then pilot=i end
+  local rot=v[5]
+  if type(kind)~="number" or kind%1~=0 or kind<1 or kind>100 then return nil,"Invalid module type." end
+  if rot~=nil and (type(rot)~="number" or rot%1~=0 or rot<0 or rot>3) then return nil,"Invalid module rotation." end
+  if HELM[kind] then helmCount+=1 pilot=i end
+  if PROPULSION[kind] then propCount+=1 end
+  if GYRO[kind] then gyroCount+=1 end
   for j=1,i-1 do
-   if A.distance(v,blocks[j])==0 then return nil,"Overlapping parts. Leave two cells for the cockpit." end
+   if A.distance(v,blocks[j])==0 then return nil,"Overlapping parts. Check multi-cell clearances." end
   end
  end
- if not pilot or count[2]~=1 or count[3]<1 or count[4]<1 then return nil,"Fit exactly one cockpit and at least one gyroscope and reactor." end
+ if not pilot or helmCount~=1 or propCount<1 or gyroCount<1 then
+  return nil,"Fit exactly one helm (Cockpit, Bridge Chair, or Armored Cockpit) and at least one engine/reactor and gyroscope."
+ end
  local reached={[pilot]=true}
  local queue={pilot}
  local head=1
  while head<=#queue do
   local a=blocks[queue[head]] head+=1
   for j,b in blocks do
-   if not reached[j] and A.distance(a,b)==1 then reached[j]=true table.insert(queue,j)end
+   if not reached[j] and A.distance(a,b)==1 then reached[j]=true table.insert(queue,j) end
   end
  end
  if #queue<#blocks then return nil,"Connect all parts face to face. Check loose blocks." end
- local c=blocks[pilot]
- for _,nozzle in blocks do
-  if nozzle[4]==5 then
-   if nozzle[3]>=c[3] then return nil,"Put retro thrusters ahead of the cockpit (-Z)." end
-   for _,a in blocks do
-    if a[1]==nozzle[1] and a[3]<nozzle[3] and a[2]<=nozzle[2] and A.top(a)>=nozzle[2] then return nil,"Clear the retro exhaust." end
+ for i,nozzle in blocks do
+  if RETRO[nozzle[4]] then
+   local nx0,nx1,ny0,ny1,nz0,nz1=A.bounds(nozzle)
+   local dx,dz=forwardDir(nozzle[5])
+   for j,a in blocks do
+    if j~=i then
+     local ax0,ax1,ay0,ay1,az0,az1=A.bounds(a)
+     if blockedForward(nx0,nx1,ny0,ny1,nz0,nz1,dx,dz,ax0,ax1,ay0,ay1,az0,az1) then
+      return nil,"Clear the retro exhaust."
+     end
+    end
    end
   end
  end
- for _,v in blocks do
-  if v[1]==c[1] and v[3]<c[3] and v[2]<=c[2]+1 and A.top(v)>=c[2]+1 then return nil,"Clear the forward windscreen." end
+ local c=blocks[pilot]
+ if ENCLOSED_HELM[c[4]] then
+  local cx0,cx1,cy0,cy1,cz0,cz1=A.bounds(c)
+  local dx,dz=forwardDir(c[5])
+  local wy0=math.min(cy1,cy0+1)
+  for j,v in blocks do
+   if j~=pilot then
+    local ax0,ax1,ay0,ay1,az0,az1=A.bounds(v)
+    if blockedForward(cx0,cx1,wy0,cy1,cz0,cz1,dx,dz,ax0,ax1,ay0,ay1,az0,az1) then
+     return nil,"Clear the forward windscreen."
+    end
+   end
+  end
  end
  return pilot
 end

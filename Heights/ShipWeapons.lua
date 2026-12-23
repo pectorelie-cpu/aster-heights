@@ -1,0 +1,1294 @@
+-- ShipWeapons.lua
+-- Server-side weapons, turrets, artificial gravity, 3D pressurization, doors,
+-- landing gear, proximity sensors, docking connectors, alarms, and heavy industry
+-- for Aster Heights capital ships and stations.
+-- Compatible with both Roblox Studio and standalone Luau (tools/luau.exe).
+-- Zero HttpService dependency. Pure Luau math helpers (no raw .Magnitude/.Unit/:Dot/:Lerp).
+
+local SW = {}
+
+local hasRoblox = (Instance ~= nil) and (Enum ~= nil)
+local V = (Vector3 ~= nil) and Vector3.new or function(x, y, z) return {X = x, Y = y, Z = z, x = x, y = y, z = z} end
+local CF = (CFrame ~= nil) and CFrame.new or nil
+local CFA = (CFrame ~= nil) and CFrame.Angles or nil
+local C3 = (Color3 ~= nil) and Color3.fromHex or nil
+
+local CB
+if script and script.Parent then
+ local ok, mod = pcall(function() return require(script.Parent.CapitalBlocks) end)
+ if ok and type(mod) == "table" then CB = mod end
+end
+if not CB then
+ local ok, mod = pcall(function() return require("./CapitalBlocks") end)
+ if ok and type(mod) == "table" then CB = mod end
+end
+if not CB then
+ local ok, mod = pcall(function() return require("./Heights/CapitalBlocks") end)
+ if ok and type(mod) == "table" then CB = mod end
+end
+if not CB then
+ local ok, mod = pcall(function() return require("Heights/CapitalBlocks") end)
+ if ok and type(mod) == "table" then CB = mod end
+end
+if not CB then
+ local ok, mod = pcall(function() return require("CapitalBlocks") end)
+ if ok and type(mod) == "table" then CB = mod end
+end
+
+local CELL = (CB and CB.CELL) or 3
+
+local P_CENTER = V(0, 2200, -10000)
+local P_RAD = 560
+if hasRoblox then
+ local okO, orig = pcall(function()
+  return require(game.ReplicatedStorage.Origins)
+ end)
+ if okO and type(orig) == "table" and type(orig.planet) == "table" then
+  local p = orig.planet
+  P_CENTER = V(p.center[1], p.center[2], p.center[3])
+  P_RAD = p.radius or P_RAD
+ end
+end
+
+-- === PURE LUAU VECTOR HELPERS ===
+local function vx(v) return v.X ~= nil and v.X or v.x or 0 end
+local function vy(v) return v.Y ~= nil and v.Y or v.y or 0 end
+local function vz(v) return v.Z ~= nil and v.Z or v.z or 0 end
+
+local function vadd(a, b)
+ return V(vx(a) + vx(b), vy(a) + vy(b), vz(a) + vz(b))
+end
+
+local function vsub(a, b)
+ return V(vx(a) - vx(b), vy(a) - vy(b), vz(a) - vz(b))
+end
+
+local function vscale(a, s)
+ return V(vx(a) * s, vy(a) * s, vz(a) * s)
+end
+
+local function vdot(a, b)
+ return vx(a) * vx(b) + vy(a) * vy(b) + vz(a) * vz(b)
+end
+
+local function mag(v)
+ local x, y, z = vx(v), vy(v), vz(v)
+ return math.sqrt(x * x + y * y + z * z)
+end
+
+local function unit(v)
+ local m = mag(v)
+ if m > 1e-5 then
+  return V(vx(v) / m, vy(v) / m, vz(v) / m)
+ end
+ return V(0, 0, -1)
+end
+
+local function vdist(a, b)
+ return mag(vsub(a, b))
+end
+
+local function rotXZ(dx, dz, rot)
+ rot = (rot or 0) % 4
+ if rot == 1 then return dz, -dx
+ elseif rot == 2 then return -dx, -dz
+ elseif rot == 3 then return -dz, dx
+ end
+ return dx, dz
+end
+
+local function unpackBlock(blk)
+ if blk.kind ~= nil then
+  return blk.x or 0, blk.y or 0, blk.z or 0, blk.kind, (blk.rot or 0) % 4
+ end
+ return blk[1] or 0, blk[2] or 0, blk[3] or 0, blk[4], (blk[5] or 0) % 4
+end
+
+local function blockBounds(blk)
+ if CB and CB.bounds then
+  return CB.bounds(blk)
+ end
+ local x, y, z = unpackBlock(blk)
+ return x, x, y, y, z, z
+end
+
+local function isAlive(hp, idx)
+ if not hp then return true end
+ local v = hp[idx]
+ return v == nil or v > 0
+end
+
+local function setColorHex(part, hex)
+ if not part then return end
+ if C3 then
+  local ok, c = pcall(C3, hex)
+  if ok then
+   pcall(function() part.Color = c end)
+   return
+  end
+ end
+ part.Color = hex
+end
+
+local function getAttr(inst, name)
+ if inst and inst.GetAttribute then
+  local ok, v = pcall(function() return inst:GetAttribute(name) end)
+  if ok then return v end
+ end
+ return nil
+end
+
+local function setAttr(inst, name, val)
+ if inst and inst.SetAttribute then
+  pcall(function() inst:SetAttribute(name, val) end)
+ end
+end
+
+local function getChildrenSafe(inst)
+ if not inst then return {} end
+ if inst.GetChildren then
+  local ok, list = pcall(function() return inst:GetChildren() end)
+  if ok and type(list) == "table" then return list end
+ end
+ return {}
+end
+
+local function getBuildPivot(b)
+ if not (b and b.build) then return nil end
+ if b.build.GetPivot then
+  local ok, cf = pcall(function() return b.build:GetPivot() end)
+  if ok and cf then return cf end
+ end
+ if b.build.WorldPivot then return b.build.WorldPivot end
+ return nil
+end
+
+local function cfToWorldPoint(cf, localPos)
+ if not cf then return localPos end
+ if type(cf) == "userdata" or (type(cf) == "table" and cf.PointToWorldSpace) then
+  local ok, p = pcall(function() return cf:PointToWorldSpace(localPos) end)
+  if ok and p then return p end
+  local ok2, p2 = pcall(function() return cf * localPos end)
+  if ok2 and p2 then return p2 end
+ end
+ if type(cf) == "table" and cf.Position then
+  return vadd(cf.Position, localPos)
+ end
+ return localPos
+end
+
+local function cfToObjectPoint(cf, worldPos)
+ if not cf then return worldPos end
+ if type(cf) == "userdata" or (type(cf) == "table" and cf.PointToObjectSpace) then
+  local ok, p = pcall(function() return cf:PointToObjectSpace(worldPos) end)
+  if ok and p then return p end
+ end
+ if type(cf) == "table" and cf.Position then
+  return vsub(worldPos, cf.Position)
+ end
+ return worldPos
+end
+
+local function cfToWorldVec(cf, localVec)
+ if not cf then return localVec end
+ if type(cf) == "userdata" or (type(cf) == "table" and cf.VectorToWorldSpace) then
+  local ok, v = pcall(function() return cf:VectorToWorldSpace(localVec) end)
+  if ok and v then return v end
+ end
+ return localVec
+end
+
+local function cfToObjectVec(cf, worldVec)
+ if not cf then return worldVec end
+ if type(cf) == "userdata" or (type(cf) == "table" and cf.VectorToObjectSpace) then
+  local ok, v = pcall(function() return cf:VectorToObjectSpace(worldVec) end)
+  if ok and v then return v end
+ end
+ return worldVec
+end
+
+local function decodeWiring(raw)
+ if type(raw) ~= "string" or raw == "" then return nil end
+ local out = {}
+ for entry in string.gmatch(raw, "[^;]+") do
+  local s, d, c = string.match(entry, "^(%d+):(%d+):(%d+)$")
+  if s and d and c then
+   out[#out + 1] = {tonumber(s), tonumber(d), tonumber(c)}
+  end
+ end
+ return #out > 0 and out or nil
+end
+
+local function getLinks(b)
+ if not b then return nil end
+ if type(b.links) == "table" and #b.links > 0 then
+  return b.links
+ end
+ local raw = getAttr(b.build, "Wiring")
+ if type(raw) == "string" and raw ~= "" then
+  return decodeWiring(raw)
+ end
+ return nil
+end
+
+local function wrapAngle(a)
+ return ((a + math.pi) % (2 * math.pi)) - math.pi
+end
+
+local function safePlayersList(players)
+ if type(players) == "table" then return players end
+ if hasRoblox and game and game.Players and game.Players.GetPlayers then
+  local ok, list = pcall(function() return game.Players:GetPlayers() end)
+  if ok and type(list) == "table" then return list end
+ end
+ return {}
+end
+
+local function getCharRootAndHum(player)
+ local char = player and player.Character
+ if not char then return nil, nil, nil end
+ local root = char.PrimaryPart
+ if not root and char.FindFirstChild then
+  root = char:FindFirstChild("HumanoidRootPart")
+ end
+ local hum = nil
+ if char.FindFirstChildOfClass then
+  hum = char:FindFirstChildOfClass("Humanoid")
+ elseif char.FindFirstChild then
+  hum = char:FindFirstChild("Humanoid")
+ end
+ return char, root, hum
+end
+
+local function readAttrNum(inst, key)
+ if inst and inst.GetAttribute then
+  local ok, val = pcall(function() return inst:GetAttribute(key) end)
+  if ok and type(val) == "number" then return val end
+ end
+ return 0
+end
+
+local function writeAttr(inst, key, val)
+ if inst and inst.SetAttribute then
+  pcall(function() inst:SetAttribute(key, val) end)
+ end
+end
+
+local function collectParts(b)
+ local byMod = {}
+ local children = getChildrenSafe(b and b.build)
+ for _, child in ipairs(children) do
+  local mod = getAttr(child, "Module")
+  if type(mod) == "number" then
+   local list = byMod[mod]
+   if not list then
+    list = {}
+    byMod[mod] = list
+   end
+   list[#list + 1] = child
+  end
+  if child.GetDescendants then
+   local ok, desc = pcall(function() return child:GetDescendants() end)
+   if ok and type(desc) == "table" then
+    for _, d in ipairs(desc) do
+     local dmod = getAttr(d, "Module")
+     if type(dmod) == "number" then
+      local list = byMod[dmod]
+      if not list then
+       list = {}
+       byMod[dmod] = list
+      end
+      list[#list + 1] = d
+     end
+    end
+   end
+  end
+ end
+ return byMod
+end
+
+local function updateStatusLeds(sess, hp)
+ local pressOk = sess.pressurized and not (sess.pressInfo and sess.pressInfo.breached)
+ local alarmOn = sess.breachAlert == true or (sess.pressInfo and sess.pressInfo.breached == true)
+ local ventHex = pressOk and "66e896" or "ff4d4d"
+ local alarmHex = alarmOn and "ff4d4d" or "4d3828"
+
+ for idx, v in pairs(sess.vents) do
+  if isAlive(hp, idx) then
+   for _, led in ipairs(v.leds) do
+    setColorHex(led, ventHex)
+   end
+  end
+ end
+
+ for idx, bs in pairs(sess.breachSensors) do
+  if isAlive(hp, idx) then
+   for _, led in ipairs(bs.leds) do
+    setColorHex(led, alarmHex)
+   end
+  end
+ end
+end
+
+local function computeAmmoMax(blocks, hp)
+ local bays = 0
+ for i, blk in ipairs(blocks or {}) do
+  if isAlive(hp, i) then
+   local _, _, _, kind = unpackBlock(blk)
+   if kind == 78 then bays += 1 end
+  end
+ end
+ return 120 + bays * 250
+end
+
+local function filterAliveBlocks(blocks, doorStates, hp)
+ local aliveBlocks = {}
+ local aliveDoors = {}
+ for i, blk in ipairs(blocks or {}) do
+  if isAlive(hp, i) then
+   local newIdx = #aliveBlocks + 1
+   aliveBlocks[newIdx] = blk
+   if doorStates and doorStates[i] ~= nil then
+    aliveDoors[newIdx] = doorStates[i]
+   end
+  end
+ end
+ return aliveBlocks, aliveDoors
+end
+
+local function runPressurization(sess, b, hp)
+ local blocks = (b and b.blocks) or {}
+ local doorStates = (b and b.doorStates) or {}
+ local prevPressurized = sess.pressurized == true
+ local prevBreached = (sess.pressInfo and sess.pressInfo.breached) == true
+ local aliveBlocks, aliveDoors = filterAliveBlocks(blocks, doorStates, hp)
+
+ local info
+ if CB and CB.computePressurization then
+  info = CB.computePressurization(aliveBlocks, aliveDoors)
+ else
+  info = {
+   pressurized = {},
+   cellCount = 0,
+   sealedPockets = 0,
+   ventCount = 0,
+   breached = false,
+   isCellPressurized = function() return false end,
+  }
+ end
+
+ sess.pressInfo = info
+ sess.pressurized = (info.cellCount or 0) > 0
+ if (prevPressurized and not sess.pressurized) or (info.breached and not prevBreached) then
+  sess.breachAlert = true
+ elseif sess.pressurized and not info.breached then
+  sess.breachAlert = false
+ end
+
+ updateStatusLeds(sess, hp)
+ return info
+end
+
+-- === 1. SESSION INITIALIZATION ===
+function SW.newSession(pl, b, cockpitIdx, signal, notify)
+ b = b or {blocks = {}}
+ b.blocks = b.blocks or {}
+ b.doorStates = b.doorStates or {}
+
+ local blocks = b.blocks
+ local cBlk = blocks[cockpitIdx]
+ local cx, cy, cz = 0, 0, 0
+ if cBlk then
+  cx, cy, cz = unpackBlock(cBlk)
+ end
+
+ local byMod = collectParts(b)
+ local pivotCF = getBuildPivot(b)
+
+ local sess = {
+  owner = pl,
+  ownerId = (pl and pl.UserId) or (b.owner and b.owner.UserId) or nil,
+  cockpitIdx = cockpitIdx,
+  cockpitCell = {cx, cy, cz},
+  signal = signal,
+  notify = notify,
+  doors = {},
+  gears = {},
+  turrets = {},
+  weapons = {},
+  vents = {},
+  breachSensors = {},
+  sirens = {},
+  gravGens = {},
+  sensors = {},
+  refineries = {},
+  o2Gens = {},
+  xlRoasters = {},
+  xlInfusers = {},
+  dockConnectors = {},
+  ammoMax = 120,
+  ammo = 120,
+  pressInfo = nil,
+  pressurized = false,
+  breachAlert = false,
+  dockedTo = nil,
+  lastHp = nil,
+  gravPlayers = {},
+  bbox = {minX = -CELL, maxX = CELL, minY = -CELL, maxY = CELL, minZ = -CELL, maxZ = CELL},
+  nextRefinery = 0,
+  nextO2Gen = 0,
+  nextXLRoast = 0,
+  nextXLInfuse = 0,
+ }
+
+ local minX, maxX = math.huge, -math.huge
+ local minY, maxY = math.huge, -math.huge
+ local minZ, maxZ = math.huge, -math.huge
+ local ammoBays = 0
+
+ for i, blk in ipairs(blocks) do
+  local _, _, _, kind, rot = unpackBlock(blk)
+  local bx0, bx1, by0, by1, bz0, bz1 = blockBounds(blk)
+
+  local lx0 = (bx0 - cx) * CELL - CELL * 0.5
+  local lx1 = (bx1 - cx) * CELL + CELL * 0.5
+  local ly0 = (by0 - cy) * CELL - CELL * 0.5
+  local ly1 = (by1 - cy) * CELL + CELL * 0.5
+  local lz0 = (bz0 - cz) * CELL - CELL * 0.5
+  local lz1 = (bz1 - cz) * CELL + CELL * 0.5
+  if lx0 < minX then minX = lx0 end
+  if lx1 > maxX then maxX = lx1 end
+  if ly0 < minY then minY = ly0 end
+  if ly1 > maxY then maxY = ly1 end
+  if lz0 < minZ then minZ = lz0 end
+  if lz1 > maxZ then maxZ = lz1 end
+
+  local localPos = V((lx0 + lx1) * 0.5, (ly0 + ly1) * 0.5, (lz0 + lz1) * 0.5)
+  local parts = byMod[i] or {}
+  local spec = CB and CB.get and CB.get(kind) or nil
+
+  if kind == 32 or kind == 33 then
+   local leaves = {}
+   local closedCFs = {}
+   local leds = {}
+   for _, part in ipairs(parts) do
+    local nm = part.Name or ""
+    if nm == "DoorLeafL" or nm == "DoorLeafR" then
+     local dir = getAttr(part, "DoorDir") or (nm == "DoorLeafL" and -1 or 1)
+     local travel = getAttr(part, "DoorTravel") or (kind == 33 and 3.65 or 1.08)
+     local sdx, sdz = rotXZ(dir * travel, 0, rot)
+     local cf = part.CFrame
+     leaves[#leaves + 1] = {
+      part = part,
+      dir = dir,
+      travel = travel,
+      slideLocal = V(sdx, 0, sdz),
+      origCollide = part.CanCollide == true,
+      closedCF = cf,
+     }
+     closedCFs[#closedCFs + 1] = cf
+    elseif nm == "DoorStatusLed" then
+     leds[#leds + 1] = part
+    end
+   end
+   local isOpen = b.doorStates[i] == true
+   sess.doors[i] = {
+    leaves = leaves,
+    leds = leds,
+    kind = kind,
+    rot = rot,
+    open = isOpen,
+    openFrac = isOpen and 1 or 0,
+    pos = localPos,
+    closedCFs = closedCFs,
+   }
+
+  elseif kind == 34 or kind == 35 then
+   local gearParts = {}
+   local baseCFs = {}
+   for _, part in ipairs(parts) do
+    if part.Name == "LandingLeg" then
+     local cf = part.CFrame
+     gearParts[#gearParts + 1] = {
+      part = part,
+      origCollide = part.CanCollide == true,
+      origTrans = part.Transparency or 0,
+      baseCF = cf,
+     }
+     baseCFs[#baseCFs + 1] = cf
+    end
+   end
+   sess.gears[i] = {
+    parts = gearParts,
+    baseCFs = baseCFs,
+    deployed = true,
+    deployFrac = 1,
+    localPos = localPos,
+   }
+
+  elseif kind >= 69 and kind <= 73 then
+   sess.weapons[i] = {
+    kind = kind,
+    rot = rot,
+    spec = spec,
+    nextFire = 0,
+    localPos = localPos,
+   }
+
+  elseif kind >= 74 and kind <= 77 then
+   local heads = {}
+   local barrels = {}
+   local baseYaw = rot * (math.pi * 0.5)
+   local barrelY = 0
+   local barrelCount = 0
+   for _, part in ipairs(parts) do
+    local nm = part.Name or ""
+    if nm == "TurretHead" or nm == "TurretBarrel" then
+     local relCF = nil
+     if pivotCF and CF and part.CFrame then
+      local okR, tcf = pcall(function()
+       local turretOriginCF = pivotCF * CF(localPos) * CFA(0, baseYaw, 0)
+       return turretOriginCF:ToObjectSpace(part.CFrame)
+      end)
+      if okR and tcf then
+       relCF = tcf
+       if nm == "TurretBarrel" then
+        barrelY += vy(tcf.Position)
+        barrelCount += 1
+       end
+      end
+     end
+     local entry = {part = part, relCF = relCF}
+     if nm == "TurretHead" then
+      heads[#heads + 1] = entry
+     else
+      barrels[#barrels + 1] = entry
+     end
+    end
+   end
+   local barrelPivotY = barrelCount > 0 and (barrelY / barrelCount) or 0
+   if barrelCount > 0 and CF then
+    for _, br in ipairs(barrels) do
+     if br.relCF then
+      local okAdj, adj = pcall(function()
+       return CF(0, -barrelPivotY, 0) * br.relCF
+      end)
+      if okAdj and adj then br.relCF = adj end
+     end
+    end
+   end
+   sess.turrets[i] = {
+    kind = kind,
+    rot = rot,
+    heads = heads,
+    barrels = barrels,
+    spec = spec,
+    nextFire = 0,
+    localPos = localPos,
+    yaw = baseYaw,
+    pitch = 0,
+    barrelPivotY = barrelPivotY,
+   }
+
+  elseif kind == 78 then
+   ammoBays += 1
+
+  elseif kind == 81 then
+   local cores = {}
+   for _, part in ipairs(parts) do
+    if part.Name == "GravityCore" then cores[#cores + 1] = part end
+   end
+   sess.gravGens[i] = {cores = cores, localPos = localPos}
+
+  elseif kind == 82 then
+   local leds = {}
+   for _, part in ipairs(parts) do
+    if part.Name == "VentLed" then leds[#leds + 1] = part end
+   end
+   sess.vents[i] = {leds = leds, localPos = localPos}
+
+  elseif kind == 83 then
+   sess.o2Gens[i] = {kind = kind, localPos = localPos}
+
+  elseif kind == 88 then
+   local leds = {}
+   for _, part in ipairs(parts) do
+    if part.Name == "AlarmLed" then leds[#leds + 1] = part end
+   end
+   sess.breachSensors[i] = {leds = leds, localPos = localPos}
+
+  elseif kind == 91 then
+   sess.refineries[i] = {kind = kind, localPos = localPos}
+
+  elseif kind == 94 then
+   sess.xlRoasters[i] = {kind = kind, localPos = localPos}
+
+  elseif kind == 95 then
+   sess.xlInfusers[i] = {kind = kind, localPos = localPos}
+
+  elseif kind == 96 then
+   sess.dockConnectors[i] = {kind = kind, localPos = localPos}
+
+  elseif kind == 98 then
+   sess.sensors[i] = {kind = kind, localPos = localPos, lastTrigger = -10, autoOpened = {}}
+
+  elseif kind == 100 then
+   local beacons = {}
+   for _, part in ipairs(parts) do
+    if part.Name == "SirenBeacon" then beacons[#beacons + 1] = part end
+   end
+   sess.sirens[i] = {beacons = beacons, localPos = localPos}
+  end
+ end
+
+ if minX < maxX then
+  sess.bbox = {minX = minX, maxX = maxX, minY = minY, maxY = maxY, minZ = minZ, maxZ = maxZ}
+ end
+
+ sess.ammoMax = 120 + ammoBays * 250
+ sess.ammo = sess.ammoMax
+
+ runPressurization(sess, b, nil)
+ return sess
+end
+
+-- === 2. DOORS & AIRLOCKS ===
+function SW.toggleDoor(sess, b, modIdx, forceState)
+ if not sess or not sess.doors then return false end
+ local d = sess.doors[modIdx]
+ if not d then return false end
+
+ local newState
+ if forceState ~= nil then
+  newState = (forceState == true)
+ else
+  newState = not d.open
+ end
+
+ local prevOpen = d.open
+ local targetFrac = newState and 1 or 0
+ local deltaFrac = targetFrac - (d.openFrac or (prevOpen and 1 or 0))
+ d.open = newState
+ d.openFrac = targetFrac
+
+ b = b or {blocks = {}, doorStates = {}}
+ b.doorStates = b.doorStates or {}
+ b.doorStates[modIdx] = newState
+
+ local shipCF = getBuildPivot(b)
+ for _, leaf in ipairs(d.leaves) do
+  local part = leaf.part
+  if part and (part.Parent == nil or part.Parent) then
+   if math.abs(deltaFrac) > 1e-4 then
+    local moveLocal = vscale(leaf.slideLocal, deltaFrac)
+    local moveWorld = cfToWorldVec(shipCF, moveLocal)
+    if part.CFrame ~= nil then
+     pcall(function() part.CFrame = part.CFrame + moveWorld end)
+    end
+   end
+   if part.CanCollide ~= nil then
+    pcall(function()
+     if newState then
+      part.CanCollide = false
+     else
+      part.CanCollide = leaf.origCollide
+     end
+    end)
+   end
+  end
+ end
+
+ local ledHex = newState and "66e896" or ((d.kind == 33) and "ffb967" or "84f5ed")
+ for _, led in ipairs(d.leds or {}) do
+  setColorHex(led, ledHex)
+ end
+
+ local prevPress = sess.pressurized == true
+ local info = runPressurization(sess, b, sess.lastHp)
+ if prevPress and not sess.pressurized then
+  sess.breachAlert = true
+  updateStatusLeds(sess, sess.lastHp)
+ end
+ if newState ~= prevOpen and sess.notify and prevPress and not sess.pressurized then
+  pcall(sess.notify, "PRESSURE BREACH — SEAL AIRLOCK")
+ end
+
+ return newState, info
+end
+
+-- === 3. PRESSURIZATION SOLVER ===
+function SW.recomputePressure(sess, b, hp)
+ if not sess then return nil end
+ sess.lastHp = hp
+ if hp then
+  local maxAmmo = computeAmmoMax(b and b.blocks or {}, hp)
+  sess.ammoMax = maxAmmo
+  if sess.ammo > maxAmmo then sess.ammo = maxAmmo end
+ end
+ return runPressurization(sess, b, hp)
+end
+
+-- === 4. POINT PRESSURIZATION CHECK ===
+function SW.isPointPressurized(sess, worldPos, shipCF)
+ if not (sess and sess.pressInfo and sess.pressInfo.isCellPressurized and worldPos) then
+  return false
+ end
+ local localPos = cfToObjectPoint(shipCF, worldPos)
+ local cc = sess.cockpitCell or {0, 0, 0}
+ local gx = math.floor(vx(localPos) / CELL + 0.5) + cc[1]
+ local gy = math.floor(vy(localPos) / CELL + 0.5) + cc[2]
+ local gz = math.floor(vz(localPos) / CELL + 0.5) + cc[3]
+ return sess.pressInfo.isCellPressurized(gx, gy, gz) == true
+end
+
+-- === 5. ARTIFICIAL GRAVITY ===
+function SW.stepGravity(sess, b, oldCF, newCF, hp, energy, dt, players)
+ if not sess then return 0, false end
+ dt = dt or 0
+
+ local hasCore = false
+ for idx in pairs(sess.gravGens or {}) do
+  if isAlive(hp, idx) then
+   hasCore = true
+   break
+  end
+ end
+
+ local gravOn = hasCore and (energy or 0) > 0
+ local ownerId = sess.ownerId or (b and b.owner and b.owner.UserId) or nil
+ local playerList = safePlayersList(players)
+
+ if not gravOn then
+  for _, p in ipairs(playerList) do
+   local char = p and p.Character
+   if char and ownerId ~= nil and getAttr(char, "OnShipGravity") == ownerId then
+    writeAttr(char, "OnShipGravity", nil)
+   end
+  end
+  sess.gravPlayers = {}
+  return 0, false
+ end
+
+ local energyDrain = math.min(energy, 3 * dt)
+ local deltaCF = nil
+ if oldCF and newCF then
+  local okD, dcf = pcall(function() return newCF * oldCF:Inverse() end)
+  if okD and dcf then deltaCF = dcf end
+ end
+
+ local bb = sess.bbox or {minX = -CELL, maxX = CELL, minY = -CELL, maxY = CELL, minZ = -CELL, maxZ = CELL}
+ local x0, x1 = bb.minX - 2, bb.maxX + 2
+ local y0, y1 = bb.minY - 1, bb.maxY + 5
+ local z0, z1 = bb.minZ - 2, bb.maxZ + 2
+ local nextGrav = {}
+
+ for _, p in ipairs(playerList) do
+  local char, root, hum = getCharRootAndHum(p)
+  if char and root and hum and (hum.Health == nil or hum.Health > 0) then
+   local seatedOrPilot = (hum.Sit == true) or (getAttr(char, "Piloting") == true) or (getAttr(char, "Flying") == true)
+   if seatedOrPilot then
+    if ownerId ~= nil and getAttr(char, "OnShipGravity") == ownerId then
+     writeAttr(char, "OnShipGravity", nil)
+    end
+   else
+    local refCF = oldCF or newCF
+    local lp = cfToObjectPoint(refCF, root.Position)
+    local px, py, pz = vx(lp), vy(lp), vz(lp)
+    if px >= x0 and px <= x1 and py >= y0 and py <= y1 and pz >= z0 and pz <= z1 then
+     if deltaCF and root.CFrame ~= nil then
+      pcall(function() root.CFrame = deltaCF * root.CFrame end)
+     end
+     if ownerId ~= nil then
+      writeAttr(char, "OnShipGravity", ownerId)
+     end
+     nextGrav[p] = true
+    else
+     if ownerId ~= nil and getAttr(char, "OnShipGravity") == ownerId then
+      writeAttr(char, "OnShipGravity", nil)
+     end
+    end
+   end
+  end
+ end
+
+ sess.gravPlayers = nextGrav
+ return energyDrain, true
+end
+
+-- === 6. PROXIMITY MOTION SENSORS ===
+function SW.stepSensors(sess, b, shipCF, t, players)
+ if not (sess and sess.sensors) then return end
+ local links = getLinks(b)
+ if not links then return end
+
+ local playerList = safePlayersList(players)
+ local hp = sess.lastHp
+ local keptOpen = {}
+
+ for sIdx, s in pairs(sess.sensors) do
+  if isAlive(hp, sIdx) then
+   local sensorWorld = cfToWorldPoint(shipCF, s.localPos)
+   local triggered = false
+   for _, p in ipairs(playerList) do
+    local _, root, hum = getCharRootAndHum(p)
+    if root and hum and (hum.Health == nil or hum.Health > 0) and root.Position then
+     if vdist(root.Position, sensorWorld) <= 9 then
+      triggered = true
+      break
+     end
+    end
+   end
+
+   local wiredDoors = {}
+   for _, lnk in ipairs(links) do
+    if type(lnk) == "table" and lnk[1] == sIdx and sess.doors[lnk[2]] then
+     wiredDoors[#wiredDoors + 1] = lnk[2]
+    end
+   end
+
+   if triggered then
+    s.lastTrigger = t
+    for _, dIdx in ipairs(wiredDoors) do
+     keptOpen[dIdx] = true
+     if isAlive(hp, dIdx) and not sess.doors[dIdx].open then
+      SW.toggleDoor(sess, b, dIdx, true)
+      s.autoOpened[dIdx] = true
+     end
+    end
+   elseif (t - (s.lastTrigger or -10)) < 3.0 then
+    for dIdx in pairs(s.autoOpened) do
+     keptOpen[dIdx] = true
+    end
+   end
+  end
+ end
+
+ -- Close auto-opened doors once no sensor has seen a player for >= 3.0s
+ for sIdx, s in pairs(sess.sensors) do
+  if isAlive(hp, sIdx) and (t - (s.lastTrigger or -10)) >= 3.0 then
+   for dIdx in pairs(s.autoOpened) do
+    if not keptOpen[dIdx] and sess.doors[dIdx] and sess.doors[dIdx].open and isAlive(hp, dIdx) then
+     SW.toggleDoor(sess, b, dIdx, false)
+    end
+    s.autoOpened[dIdx] = nil
+   end
+  end
+ end
+end
+
+-- === 7. LANDING GEAR ===
+function SW.stepLandingGear(sess, b, deployed, dt)
+ if not (sess and sess.gears) then return end
+ local target = (deployed == true) and 1 or 0
+ local stepFrac = dt and math.min(1, dt * 2.2) or 1
+ local shipCF = getBuildPivot(b)
+ local upVec = cfToWorldVec(shipCF, V(0, 1, 0))
+
+ for _, g in pairs(sess.gears) do
+  g.deployed = (deployed == true)
+  local cur = g.deployFrac
+  if cur == nil then cur = 1 end
+  local nextFrac = cur
+  if math.abs(target - cur) <= stepFrac then
+   nextFrac = target
+  elseif target > cur then
+   nextFrac = cur + stepFrac
+  else
+   nextFrac = cur - stepFrac
+  end
+  local delta = nextFrac - cur
+  g.deployFrac = nextFrac
+
+  if math.abs(delta) > 1e-4 or dt == nil then
+   -- Extended (1) is -1.6 studs lower than retracted (0)
+   local offsetWorld = vscale(upVec, delta * -1.6)
+   for _, gp in ipairs(g.parts) do
+    local part = gp.part
+    if part then
+     if math.abs(delta) > 1e-4 and part.CFrame ~= nil then
+      pcall(function() part.CFrame = part.CFrame + offsetWorld end)
+     end
+     if part.CanCollide ~= nil then
+      pcall(function() part.CanCollide = (nextFrac > 0.3) and gp.origCollide or false end)
+     end
+     if part.Transparency ~= nil then
+      pcall(function()
+       part.Transparency = (nextFrac < 0.08) and math.max(gp.origTrans, 0.85) or gp.origTrans
+      end)
+     end
+    end
+   end
+  end
+ end
+end
+
+-- === 8. WEAPONS & TURRETS ===
+local function buildRayFilter(b, sess)
+ if not hasRoblox then return nil end
+ local ok, rp = pcall(function()
+  local params = RaycastParams.new()
+  params.FilterType = Enum.RaycastFilterType.Exclude
+  local ignored = {}
+  if b and b.build then ignored[#ignored + 1] = b.build end
+  if sess and sess.owner and sess.owner.Character then
+   ignored[#ignored + 1] = sess.owner.Character
+  end
+  if b and type(b.crewSeats) == "table" then
+   for _, cs in pairs(b.crewSeats) do
+    local occ = cs and cs.Occupant
+    if occ and occ.Parent then ignored[#ignored + 1] = occ.Parent end
+   end
+  end
+  params.FilterDescendantsInstances = ignored
+  params.IgnoreWater = true
+  return params
+ end)
+ return ok and rp or nil
+end
+
+local function isInMiningVolume(pos)
+ if vdist(pos, P_CENTER) <= (P_RAD + 160) then return true end
+ local x, y, z = vx(pos), vy(pos), vz(pos)
+ return (x * x + z * z > 460 * 460) or (y < 1515)
+end
+
+local function findShipModel(inst)
+ local fleet = hasRoblox and workspace and workspace:FindFirstChild("Ships") or nil
+ if not fleet then return nil end
+ local cur = inst
+ while cur and cur ~= workspace do
+  if cur.Parent == fleet then return cur end
+  cur = cur.Parent
+ end
+ return nil
+end
+
+function SW.stepWeapons(sess, b, shipCF, t, dt, hp, energy, fireInput, aimDir, moduleActive, signal, gunnerInputs)
+ if not sess then return {energyUsed = 0, shotsFired = 0} end
+ dt = dt or 0.05
+ local energyLeft = energy or 0
+ local energyUsed = 0
+ local shotsFired = 0
+ local links = getLinks(b)
+ local sig = signal or sess.signal
+
+ -- Build turret/weapon -> gunner seat mapping from wiring links
+ local seatForModule = {}
+ if links and type(gunnerInputs) == "table" then
+  for _, lnk in ipairs(links) do
+   if type(lnk) == "table" then
+    local src, dst = lnk[1], lnk[2]
+    if gunnerInputs[src] ~= nil then
+     seatForModule[dst] = gunnerInputs[src]
+    end
+   end
+  end
+ end
+
+ local function resolveControl(modIdx, kind, isTurret)
+  local gi = seatForModule[modIdx]
+  if gi ~= nil then
+   return gi.fire == true, gi.aim
+  end
+  local active = true
+  if type(moduleActive) == "function" then
+   active = moduleActive(modIdx, kind) == true
+  end
+  local firing = active and (fireInput == true)
+  return firing, isTurret and aimDir or nil
+ end
+
+ local function fireSingle(modIdx, entry, isTurret, muzzlePos, dirWorld)
+  local spec = entry.spec
+  if not spec then return end
+  if t < (entry.nextFire or 0) then return end
+  local isLaser = (entry.kind == 77 or spec.wpnType == "laser")
+  local eCost = spec.energyCost or 0
+  if energyLeft < eCost then return end
+  if (not isLaser) and sess.ammo < 1 then return end
+
+  energyLeft -= eCost
+  energyUsed += eCost
+  if not isLaser then
+   sess.ammo = math.max(0, sess.ammo - 1)
+  end
+  entry.nextFire = t + (spec.cooldown or 0.5)
+  shotsFired += 1
+
+  local range = spec.range or 600
+  local damage = spec.damage or 15
+  local wpnType = spec.wpnType or "autocannon"
+  local fDir = unit(dirWorld)
+  local hitPos = vadd(muzzlePos, vscale(fDir, range))
+  local hitNormal = vscale(fDir, -1)
+
+  if hasRoblox and workspace and workspace.Raycast then
+   local rp = buildRayFilter(b, sess)
+   local okR, hit = pcall(function()
+    return workspace:Raycast(muzzlePos, vscale(fDir, range), rp)
+   end)
+   if okR and hit then
+    hitPos = hit.Position
+    hitNormal = hit.Normal or hitNormal
+    local inst = hit.Instance
+    if inst == workspace.Terrain then
+     if isInMiningVolume(hitPos) then
+      local rad = math.clamp(3 + damage / 45, 3, 7)
+      pcall(function() workspace.Terrain:FillBall(hitPos, rad, Enum.Material.Air) end)
+     end
+    elseif inst then
+     local otherShip = findShipModel(inst)
+     if otherShip and otherShip ~= (b and b.build) then
+      local hitMod = getAttr(inst, "Module")
+      local prevDmg = readAttrNum(inst, "PendingDamage")
+      writeAttr(inst, "PendingDamage", prevDmg + damage)
+      writeAttr(otherShip, "LastHitModule", hitMod)
+      writeAttr(otherShip, "LastHitDamage", damage)
+      writeAttr(otherShip, "LastHitTime", t)
+      if type(sess.onShipHit) == "function" then
+       pcall(sess.onShipHit, otherShip, hitMod, damage, hitPos, hitNormal)
+      elseif b and type(b.onWeaponHit) == "function" then
+       pcall(b.onWeaponHit, otherShip, hitMod, damage, hitPos, hitNormal)
+      end
+      if sig and sig.FireAllClients then
+       local intensity = math.clamp(0.45 + damage / 140, 0.45, 1.8)
+       pcall(function() sig:FireAllClients("", "ShipExplosion", {hitPos, intensity, false, 0}) end)
+      end
+     end
+    end
+   end
+  end
+
+  if sig and sig.FireAllClients then
+   pcall(function()
+    sig:FireAllClients("", "WeaponFire", {wpnType, muzzlePos, hitPos, hitNormal, damage})
+   end)
+  end
+ end
+
+ -- Update & fire turrets (74..77)
+ local rotAlpha = 1 - math.exp(-8 * dt)
+ for modIdx, tur in pairs(sess.turrets or {}) do
+  if isAlive(hp, modIdx) then
+   local firing, ctrlAim = resolveControl(modIdx, tur.kind, true)
+   local targetYaw = tur.yaw
+   local targetPitch = tur.pitch
+   if ctrlAim and mag(ctrlAim) > 1e-4 then
+    local localAim = unit(cfToObjectVec(shipCF, ctrlAim))
+    local lx, ly, lz = vx(localAim), vy(localAim), vz(localAim)
+    targetYaw = math.atan2(-lx, -lz)
+    local horiz = math.sqrt(lx * lx + lz * lz)
+    targetPitch = math.clamp(math.atan2(ly, horiz), -0.35, 1.35)
+   end
+
+   local yawDiff = wrapAngle(targetYaw - tur.yaw)
+   tur.yaw = wrapAngle(tur.yaw + yawDiff * rotAlpha)
+   tur.pitch = tur.pitch + (targetPitch - tur.pitch) * rotAlpha
+
+   if CF and CFA and shipCF then
+    local okT, yawCF = pcall(function() return shipCF * CF(tur.localPos) * CFA(0, tur.yaw, 0) end)
+    if okT and yawCF then
+     for _, hEntry in ipairs(tur.heads) do
+      if hEntry.part and hEntry.part.Parent and hEntry.relCF then
+       pcall(function() hEntry.part.CFrame = yawCF * hEntry.relCF end)
+      end
+     end
+     local okP, pitchCF = pcall(function()
+      return yawCF * CF(0, tur.barrelPivotY or 0, 0) * CFA(tur.pitch, 0, 0)
+     end)
+     if okP and pitchCF then
+      for _, bEntry in ipairs(tur.barrels) do
+       if bEntry.part and bEntry.part.Parent and bEntry.relCF then
+        pcall(function() bEntry.part.CFrame = pitchCF * bEntry.relCF end)
+       end
+      end
+     end
+    end
+   end
+
+   if firing then
+    local cp = math.cos(tur.pitch)
+    local localDir = V(-math.sin(tur.yaw) * cp, math.sin(tur.pitch), -math.cos(tur.yaw) * cp)
+    local worldDir = unit(cfToWorldVec(shipCF, localDir))
+    local muzzlePos = cfToWorldPoint(shipCF, vadd(tur.localPos, vscale(localDir, 2.6)))
+    fireSingle(modIdx, tur, true, muzzlePos, worldDir)
+   end
+  end
+ end
+
+ -- Fire fixed forward weapons (69..73)
+ for modIdx, wpn in pairs(sess.weapons or {}) do
+  if isAlive(hp, modIdx) then
+   local firing = resolveControl(modIdx, wpn.kind, false)
+   if firing then
+    local fdx, fdz = rotXZ(0, -1, wpn.rot)
+    local localDir = V(fdx, 0, fdz)
+    local worldDir = unit(cfToWorldVec(shipCF, localDir))
+    local muzzlePos = cfToWorldPoint(shipCF, vadd(wpn.localPos, vscale(localDir, 2.5)))
+    fireSingle(modIdx, wpn, false, muzzlePos, worldDir)
+   end
+  end
+ end
+
+ return {energyUsed = energyUsed, shotsFired = shotsFired}
+end
+
+-- === 9. HEAVY INDUSTRY, DOCKING & ALARMS ===
+function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, moduleActive, notify)
+ if not sess then return end
+ notify = notify or sess.notify
+ local function say(msg)
+  if type(notify) == "function" then pcall(notify, msg) end
+ end
+ local function isActive(idx, kind)
+  if type(moduleActive) == "function" then
+   return moduleActive(idx, kind) == true
+  end
+  return true
+ end
+
+ local curEnergy = energy or 0
+ if type(totals) == "function" and bins and bins[4] then
+  local okE, val = pcall(totals, bins[4])
+  if okE and type(val) == "number" then curEnergy = val end
+ end
+ local function spendEnergy(amt)
+  curEnergy = math.max(0, curEnergy - amt)
+  if type(adjust) == "function" and bins and bins[4] then
+   pcall(adjust, bins[4], -amt)
+  end
+ end
+
+ -- Ore Refinery (91): every 3.0s, 2 kg Ore + 18 kWh -> +1 kg RefinedAlloy (45 SC/kg)
+ if t >= (sess.nextRefinery or 0) then
+  sess.nextRefinery = t + 3.0
+  for idx in pairs(sess.refineries or {}) do
+   if isAlive(hp, idx) and isActive(idx, 91) then
+    local ore = readAttrNum(pl, "Ore")
+    if ore >= 2 and curEnergy >= 18 then
+     spendEnergy(18)
+     writeAttr(pl, "Ore", ore - 2)
+     writeAttr(pl, "RefinedAlloy", readAttrNum(pl, "RefinedAlloy") + 1)
+     say("REFINED +1 kg ALLOY (45 SC/kg)")
+    end
+   end
+  end
+ end
+
+ -- O2/H2 Ice Generator (83): every 2.0s, 1 kg Ore + 10 kWh -> +30s O2 + +20u Fuel
+ if t >= (sess.nextO2Gen or 0) then
+  sess.nextO2Gen = t + 2.0
+  for idx in pairs(sess.o2Gens or {}) do
+   if isAlive(hp, idx) and isActive(idx, 83) then
+    local ore = readAttrNum(pl, "Ore")
+    if ore >= 1 and curEnergy >= 10 then
+     spendEnergy(10)
+     writeAttr(pl, "Ore", ore - 1)
+     if type(adjust) == "function" and bins then
+      if bins[1] then pcall(adjust, bins[1], 30) end
+      if bins[2] then pcall(adjust, bins[2], 20) end
+     end
+     say("ICE GEN +30s O2 / +20u FUEL")
+    end
+   end
+  end
+ end
+
+ -- Industrial Coffee Roaster L (94): every 2.2s, up to 5 kg Coffee -> RoastedCoffee (10 kWh/kg)
+ if t >= (sess.nextXLRoast or 0) then
+  sess.nextXLRoast = t + 2.2
+  for idx in pairs(sess.xlRoasters or {}) do
+   if isAlive(hp, idx) and isActive(idx, 94) then
+    local beans = readAttrNum(pl, "Coffee")
+    local maxByEnergy = math.floor(curEnergy / 10)
+    local batch = math.min(5, beans, maxByEnergy)
+    if batch >= 1 then
+     spendEnergy(batch * 10)
+     if type(adjust) == "function" and bins and bins[3] then
+      pcall(adjust, bins[3], -batch)
+     end
+     writeAttr(pl, "Coffee", beans - batch)
+     writeAttr(pl, "RoastedCoffee", readAttrNum(pl, "RoastedCoffee") + batch)
+     say("ROASTED +" .. batch .. " kg COFFEE (32 SC/kg)")
+    end
+   end
+  end
+ end
+
+ -- Capital Grinder & Infuser XL (95): every 2.6s, up to 5 kg RoastedCoffee -> Infused (20 kWh) or Ground (14 kWh)
+ if t >= (sess.nextXLInfuse or 0) then
+  sess.nextXLInfuse = t + 2.6
+  for idx in pairs(sess.xlInfusers or {}) do
+   if isAlive(hp, idx) and isActive(idx, 95) then
+    local roasted = readAttrNum(pl, "RoastedCoffee")
+    if roasted >= 1 then
+     local ore = readAttrNum(pl, "Ore")
+     if ore >= 1 and curEnergy >= 20 then
+      local batch = math.min(5, roasted, ore, math.floor(curEnergy / 20))
+      if batch >= 1 then
+       spendEnergy(batch * 20)
+       writeAttr(pl, "RoastedCoffee", roasted - batch)
+       writeAttr(pl, "Ore", ore - batch)
+       writeAttr(pl, "InfusedCoffee", readAttrNum(pl, "InfusedCoffee") + batch)
+       say("INFUSED +" .. batch .. " kg RESERVE (125 SC/kg)")
+      end
+     elseif curEnergy >= 14 then
+      local batch = math.min(5, roasted, math.floor(curEnergy / 14))
+      if batch >= 1 then
+       spendEnergy(batch * 14)
+       writeAttr(pl, "RoastedCoffee", roasted - batch)
+       writeAttr(pl, "GroundCoffee", readAttrNum(pl, "GroundCoffee") + batch)
+       say("GROUND +" .. batch .. " kg ESPRESSO (58 SC/kg)")
+      end
+     end
+    end
+   end
+  end
+ end
+
+ -- Ship Docking Connector (96): link to nearby other player ship within 18 studs
+ local dockedTo = nil
+ local shipCF = getBuildPivot(b)
+ local fleet = hasRoblox and workspace and workspace:FindFirstChild("Ships") or nil
+ if fleet and shipCF then
+  for idx, dc in pairs(sess.dockConnectors or {}) do
+   if isAlive(hp, idx) and isActive(idx, 96) then
+    local connPos = cfToWorldPoint(shipCF, dc.localPos)
+    for _, otherShip in ipairs(getChildrenSafe(fleet)) do
+     if otherShip ~= (b and b.build) and otherShip.GetPivot then
+      local okP, otherCF = pcall(function() return otherShip:GetPivot() end)
+      if okP and otherCF and otherCF.Position and vdist(connPos, otherCF.Position) <= 18 then
+       dockedTo = getAttr(otherShip, "OwnerUserId") or otherShip.Name
+       break
+      end
+     end
+    end
+    if dockedTo ~= nil then break end
+   end
+  end
+ end
+ if dockedTo ~= sess.dockedTo then
+  sess.dockedTo = dockedTo
+  writeAttr(b and b.build, "DockedTo", dockedTo)
+ end
+
+ -- BreachSensor (88) & Red Alert Siren (100): flash neon crimson when breachAlert or wired channel active
+ local flashOn = (math.sin(t * 10) > 0)
+ local alertPulseHex = flashOn and "ff2b2b" or "4a1010"
+ for idx, bs in pairs(sess.breachSensors or {}) do
+  if isAlive(hp, idx) then
+   local active = (sess.breachAlert == true) or (type(moduleActive) == "function" and moduleActive(idx, 88) == true)
+   local hex = active and alertPulseHex or "4d3828"
+   for _, led in ipairs(bs.leds) do setColorHex(led, hex) end
+  end
+ end
+ for idx, sr in pairs(sess.sirens or {}) do
+  if isAlive(hp, idx) then
+   local active = (sess.breachAlert == true) or (type(moduleActive) == "function" and moduleActive(idx, 100) == true)
+   local hex = active and alertPulseHex or "662020"
+   for _, beacon in ipairs(sr.beacons) do setColorHex(beacon, hex) end
+  end
+ end
+end
+
+return SW
