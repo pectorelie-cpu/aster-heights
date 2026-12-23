@@ -5,18 +5,21 @@ local input=game:GetService("UserInputService")
 local context=game:GetService("ContextActionService")
 local prompts=game:GetService("ProximityPromptService")
 local C,F=Color3.fromHex,CFrame.new
-local ivory,ice,gold,ink="f5eddf","89e5db","eeb980","101f2a"
+local ivory,ice,gold,ink="f5eddf","84f5ed","ffb971","0b151f"
 local function tile(parent,x,y,w,h,txt,size,col,bg,click)
  local item=Instance.new(click and "TextButton" or "TextLabel")
  item.Size=UDim2.fromOffset(w,h) item.Position=UDim2.fromOffset(x,y)
- item.Font=Enum.Font.GothamMedium item.TextSize=size item.TextColor3=C(col)
+ item.Font=Enum.Font.GothamBold item.TextSize=size item.TextColor3=C(col)
  item.Text=txt item.BorderSizePixel=0 item.BackgroundTransparency=bg and 0 or 1
- if bg then item.BackgroundColor3=C(bg) end
+ if bg then
+  item.BackgroundColor3=C(bg)
+  if w<580 and h>20 then Instance.new("UICorner",item).CornerRadius=UDim.new(0,10) end
+ end
  if click then
   item.Activated:Connect(click)
-  Instance.new("UICorner",item).CornerRadius=UDim.new(0,8)
-  item.MouseEnter:Connect(function() item.BackgroundColor3=C("39616b") end)
-  item.MouseLeave:Connect(function() item.BackgroundColor3=C(bg) end)
+  local st=Instance.new("UIStroke",item) st.Color=C(ice) st.Thickness=2 st.Transparency=.4
+  item.MouseEnter:Connect(function() item.BackgroundColor3=C("284c59") st.Transparency=0 end)
+  item.MouseLeave:Connect(function() item.BackgroundColor3=C(bg) st.Transparency=.4 end)
  end
  item.Parent=parent
  return item

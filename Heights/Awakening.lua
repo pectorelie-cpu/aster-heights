@@ -32,7 +32,8 @@ local function suit(rig,owner,coarse,root)
   if not p then
    p=Instance.new("Part") p.Anchored=root==nil p.CanCollide=false p.CanTouch=false p.CanQuery=false
    p.Name=id p.CastShadow=false
-   p.Material=(c==dark or c==glove) and Enum.Material.Fabric or Enum.Material.Metal
+   local lit=id=="Glint" or id=="PackTrim" or id=="CoreStrip" or id:match("^Lamp") or id:match("^Mark") or id:match("^Beam")
+   p.Material=lit and Enum.Material.Neon or (c==dark or c==glove) and Enum.Material.Fabric or Enum.Material.Metal
    if ball then p.Shape=Enum.PartType.Ball end
    if root then
     p.Massless=true p.RootPriority=-127
@@ -116,6 +117,8 @@ local function suit(rig,owner,coarse,root)
    end
   end
   draw("Zip",frame*F(0,.87,-.387),V(.05,.82,.04),steel)
+  draw("CoreStrip",frame*F(0,1.18,-.46),V(.42,.12,.06),trim)
+  draw("CollarRim",frame*F(0,1.52,-.26),V(.92,.1,.48),white)
   return chest
  end
  local function leg(id,hip,knee,foot,forward,bend)

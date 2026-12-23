@@ -1,5 +1,5 @@
 return {
- suits={{"Survey","c6c7bb","434f57"},{"Salvage","d78242","394852"},{"Abyss","246e7d","192c44"},{"Eclipse","474357","9985c7"}},
+ suits={{"Survey","e6e3d8","26323d"},{"Salvage","e07b39","202a34"},{"Abyss","1c7c94","121e2b"},{"Eclipse","2b2738","b08cff"}},
  devParts={{"Cockpit",0,"Cockpits",4,2},{"Reactor",0,"Reactors",3,3},{"Gyroscope",0,"Gyros",3,4}},
  products={{"Hull plate",150,"Plates",90,1},{"Retro thruster",450,"Retro",12,5},{"O2 tank",680,"OxygenTanks",12,6},{"Fuel tank",850,"FuelTanks",12,7},{"Cargo pod",1100,"CargoPods",12,8},{"Coffee / 1 kg",12,"Coffee",250},{"Companion bot",950,"CompanionBots",3}},
  houses={

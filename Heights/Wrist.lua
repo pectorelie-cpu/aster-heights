@@ -76,41 +76,47 @@ function W.mount(watch)
  g.Name="Suit OS" g.Adornee=watch g.Face=Enum.NormalId.Back g.LightInfluence=0
  g.AlwaysOnTop=true g.Active=true g.CanvasSize=Vector2.new(920,520) g.Enabled=false
  g.Parent=pl:WaitForChild("PlayerGui")
- local function label(x,y,w,h,txt,size,color,bg,fn)
+ local function label(x,y,w,h,txt,size,color,bg,fn,stroke)
   local p=Instance.new(fn and "TextButton" or "TextLabel")
   p.Size=UDim2.fromOffset(w,h) p.Position=UDim2.fromOffset(x,y)
   p.BorderSizePixel=0 p.BackgroundTransparency=bg and 0 or 1
-  if bg then p.BackgroundColor3=C(bg) end
-  p.Font=Enum.Font.GothamMedium p.Text=txt p.TextSize=size p.TextColor3=C(color)
+  if bg then
+   p.BackgroundColor3=C(bg)
+   if w<900 then Instance.new("UICorner",p).CornerRadius=UDim.new(0,10) end
+  end
+  if stroke then
+   local st=Instance.new("UIStroke",p) st.Color=C(stroke) st.Thickness=2 st.Transparency=.35
+  end
+  p.Font=Enum.Font.GothamBold p.Text=txt p.TextSize=size p.TextColor3=C(color)
   if fn then p.Modal=true p.Activated:Connect(fn) end
   p.Parent=g return p
  end
- local white,mint,gold="eaf1ed","85ece0","ffc184"
- label(0,0,920,520,"",10,white,"101e28")
- label(24,18,310,49,"ASTER   /   WRIST LINK",24,mint)
+ local white,mint,gold="f3f0e6","84f5ed","ffb971"
+ label(0,0,920,520,"",10,white,"0b151f")
+ label(24,18,310,49,"ASTER   /   WRIST OS",24,mint)
  local wallet=label(400,18,315,49,"",27,gold)
- label(746,18,151,49,"K   CLOSE",21,white,"2a404b",W.close)
+ label(746,18,151,49,"K   CLOSE",21,white,"1d3240",W.close,mint)
  local title=label(30,90,860,68,"",40,white)
  local details=label(40,159,840,58,"",26,mint)
  local houses=require(game.ReplicatedStorage:WaitForChild("Origins")).houses
- local place=label(28,232,861,77,"",34,white,"1b3341")
- local sub=label(28,309,861,60,"",24,mint,"1b3341")
+ local place=label(28,232,861,77,"",34,white,"132634",nil,mint)
+ local sub=label(28,313,861,56,"",23,mint,"132634")
  local stock,headers={},{}
  title.TextScaled=true
  Instance.new("UITextSizeConstraint",title).MaxTextSize=40
  for i,name in {"HULL","PILOT","ENGINE","GYRO","RETRO","O2","FUEL","CARGO"} do
   local x=28+108*(i-1)
-  headers[i]=label(x,235,103,54,name,18,white,"1b3341")
-  stock[i]=label(x,289,103,78,"",45,mint,"1b3341")
+  headers[i]=label(x,235,103,50,name,17,gold,"132634")
+  stock[i]=label(x,290,103,76,"",42,mint,"132634",nil,mint)
  end
  local shortcuts=label(28,374,861,36,"",18,mint)
- label(28,419,861,75,"FAST TRAVEL      /      BAY REGISTRY     >",30,"122536",gold,function()
+ label(28,419,861,75,"FAST TRAVEL      /      BAY REGISTRY     >",29,"0b151f",gold,function()
   if not session then return end
   W.close() signal:FireServer("RegistryTP")
- end)
+ end,white)
  local function refresh()
   if not g.Enabled then return end
-  shortcuts.Text=string.format("BANK   %d SC     /     J  SUIT LOCKER%s",read("Bank",0),read("Developer",false) and "     /     P  DEV TOOLS" or "")
+  shortcuts.Text=string.format("BANK  %d SC   •   BOTS  %d/3   •   J SUIT%s",read("Bank",0),read("CompanionBots",0),read("Developer",false) and "   •   P DEV" or "")
   wallet.Text=string.format("%d   SC",read("Credits",0))
   local root=pl.Character and pl.Character.PrimaryPart
   if not root then return end
@@ -126,7 +132,7 @@ function W.mount(watch)
    if bay then t.Text=tostring(read("Stock"..i,0)) end
   end
  end
- for _,attr in {"Bay","Credits","Stock1","Stock2","Stock3","Stock4","Stock5","Stock6","Stock7","Stock8","Bank","Developer","Suite","Faction"} do
+ for _,attr in {"Bay","Credits","CompanionBots","Stock1","Stock2","Stock3","Stock4","Stock5","Stock6","Stock7","Stock8","Bank","Developer","Suite","Faction"} do
   pl:GetAttributeChangedSignal(attr):Connect(refresh)
  end
  g:GetPropertyChangedSignal("Enabled"):Connect(refresh)

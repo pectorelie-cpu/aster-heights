@@ -51,32 +51,55 @@ local function actor(role,x,y,z,dx,dz,paint,phase,route)
  local function piece(x0,y0,z0,w,h,d,c,lit,orb)
   table.insert(a.parts,joint("Shell"..(#a.parts+1),V(w,h,d),c,lit,orb,F(x0,y0,z0)))
  end
- piece(0,2.44,0,1.4,1.62,.92,ink)
- piece(0,2.76,-.07,1.66,1.07,1,paint)
- piece(0,2.8,-.6,.7,.14,.08,phase%2==0 and ice or rose,true)
- piece(0,3.54,0,.47,.54,.53,copper)
- piece(0,4.24,0,1.92,1.48,1.65,paint,false,true)
- piece(0,4.24,-.56,1.78,1.12,.8,ink,false,true)
- for _,s in {-1,1} do
-  piece(.34*s,4.29,-.95,.18,.33,.13,role=="inspect" and rose or ice,true,true)
-  piece(.94*s,4.17,0,.21,.6,.62,copper)
-  a.arms[s]=joint("Arm"..s,V(.45,1.58,.51),paint)
-  local servo=s==1 and (role=="walk" or role=="sweep" or role=="garden" or role=="courier" or role=="inspect")
-  a.feet[s]=joint(servo and "Servo_"..role or "Foot"..s,V(.53,1.63,.69),ink)
- end
- if role=="courier" or (role=="walk" and phase%2==0) then
-  piece(0,2.77,.6,1.28,1.28,.47,copper)
-  piece(0,3.1,.88,.84,.16,.11,role=="courier" and "ffb971" or ice,true)
-  piece(0,4.76,-.07,1.56,.22,1.59,paint)
- end
- if role=="inspect" then
-  piece(0,4.96,0,.18,.42,.18,copper)
-  piece(0,5.22,0,.26,.26,.26,rose,true,true)
- end
- if role=="sweep" then a.mop=joint("Mop",V(.12,3,.12),copper) a.pad=joint("Pad",V(1.7,.26,.56),bone)
- elseif role=="garden" then
-  piece(0,2.11,-.86,.99,.73,1.37,copper)
-  for i=1,7 do a.water[i]=joint("Drop"..i,V(.1,.18,.1),ice,true,true) end
+ if role=="cat" then
+  local glow=phase%3==0 and rose or phase%3==1 and ice or "ffb971"
+  piece(0,1.02,0,.92,.72,1.95,paint)
+  piece(0,1.16,-.15,.98,.38,1.25,ink)
+  piece(0,1.28,-1.02,.76,.22,.28,glow,true)
+  piece(0,1.45,-1.28,.86,.74,.84,paint)
+  piece(0,1.42,-1.68,.72,.34,.16,ink)
+  for _,s in {-1,1} do
+   piece(.22*s,1.44,-1.74,.18,.14,.08,glow,true,true)
+   piece(.28*s,1.95,-1.18,.2,.34,.22,copper)
+   piece(.28*s,2.04,-1.22,.12,.16,.12,glow,true)
+   a.arms[s]=joint("PawF"..s,V(.24,.88,.26),ink)
+   a.feet[s]=joint(s==1 and "Servo_cat" or "PawB"..s,V(.24,.88,.26),ink)
+  end
+  a.tail=joint("Tail",V(.16,.16,1.35),paint)
+  a.tailTip=joint("TailTip",V(.18,.18,.34),glow,true)
+ else
+  -- Sleek armored industrial sci-fi robot chassis
+  local accent=role=="inspect" and rose or role=="courier" and "ffb971" or phase%2==0 and ice or rose
+  piece(0,2.22,0,1.18,1.12,.76,ink)
+  piece(0,2.86,-.04,1.62,1.16,1.04,paint)
+  piece(0,3.14,-.48,1.22,.46,.22,ink)
+  piece(0,2.92,-.62,.62,.16,.1,accent,true)
+  piece(0,3.58,0,.52,.42,.52,copper)
+  piece(0,4.28,-.04,1.68,1.22,1.44,paint)
+  piece(0,4.34,-.64,1.46,.62,.36,ink)
+  piece(0,4.96,-.04,1.22,.22,1.12,copper)
+  for _,s in {-1,1} do
+   piece(.34*s,4.36,-.84,.24,.18,.08,accent,true,true)
+   piece(.92*s,4.26,0,.22,.56,.58,copper)
+   piece(1.02*s,3.26,0,.54,.36,.72,copper)
+   a.arms[s]=joint("Arm"..s,V(.42,1.56,.46),paint)
+   local servo=s==1 and (role=="walk" or role=="sweep" or role=="garden" or role=="courier" or role=="inspect")
+   a.feet[s]=joint(servo and "Servo_"..role or "Foot"..s,V(.5,1.64,.66),ink)
+  end
+  if role=="courier" or (role=="walk" and phase%2==0) then
+   piece(0,2.82,.64,1.28,1.26,.48,copper)
+   piece(0,3.16,.92,.84,.16,.11,accent,true)
+   piece(0,4.88,-.07,1.42,.18,1.34,paint)
+  end
+  if role=="inspect" then
+   piece(0,5.16,0,.16,.44,.16,copper)
+   piece(0,5.44,0,.28,.28,.28,rose,true,true)
+  end
+  if role=="sweep" then a.mop=joint("Mop",V(.12,3,.12),copper) a.pad=joint("Pad",V(1.7,.26,.56),bone)
+  elseif role=="garden" then
+   piece(0,2.11,-.86,.99,.73,1.37,copper)
+   for i=1,7 do a.water[i]=joint("Drop"..i,V(.1,.18,.1),ice,true,true) end
+  end
  end
  table.insert(actors,a)
 end
@@ -118,6 +141,13 @@ patrol("inspect",bone,13,{{-50,-36},{-36,-36},{-36,-44}},4.0,5.2)
 patrol("inspect","d8d2bb",20,{{-10,-35},{10,-35}},3.8,4.8)
 patrol("inspect","628ea2",27,{{-14,-50},{-14,-66},{-34,-66}},4.1,5.4)
 patrol("inspect","c98a9b",34,{{-88,-44},{-88,-62},{-52,-62}},4.2,5.0)
+-- 6 Server-side wandering Cyber-Cats roaming the Sakura Plaza, Street Food, Chess & Zen Garden.
+patrol("cat","e8d9bd",3,{{-52,-36},{-42,-36},{-42,-48},{-48,-56}},4.4,5.5)
+patrol("cat","c98a9b",8,{{18,-44},{18,-66},{28,-86},{18,-78}},4.6,5.0)
+patrol("cat","1d2b3a",14,{{42,-92},{46,-106},{36,-108},{36,-92}},4.2,6.0)
+patrol("cat",bone,21,{{-14,-44},{-14,-66},{-36,-66},{-36,-44}},4.5,5.2)
+patrol("cat",copper,27,{{-10,-36},{10,-36},{10,-52},{-10,-52}},4.3,4.8)
+patrol("cat","d8d2bb",33,{{-46,-66},{-46,-88},{-34,-88},{-34,-66}},4.4,5.6)
 for j,v in {{-160,-47,-220,-108,62},{-169,119,-259,178,83},{183,-153,265,-233,89},{155,81,218,143,63},{218,143,301,121,48}} do
  actor("walk",(v[1]+v[3])/2,v[5]+2.9,(v[2]+v[4])/2,(v[1]-v[3])*.21,(v[2]-v[4])*.21,bone,j)
 end
@@ -180,6 +210,18 @@ local function animate(a,t)
  end
  a.root.CFrame=cf
  a.placed=true
+ if a.role=="cat" then
+  local sit=step==0
+  local trot=sit and 0 or math.sin(t*11+a.phase)*.55
+  for s,p in a.arms do
+   p.C0=F(s*.36,.52,-.68)*A(sit and -.35 or trot*s,0,0)
+   a.feet[s].C0=F(s*.36,.52,.66)*A(sit and .45 or -trot*s,0,0)
+  end
+  local wag=math.sin(t*(sit and 4.2 or 6.5)+a.phase)*.55
+  a.tail.C0=F(0,1.25,1.02)*A(.55,wag,0)*F(0,0,.58)
+  a.tailTip.C0=a.tail.C0*F(0,0,.74)
+  return
+ end
  for s,p in a.arms do
   local swing=dance and 1.99+step*s*.9 or watering and 1.12 or scanning and .45+math.sin(t*3+s)*.18 or step*s*.55
   if s==1 and a.mop then swing=.7 end
@@ -290,6 +332,68 @@ if server then
  return true
 end
 for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster night market"):GetDescendants() do if a.Name=="Meter" then table.insert(meters,a) end end
+-- Live animated Cyberpunk City Billboards (richest player, station telemetry & promos).
+local boards,blinkers={},{}
+local valleyFolder=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):FindFirstChild("Aster Valley")
+local dbFolder=valleyFolder and valleyFolder:FindFirstChild("DynamicBillboards")
+if dbFolder then
+ for _,d in dbFolder:GetDescendants() do
+  if d.Name=="DynamicScreen" then
+   local gui=d:FindFirstChild("LiveDisplay")
+   local bg=gui and gui:FindFirstChild("BG")
+   if bg then
+    table.insert(boards,{phase=d:GetAttribute("BillboardPhase") or 0,
+     banner=bg:FindFirstChild("Banner"),headline=bg:FindFirstChild("Headline"),
+     subline=bg:FindFirstChild("Subline"),ticker=bg:FindFirstChild("Ticker")})
+   end
+  elseif d:GetAttribute("BlinkGroup") then
+   table.insert(blinkers,{part=d,group=d:GetAttribute("BlinkGroup")})
+  end
+ end
+end
+local nextBoardTick=0
+local blinkCols={C(ice),C(rose),C("ffb971"),C("a8ff78")}
+local function stepBillboards(t)
+ if #boards==0 and #blinkers==0 then return end
+ local pulse=math.floor(t*3)
+ for _,b in blinkers do
+  b.part.Color=blinkCols[(pulse+b.group)%#blinkCols+1]
+ end
+ if t<nextBoardTick then return end
+ nextBoardTick=t+.5
+ local richName,richVal="ASTER CITIZEN",0
+ local pList=game.Players and game.Players.GetPlayers and game.Players:GetPlayers() or {}
+ for _,pl in pList do
+  local total=(tonumber(pl:GetAttribute("Credits")) or 0)+(tonumber(pl:GetAttribute("Bank")) or 0)
+  if total>=richVal then richVal=total richName="@"..pl.Name end
+ end
+ local slideBase=math.floor(t/5.5)
+ local flash=math.floor(t*2)%2==0
+ for _,bd in boards do
+  local idx=(slideBase+bd.phase)%4
+  if idx==0 then
+   if bd.banner then bd.banner.Text=flash and "★   RICHEST CITIZEN ON SERVER   ★" or "◆   ORBIT BANK TOP WEALTH   ◆" bd.banner.TextColor3=C("ffb971") end
+   if bd.headline then bd.headline.Text=richName.."\n"..tostring(richVal).." SC" bd.headline.TextColor3=C(ice) end
+   if bd.subline then bd.subline.Text="DEPOSIT CREDITS AT ORBIT BANK TO CLIMB THE BOARD" end
+   if bd.ticker then bd.ticker.BackgroundColor3=C(flash and "ffb971" or ice) end
+  elseif idx==1 then
+   if bd.banner then bd.banner.Text="★   ASTER HEIGHTS LIVE TELEMETRY   ★" bd.banner.TextColor3=C(ice) end
+   if bd.headline then bd.headline.Text=#pList.." PILOTS ONLINE\n48 BOTS • 6 CYBER-CATS" bd.headline.TextColor3=C(rose) end
+   if bd.subline then bd.subline.Text="4 T1 TRAINS ACTIVE  •  8 ASTEROID ROVERS ON PATROL" end
+   if bd.ticker then bd.ticker.BackgroundColor3=C(flash and rose or ice) end
+  elseif idx==2 then
+   if bd.banner then bd.banner.Text="★   SAKURA PLAZA & STREET FOOD   ★" bd.banner.TextColor3=C(rose) end
+   if bd.headline then bd.headline.Text="ASTER NOODLE\n& ORBIT BAO" bd.headline.TextColor3=C("ffb971") end
+   if bd.subline then bd.subline.Text="OPEN-AIR CAFE  •  CHESS PLAZA  •  STARLIGHT OBSERVATORY" end
+   if bd.ticker then bd.ticker.BackgroundColor3=C(flash and "ffb971" or rose) end
+  else
+   if bd.banner then bd.banner.Text="★   NEW AT VECTOR PARTS   ★" bd.banner.TextColor3=C("a8ff78") end
+   if bd.headline then bd.headline.Text="COMPANION BOTS\n950 SPACE CREDITS" bd.headline.TextColor3=C(ice) end
+   if bd.subline then bd.subline.Text="BUY UP TO 3 ANIMATED HOVER-BOTS AT VECTOR PARTS (T1)" end
+   if bd.ticker then bd.ticker.BackgroundColor3=C(flash and ice or "ffb971") end
+  end
+ end
+end
 -- Spatial, procedural 120 BPM instrumental. Reuse pooled local sounds.
 local dj=make(V(.1,.1,.1),ink)
 dj.Parent=workspace
@@ -330,5 +434,6 @@ run.Heartbeat:Connect(function(dt)
  for _,a in actors do
   if not a.placed or (a.origin-eye).Magnitude<350 then animate(a,t) end
  end
+ stepBillboards(t)
 end)
 return true
