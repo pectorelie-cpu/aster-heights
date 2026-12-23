@@ -10,7 +10,7 @@ if game.GameId>0 then
 end
 local profiles={}
 local api={}
-local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros"}
+local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots"}
 local function valid(n,max)
  return type(n)=="number" and n%1==0 and n>=1 and n<=max
 end

@@ -94,12 +94,12 @@ patrol("walk",pal[1],1,{{-11,-86},{-11,-38},{11,-38},{11,-86}},5.4,3.2)
 patrol("walk",pal[2],4,{{7,-38},{7,-84},{-7,-84},{-7,-38}},4.9,2.8)
 patrol("walk",pal[3],7,{{19,-40},{84,-40},{84,-86},{19,-86}},5.2,3.6)
 patrol("walk",pal[4],11,{{84,-86},{84,-40},{20,-40},{20,-86}},4.8,3.0)
-patrol("walk",pal[5],14,{{-39,-40},{-39,-84},{-85,-84},{-85,-42}},5.0,3.4)
+patrol("walk",pal[5],14,{{-39,-40},{-39,-88},{-49,-88},{-49,-40}},5.0,3.4)
 patrol("walk",pal[6],18,{{-42,-36},{-12,-36},{8,-36},{-12,-37}},4.6,4.2)
 patrol("walk",pal[7],21,{{-13,-40},{-13,-68},{-41,-68},{-41,-40}},4.7,3.5)
-patrol("walk",pal[8],25,{{-85,-88},{-38,-88},{-38,-37},{13,-37},{13,-88},{83,-88}},5.3,2.5)
+patrol("walk",pal[8],25,{{-44,-88},{-38,-88},{-38,-37},{13,-37},{13,-88},{83,-88}},5.3,2.5)
 patrol("walk",pal[2],29,{{12,-90},{44,-90},{44,-108},{12,-108}},4.5,3.8)
-patrol("walk",pal[4],33,{{-85,-89},{-32,-89},{-32,-105},{-85,-105}},4.6,3.8)
+patrol("walk",pal[4],33,{{-38,-88},{-28,-88},{-28,-112},{-38,-112}},4.6,3.8)
 patrol("courier",copper,2,{{9,-112},{9,-88},{5,-37},{14,-37},{14,-88}},7.4,2.2)
 patrol("courier","ad7243",9,{{6,-112},{6,-88},{-4,-86},{-4,-37},{-42,-36},{-4,-37}},7.1,2.6)
 patrol("courier",bone,16,{{-6,-37},{-42,-37},{-42,-86},{-6,-86}},6.8,2.4)
@@ -117,7 +117,7 @@ patrol("inspect","c98a9b",6,{{18,-52},{18,-72},{34,-86}},4.2,5.0)
 patrol("inspect",bone,13,{{-50,-36},{-36,-36},{-36,-44}},4.0,5.2)
 patrol("inspect","d8d2bb",20,{{-10,-35},{10,-35}},3.8,4.8)
 patrol("inspect","628ea2",27,{{-14,-50},{-14,-66},{-34,-66}},4.1,5.4)
-patrol("inspect","c98a9b",34,{{-85,-44},{-85,-62},{-56,-62}},4.2,5.0)
+patrol("inspect","c98a9b",34,{{-88,-44},{-88,-62},{-52,-62}},4.2,5.0)
 for j,v in {{-160,-47,-220,-108,62},{-169,119,-259,178,83},{183,-153,265,-233,89},{155,81,218,143,63},{218,143,301,121,48}} do
  actor("walk",(v[1]+v[3])/2,v[5]+2.9,(v[2]+v[4])/2,(v[1]-v[3])*.21,(v[2]-v[4])*.21,bone,j)
 end
@@ -202,6 +202,60 @@ local function animate(a,t)
 end
 if server then
  for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster Valley"):GetDescendants() do if a.Name=="Office" then table.insert(windows,a) end end
+ -- Server-owned purchasable Companion Bots following players who bought them with Space Credits.
+ local pets=Instance.new("Folder") pets.Name="Companion bots" pets.Parent=workspace
+ local owned={}
+ local petPaint={bone,rose,copper}
+ local function makePet(owner,slot)
+  local m=Instance.new("Model") m.Name="Companion_"..owner.UserId.."_"..slot
+  m.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
+  local root=make(V(1.1,.95,1.2),petPaint[slot] or bone) root.Name="Body" root.Parent=m
+  m.PrimaryPart=root
+  local function sub(size,c,lit,orb,off)
+   local p=make(size,c,lit,orb) p.Anchored=false p.Massless=true p.Parent=m
+   local j=Instance.new("Weld") j.C0=off j.Part0=root j.Part1=p j.Parent=p
+  end
+  sub(V(.95,.46,.32),ink,false,false,F(0,.05,-.52))
+  sub(V(.22,.18,.1),slot==2 and rose or ice,true,true,F(-.22,.06,-.66))
+  sub(V(.22,.18,.1),slot==2 and rose or ice,true,true,F(.22,.06,-.66))
+  sub(V(.12,.5,.12),copper,false,false,F(0,.68,0))
+  sub(V(.24,.24,.24),"ffb971",true,true,F(0,.96,0))
+  sub(V(.72,.16,.72),ice,true,true,F(0,-.54,0))
+  m.Parent=pets
+  return m
+ end
+ local function stepPets(t)
+  local players=game.Players and game.Players.GetPlayers and game.Players:GetPlayers() or {}
+  local active={}
+  for _,pl in players do
+   active[pl]=true
+   local want=math.clamp(tonumber(pl:GetAttribute("CompanionBots")) or 0,0,3)
+   local list=owned[pl]
+   if not list and want>0 then list={} owned[pl]=list end
+   if list then
+    while #list<want do table.insert(list,makePet(pl,#list+1)) end
+    while #list>want do local m=table.remove(list) if m then m:Destroy() end end
+    local c=pl.Character
+    local root=c and c.PrimaryPart
+    local hide=not root or c:GetAttribute("Flying")
+    for k,m in list do
+     if hide then
+      m.PrimaryPart.CFrame=F(0,1500,0)
+     else
+      local ang=t*1.35+k*2.1
+      local goal=root.Position+V(math.cos(ang)*3.2,2.4+.35*math.sin(t*3.2+k),math.sin(ang)*3.2)
+      m.PrimaryPart.CFrame=F(goal,root.Position+V(0,1.6,0))
+     end
+    end
+   end
+  end
+  for pl,list in pairs(owned) do
+   if not active[pl] then
+    for _,m in list do m:Destroy() end
+    owned[pl]=nil
+   end
+  end
+ end
  local function update()
   local t=clock()
   local beat=math.floor(t*8)
@@ -210,6 +264,7 @@ if server then
    pane.Transparency=pane.Transparency==0 and .91 or 0
   end
   for _,a in actors do animate(a,t) end
+  stepPets(t)
  end
  update()
  street.Parent=workspace
