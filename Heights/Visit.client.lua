@@ -143,6 +143,56 @@ signal.OnClientEvent:Connect(function(txt,key,data)
 end)
 local account=game.ReplicatedStorage:WaitForChild("RegisterCitizen")
 local catalog=require(game.ReplicatedStorage:WaitForChild("Origins"))
+-- 360-degree spherical gravity on-foot controller for NOVA-9
+local pSpec=catalog.planet or {center={0,2200,-10000},radius=560,soi=1500,gravity=128}
+local pc=pSpec.center or {0,2200,-10000}
+local P_CENTER=V(pc[1],pc[2],pc[3])
+local P_SOI=pSpec.soi or 1500
+local P_GRAV=pSpec.gravity or 128
+local function tangentRight(fwd,up)
+ local r=fwd:Cross(up)
+ return r.Magnitude>1e-4 and r.Unit or V(1,0,0)
+end
+local function projectTangent(vec,up)
+ local t=vec-up*vec:Dot(up)
+ if t.Magnitude<1e-4 then
+  local ref=math.abs(up.X)<.9 and V(1,0,0) or V(0,0,1)
+  t=ref-up*ref:Dot(up)
+ end
+ return t.Unit
+end
+local planetActive,planetUp,planetFwd,planetPitch=false,V(0,1,0),V(0,0,-1),0
+local planetAtt,planetForce,planetAlign,planetJumpCd=nil,nil,nil,0
+local planetChar,planetHum,lastPlanetUpAttr=nil,nil,nil
+local planetRayParams=RaycastParams.new()
+planetRayParams.FilterType=Enum.RaycastFilterType.Exclude
+local function planetLookActive()
+ return planetActive and not wrist.active() and not tablet.active() and not menu and not scope
+end
+local function exitPlanet(keepCam)
+ if not planetActive then return end
+ planetActive=false
+ if planetForce then planetForce:Destroy() planetForce=nil end
+ if planetAlign then planetAlign:Destroy() planetAlign=nil end
+ if planetAtt then planetAtt:Destroy() planetAtt=nil end
+ if planetHum and planetHum.Parent then
+  planetHum.PlatformStand=false
+  planetHum.AutoRotate=true
+  planetHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown,true)
+  planetHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,true)
+ end
+ if planetChar and planetChar.Parent then
+  planetChar:SetAttribute("PlanetUp",nil)
+ end
+ planetChar=nil planetHum=nil lastPlanetUpAttr=nil
+ if not keepCam then
+  local c=pl.Character
+  local inCraft=c and (c:GetAttribute("Piloting") or c:GetAttribute("Flying"))
+  if not scope and not wrist.active() and not tablet.active() and not menu and not inCraft then
+   workspace.CurrentCamera.CameraType=Enum.CameraType.Custom
+  end
+ end
+end
 -- Developer / Owner admin tools state (strictly gated by server-verified Developer attribute)
 local noclip,flySpeed,coordsOn,devTab=false,80,false,2
 local savedCollide={}
@@ -165,6 +215,7 @@ local function setNoclip(on)
  if on and not pl:GetAttribute("Developer") then return end
  local char=pl.Character local root=char and char.PrimaryPart
  if on and (not root or char:GetAttribute("Flying")) then return end
+ if on and planetActive then exitPlanet() end
  noclip=on
  if not char or not root then return end
  if on then
@@ -340,10 +391,11 @@ local function profileMenu(dev)
      {"DRY DOCKS (BAY 07)",V(0,1536,-505),false},{"ORBIT BANK",V(-396,1705,-256),false},
      {"VECTOR PARTS",V(-396,1705,136),false},{"OBSERVATORY DECK",V(-63,1604,-103),false},
      {"CHESS PLAZA",V(66,1604,-104),false},{"NORTH SKYLINE (AIR)",V(-18,1735,220),true},
+     {"NOVA-9 PLANET (NORTH)",V(0,2772,-10000),false},{"NOVA-9 PLANET (SOUTH)",V(0,1628,-10000),false},
     }
     for i,sp in ipairs(spots) do
      local col=(i-1)%2 local row=math.floor((i-1)/2)
-     local b=ui(body,sp[1],col*302,row*64,290,54,function() closeMenu() devTeleport(sp[2],sp[3]) say("Teleported  •  "..sp[1]) end)
+     local b=ui(body,sp[1],col*302,row*58,290,48,function() closeMenu() devTeleport(sp[2],sp[3]) say("Teleported  •  "..sp[1]) end)
      b.Font=Enum.Font.GothamMedium b.TextSize=13 corner(b,2) glassBtn(b,false,sp[3] and accentHex or "84f5ed")
     end
    end
@@ -393,7 +445,7 @@ local function profileMenu(dev)
  prompts.Enabled=false freeze("ProfilePanel")
  pl.CameraMode=Enum.CameraMode.Classic input.MouseBehavior=Enum.MouseBehavior.Default input.MouseIconEnabled=true
 end
-pl.CharacterRemoving:Connect(function() setNoclip(false) closeMenu() end)
+pl.CharacterRemoving:Connect(function() exitPlanet(true) setNoclip(false) closeMenu() end)
 pl:GetAttributeChangedSignal("SaveFailed"):Connect(function()if pl:GetAttribute("SaveFailed") then say("Profile save delayed. Check your connection.") end end)
 local target
 local idleWhite=C("e8eff6")
@@ -485,9 +537,110 @@ local function available()
  local char=pl.Character
  return char and not menu and not char:GetAttribute("Flying") and not pl:GetAttribute("Editing") and not waking and not scope and not tablet.active()
 end
+run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,function(dt)
+ dt=math.clamp(dt,0,.1)
+ local char=pl.Character
+ local root=char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+ local hum=char and char:FindFirstChildOfClass("Humanoid")
+ if planetActive and char~=planetChar then exitPlanet(true) end
+ local dist=root and (root.Position-P_CENTER).Magnitude or math.huge
+ local want=char~=nil and root~=nil and hum~=nil and hum.Health>0 and dist<P_SOI
+  and not char:GetAttribute("Flying") and not char:GetAttribute("Piloting")
+  and not noclip and not waking and not scope
+ if not want then
+  if planetActive then exitPlanet(false) end
+  return
+ end
+ if not planetActive then
+  planetActive=true
+  planetChar=char
+  planetHum=hum
+  hum.PlatformStand=true
+  hum.AutoRotate=false
+  hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown,false)
+  hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,false)
+  planetAtt=Instance.new("Attachment")
+  planetAtt.Name="PlanetGravAtt"
+  planetAtt.Parent=root
+  planetForce=Instance.new("VectorForce")
+  planetForce.Name="PlanetGravForce"
+  planetForce.Attachment0=planetAtt
+  planetForce.ApplyAtCenterOfMass=true
+  planetForce.RelativeTo=Enum.ActuatorRelativeTo.World
+  planetForce.Force=V()
+  planetForce.Parent=root
+  planetAlign=Instance.new("AlignOrientation")
+  planetAlign.Name="PlanetAlign"
+  planetAlign.Mode=Enum.OrientationAlignmentMode.OneAttachment
+  planetAlign.Attachment0=planetAtt
+  planetAlign.MaxTorque=1e6
+  planetAlign.Responsiveness=45
+  planetAlign.RigidityEnabled=false
+  planetAlign.Parent=root
+  planetUp=dist>1e-3 and (root.Position-P_CENTER).Unit or V(0,1,0)
+  planetFwd=projectTangent(workspace.CurrentCamera.CFrame.LookVector,planetUp)
+  planetPitch=0
+  planetJumpCd=0
+  lastPlanetUpAttr=nil
+ end
+ local rel=root.Position-P_CENTER
+ local localUp=rel.Magnitude>1e-3 and rel.Unit or planetUp
+ planetUp=localUp
+ planetFwd=projectTangent(planetFwd,localUp)
+ local modalOpen=menu~=nil or tablet.active() or wrist.active() or pl:GetAttribute("CommsOpen")==true
+ local typing=input:GetFocusedTextBox()~=nil
+ if not modalOpen then
+  input.MouseBehavior=Enum.MouseBehavior.LockCenter
+  input.MouseIconEnabled=false
+  local delta=input:GetMouseDelta()
+  if math.abs(delta.X)>0 then
+   planetFwd=projectTangent(CFrame.fromAxisAngle(localUp,-delta.X*.003):VectorToWorldSpace(planetFwd),localUp)
+  end
+  planetPitch=math.clamp(planetPitch-delta.Y*.003,-1.42,1.42)
+ end
+ local mass=math.max(1,root.AssemblyMass)
+ planetForce.Force=V(0,mass*workspace.Gravity,0)-localUp*(mass*P_GRAV)
+ planetAlign.CFrame=CFrame.lookAt(V(),planetFwd,localUp)
+ local right=tangentRight(planetFwd,localUp)
+ local cam=workspace.CurrentCamera
+ if not wrist.active() and not tablet.active() and not menu and not scope then
+  cam.CameraType=Enum.CameraType.Scriptable
+  local lookDir=CFrame.fromAxisAngle(right,planetPitch):VectorToWorldSpace(planetFwd)
+  local eye=root.Position+localUp*1.55
+  cam.CFrame=CFrame.lookAt(eye,eye+lookDir,localUp)
+ end
+ local move=V()
+ if not modalOpen and not typing then
+  if input:IsKeyDown(Enum.KeyCode.W) then move+=planetFwd end
+  if input:IsKeyDown(Enum.KeyCode.S) then move-=planetFwd end
+  if input:IsKeyDown(Enum.KeyCode.D) then move+=right end
+  if input:IsKeyDown(Enum.KeyCode.A) then move-=right end
+ end
+ local vRad=root.AssemblyLinearVelocity:Dot(localUp)
+ local walkSpd=hum.WalkSpeed>0 and hum.WalkSpeed or 16
+ local tangentVel=move.Magnitude>1e-4 and (move.Unit*walkSpd) or V()
+ local suitModel=workspace:FindFirstChild("Flight suit")
+ planetRayParams.FilterDescendantsInstances=suitModel and {char,suitModel} or {char}
+ local hit=workspace:Raycast(root.Position,-localUp*4.2,planetRayParams)
+ local grounded=hit~=nil
+ if grounded and hit.Distance<2.8 then
+  local deficit=2.8-hit.Distance
+  if vRad<0 then vRad=0 end
+  vRad=math.max(vRad,math.min(deficit*16,24))
+ end
+ if grounded and not modalOpen and not typing and input:IsKeyDown(Enum.KeyCode.Space) and os.clock()>planetJumpCd then
+  vRad=48
+  planetJumpCd=os.clock()+.35
+ end
+ root.AssemblyLinearVelocity=tangentVel+localUp*vRad
+ if not lastPlanetUpAttr or lastPlanetUpAttr:Dot(localUp)<.998 then
+  lastPlanetUpAttr=localUp
+  char:SetAttribute("PlanetUp",localUp)
+ end
+end)
 run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function(dt)
  local cam=workspace.CurrentCamera
- local canGaze=available() and prompts.Enabled and not wrist.active() and cam.CameraType~=Enum.CameraType.Scriptable
+ local canGaze=available() and prompts.Enabled and not wrist.active() and (cam.CameraType~=Enum.CameraType.Scriptable or planetLookActive())
  if canGaze and not pl:GetAttribute("CommsOpen") then
   if input.MouseIconEnabled then input.MouseIconEnabled=false end
  end
@@ -578,13 +731,14 @@ input.InputBegan:Connect(function(k,used)
   if k.KeyCode==Enum.KeyCode.X or k.KeyCode==Enum.KeyCode.J or k.KeyCode==Enum.KeyCode.P then closeMenu() end
   return
  end
- if not used and k.KeyCode==Enum.KeyCode.N and pl:GetAttribute("Developer") and available() and prompts.Enabled and not wrist.active() and workspace.CurrentCamera.CameraType==Enum.CameraType.Custom then
+ if not used and k.KeyCode==Enum.KeyCode.N and pl:GetAttribute("Developer") and available() and prompts.Enabled and not wrist.active() and (workspace.CurrentCamera.CameraType==Enum.CameraType.Custom or planetLookActive()) then
   setNoclip(not noclip) return
  end
- if not used and (k.KeyCode==Enum.KeyCode.P or k.KeyCode==Enum.KeyCode.J) and available() and prompts.Enabled and not wrist.active() and workspace.CurrentCamera.CameraType==Enum.CameraType.Custom then
+ if not used and (k.KeyCode==Enum.KeyCode.P or k.KeyCode==Enum.KeyCode.J) and available() and prompts.Enabled and not wrist.active() and (workspace.CurrentCamera.CameraType==Enum.CameraType.Custom or planetLookActive()) then
   profileMenu(k.KeyCode==Enum.KeyCode.P) return
  end
  if not used and k.KeyCode==Enum.KeyCode.K and (wrist.active() or (available() and not life.drinking())) then
+  if planetActive and not wrist.active() then workspace.CurrentCamera.CameraType=Enum.CameraType.Custom end
   wrist.toggle(signal,freeze) life.sound("Chime") return
  end
  if wrist.active() then return end

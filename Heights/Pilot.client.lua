@@ -28,6 +28,7 @@ local actions=game:GetService("ContextActionService")
 local requesting=false
 local starting=0
 local land=false
+local disembark=false
 local powerDown=false
 local fromPose,interval
 local retryAt=0
@@ -87,6 +88,8 @@ local function control(_,state,k)
   elseif code==Enum.KeyCode.O then power()
   elseif not char:GetAttribute("Flying") then
    if code==Enum.KeyCode.X then signal:FireServer("Dock","Exit") end
+  elseif code==Enum.KeyCode.X and craft[6]=="PLANET LANDED" then
+   disembark=true
   elseif code==Enum.KeyCode.L then requesting=true
   end
  end
@@ -114,7 +117,7 @@ local function step(dt)
   rescue.Text=string.format("EMERGENCY RETURN TO BAY    /    HOLD R   %d%%",math.min(100,math.floor(hold*100/1.5)))
   if hold>=1.5 then recall=true end
  else hold=0 end
- local limit=math.min(12000-craft[1].Position.Magnitude,craft[1].Position.Y-100)
+ local limit=math.min(16000-craft[1].Position.Magnitude,craft[1].Position.Y-100)
  local warning=not ready and limit<800
  if warning and hold==0 then rescue.Text=string.format("FLIGHT LIMIT    /    %d SU TO AUTOMATIC RETURN",math.max(0,math.round(limit))) end
  rescue.Visible=hold>0 or warning
@@ -126,8 +129,8 @@ local function step(dt)
    local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
    if net then
     local vertical=(input:IsKeyDown(Enum.KeyCode.E) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.Q) and 1 or 0)
-    net:FireServer(CFrame.fromOrientation(pitch,yaw,0).LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical,land)
-    requesting=false land=false
+    net:FireServer(CFrame.fromOrientation(pitch,yaw,0).LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical,land,disembark)
+    requesting=false land=false disembark=false
    end
   end
  end
@@ -177,7 +180,7 @@ local function start(c)
   end
  end
  hold=0 rescue.Visible=false
- powerDown=false land=false fromPose=view interval=.05
+ powerDown=false land=false disembark=false fromPose=view interval=.05
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
  craft[18]=deck.parked(parts,pl:GetAttribute("Coffee") or 0)
  bins=craft[18][8]
@@ -208,5 +211,9 @@ signal.OnClientEvent:Connect(function(_,key,data)
  end
  info.Text=string.format("%s   %03d SU/s    CAB %d    ENG %d    GYRO %d",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5])
  local near=data[16] and data[16]<=750
- keys.Text=(data[17] and "O Land    /    " or "")..(near and string.format("BAY %02d   %s   L Gate    /    ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z Thrust   S Brake   Q Down   E Up   I Stores   Hold R Return"
+ if data[6]=="PLANET LANDED" then
+  keys.Text="O Liftoff    /    X Exit Ship    /    V Cockpit    /    Hold R Return"
+ else
+  keys.Text=(data[17] and "O Land    /    " or "")..(near and string.format("BAY %02d   %s   L Gate    /    ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z Thrust   S Brake   Q Down   E Up   I Stores   Hold R Return"
+ end
 end)

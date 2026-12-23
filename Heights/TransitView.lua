@@ -71,9 +71,28 @@ for id=1,count do
   end
   local copy=body:Clone()
   copy.Name=body.Name
-  for _,p in copy:GetDescendants() do
-   if p:IsA("BasePart") then
-    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+  local root=copy.PrimaryPart
+  local rest=body:GetAttribute("RestPivot")
+  if rest==nil then
+   local deadline=os.clock()+2
+   while rest==nil and os.clock()<deadline do
+    task.wait()
+    rest=body:GetAttribute("RestPivot")
+   end
+  end
+  if root then
+   root.CFrame=rest or body.PrimaryPart.CFrame
+   for _,p in copy:GetDescendants() do
+    if p:IsA("BasePart") then
+     p.CanCollide=false p.CanTouch=false p.CanQuery=false
+     if p~=root then
+      p.Anchored=false p.Massless=true
+      local wc=Instance.new("WeldConstraint")
+      wc.Part0=root wc.Part1=p wc.Parent=p
+     else
+      p.Anchored=true
+     end
+    end
    end
   end
   copy.Parent=localTrains
@@ -109,6 +128,70 @@ for id,train in trains do
   end
   placards[side]={panel=panel,status=status,dots=dots}
  end
+end
+local clockScreens={}
+if not legacy then
+ pcall(function()
+  local stationsFolder=line:FindFirstChild("ProArtisan_T1Stations")
+  if not stationsFolder then return end
+  local totemFolders={
+   "HotelStation",
+   "HangarStation",
+   "Platform03_OrbitBank",
+   "Platform04_MeridianRealty",
+   "Platform05_VectorParts",
+  }
+  for j,folderName in totemFolders do
+   local stFolder=stationsFolder:FindFirstChild(folderName)
+   if not stFolder then continue end
+   local totem=stFolder:FindFirstChild(string.format("ClockTotem_T1-%02d",j),true)
+   if not totem then continue end
+   for _,obj in totem:GetDescendants() do
+    if not obj:IsA("SurfaceGui") then continue end
+    local rootFrame=obj:FindFirstChildOfClass("Frame")
+    if not rootFrame then continue end
+    local nextLbl,statusLbl
+    for _,lbl in rootFrame:GetDescendants() do
+     if lbl:IsA("TextLabel") then
+      local txt=lbl.Text or ""
+      if not nextLbl and txt:match("^NEXT:") then nextLbl=lbl
+      elseif not statusLbl and txt:match("^STATUS") then statusLbl=lbl end
+     end
+    end
+    if nextLbl or statusLbl then
+     if nextLbl then
+      nextLbl.Position=UDim2.new(nextLbl.Position.X.Scale,nextLbl.Position.X.Offset,.55,0)
+      nextLbl.Size=UDim2.new(nextLbl.Size.X.Scale,nextLbl.Size.X.Offset,.24,0)
+     end
+     if statusLbl then
+      statusLbl.Position=UDim2.new(statusLbl.Position.X.Scale,statusLbl.Position.X.Offset,.80,0)
+      statusLbl.Size=UDim2.new(statusLbl.Size.X.Scale,statusLbl.Size.X.Offset,.105,0)
+     end
+     local track=Instance.new("Frame")
+     track.Name="ArrivalProgressTrack"
+     track.AnchorPoint=Vector2.new(.5,0)
+     track.Position=UDim2.new(.5,0,.928,0)
+     track.Size=UDim2.new(.84,0,.032,0)
+     track.BackgroundColor3=C("142636")
+     track.BorderSizePixel=0
+     track.ZIndex=10
+     Instance.new("UICorner",track).CornerRadius=UDim.new(0,2)
+     track.Parent=rootFrame
+     local fill=Instance.new("Frame")
+     fill.Name="Fill"
+     fill.Position=UDim2.fromScale(0,0)
+     fill.Size=UDim2.fromScale(0,1)
+     fill.BackgroundColor3=C("84f5ed")
+     fill.BorderSizePixel=0
+     fill.ZIndex=11
+     fill.Visible=false
+     Instance.new("UICorner",fill).CornerRadius=UDim.new(0,2)
+     fill.Parent=track
+     table.insert(clockScreens,{station=j,nextLbl=nextLbl,statusLbl=statusLbl,fill=fill})
+    end
+   end
+  end
+ end)
 end
 local screen=Instance.new("ScreenGui",me:WaitForChild("PlayerGui"))
 screen.ResetOnSpawn=false
@@ -176,6 +259,60 @@ run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
   local eta=transit and (boarding and stop-s or s<1.1 and 1.1-s or T.dwell-s) or interval-s
   local etaSec=math.ceil(eta)
   if b.lastEta~=etaSec then b.lastEta=etaSec b.eta.Text=string.format("00:%02d",etaSec) end
+ end
+ for _,sc in clockScreens do
+  local s,_,interval=T.arrival(t,sc.station,legacy)
+  local nextText,statusText,accentHex,statusHex,barFrac
+  if s<1.1 then
+   nextText="ARRIVING"
+   statusText="STATUS • DOORS OPENING"
+   accentHex=amber
+   statusHex=amber
+   barFrac=1
+  elseif s<stop then
+   nextText=string.format("BOARD • %ds",math.ceil(stop-s))
+   statusText="STATUS • BOARD NOW"
+   accentHex="66e896"
+   statusHex="66e896"
+   barFrac=math.clamp((stop-s)/(stop-1.1),0,1)
+  elseif s<T.dwell then
+   nextText="DEPARTING"
+   statusText="STATUS • DOORS CLOSING"
+   accentHex=amber
+   statusHex=amber
+   barFrac=0
+  else
+   local etaSec=math.ceil(interval-s)
+   nextText=string.format("NEXT: %ds",etaSec)
+   local approaching=etaSec<=5
+   statusText=approaching and "STATUS • APPROACHING" or "STATUS • ON TIME"
+   accentHex=approaching and amber or "84f5ed"
+   statusHex=approaching and amber or "f2ede0"
+   barFrac=math.clamp(1-(interval-s)/(T.period-T.dwell),0,1)
+  end
+  if sc.lastNext~=nextText then
+   sc.lastNext=nextText
+   if sc.nextLbl then sc.nextLbl.Text=nextText end
+  end
+  if sc.lastStatus~=statusText then
+   sc.lastStatus=statusText
+   if sc.statusLbl then sc.statusLbl.Text=statusText end
+  end
+  if sc.lastAccent~=accentHex then
+   sc.lastAccent=accentHex
+   local ac=C(accentHex)
+   if sc.nextLbl then sc.nextLbl.TextColor3=ac end
+   sc.fill.BackgroundColor3=ac
+  end
+  if sc.lastStatusHex~=statusHex then
+   sc.lastStatusHex=statusHex
+   if sc.statusLbl then sc.statusLbl.TextColor3=C(statusHex) end
+  end
+  if not sc.lastBar or math.abs(sc.lastBar-barFrac)>.003 then
+   sc.lastBar=barFrac
+   sc.fill.Visible=barFrac>.001
+   sc.fill.Size=UDim2.fromScale(barFrac,1)
+  end
  end
  for _,pl in players:GetPlayers() do
   local char=pl.Character

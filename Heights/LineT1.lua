@@ -215,7 +215,11 @@ function T.bind(line,count,server,visuals)
    local cf=T.trainFrame(u)
    train.cf=cf
    local visual=train.visual or train.body
-   visual:PivotTo(cf*F(0,-.47,0))
+   if visual~=train.body and visual.PrimaryPart then
+    visual.PrimaryPart.CFrame=cf*F(0,-.47,0)
+   else
+    visual:PivotTo(cf*F(0,-.47,0))
+   end
    local hinge=cf*F(5.43,.09,0)*A(0,0,(1-open)*math.pi*.5)*F(1.55,0,0)
    train.ramp.CFrame=hinge
    for side,row in train.doors do

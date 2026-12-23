@@ -104,6 +104,15 @@ function D.manifest(gui)
 end
 
 function D.new(canopy)
+ local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME=V(0,2200,-10000),560,1500,720,"NOVA-9"
+ do
+  local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)
+  if ok and type(cat)=="table" and type(cat.planet)=="table" then
+   local p=cat.planet
+   P_CENTER=V(p.center[1],p.center[2],p.center[3])
+   P_RAD=p.radius P_SOI=p.soi P_ATMO=p.atmo P_NAME=p.name
+  end
+ end
  local model=Instance.new("Model")
  local kit=require(script.Parent:WaitForChild("Awakening")).suit(model)
  local screen=Instance.new("Part")
@@ -162,7 +171,8 @@ function D.new(canopy)
   gateBar.Visible=near
   if not near then mode.Text=data[6] end
   local target=near and not ready and data[10]
-  marker.Visible=target~=nil and target~=false
+  local pDist=not near and (data[1].Position-P_CENTER).Magnitude or math.huge
+  marker.Visible=(target~=nil and target~=false) or not near
   vector.Visible=marker.Visible
   retro.Visible=not ready
   retro.Text=string.format("RETRO  x%d",data[8] or 0)
@@ -175,13 +185,31 @@ function D.new(canopy)
    marker.TextColor3=C(data[12] and mint or gold)
    local stop=data[8]>0 and math.ceil(data[2].Magnitude^2/(104*data[8])).." SU" or "--"
    vector.Text=string.format("%s   %d SU   /   BRAKE DIST  %s",p.Z>0 and "TURN BACK" or "ENTRY",math.round(d.Magnitude),stop)
+  elseif not near then
+   local d=P_CENTER-data[1].Position
+   local p=data[1]:VectorToObjectSpace(d)
+   local z=math.max(.5,-p.Z)
+   marker.Position=UDim2.fromOffset(586+math.clamp(590*p.X/z,-325,325),311-math.clamp(590*p.Y/z,-144,119))
+   marker.Text=p.Z>0 and (p.X>=0 and ">" or "<") or "+"
+   marker.TextColor3=C(pDist<=P_ATMO and mint or gold)
+   if pDist>P_SOI then
+    vector.Text=string.format("%s   %d SU   /   ORBIT",P_NAME,math.round(pDist))
+   else
+    vector.Text=string.format("%s   ALT %d SU   /   %s",P_NAME,math.max(0,math.round(pDist-P_RAD)),pDist<=P_ATMO and "ATMOSPHERE" or "APPROACH")
+   end
   end
   speed.Text=string.format("%03d",math.round(data[2].Magnitude))
   throttle.Text=data[9] and "BRAKE" or gas and "THRUST" or "IDLE"
   gateBar.Size=UDim2.fromOffset(math.max(1,342*(data[15] or 0)),4)
   local cmds=ready and {{"O","POWER"},{"V","VIEW"},{"RMB","LOOK"},{"X","EXIT"}}
    or {{"E","RISE"},{"Q","LOWER"},{"L",data[12] and "CLOSE" or "OPEN"},{"Z","THRUST"},{"S","BRAKE"}}
-  if not near then cmds={{"Z","THRUST"},{"S","BRAKE"},{"V","VIEW"},{"RMB","LOOK"},{"R","RETURN"}}
+  if not near then
+   if data[6]=="PLANET LANDED" then
+    cmds={{"O","LIFTOFF"},{"X","EXIT"},{"V","VIEW"},{"RMB","LOOK"},{"R","BAY RET"}}
+   else
+    cmds={{"Z","THRUST"},{"S","BRAKE"},{"V","VIEW"},{"RMB","LOOK"},{"R","RETURN"}}
+    if pDist<=760 then cmds[5]={"O","LAND"} end
+   end
   elseif data[17] then cmds[5]={"O","LAND"} end
   if data[6]=="TOUCHDOWN" then cmds={} end
   for j,row in commands do
@@ -191,7 +219,14 @@ function D.new(canopy)
   end
   helper.Text=ready and "START ENGINE    /    O" or (data[14]==false and "RISE   >   OPEN GATE   >   THRUST" or "V  VIEW    RMB  LOOK    HOLD R  RETURN")
   if near and data[16] and data[16]>300 then helper.Text="GATE RANGE   /   300 SU" end
-  if data[17] then helper.Text="O  LAND    /    S  BRAKE    /    RMB  LOOK" end
+  if near and data[17] then helper.Text="O  LAND    /    S  BRAKE    /    RMB  LOOK" end
+  if not near then
+   if data[6]=="PLANET LANDED" then
+    helper.Text="O  LIFTOFF    /    X  EXIT SHIP    /    HOLD R  RETURN BAY"
+   elseif pDist<=760 then
+    helper.Text="O  LAND ON "..P_NAME.."   (<45 SU/s, <42 ALT)    /    E/Q  TRIM"
+   end
+  end
   if data[6]=="TOUCHDOWN" then helper.Text="AUTOMATIC LANDING" end
   for i,t in values do
    local hp=data[i+2]

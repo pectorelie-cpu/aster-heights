@@ -221,6 +221,10 @@ local event=Instance.new("RemoteEvent",line) event.Name="CabinSeat"
 local pose=T.bind(line,count,true)
 local epoch=workspace:GetServerTimeNow()
 pose(0)
+for id=1,count do
+ local body=line:FindFirstChild(id==1 and "Meridian" or "Meridian "..id)
+ if body and body.PrimaryPart then body:SetAttribute("RestPivot",body.PrimaryPart.CFrame) end
+end
 line:SetAttribute("Trains",count)
 line:SetAttribute("Epoch",epoch)
 if not map then line.Parent=workspace end

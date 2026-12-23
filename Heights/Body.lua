@@ -60,8 +60,11 @@ return function(char,show,drinking,checkWatch)
   end
   local cam=workspace.CurrentCamera
   local visible=show()
+  local rawUp=char:GetAttribute("PlanetUp")
+  local planetMode=typeof(rawUp)=="Vector3" and rawUp.Magnitude>1e-3
+  local up=planetMode and rawUp.Unit or V(0,1,0)
   local scriptable=cam and cam.CameraType==Enum.CameraType.Scriptable
-  if not visible or humanoid.Health<=0 or not root.Parent or not cam or (scriptable and not checkWatch()) then
+  if not visible or humanoid.Health<=0 or not root.Parent or not cam or (scriptable and not planetMode and not checkWatch()) then
    rig.Parent=nil height=nil display.Enabled=false
    if not scriptable then
     local nextOff=humanoid.CameraOffset:Lerp(zeroOffset,1-math.exp(-10*dt))
@@ -74,17 +77,17 @@ return function(char,show,drinking,checkWatch)
   rig.Parent=workspace
   local seated=humanoid.Sit or char:GetAttribute("TransitSeat")~=nil
   local flight=humanoid:GetState()==Enum.HumanoidStateType.Jumping or humanoid:GetState()==Enum.HumanoidStateType.Freefall
-  local raw=cam.CFrame.Position.Y
+  local raw=planetMode and (cam.CFrame.Position-root.Position):Dot(up) or cam.CFrame.Position.Y
   -- Dampen the vertical stair impulse, snapping only on real teleports (>6 studs).
-  if not height or math.abs(raw-height)>6 then
+  if planetMode or not height or math.abs(raw-height)>6 then
    height=raw
   elseif not checkWatch() and not root.Anchored and not seated and not flight then
    height+=(raw-height)*(1-math.exp(-14*dt))
-   cam.CFrame+=V(0,height-raw,0)
+   cam.CFrame+=up*(height-raw)
   else
    height+=(raw-height)*(1-math.exp(-24*dt))
    if math.abs(height-raw)>.005 then
-    cam.CFrame+=V(0,height-raw,0)
+    cam.CFrame+=up*(height-raw)
    else
     height=raw
    end
@@ -93,20 +96,30 @@ return function(char,show,drinking,checkWatch)
   watch.Transparency=1-amount bezel.Transparency=1-amount
   display.Enabled=amount>.86 and checkWatch()
   watch.CanQuery=display.Enabled
-  local flat=cam.CFrame.LookVector*horizontal
+  local flat=cam.CFrame.LookVector-up*cam.CFrame.LookVector:Dot(up)
   local forward
   if flat.Magnitude>.05 then
    forward=flat.Unit
    lastForward=forward
   else
-   local fallback=lastForward or (root.CFrame.LookVector*horizontal)
-   forward=fallback.Magnitude>.001 and fallback.Unit or V(0,0,-1)
+   local fallback=lastForward and (lastForward-up*lastForward:Dot(up)) or (root.CFrame.LookVector-up*root.CFrame.LookVector:Dot(up))
+   if fallback.Magnitude>.001 then
+    forward=fallback.Unit
+   else
+    local rootFlat=root.CFrame.LookVector-up*root.CFrame.LookVector:Dot(up)
+    if rootFlat.Magnitude>.001 then
+     forward=rootFlat.Unit
+    else
+     local ref=math.abs(up.X)<.9 and V(1,0,0) or V(0,0,1)
+     forward=(ref-up*ref:Dot(up)).Unit
+    end
+   end
    lastForward=forward
   end
   local eye=cam.CFrame.Position
-  local yaw=CFrame.lookAt(eye,eye+forward)
-  local down=math.clamp(-cam.CFrame.LookVector.Y,0,1)
-  local velocity=root.AssemblyLinearVelocity*horizontal
+  local yaw=CFrame.lookAt(eye,eye+forward,up)
+  local down=math.clamp(-cam.CFrame.LookVector:Dot(up),0,1)
+  local velocity=root.AssemblyLinearVelocity-up*root.AssemblyLinearVelocity:Dot(up)
   local velMag=velocity.Magnitude
   local effVel=velMag<.25 and 0 or velMag
   local moving=(flight or seated or root.Anchored) and 0 or math.clamp(effVel/14,0,1)
@@ -121,21 +134,27 @@ return function(char,show,drinking,checkWatch)
   local chest=suit.torso(waist*A(-.045*speed,0,.026*speed*math.sin(phase)))
   if not stride then
    stride=effVel>0 and velocity.Unit or forward
-  elseif effVel>0 then
-   local dir=stride:Lerp(velocity.Unit,1-math.exp(-12*dt))
-   stride=dir.Magnitude>.001 and dir.Unit or velocity.Unit
+  else
+   if planetMode then
+    local sFlat=stride-up*stride:Dot(up)
+    stride=sFlat.Magnitude>.001 and sFlat.Unit or forward
+   end
+   if effVel>0 then
+    local dir=stride:Lerp(velocity.Unit,1-math.exp(-12*dt))
+    stride=dir.Magnitude>.001 and dir.Unit or velocity.Unit
+   end
   end
-  local reach=math.clamp(eye.Y-root.Position.Y+root.Size.Y*.5+(humanoid.RigType==Enum.HumanoidRigType.R6 and 2 or humanoid.HipHeight)-2.54,1.58,2.52)
+  local reach=math.clamp((eye-root.Position):Dot(up)+root.Size.Y*.5+(humanoid.RigType==Enum.HumanoidRigType.R6 and 2 or humanoid.HipHeight)-2.54,1.58,2.52)
   for s,arm in hands do
    local id=s<0 and "L" or "R"
    local swing=math.sin(phase)*s*speed
    local lift=math.max(0,math.cos(phase)*s)*speed
    local hip=(waist*F(s*.38,0,0)).Position
-   local knee=hip+forward*(.15+.34*tuck+.17*lift)+stride*(swing*.32)+V(0,-reach*.47+.2*tuck+.15*lift,0)
-   local foot=hip+stride*(swing*.63)+V(0,-reach+.31*lift+.37*tuck,0)
+   local knee=hip+forward*(.15+.34*tuck+.17*lift)+stride*(swing*.32)+up*(-reach*.47+.2*tuck+.15*lift)
+   local foot=hip+stride*(swing*.63)+up*(-reach+.31*lift+.37*tuck)
    if sitBlend>0 then
-    local sKnee=hip+forward*1.12-V(0,.09,0)
-    local sFoot=sKnee+forward*.12-V(0,1.16,0)
+    local sKnee=hip+forward*1.12-up*.09
+    local sFoot=sKnee+forward*.12-up*1.16
     knee=knee:Lerp(sKnee,sitBlend)
     foot=foot:Lerp(sFoot,sitBlend)
    end
@@ -158,7 +177,7 @@ return function(char,show,drinking,checkWatch)
    local kit=arm.kit
    local shoulder=(chest*F(s*.79,0,0)).Position
    local wrist=(palm*F(0,0,.26)).Position
-   local elbow=(shoulder+wrist)*.5+yaw.RightVector*s*.31-V(0,.36,0)+forward*.04
+   local elbow=(shoulder+wrist)*.5+yaw.RightVector*s*.31-up*.36+forward*.04
    if s<0 then elbow=elbow:Lerp(cam.CFrame:PointToWorldSpace(V(-.84,-.04,-1.48)),amount) end
    kit.link(id.."arm",shoulder,elbow,.46,.49,"434f57",forward)
    kit.link(id.."sleeve",elbow,wrist,.41,.42,"c6c7bb",forward)

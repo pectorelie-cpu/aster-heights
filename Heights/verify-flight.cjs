@@ -1,6 +1,15 @@
 const fs=require('fs'),cp=require('child_process')
 const pre=fs.readFileSync('tools/check-flow.cjs','utf8').split("const pre=`")[1].split("`.replace")[0].replace('local V=vector.create','local function V(x,y,z)return vector.create(x or 0,y or 0,z or 0)end')
-const src=fs.readFileSync('Heights/Sortie.lua','utf8').replace(/^\uFEFF/,'')
+const assert=require('assert')
+const rawSortie=fs.readFileSync('Heights/Sortie.lua','utf8').replace(/^\uFEFF/,'')
+assert(/cf\.Position\.Magnitude>16000/.test(rawSortie),'Sortie.lua flight limit must be 16000')
+assert(!/cf\.Position\.Magnitude>12000/.test(rawSortie),'Sortie.lua must not use old 12000 flight limit')
+const planetSetup=(rawSortie.match(/local function mag\([\s\S]*?\r?\nend\r?\n/)||[])[0]
+assert(planetSetup,'Could not extract NOVA-9 planet setup from Sortie.lua')
+const atmoFn=(rawSortie.match(/local function atmosphere\(p\)[\s\S]*?\r?\n end/)||[])[0]
+assert(atmoFn,'Could not extract atmosphere() from Sortie.lua')
+const originsSrc=fs.readFileSync('Heights/Origins.lua','utf8').replace(/^\uFEFF/,'')
+const src=rawSortie
 .replaceAll('dir.Magnitude','vector.magnitude(dir)').replace('dir.Unit','vector.normalize(dir)')
 .replace('(cell(a)-cell(b.blocks[j])).Magnitude','vector.magnitude(cell(a)-cell(b.blocks[j]))')
 .replace('(root.Position-origin).Magnitude','vector.magnitude(root.Position-origin)')
@@ -11,6 +20,32 @@ local script={Parent={Airframe=(function()
 ${fs.readFileSync('Heights/Airframe.lua','utf8').replace(/^\uFEFF/,'')}
 end)()}}
 local function require(m)return m end
+local origins=(function()
+${originsSrc}
+end)()
+assert(type(origins.planet)=="table","Origins.planet missing")
+do
+ local p=origins.planet
+ assert(p.name=="NOVA-9","Origins.planet.name must be NOVA-9")
+ assert(p.radius==560,"Origins.planet.radius must be 560")
+ assert(p.soi==1500,"Origins.planet.soi must be 1500")
+ assert(p.atmo==720,"Origins.planet.atmo must be 720")
+ assert(p.gravity==128,"Origins.planet.gravity must be 128")
+ assert(type(p.center)=="table" and p.center[1]==0 and p.center[2]==2200 and p.center[3]==-10000,"Origins.planet.center must be {0,2200,-10000}")
+end
+game.ReplicatedStorage.Origins=origins
+do
+${planetSetup}
+ local gate,cleared,x=1,true,0
+${atmoFn}
+ assert(P_NAME=="NOVA-9" and P_RAD==560 and P_SOI==1500 and P_ATMO==720 and P_CENTER==V(0,2200,-10000))
+ assert(atmosphere(V(0,2200,-10000))=="NOVA-9","center not in NOVA-9 atmosphere")
+ assert(atmosphere(V(0,2200,-10000+720))=="NOVA-9","720 boundary not in NOVA-9 atmosphere")
+ assert(atmosphere(V(720,2200,-10000))=="NOVA-9","X 720 boundary not in NOVA-9 atmosphere")
+ assert(atmosphere(V(0,2200,-10000+720.1))=="VACUUM","720.1 should be VACUUM")
+ assert(atmosphere(V(0,2200+721,-10000))=="VACUUM","721 should be VACUUM")
+ assert(atmosphere(V(0,1700,0))=="DOME","dome check broken")
+end
 local deck=(function()
 local C=Color3.fromHex local D={}
 ${fs.readFileSync('Heights/FlightDeck.lua','utf8').split("function D.new")[0].split("local D={}")[1]}
@@ -215,6 +250,7 @@ table.insert(b.blocks,{1,0,1,3}) table.insert(b.blocks,{1,0,2,4})
 test()
 assert(sawBay,"no closed bay recharge") assert(sawDome,"no dome recharge")
 assert(sawBins and sawLoss and sawThrust)
+print("NOVA-9: Origins.planet config, 16000 flight limit, and dist<=720 atmosphere check OK")
 print("Closed bay and dome refill, parked and live module inventory, multi-engine flight OK")
 print("O2, fuel, coffee, burn and loss of tank capacity on impact OK")
 print("Closed bay blocks its own opening only. Both crossings above the roof OK")

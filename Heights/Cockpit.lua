@@ -57,10 +57,11 @@ function module.fit(b,index,v,part,signal)
  b.prompt=q q.KeyboardKeyCode=Enum.KeyCode.F q.HoldDuration=.22 q.RequiresLineOfSight=false
  q.ObjectText="Cockpit   /   Flight ready" q.ActionText="Board" q.MaxActivationDistance=10
  q.Triggered:Connect(function(pl)
-  if pl~=b.owner or not b.assembled or seat.Occupant or not q.Enabled then return end
+  if pl~=b.owner or not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
   local char=pl.Character local root=char and char.PrimaryPart local h=char and char:FindFirstChild("Humanoid")
   if not h or h.Health<=0 or h.Sit or not root or root.Anchored or (root.Position-seat.Position).Magnitude>11 then return end
   q.Enabled=false
+  h.PlatformStand=false
   seat:Sit(h)
   task.delay(.25,function()
    if not seat.Parent or b.seat~=seat then return end
@@ -70,6 +71,7 @@ function module.fit(b,index,v,part,signal)
    b.jump=h:GetStateEnabled(Enum.HumanoidStateType.Jumping)
    h:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
    b.pilot=char h.AutoRotate=false
+   if b.planetParked then char:SetAttribute("PlanetLanded",nil) end
    char:SetAttribute("Piloting",true)
   end)
  end)

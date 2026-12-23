@@ -13,6 +13,10 @@ local render
 game.RunService={Heartbeat=event(),BindToRenderStep=function(_,_,_,f)render=f end}
 Enum.RenderPriority={Camera={Value=200}}
 local NumberSequence,ColorSequence={new=function(v)return v end},{new=function(v)return v end}
+function methods:PivotTo(c)
+ self.cf=c
+ if self.PrimaryPart then self.PrimaryPart.Position=c.Position self.PrimaryPart.CFrame=c end
+end
 function methods:Clone()
  local a=Instance.new(self.ClassName)
  a.Position=self.Position
@@ -41,6 +45,17 @@ end
 local line=(function()
 ${server}
 end)()
+for i=1,4 do
+ local name=i==1 and "Meridian" or "Meridian "..i
+ local body=line:FindFirstChild(name)
+ assert(body and body.PrimaryPart,"missing "..name)
+ local rest=body:GetAttribute("RestPivot")
+ assert(rest~=nil,"missing RestPivot on "..name)
+ local _,_,u=route.travel(0,i)
+ local expected=route.trainFrame(u).Position+V(0,-.47,0)
+ assert(vector.magnitude(rest.Position-body.PrimaryPart.CFrame.Position)<.001,"RestPivot mismatch with PrimaryPart.CFrame on "..name)
+ assert(vector.magnitude(rest.Position-expected)<.001,"RestPivot mismatch with pose(0) on "..name)
+end
 local car=line:FindFirstChild("Meridian")
 local seats=line:FindFirstChild("CabinSeat")
 local people={}
@@ -152,7 +167,7 @@ checkServerTick(95)
 local beforeTrain1=line:FindFirstChild("Meridian").PrimaryPart.CFrame.Position
 checkServerTick(103)
 assert(vector.magnitude(line:FindFirstChild("Meridian").PrimaryPart.CFrame.Position-beforeTrain1)>.1,"server train 1 did not advance between t=95 and t=103")
-print("T1: 4 server trains, 5 stops, 90s circuit, 32 independent seats, manual exit, replicated NPCs, serverTick proxy-only, gate repair and spacing OK")
+print("T1: 4 server trains, RestPivot stamped at t=0, 5 stops, 90s circuit, 32 independent seats, manual exit, replicated NPCs, serverTick proxy-only, gate repair and spacing OK")
 `
 fs.writeFileSync(file,program)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:"inherit"})}finally{fs.unlinkSync(file)}

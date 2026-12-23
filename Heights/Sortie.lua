@@ -3,11 +3,26 @@ local run=game:GetService("RunService")
 local remote=Instance.new("RemoteEvent")
 remote.Name="VectorControl"
 remote.Parent=game.ReplicatedStorage
+local function mag(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
+local function unit(v) local m=mag(v) return m>1e-5 and v/m or V(0,1,0) end
+local function vdot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
+local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME=V(0,2200,-10000),560,1500,720,"NOVA-9"
+do
+ local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)
+ if ok and type(cat)=="table" and type(cat.planet)=="table" then
+  local p=cat.planet
+  P_CENTER=V(p.center[1],p.center[2],p.center[3])
+  P_RAD=p.radius P_SOI=p.soi P_ATMO=p.atmo P_NAME=p.name
+ end
+end
+local okCockpit,cockpitMod=pcall(function()return require(script.Parent.Cockpit)end)
+if not okCockpit then cockpitMod=nil end
 local pilots={}
-remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land)
+remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land,disembark)
  local st=pilots[pl]
  if not st or typeof(dir)~="Vector3" or not (dir.Magnitude>.99 and dir.Magnitude<1.01) then return end
  st.land=st.land or land==true
+ st.disembark=st.disembark or disembark==true
  st.brake=braking==true st.request=st.request or request==true
  st.vertical=vertical==1 and 1 or vertical==-1 and -1 or 0
  st.dir=dir.Unit st.gas=thrust==true st.home=home==true st.updated=os.clock()
@@ -82,6 +97,7 @@ return function(pl,b,x,signal,say)
  b.build.WorldPivot=F(origin)
  local vel=V() local cf=F(origin) local t=0 local last=-1 local impact=0
  local gate,cleared,crossed,landed=0,false,false,false
+ local planetLanded=false
  local departed=false
  local limitReached=false
  local releasing=true
@@ -122,6 +138,7 @@ return function(pl,b,x,signal,say)
  local function atmosphere(p)
   if p.Y>=1588 and (p.X*p.X+p.Z*p.Z)/540^2+((p.Y-1588)/379)^2<=1 then return "DOME" end
   if gate==0 and not cleared and math.abs(p.X-x)<=22 and math.abs(p.Y-1551)<=19 and math.abs(p.Z+521)<=48 then return "BAY" end
+  if mag(p-P_CENTER)<=P_ATMO then return P_NAME end
   return "VACUUM"
  end
  local nextManifest=0
@@ -145,9 +162,16 @@ return function(pl,b,x,signal,say)
  end
  local ok,err=pcall(function()
   while pl.Parent and char==pl.Character and root.Parent and char.Humanoid.Health>0 and not st.home do
-   if hp[cockpit]>0 and not seated() then break end
+   if hp[cockpit]>0 and not b.planetParked and not seated() then break end
    local dt=math.min(.05,run.Heartbeat:Wait()) t+=dt
    if b.owner~=pl or not b.build then break end
+   if b.planetParked and seated() then
+    b.planetParked=false
+    char:SetAttribute("PlanetLanded",nil)
+    char:SetAttribute("Flying",true)
+    st.disembark=false st.land=false
+    notify("SYSTEMS ONLINE")
+   end
    local brakes,engines=0,0
    for i,v in b.blocks do
     if hp[i]<=0 then continue end
@@ -159,9 +183,35 @@ return function(pl,b,x,signal,say)
    end
    local fuel=totals(bins[2])
    local live=os.clock()-st.updated<.5 and hp[cockpit]>0
-   local braking=live and fuel>0 and st.brake and brakes>0
+   local braking=not planetLanded and live and fuel>0 and st.brake and brakes>0
    local distance=(cf.Position-entry).Magnitude
-   do
+   local pVec=cf.Position-P_CENTER
+   local pDist=mag(pVec)
+   local localUp=unit(pVec)
+   if planetLanded then
+    local source=atmosphere(cf.Position)
+    adjust(bins[1],(source=="VACUUM" and -1 or 12)*dt)
+    vel=V()
+    st.inside=false
+    if not b.planetParked then
+     if st.disembark and seated() then
+      st.disembark=false
+      if cockpitMod and cockpitMod.exit then cockpitMod.exit(b,char) end
+      char:SetAttribute("Flying",nil)
+      char:SetAttribute("PlanetLanded",true)
+      b.planetParked=true
+      root.Anchored=false
+      root.AssemblyLinearVelocity=V()
+      root.CFrame=cf*F(5.5,3.2,0)
+     elseif st.land or (st.gas and live and fuel>0) then
+      planetLanded=false st.land=false st.disembark=false
+      vel=localUp*22
+      cf+=localUp*2.5
+      notify("LIFTOFF")
+     end
+    end
+   else
+    st.disembark=false
     local inDoor=math.abs(cf.Position.Z+569)<radius+1 and math.abs(cf.Position.X-x)<22+radius and math.abs(cf.Position.Y-1551)<19+radius
     if st.request then
      st.request=false
@@ -196,6 +246,13 @@ return function(pl,b,x,signal,say)
      vel+=cf.LookVector*47*active*dt
      if vel.Magnitude>210 then vel=vel.Unit*210 end
     end
+    if pDist<P_SOI then
+     local gPull=14*math.clamp(1-(pDist-P_RAD)/(P_SOI-P_RAD),0,1)^1.5
+     vel-=localUp*gPull*dt
+     if pDist<760 and hp[gyro]>0 and live then
+      vel+=localUp*(st.vertical*18*dt)
+     end
+    end
     if releasing and (t>=.68 or st.vertical~=0 or hp[cockpit]<=0) then releasing=false end
     if releasing or (approach and hp[gyro]>0) then
      local lift=releasing and 5 or live and fuel>0 and st.vertical*6 or 0
@@ -219,7 +276,28 @@ return function(pl,b,x,signal,say)
     st.inside=inside
     if st.land then
      st.land=false
-     if not inside or not live then notify("ENTER YOUR BAY")
+     if pDist<760 then
+      local hit
+      if workspace.Raycast then
+       local okR,pr=pcall(function()
+        local rp=RaycastParams.new()
+        rp.FilterType=Enum.RaycastFilterType.Include
+        rp.FilterDescendantsInstances={workspace.Terrain}
+        return rp
+       end)
+       if okR and pr then hit=workspace:Raycast(cf.Position,-localUp*120,pr) end
+      end
+      if hit and hit.Distance<=42 and mag(vel)<45 and live then
+       local fwd=cf.LookVector-localUp*vdot(cf.LookVector,localUp)
+       if mag(fwd)<.01 then
+        fwd=cf.RightVector-localUp*vdot(cf.RightVector,localUp)
+        if mag(fwd)<.01 then fwd=V(0,0,-1)-localUp*vdot(V(0,0,-1),localUp) end
+       end
+       local park=hit.Position+localUp*4.2
+       cf=CFrame.lookAt(park,park+unit(fwd),localUp)
+       vel=V() planetLanded=true departed=true notify("PLANET LANDED")
+      else notify("SLOW < 45 / ALT < 42") end
+     elseif not inside or not live then notify("ENTER YOUR BAY")
      else
       vel=V()
       local startPose=cf
@@ -288,11 +366,11 @@ return function(pl,b,x,signal,say)
      if not blocked then cf+=travel end
      if cf.Position.Z< -570 then crossed=false end
     end
-    if cf.Position.Magnitude>12000 or cf.Position.Y<100 then limitReached=true break end
+    if cf.Position.Magnitude>16000 or cf.Position.Y<100 then limitReached=true break end
    end
    b.build:PivotTo(cf)
    if hp[cockpit]==0 then root.CFrame=cf end
-   if t-last>.05 then
+   if not b.planetParked and t-last>.05 then
     for _,p in controls do
      if p.Parent then
       local side=p:GetAttribute("Stick")
@@ -303,19 +381,21 @@ return function(pl,b,x,signal,say)
      end
     end
     last=t
-    local state=hp[cockpit]<=0 and "STRANDED" or not departed and "POWER ON" or "INERTIAL"
-    local nav=cleared and (gate<.999 and "OPENING" or "GATE OPEN") or (gate>0 and "CLOSING" or distance>300 and "OUT OF RANGE" or "GATE CLOSED")
+    local state=planetLanded and "PLANET LANDED" or hp[cockpit]<=0 and "STRANDED" or not departed and "POWER ON" or "INERTIAL"
+    local nav=planetLanded and "O LIFTOFF / X EXIT" or (cleared and (gate<.999 and "OPENING" or "GATE OPEN") or (gate>0 and "CLOSING" or distance>300 and "OUT OF RANGE" or "GATE CLOSED"))
     if releasing then nav="RELEASING"
     end
     if t<untilTime then nav=notice end
     local supplies=telemetry()
-    if supplies[2]<=0 then nav="NO FUEL / HOLD R" end
+    if not planetLanded and supplies[2]<=0 then nav="NO FUEL / HOLD R" end
     if supplies[1]<20 then nav="LOW OXYGEN" end
     signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside,supplies})
    end
   end
  end)
  pilots[pl]=nil
+ b.planetParked=nil
+ char:SetAttribute("PlanetLanded",nil)
  char:SetAttribute("Flying",nil)
  if root.Parent then root.Anchored=false end
  if pl.Parent and b.owner==pl then
