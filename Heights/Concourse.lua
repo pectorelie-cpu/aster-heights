@@ -47,11 +47,11 @@ return function(yard,p,lit,sign,signal)
    lit(a+s*1.36,-65.4,z+.44,.43,.14,.08,amber)
   end
   sign(a,-61,z,7,1.42,"PIP    /    FLIGHT CREW")
-  local instructions={"Walk to the deck. Press B, select a module and click the grid.","Fit one cockpit, gyro and reactor. Click a face to attach another part.","Exit build mode. Select Assemble at the shipyard, then press F at the cockpit.","O launches. Z thrusts. Add a front retro for S braking. L requests landing.","Earn 15 SC on a six-second test flight. Buy plates at your terminal."}
+  local instructions={"Walk to the deck. Press B, select a module and click the grid.","Fit one cockpit, gyro and reactor. Click a face to attach another part.","Exit build mode. Select Assemble at the shipyard, then press F at the cockpit.","O launches. Z thrusts. Add a front retro for S braking. L requests landing.","Fly through the open gate. Center on the pad facing +Z. Hold Q below 10 SU/s.","A manual landing earns 25 SC. Buy hull plates at your terminal."}
   local step=setmetatable({},{__mode="k"})
   interact(body,"PIP    /    Flight crew","Ask for next tip",function(pl)
    local n=(step[pl] or 0)%#instructions+1 step[pl]=n
-   signal:FireClient(pl,"PIP   "..n.."/5    "..instructions[n],"Chime")
+   signal:FireClient(pl,"PIP   "..n.."/"..#instructions.."    "..instructions[n],"Chime")
   end)
   local box=p(x-17,-66.5,-504,4,3,3,slate,true)
   for _,s in {-1,1} do p(x-17+s*1.46,-66.47,-504,.29,3.2,3.17,amber) end
