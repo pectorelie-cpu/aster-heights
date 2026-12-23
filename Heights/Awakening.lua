@@ -1,4 +1,4 @@
--- First-person suit rig. Coordinates are relative to the mattress centre, with feet toward +Z.
+-- Shared suit for the registry, wake sequence, first-person camera and visible crew.
 local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local run=game:GetService("RunService")
 local pl=game.Players.LocalPlayer
@@ -7,19 +7,26 @@ local function ease(t,a,b)
  return u*u*(3-2*u)
 end
 local steel,dark,white,brass="434f57","141e29","c6c7bb","c57c3d"
-local insignia={"f3b86e","67ded5","c6a4ff"}
+local origin=game.ReplicatedStorage:WaitForChild("Origins")
+local catalog=origin and require(origin)
 -- One part cache per viewmodel. Both the cinematic and walking camera use the same cuts.
-local function suit(rig,owner)
+local function suit(rig,owner,coarse)
  local pl=owner or pl
  local parts,colors={},{}
- local glove,trim
+ local glove,trim,kind,paint,metal
  local function style()
   local swatch=pl:GetAttribute("GloveColor")
   glove=type(swatch)=="string" and #swatch==6 and string.match(swatch,"^%x+$") and swatch or "273442"
-  trim=insignia[pl:GetAttribute("Faction")] or brass
+  local faction=catalog and catalog.houses[pl:GetAttribute("Faction")]
+  trim=faction and faction[3] or brass
+  kind=pl:GetAttribute("Suit") or 1
+  local palette=catalog and catalog.suits[kind]
+  paint=palette and palette[2] or white
+  metal=palette and palette[3] or steel
  end
  style()
  local function draw(id,cf,size,c,ball)
+  if c==white or c=="b6c1bd" then c=paint elseif c==steel then c=metal end
   local p=parts[id]
   if not p then
    p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
@@ -31,6 +38,7 @@ local function suit(rig,owner)
   if p.Size~=size then p.Size=size end
   if colors[id]~=c then p.Color=C(c) colors[id]=c end
   p.CFrame=cf
+  return p
  end
  local function link(id,a,b,w,h,c,up)
   local cf=CFrame.lookAt((a+b)*.5,b,up or V(0,1,0))
@@ -39,6 +47,7 @@ local function suit(rig,owner)
  end
  local function hand(id,cf,pose)
   local curl=pose and pose.curl or 0
+  if coarse then draw(id,cf*F(0,0,-.12),V(.47,.27,.68),glove,true) return end
   draw(id,cf,V(.46,.22,.52),glove)
   draw(id.."plate",cf*F(0,.116,.015),V(.37,.064,.32),steel)
   draw(id.."badge",cf*F(.1,.153,.015),V(.035,.01,.23),trim)
@@ -58,6 +67,11 @@ local function suit(rig,owner)
   draw(id.."thumb",thumb,V(.144,.17,.34+.11*extension),glove)
  end
  local function torso(frame)
+  if coarse then
+   draw("Body",frame*F(0,.82,0),V(1.48,1.58,.85),white)
+   draw("Belt",frame*F(0,.36,0),V(1.56,.23,.93),steel)
+   return frame*F(0,1.23,0)
+  end
   draw("Waist",frame*F(0,.19,0),V(1.37,.57,.72),dark)
   draw("Harness",frame*F(0,.39,0),V(1.48,.21,.79),steel)
   draw("Buckle",frame*F(0,.39,-.42),V(.31,.17,.08),brass)
@@ -65,7 +79,12 @@ local function suit(rig,owner)
   local chest=frame*F(0,1.23,-.025)
   for _,side in {-1,1} do
    local pad=chest*F(side*.355,-.03,-.35)*A(0,-side*.11,0)
-   draw("Shell"..side,pad,V(.65,.62,.155),white)
+   local thick=kind==2 and .24 or .155
+   draw("Shell"..side,pad,V(.65,kind==3 and .76 or .62,thick),white)
+   local pauldron=chest*F(side*.87,.02,.02)*A(0,0,side*(kind==4 and .41 or .17))
+   local width=kind==2 and .72 or kind==4 and .47 or .58
+   draw("Guard"..side,pauldron,V(width,.44,.74),white,true)
+   draw("Mark"..side,pauldron*F(0,.06,-.34),V(.28,.067,.041),trim)
    draw("Binding"..side,pad*F(side*.214,-.18,-.086),V(.107,.93,.062),steel)
    draw("Clip"..side,pad*F(side*.214,-.27,-.128),V(.14,.11,.027),brass)
    draw("Radio"..side,frame*F(side*.53,.45,-.427),V(.31,.35,.13),dark)
@@ -78,6 +97,12 @@ local function suit(rig,owner)
   return chest
  end
  local function leg(id,hip,knee,foot,forward,bend)
+   if coarse then
+    link(id.."leg",hip,knee,.62,.62,steel,forward)
+    link(id.."shin",knee,foot,.54,.56,white,forward)
+    draw(id.."boot",F(foot),V(.6,.65,.78),dark)
+    return
+   end
    link(id.."leg",hip,knee,.66,.65,steel,forward+V(0,1.3,0))
    draw(id.."knee",F(knee),V(.72,.72,.69),dark,true)
    draw(id.."armor",F(knee+V(0,.23*(1-bend),0)+forward*(.20*bend)),V(.61,.39,.61),white,true)
@@ -87,7 +112,73 @@ local function suit(rig,owner)
    draw(id.."boot",boot*F(0,-.1,-.16),V(.57,.53,.94),dark)
    draw(id.."sole",boot*F(0,-.33,-.16),V(.6,.11,.99),steel)
  end
- return {draw=draw,link=link,hand=hand,leg=leg,torso=torso,style=style}
+ local function helmet(frame)
+  local head=frame*F(0,2.24,-.05)
+  local wide=kind==2 and 1.49 or kind==4 and 1.16 or 1.32
+  draw("Collar",frame*F(0,1.59,0),V(1.31,.2,.96),steel)
+  draw("Helmet",head,V(wide,1.29,1.18),white,true)
+  draw("Visor",head*F(0,.02,-.31),V(wide*.93,.86,.81),kind==3 and "143c48" or "101d2c",true)
+  if coarse then return end
+  draw("Glint",head*F(0,.19,-.68),V(.52,.037,.026),trim)
+  draw("Breather",head*F(0,-.37,-.48),V(.65,.21,.23),steel)
+  draw("Pack",frame*F(0,1,.57),V(1.18,1.3,.46),steel)
+  draw("PackTrim",frame*F(0,1.3,.81),V(.72,.08,.04),trim)
+  for _,s in {-1,1} do
+   draw("Seal"..s,head*F(s*wide*.47,0,0),V(.17,.55,.49),dark,true)
+   draw("Beam"..s,head*F(s*wide*.525,.025,-.03),V(.09,.26,.27),trim,true)
+   draw("Valve"..s,head*F(s*.17,-.37,-.61),V(.145,.055,.05),dark)
+   local mount=head*F(s*wide*.38,.44,-.15)
+   if kind==1 then
+    draw("Survey"..s,mount,V(.22,.23,.41),steel)
+    draw("Lamp"..s,mount*F(0,0,-.21),V(.15,.16,.03),"d6f9ff")
+   elseif kind==2 then
+    draw("Brow"..s,mount*F(-s*.23,.02,-.25),V(.72,.15,.69),white)
+    draw("Spar"..s,head*F(s*.52,-.17,-.49)*A(0,0,-s*.42),V(.13,.74,.15),steel)
+   elseif kind==3 then
+    draw("Cylinder"..s,frame*F(s*.59,.98,.67),V(.35,1.43,.37),white,true)
+    draw("Feed"..s,head*F(s*.43,-.41,-.24)*A(-.57,0,0),V(.23,.29,.83),steel)
+   else
+    draw("Fin"..s,mount*A(-.31,0,-s*.28),V(.1,.69,.36),steel)
+    draw("Edge"..s,mount*A(-.31,0,-s*.28)*F(0,.29,-.19),V(.09,.11,.021),trim)
+   end
+  end
+ end
+ -- Waist origin and forward direction are shared by the preview and world poses.
+ local function outside(waist,phase,speed,seated,pilot,gesture,controls)
+  local forward=waist.LookVector
+  local chest=torso(waist*A(-.045*speed,0,.026*speed*math.sin(phase)))
+  helmet(waist)
+  for _,s in {-1,1} do
+   local id=s>0 and "R" or "L"
+   local swing=math.sin(phase)*s*speed
+   local lift=math.max(0,math.cos(phase)*s)*speed
+   local hip=(waist*F(s*.38,0,0)).Position
+   local knee=(waist*F(s*.38,-1.02+lift*.19,-.15-.34*swing)).Position
+   local foot=(waist*F(s*.38,-2.14+lift*.36,-.68*swing)).Position
+   if seated then
+    knee=hip+forward*1.01-waist.UpVector*.09
+    foot=knee+forward*.12-waist.UpVector*1.1
+   end
+   leg(id,hip,knee,foot,forward,1)
+   local palm=waist*F(s*1.025,.01,-.21+.53*swing)*A(-1.22+.25*swing,0,-s*.72)
+   if controls and controls[s].Parent then
+    palm=controls[s].CFrame*F(s*.127,.188,.088)*A(0,s*.49,-s*1.57)
+   elseif seated then
+    palm=waist*F(s*(pilot and .81 or .58),pilot and 1.1 or .18,-1.14)*A(0,0,-s*1.57)
+   end
+   local pose
+   if gesture then palm,pose=gesture(pl,s,palm,waist*F(0,2.18,0)) end
+   local shoulder=(chest*F(s*.87,0,0)).Position
+   local wrist=(palm*F(0,0,.26)).Position
+   local elbow=(shoulder+wrist)*.5+waist.RightVector*s*.31-waist.UpVector*.36+forward*.04
+   link(id.."arm",shoulder,elbow,.46,.49,steel,forward)
+   link(id.."sleeve",elbow,wrist,.41,.42,white,forward)
+   draw(id.."seal",palm*F(0,0,.29),V(.44,.45,.16),dark)
+   draw(id.."cuff",palm*F(0,0,.37),V(.45,.46,.05),brass)
+   hand(id,palm,pose or {curl=pilot and 1 or .36,open=0})
+  end
+ end
+ return {draw=draw,link=link,hand=hand,leg=leg,torso=torso,style=style,outside=outside}
 end
 local function wake(halves,sound,finish,char,valid)
  if not valid() then return end

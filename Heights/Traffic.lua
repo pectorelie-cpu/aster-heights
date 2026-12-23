@@ -21,7 +21,18 @@ local function vessel(kind,index)
   shape(x,y,z+r,r*1.1,r*1.1,r*.48,black,"tank")
   shape(x,y,z+r*1.36,r*.76,r*.76,.16,accent,"light")
  end
- if kind=="Patrol" or kind=="Runner" then
+ if kind=="Drone" then
+  shape(0,.35,-.67,1.58,.65,1.74,steel)
+  shape(0,.35,-1.55,1.24,.26,.12,accent,"light")
+  shape(0,-.07,0,3.54,.18,.45,bone)
+  for _,s in {-1,1} do
+   shape(s*1.57,.04,0,.7,.52,1.84,black)
+   shape(s*1.57,.08,.94,.46,.23,.12,accent,"light")
+   shape(s*1.57,-.26,0,.58,.11,1.1,accent,"light")
+   shape(s*.54,-.54,.1,.18,.36,1.42,steel)
+  end
+  model.PrimaryPart.Size=V(1.38,.93,2.4)
+ elseif kind=="Patrol" or kind=="Runner" then
   local patrol=kind=="Patrol"
   local paint=patrol and bone or "a83729"
   shape(0,0,-3,3.8,2,9,paint,"fin")
@@ -73,18 +84,23 @@ local function vessel(kind,index)
    shape(s*3,0,0,4,.52,3,bone)
    shape(s*4,0,-1,2.66,2.66,10,red,"tank")
    engine(s*4,0,4,2.22)
+   if kind=="Courier" then
+    shape(s*3,-1.21,.2,.39,1.31,1,steel)
+    shape(s*3,-1.86,.2,.65,.25,5,black)
+    shape(s*3,-1.36,-.37,.78,.26,.19,amber,"light")
+   end
   end
  end
- model:ScaleTo(kind=="Interceptor" and 1.22 or 1)
+ model:ScaleTo(kind=="Interceptor" and 1.22 or kind=="Courier" and .67 or 1)
  model.Parent=sky
  return model
 end
 local routes={
  {"Runner",151,93,105,22},{"Patrol",151,93,105,-16},
- {"Freighter",200,77,12,0},{"Interceptor",173,39,-36,64},{"Interceptor",184,49,-36,86},
- {"Liner",239,91,16,-75},{"Tug",157,61,10,-127},{"Liner",-178,123,-16,48},
- {"Freighter",-281,111,12,175},{"Interceptor",-88,138,46,-114},{"Tug",-109,150,-14,12},
- {"Interceptor",-101,162,46,-136},{"Freighter",339,144,-9,-140},{"Tug",131,28,9,72}}
+ {"Freighter",291,232,12,0},{"Interceptor",173,52,-36,64},{"Interceptor",184,76,-36,86},
+ {"Liner",239,174,16,-75},{"Tug",157,28,10,-127},{"Liner",-178,134,-16,48},
+ {"Freighter",-281,201,12,175},{"Interceptor",-88,162,46,-114},{"Tug",-109,187,-14,12},
+ {"Interceptor",-88,162,46,-194},{"Freighter",339,263,-9,-140},{"Tug",157,28,10,233}}
 for i,r in ipairs(routes) do ships[i]=vessel(r[1],i) end
 task.spawn(function()
  local mix=require(script.Parent:WaitForChild("Acoustics"))
@@ -93,9 +109,94 @@ task.spawn(function()
   mix.voice(ship.PrimaryPart,"air",kind=="Patrol" and .26 or .155,kind=="Runner" and 1.44 or .47+i%4*.12,nil,169)
  end
 end)
+-- Locate the highest wide slab of each editable tower; avoid the central aerial.
+local map=workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace
+local skyline=map:WaitForChild("Aster Valley")
+local roofs={}
+for _,tower in skyline:GetChildren() do
+ local id=tonumber(tower.Name:match("^Tower (%d+)$"))
+ if not id then continue end
+ local roof
+ for _,a in tower:GetChildren() do
+  if a:IsA("BasePart") and a.Size.X>20 and (not roof or a.Position.Y+a.Size.Y*.5>roof.Position.Y+roof.Size.Y*.5) then roof=a end
+ end
+ if roof then
+  local surface=roof.Position+V(0,roof.Size.Y*.5,0)
+  roofs[id]={center=surface,size=roof.Size,
+   pad=surface+V(.23*roof.Size.X,.72,-.2*roof.Size.Z),
+   landing=surface+V(-.16*roof.Size.X,1.33,-.21*roof.Size.Z)}
+ end
+end
+local deliveries={}
+for lane,ids in {{1,2,7,6,3},{8,9,10,13,12},{4,5,15,14,11}} do
+ local pads={}
+ for _,id in ids do if roofs[id] then table.insert(pads,roofs[id].landing) end end
+ if #pads>=2 then
+  local craft=vessel("Courier",lane)
+  table.insert(deliveries,{model=craft,pads=pads,lane=lane})
+ end
+end
+local drones={}
+local function dispatch(roof,sector)
+ local id=#drones+1
+ drones[id]={model=vessel("Drone",id),roof=roof,sector=sector}
+end
+for i=1,15 do if roofs[i] then dispatch(roofs[i]) end end
+for i=1,9 do dispatch() end
+for _,z in {-256,-60,136} do for s=-1,1,2 do dispatch(nil,{z=z,side=s}) end end
+local function ease(x)
+ x=math.clamp(x,0,1)
+ return x*x*(3-2*x)
+end
+local function deliveryPose(route,t)
+ -- Staggered vertical lanes keep the shuttles clear of masts and each other.
+ local cycle=t/32+route.lane*.37
+ local i=math.floor(cycle)%#route.pads+1
+ local phase=(cycle%1)*32
+ local a,b=route.pads[i],route.pads[i%#route.pads+1]
+ local altitude=1812+route.lane*16
+ local lift=ease((phase-5)/7)
+ local cross=ease((phase-12)/13)
+ local lower=ease((phase-25)/7)
+ local delta=b-a
+ local pos=a+delta*cross
+ local y=a.Y+(altitude-a.Y)*lift+(b.Y-altitude)*lower
+ local yaw=math.atan2(-delta.X,-delta.Z)*ease((phase-9)/3)*(1-ease((phase-25)/3))
+ return F(pos.X,y,pos.Z)*A(0,yaw,0)*A(-.11*math.sin(math.pi*cross),0,0)
+end
+local function dronePose(d,i,t)
+ local u=t+i*13.19
+ local origin,heading
+ if d.roof then
+  local roof=d.roof
+  -- Inspect the facade on a rounded rectangular path, then return to the pad.
+  local phase=u%42
+  local up=ease((phase-5)/3)*(1-ease((phase-39)/3))
+  local out=ease((phase-8)/4)*(1-ease((phase-35)/4))
+  local a=ease((phase-12)/23)*math.pi*2
+  local s,c=math.sin(a),math.cos(a)
+  local scale=(s^6+c^6)^(-1/6)
+  local rim=V((roof.size.X*.64+5)*s*scale,0,-(roof.size.Z*.67+7)*c*scale)
+  local travel=roof.center+rim-roof.pad
+  local sweep=math.clamp(roof.center.Y-1690,15,46)
+  local alt=13*up-sweep*math.sin(a*.5)^2
+  origin=roof.pad+V(travel.X*out,alt,travel.Z*out)
+  heading=a
+ elseif d.sector then
+  local a=u*.23 local side=d.sector.side
+  origin=V(-315+11*math.sin(a),1730+side*7+3*math.sin(2*a),d.sector.z+side*46*math.cos(a))
+  heading=math.atan2(-11*math.cos(a),side*46*math.sin(a))
+ else
+  local a=u*(.14+i%4*.024)
+  local r=30+6*(i%5)
+  origin=base+V(18+r*math.sin(a),52+(i%9)*5+2.3*math.cos(a*2),-66+20*math.cos(a))
+  heading=math.atan2(-r*math.cos(a),20*math.sin(a))
+ end
+ return F(origin)*A(0,heading,0)
+end
 local center=base+V(14,21,32)
 local rings={} local sat,satB,board
-local campus=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster Hotel")
+local campus=map:WaitForChild("Aster Hotel")
 local function register(p)
  if p.Name=="OrbitBand" then
   table.insert(rings,{p,p:GetAttribute("Tilt") or 0,p.CFrame-center})
@@ -106,21 +207,24 @@ end
 campus.DescendantAdded:Connect(register)
 for _,p in campus:GetDescendants() do register(p) end
 local f=0 local nextBoard=0
+local elapsed=0
 local function path(r,t)
  -- The inner traffic lanes curve around the hotel in the clear gap between towers.
  local speed=r[4]
+ -- Above the western rail loop, the sky lane rises past the returning trains.
+ local function lane(x,y,z)return base+V(x,y+134*ease((40-x)/138),z) end
  local function position(time)
   if r[1]=="Runner" or r[1]=="Patrol" then
    local a=(time*speed+r[5])/122
-   return base+V(105*math.sin(a),102+9*math.sin(3*a),19+151*math.cos(a))
+   return lane(105*math.sin(a),105+3*math.sin(3*a),19+151*math.cos(a))
   end
   if math.abs(r[2])>230 then
-   local x=(time*speed+r[5]+640)%1280-640
-   return base+V(x,math.max(132,r[3])+9*math.sin(x*.006),math.sign(r[2])*(365+math.abs(r[2])*.19))
+   local a=(time*speed+r[5])/475
+   return base+V(529*math.sin(a),r[3]+3*math.sin(3*a),math.sign(r[2])*427*math.cos(a))
   end
   local a=(time*speed+r[5])/158
   local radius=109+(r[3]%7)*1.6
-  return base+V(radius*math.sin(a),r[3]+1.7*math.sin(2*a),26+math.sign(r[2])*(118+math.abs(r[2])*.235)*math.cos(a))
+  return lane(radius*math.sin(a),r[3]+1.7*math.sin(2*a),26+math.sign(r[2])*(118+math.abs(r[2])*.235)*math.cos(a))
  end
  local pos=position(t)
  return F(pos,position(t+.05))*A(0,0,-.12*math.sign(speed))
@@ -129,6 +233,16 @@ run.RenderStepped:Connect(function(dt)
  local t=workspace:GetServerTimeNow()%100000
  for k,a in beacons do a.Transparency=math.sin(t*23)*k>0 and 0 or .76 end
  local eye=workspace.CurrentCamera.CFrame.Position
+ elapsed+=dt
+ for _,r in deliveries do r.model:PivotTo(deliveryPose(r,t)) end
+ for i,d in drones do
+  if not d.nextTick or elapsed>=d.nextTick then
+   local pose=dronePose(d,i,t)
+   d.model:PivotTo(pose)
+   local dist=(pose.Position-eye).Magnitude
+   d.nextTick=elapsed+(dist>800 and .18 or dist>320 and .05 or 0)
+  end
+ end
  local nearest,dist=1,1e9
  for i,r in ipairs(routes) do
   local cf=path(r,t)

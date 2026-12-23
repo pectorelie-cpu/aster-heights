@@ -46,6 +46,12 @@ local signal=Instance.new("RemoteEvent")
 local crash=false local previous=0 local coast=false local damaged=false
 function signal:FireClient(_,_,_,state)
  if state[6]~="TOUCHDOWN" then assert(type(state[16])=="number" and state[16]>=0) end
+ if mission==7 then
+  local info=state[18]
+  assert(info[1]>280 and info[3]==180 and info[4]==19 and info[5]==30)
+  if clock>7.2 then assert(info[2]<180) end
+ end
+ if mission==8 and clock>7.3 then assert(state[18][3]==100) end
  if clock<.4 then assert(state[1].Position.Z==-521 and state[2].Z==0 and gate==0) end
  if clock>2.65 and clock<2.95 then assert(gate==0) end
  if clock>4.1 and clock<4.4 then assert(gate==1 and state[1].Position.Y>1541) end
@@ -81,6 +87,10 @@ game.RunService={Heartbeat={Wait=function()
  local remote=game.ReplicatedStorage.children[1]
  local function pulse(n)return clock>=n and clock<n+.025 end
  if clock<.45 then return .025 end
+ if mission>=7 and clock>=9 then
+  remote.OnServerEvent.callback(pl,V(0,0,-1),false,true,false,false,0)
+  return .025
+ end
  if mission==6 and clock>=9 then
   -- Return through the same Z coordinate high above a closed bay, then cross back.
   local dir=clock<16 and V(0,.99,-.1) or clock<25 and V(0,0,1) or V(0,0,-1)
@@ -114,7 +124,8 @@ game.RunService={Heartbeat={Wait=function()
  return .025
 end}}
 function workspace:Blockcast(cf,size,travel,filter)
- if (crash or mission==4) and clock>7 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
+ if mission==8 and clock>7 and cf.Position.X>2.9 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
+ if mission~=8 and (crash or mission==4) and clock>7 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
 end
 local fly=(function()
 ${src}
@@ -145,6 +156,12 @@ mission=5 clock=0 landing=false
 test() assert(rangeDenied and autoClosed and not landing)
 mission=6 clock=0 passed=false
 test() assert(not passed and telemetryZ< -580 and telemetryY>1650)
+mission=7 clock=0 pl.attrs.Coffee=19
+table.insert(b.blocks,{-1,0,0,6}) table.insert(b.blocks,{1,0,0,7}) table.insert(b.blocks,{0,1,1,8})
+test()
+mission=8 clock=0 crash=true test()
+assert(#b.blocks==6)
+print("O2, fuel, coffee, burn and loss of tank capacity on impact OK")
 print("Closed bay blocks its own opening only. Both crossings above the roof OK")
 print("O release without directional input, soft contact, range lockout, automatic closure and exterior landing refusal OK")
 print("Approach: no retro, wrong mounting, braking to rest, clearance, gate crossing, O landing, denial OK")

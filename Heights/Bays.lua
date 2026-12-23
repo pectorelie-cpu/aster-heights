@@ -1,6 +1,7 @@
 local V,F,C=Vector3.new,CFrame.new,Color3.fromHex
 local M=Enum.Material
 local frame=require(script.Parent.Airframe)
+local profiles=require(script.Parent.Registry)
 local Cockpit=require(script.Parent.Cockpit)
 local ink,steel,ivory,brass,cyan,amber="101c29","354757","bcc5bf","a5673e","84f5ed","ffb967"
 local fleet=Instance.new("Folder",workspace) fleet.Name="Ships"
@@ -44,7 +45,7 @@ wall(18,7,-155,.45,18,68)
 
 wall(44,9,-370,52,21,.5) wall(23,9,-416,10,21,.5) wall(55,9,-416,32,21,.5)
 end
-local bays,owned,panels,storage,busy={},{},{},{},{}
+local bays,owned,panels,busy={},{},{},{}
 local function panel(x,y,z,n,title)
  p(x,y+1.09,z-.24,2,2.18,.85,steel,true)
  p(x,y+4.4,z,3.54,4.62,.65,brass,true)
@@ -217,7 +218,7 @@ return function(signal)
  task.spawn(function()require(script.Parent.LocalLift)(yard,p,lit,sign)end)
  task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
  local function remaining(pl,blocks)
-  local left={2+(pl:GetAttribute("Plates") or 0),1,1,1,2}
+  local left={2+(pl:GetAttribute("Plates") or 0),1,1,1,2+(pl:GetAttribute("Retro") or 0),pl:GetAttribute("OxygenTanks") or 0,pl:GetAttribute("FuelTanks") or 0,pl:GetAttribute("CargoPods") or 0}
   for _,v in blocks do left[v[4]]-=1 end
   return left
  end
@@ -249,6 +250,25 @@ return function(signal)
     part(0,-.8,0,2.99,.23,2.99,brass)
    elseif kind==2 then
     Cockpit.fit(b,index,v,part,signal)
+   elseif kind>=6 then
+    local stripe=({[6]=cyan,[7]=amber,[8]="b47455"})[kind]
+    if kind==8 then
+     part(0,0,0,2.7,2.7,2.7,steel)
+     for _,s in {-1,1} do
+      part(s*.96,0,0,.18,2.86,2.86,brass)
+      part(0,0,s*1.39,1.56,1.31,.1,stripe)
+      part(0,0,s*1.46,1.08,.12,.04,ivory)
+     end
+    else
+     for _,s in {-1,1} do
+      local function barrel(y,h,r,color)
+       local a=part(s*.68,y,0,h,r,r,color) a.Shape=Enum.PartType.Cylinder a.Orientation=V(0,0,90)
+      end
+      barrel(0,2.36,1.24,ivory)
+      for _,j in {-1,1} do barrel(j, .18,1.31,stripe) barrel(j*1.31,.26,.84,steel) end
+      barrel(0,.52,1.27,stripe)
+     end
+    end
    elseif kind==4 then
     part(0,0,0,1.6,1.6,1.6,cyan,M.Neon).Shape=Enum.PartType.Ball
     for j=0,11 do
@@ -270,12 +290,11 @@ return function(signal)
   owned[pl]=nil bays[i].assembled=false bays[i].pilot=nil bays[i].blocks={} draw(i) bays[i].owner=nil
   bays[i].label.Text="VACANT" panels[0]:SetAttribute("Bay"..i,nil) pl:SetAttribute("Bay",nil)
  end
- game.Players.PlayerRemoving:Connect(function(pl) free(pl) storage[pl]=nil busy[pl]=nil end)
- local store
- if game.GameId and game.GameId>0 then pcall(function()store=game:GetService("DataStoreService"):GetDataStore("AsterHull1")end) end
  local function say(pl,msg) signal:FireClient(pl,msg,"Chime") end
+ profiles.release=function(pl)free(pl) busy[pl]=nil end
+ game.Players.PlayerRemoving:Connect(profiles.release)
  signal.OnServerEvent:Connect(function(pl,key,action,n,v)
-  if busy[pl] then return end
+  if busy[pl] or pl:GetAttribute("Resetting") or not pl:GetAttribute("RegistryReady") then return end
   if key=="RegistryTP" then
    local c=pl.Character local r=c and c.PrimaryPart
    if r and not r.Anchored and not c:GetAttribute("TransitOffset") and not c:GetAttribute("Flying") then
@@ -356,7 +375,7 @@ return function(signal)
   if action=="Edit" then
    local d=root.Position-V(x,1532,-521)
    if math.abs(d.X)>24 or math.abs(d.Z)>38 or math.abs(d.Y)>28 or type(v)~="table" then return end
-   for j,k in {4,8,5,5} do local a=v[j] if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end end
+   for j,k in {4,8,5,8} do local a=v[j] if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end end
    for j,a in b.blocks do
     if frame.distance(a,v)==0 then
      if v[4]==0 then table.remove(b.blocks,j) draw(i) end
@@ -372,25 +391,26 @@ return function(signal)
   end
   if not near(i) then return end
   if action=="Purchase" then
-   local credits=pl:GetAttribute("Credits") or 0
-   if credits<15 or (pl:GetAttribute("Plates") or 0)>=4 then say(pl,"Need 15 SC. Limit 4 additional plates.") return end
-   pl:SetAttribute("Credits",credits-15) pl:SetAttribute("Plates",(pl:GetAttribute("Plates") or 0)+1)
+   say(pl,"Take T1 to the ship parts exchange.") return
   elseif action=="Example" then
    b.blocks={{0,0,-1,2},{0,0,0,4},{0,0,1,3},{1,0,0,1},{-1,0,0,1},{0,0,-2,5}}
   elseif action=="Clear" then b.blocks={} b.assembled=false
   elseif action=="Save" or action=="Load" then
    busy[pl]=true
    local save=action=="Save"
-   if save then storage[pl]=table.clone(b.blocks) end
-   local ok,data=false,nil
-   if store then ok,data=pcall(function()
-    if save then store:SetAsync("p"..pl.UserId,storage[pl]) else return store:GetAsync("p"..pl.UserId) end
-   end) end
+   local result=profiles.blueprint(pl,save and b.blocks or nil)
    busy[pl]=nil
    if not pl.Parent or not owned[pl] then return end
-   if save then say(pl,ok and "Blueprint saved." or "Blueprint saved for this session.") return end
-   local plan=storage[pl] or (ok and data)
+   if save then say(pl,result and "Blueprint saved." or "Blueprint saved for this session.") return end
+   local plan=result
    if not plan then say(pl,"No blueprint available.") return end
+   for _,block in plan do
+    if type(block)~="table" or #block~=4 then return end
+    for j,max in {4,8,5,8} do
+     local a=block[j]
+     if type(a)~="number" or a%1~=0 or math.abs(a)>max or (j==2 and a<0) or (j==4 and a<=0) then return end
+    end
+   end
    for _,left in remaining(pl,plan) do if left<0 then say(pl,"Blueprint exceeds current stock.") return end end
    for j,a in plan do for k=1,j-1 do if frame.distance(a,plan[k])==0 then say(pl,"Legacy blueprint overlaps the taller cockpit.") return end end end
    b.blocks=table.clone(plan)

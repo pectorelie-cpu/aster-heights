@@ -35,7 +35,11 @@ local stops={}
 local car
 if map then
  car=line:FindFirstChild("Meridian")
- for i,z in {from,to} do stops[i]={gate=line:FindFirstChild("Platform gate "..i,true),z=z} end
+ for i=1,#T.stations do
+  local gate=line:FindFirstChild("Platform gate "..i,true)
+  if not gate or not line:FindFirstChild("Route"..i) then break end
+  stops[i]={gate=gate}
+ end
 else
 -- Three-dimensional rails follow the same curve as the car.
 for n=-5,42 do
@@ -195,93 +199,122 @@ end
 lamp(lit(-9,8,from,1,.1,8,gold),gold,19)
 car.Parent=line
 end
+-- Each train owns its seats. A second train can carry another passenger in seat 1.
+local legacy=#stops~=#T.stations
+local count=legacy and 1 or #T.stations
+local riders,occupied,frames={},{},{}
+for id=1,count do
+ occupied[id]={}
+ if id>1 then
+  local copy=car:Clone()
+  copy.Name="Meridian "..id
+  copy:PivotTo(T.frame(id-1)*F(0,-.47,0))
+  copy.Parent=line
+ end
+end
 local event=Instance.new("RemoteEvent",line) event.Name="CabinSeat"
-local riders,occupied={},{}
 local epoch=workspace:GetServerTimeNow()
+line:SetAttribute("Trains",count)
 line:SetAttribute("Epoch",epoch)
 if not map then line.Parent=workspace end
-local function board(pl,root,h)
- local r={root=root,char=pl.Character,h=h,rotate=h.AutoRotate}
+local function board(pl,root,h,id)
+ local r={root=root,char=pl.Character,h=h,rotate=h.AutoRotate,id=id}
  root.Anchored=true h.AutoRotate=false riders[pl]=r
+ r.char:SetAttribute("TransitTrain",id)
  return r
 end
 local function release(pl)
  local r=riders[pl] if not r then return end
- if r.seat then occupied[r.seat]=nil end
+ if r.seat then occupied[r.id][r.seat]=nil end
  riders[pl]=nil
  r.char:SetAttribute("TransitOffset",nil)
  r.char:SetAttribute("TransitSeat",nil)
+ r.char:SetAttribute("TransitTrain",nil)
  if r.root.Parent then
   r.h.Sit=false r.h.AutoRotate=r.rotate
-  r.root.AssemblyLinearVelocity=V(0,0,0)
   r.root.Anchored=false
+  r.root.AssemblyLinearVelocity=V(0,0,0)
  end
 end
 game.Players.PlayerRemoving:Connect(release)
 local function setOffset(r,offset,n)
  r.offset=offset r.seat=n r.h.Sit=n~=nil
- r.char:SetAttribute("TransitSeat",n)
  r.char:SetAttribute("TransitOffset",offset)
+ r.char:SetAttribute("TransitSeat",n)
 end
-event.OnServerEvent:Connect(function(pl,n)
- local i,s,u=T.travel(workspace:GetServerTimeNow()-epoch)
+local closing=T.dwell-1.1
+event.OnServerEvent:Connect(function(pl,n,id)
+ if type(id)~="number" or id%1~=0 or not occupied[id] then return end
+ local _,s,u=T.travel(workspace:GetServerTimeNow()-epoch,id,legacy)
  local root=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
  local h=pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
  if not root or not h or h.Health<=0 then return end
- local cf=T.frame(u)
+ local cf=T.trainFrame(u)
  local r=riders[pl]
+ if r and (r.id~=id or r.char~=pl.Character) then return end
  if r and r.seat then
   local seat=r.seat
-  occupied[seat]=nil
+  occupied[id][seat]=nil
   local p=T.seat(seat).Position
   setOffset(r,F(math.sign(p.X),3.2,p.Z),nil)
   root.CFrame=cf*r.offset
-  if s<14.9 then release(pl) end
+  if s<closing then release(pl) end
   return
  end
- if type(n)~="number" or n%1~=0 or n<1 or n>8 or occupied[n] or (not r and (root.Anchored or h.Sit or s>=14.9)) then return end
+ if type(n)~="number" or n%1~=0 or n<1 or n>8 or occupied[id][n] or (not r and (root.Anchored or h.Sit or s>=closing)) then return end
  local seat=T.seat(n)
  local localPos=cf:PointToObjectSpace(root.Position)
  if (localPos-seat.Position).Magnitude>6 or math.abs(localPos.X)>5.9 then return end
- occupied[n]=pl
- r=r or board(pl,root,h)
+ occupied[id][n]=pl
+ r=r or board(pl,root,h,id)
  setOffset(r,seat,n)
  root.CFrame=cf*seat
 end)
-local last
-game:GetService("RunService").Heartbeat:Connect(function()
- local i,s,u=T.travel(workspace:GetServerTimeNow()-epoch)
- local cf=T.frame(u)
- local state=i*10+(s<1.1 and 0 or s<14.9 and 1 or 2)
- if last~=state then
-  last=state
-  if s>=14.9 then
-   -- The threshold belongs to the platform until the traveller crosses the hinge.
-   for _,pl in game.Players:GetPlayers() do
-    local char=pl.Character
-    local root=char and char:FindFirstChild("HumanoidRootPart")
-    local h=char and char:FindFirstChildOfClass("Humanoid")
-    if not riders[pl] and root and not root.Anchored and h and h.Health>0 then
-     local v=root.Position-V(-9,1600,stops[i].z)
-     if math.abs(v.Z)<19 and v.Y>0 and v.Y<8 and v.X> -5.9 and v.X<9.5 then
-      if v.X<6.2 then
-       local x=math.clamp(v.X,-4.8,4.8)
-       local y=math.clamp(v.Y,2.8,5.35)
-       setOffset(board(pl,root,h),F(x,y,v.Z)*root.CFrame.Rotation,nil)
-      else
-       root.CFrame+=V(10-v.X,0,0)
-      end
-     end
+local function collect(id,platform)
+ for _,pl in game.Players:GetPlayers() do
+  local char=pl.Character
+  local root=char and char:FindFirstChild("HumanoidRootPart")
+  local h=char and char:FindFirstChildOfClass("Humanoid")
+  if not riders[pl] and root and not root.Anchored and h and h.Health>0 and not h.Sit then
+   local v=platform:PointToObjectSpace(root.Position)
+   if math.abs(v.Z)<19 and v.Y>0 and v.Y<8 and v.X> -5.9 and v.X<9.5 then
+    if v.X<6.2 then
+     local x=math.clamp(v.X,-4.8,4.8)
+     local y=math.clamp(v.Y,2.8,5.35)
+     local rotation=platform.Rotation:ToObjectSpace(root.CFrame.Rotation)
+     setOffset(board(pl,root,h,id),F(x,y,v.Z)*rotation,nil)
+    else
+     root.CFrame+=platform:VectorToWorldSpace(V(10-v.X,0,0))
     end
    end
   end
-  for j,stop in stops do stop.gate.CanCollide=not (i==j and s>=1.1 and s<14.9) end
  end
+end
+local last
+game:GetService("RunService").Heartbeat:Connect(function()
+ local t=workspace:GetServerTimeNow()-epoch
+ local i,s=T.travel(t,1,legacy)
+ local state=i*10+(s<1.1 and 0 or s<closing and 1 or 2)
+ if last~=state then
+  last=state
+  if s>=closing then
+   for id=1,count do
+    local at=T.travel(t,id,legacy)
+    collect(id,T.frame(at-1))
+   end
+  end
+  for j,stop in stops do stop.gate.CanCollide=not ((not legacy or i==j) and s>=1.1 and s<closing) end
+ end
+ table.clear(frames)
  for pl,r in riders do
   if r.char~=pl.Character or r.h.Health<=0 or not r.root.Parent then release(pl)
   else
-   r.root.CFrame=cf*r.offset
-   if not r.seat and s<14.9 then release(pl)
+   if not frames[r.id] then
+    local _,_,u=T.travel(t,r.id,legacy)
+    frames[r.id]=T.trainFrame(u)
+   end
+   r.root.CFrame=frames[r.id]*r.offset
+   if not r.seat and s<closing then release(pl)
    elseif r.seat and not r.h.Sit then r.h.Sit=true end
   end
  end

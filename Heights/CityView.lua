@@ -3,7 +3,7 @@ local run=game:GetService("RunService")
 local base=V(0,1600,0)
 local deck=12+(workspace:GetAttribute("SuiteLevels") or 5)*14
 local ink,bone,copper,ice,rose="10212c","d2d3bb","a26b41","78eee6","ff598d"
-local actors,windows,meters,drones={},{},{},{}
+local actors,windows,meters={},{},{}
 local street=Instance.new("Folder",workspace) street.Name="Night shift"
 local function make(size,c,glow,ball)
  local p=Instance.new("Part")
@@ -30,6 +30,11 @@ local function actor(role,x,y,z,dx,dz,paint,phase)
   a.feet[s]=make(V(.53,1.63,.69),ink)
  end
  if role=="walk" or role=="sweep" or role=="garden" then a.feet[1].Name="Servo_"..role end
+ if role=="walk" and phase%2==0 then
+  piece(0,2.77,.6,1.28,1.28,.47,copper)
+  piece(0,3.1,.88,.84,.16,.11,ice,true)
+  piece(0,4.76,-.07,1.56,.22,1.59,paint)
+ end
  if role=="sweep" then a.mop=make(V(.12,3,.12),copper) a.pad=make(V(1.7,.26,.56),bone)
  elseif role=="garden" then
   piece(0,2.11,-.86,.99,.73,1.37,copper)
@@ -50,6 +55,11 @@ end
 for j,v in {{-160,-47,-220,-108,62},{-169,119,-259,178,83},{183,-153,265,-233,89},{155,81,218,143,63},{218,143,301,121,48}} do
  actor("walk",(v[1]+v[3])/2,v[5]+2.9,(v[2]+v[4])/2,(v[1]-v[3])*.21,(v[2]-v[4])*.21,bone,j)
 end
+-- Separate paths through the public aisles, clear of the service terminals.
+for i,z in {-256,-60,136} do
+ actor("walk",-396.5,100,z+4.5,12.5,0,({bone,"628ea2","ad7243"})[i],i*2)
+ actor("walk",-396.5,100,z+7.5,-12.5,0,({"477879",copper,"9385ab"})[i],i*2+1)
+end
 local function animate(a,t)
  local pace=t*.25+a.phase
  local dance=a.role=="dance" or a.role=="dj"
@@ -61,7 +71,14 @@ local function animate(a,t)
  if dance then
   cf=F(pos+V(x,.21+.2*step,0))*A(.1,math.pi+.55*step+(a.role=="dj" and math.pi or 0),-.4*x)
  else
-  local direction=a.delta.Unit*(gardener and 1 or math.sign(math.cos(pace)))
+  local direction=a.delta.Unit
+  if not gardener then
+   -- Slow the stride at each end and turn on the spot instead of flipping.
+   local speed=math.cos(pace)
+   local turn=.5*math.pi*(1-math.clamp(speed*5,-1,1))
+   direction=direction*math.cos(turn)+V(-direction.Z,0,direction.X)*math.sin(turn)
+   step*=math.min(1,math.abs(speed)*2)
+  end
   cf=F(pos+V(0,.1*math.abs(step),0),pos+direction)
  end
  for _,p in a.parts do p[1].CFrame=cf*p[2] end
@@ -80,9 +97,6 @@ local function animate(a,t)
    p.CFrame=cf*F(0,2.24+7*u-6*u*u,-1.47-u*6)
   end
  end
-end
-for i=1,28 do
- drones[i]={make(V(1.8,.65,1.2),ink),make(V(.86,.43,.86),i%3==0 and rose or ice,true,true),make(V(3.2,.18,.23),bone)}
 end
 for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster Valley"):GetDescendants() do if a.Name=="Office" then table.insert(windows,a) end end
 for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster night market"):GetDescendants() do if a.Name=="Meter" then table.insert(meters,a) end end
@@ -127,12 +141,7 @@ run.Heartbeat:Connect(function(dt)
   a.Size=V(.61,h,.65) a.Position=V(a.Position.X,1600+deck+.8+h*.5,82)
  end
  for _,a in actors do
-  if (a.origin-eye).Magnitude<350 then animate(a,t) end
- end
- for i,d in drones do
-  local u=t*(.14+i%4*.024)+i*2.39
-  local pos=base+V((43+10*(i%6))*math.sin(u),18+i*2.4+4*math.cos(u*2),-77+43*math.cos(u))
-  d[1].Position=pos d[2].Position=pos-V(0,.45,0) d[3].Position=pos
+  if not a.placed or (a.origin-eye).Magnitude<350 then animate(a,t) a.placed=true end
  end
 end)
 return true

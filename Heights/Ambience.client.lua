@@ -56,7 +56,10 @@ task.spawn(function()
  local line=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster T1")
  local car=line:WaitForChild("Meridian")
  while not car.PrimaryPart or not line:GetAttribute("Epoch") do task.wait() end
- local p=car.PrimaryPart
+ local T=require(game.ReplicatedStorage:WaitForChild("LineT1"))
+ local function sounds(body)
+ while not body.PrimaryPart do task.wait() end
+ local p=body.PrimaryPart
  local motor=play(p,"air",0,.44,nil,112)
  local last
  local vents={}
@@ -69,21 +72,25 @@ task.spawn(function()
   jet.Acceleration=Vector3.new(2,3,0) table.insert(vents,jet)
  end
  while task.wait(.06) do
-  local t=(workspace:GetServerTimeNow()-line:GetAttribute("Epoch"))%32
-  local speed=math.max(0,math.sin(math.pi*(t-16)/16))
+  local t=(workspace:GetServerTimeNow()-line:GetAttribute("Epoch"))%T.period
+  local speed=math.max(0,math.sin(math.pi*(t-T.dwell)/(T.period-T.dwell)))
   motor.Volume=.024+.18*speed motor.PlaybackSpeed=.38+speed*.79
   if last then
    if t<last then
     A.steam(p) for _,v in vents do v:Emit(13) end
     later(.1,p,"tone",.23,.85,.39) later(.37,p,"tone",.2,1.2,.57)
     later(1,p,"thud",.28,.75,.33)
-   elseif last<14.9 and t>=14.9 then
+   elseif last<T.dwell-1.1 and t>=T.dwell-1.1 then
     play(p,"air",.17,1.23,.96,60) later(.78,p,"thud",.24,.61,.41)
-   elseif last<13.7 and t>=13.7 then
+   elseif last<T.dwell-2.3 and t>=T.dwell-2.3 then
     play(p,"tone",.19,1.21,.27) later(.35,p,"tone",.2,1.21,.3)
-   elseif last<30.7 and t>=30.7 then play(p,"air",.15,2.3,1.3,70) end
+   elseif last<T.period-1.3 and t>=T.period-1.3 then play(p,"air",.15,2.3,1.3,70) end
   end
   last=t
+ end
+ end
+ for id=1,line:GetAttribute("Trains") or 1 do
+  task.spawn(sounds,id==1 and car or line:WaitForChild("Meridian "..id))
  end
 end)
 local drive=play(nil,"air",0,.37,nil)

@@ -30,7 +30,17 @@ return function(pl,b,x,signal,say)
  for i,v in b.blocks do hp[i]=100 pieces[i]={} end
  for _,a in b.build:GetChildren() do table.insert(pieces[a:GetAttribute("Module")],a) end
  local filter=RaycastParams.new()
- filter.FilterDescendantsInstances={char,b.build,b.shield}
+ local ignored={char,b.build,b.shield}
+ local map=workspace:FindFirstChild("Map")
+ if map then
+  for _,area in {"Dry docks","Aster T1"} do
+   local zone=map:FindFirstChild(area)
+   if zone then for _,a in zone:GetDescendants() do
+    if a:IsA("BasePart") and a.Transparency==1 and not a:GetAttribute("ShieldBay") then table.insert(ignored,a) end
+   end end
+  end
+ end
+ filter.FilterDescendantsInstances=ignored
  filter.RespectCanCollide=true
  local overlap=OverlapParams.new()
  overlap.FilterDescendantsInstances=filter.FilterDescendantsInstances
@@ -44,10 +54,6 @@ return function(pl,b,x,signal,say)
   boxes[i]={offset=F(off),size=V(2.96,2*h,2.96)}
   radius=math.max(radius,off.Magnitude+h+2)
  end
- local function dome(p)
-  if p.Y<1585 then return false end
-  return (p.X*p.X+p.Z*p.Z)/543^2+(math.max(0,p.Y-1588)/382)^2<1
- end
  local function rotate(from,to)
   local _,angle=from:ToObjectSpace(to):ToAxisAngle()
   if angle<.00001 then return from end
@@ -60,7 +66,7 @@ return function(pl,b,x,signal,say)
     local prev=safe*box.offset
     local goal=candidate*box.offset
     local sweep=goal.Position-prev.Position
-    if dome(goal.Position) or #workspace:GetPartBoundsInBox(goal,box.size,overlap)>0 or
+    if #workspace:GetPartBoundsInBox(goal,box.size,overlap)>0 or
      (sweep.Magnitude>.0001 and workspace:Blockcast(prev,box.size,sweep,filter)) then return safe end
    end
    safe=candidate
@@ -83,6 +89,18 @@ return function(pl,b,x,signal,say)
  for _,p in b.build:GetChildren() do
   if p:GetAttribute("Stick") then table.insert(controls,p) end
  end
+ local function capacity()
+  local air,fuel,hold=180,100,5
+  for i,v in b.blocks do
+   if hp[i]>0 then
+    if v[4]==6 then air+=120 elseif v[4]==7 then fuel+=80 elseif v[4]==8 then hold+=25 end
+   end
+  end
+  return air,fuel,hold
+ end
+ local oxygen,fuel,hold=capacity()
+ local cargo=math.min(hold,pl:GetAttribute("Coffee") or 0)
+ local depleted=false
  local notice,untilTime="",0
  local function notify(msg)notice=msg untilTime=t+2.4 end
  local function shutter(u)
@@ -98,8 +116,13 @@ return function(pl,b,x,signal,say)
    for i,v in b.blocks do
     if v[4]==5 and v[3]<c[3] and hp[i]>0 then brakes+=1 end
    end
+   local airMax,fuelMax,cargoMax=capacity()
+   oxygen=math.min(airMax,oxygen)-dt
+   fuel=math.min(fuel,fuelMax)
+   cargo=math.min(cargo,cargoMax)
+   if oxygen<=0 then depleted=true break end
    local live=os.clock()-st.updated<.5 and hp[cockpit]>0
-   local braking=live and st.brake and brakes>0
+   local braking=live and fuel>0 and st.brake and brakes>0
    local distance=(cf.Position-entry).Magnitude
    do
     local inDoor=math.abs(cf.Position.Z+569)<radius+1 and math.abs(cf.Position.X-x)<22+radius and math.abs(cf.Position.Y-1551)<19+radius
@@ -120,18 +143,21 @@ return function(pl,b,x,signal,say)
      cf=rotate(cf,cf:Lerp(target,1-math.exp(-4.4*dt)))
     end
     if braking then
+     fuel=math.max(0,fuel-1.6*dt)
      local lift=approach and V(0,vel.Y,0) or V()
      vel-=lift
      local speed=vel.Magnitude
      if speed>0 then vel*=math.max(0,1-(52*brakes*dt)/speed) end
      vel+=lift
-    elseif live and hp[engine]>0 and st.gas then
+    elseif live and fuel>0 and hp[engine]>0 and st.gas then
+     fuel=math.max(0,fuel-3*dt)
      vel+=cf.LookVector*47*dt
      if vel.Magnitude>210 then vel=vel.Unit*210 end
     end
     if releasing and (t>=.68 or st.vertical~=0 or hp[cockpit]<=0) then releasing=false end
     if releasing or (approach and hp[gyro]>0) then
-     local lift=releasing and 5 or live and st.vertical*6 or 0
+     local lift=releasing and 5 or live and fuel>0 and st.vertical*6 or 0
+     if lift~=0 then fuel=math.max(0,fuel-.6*dt) end
      vel+=V(0,math.clamp(lift-vel.Y,-32*dt,32*dt),0)
     end
     if live and st.brake and brakes==0 then notify("NO RETRO") end
@@ -185,19 +211,13 @@ return function(pl,b,x,signal,say)
       local box=cf*boxes[i].offset
       local size=boxes[i].size
       local hit=workspace:Blockcast(box,size,travel,filter)
-      if dome(box.Position+travel) then
-       local p=box.Position
-       local n=p.Y<1588 and V(0,-1,0) or V(p.X,(p.Y-1588)*2.02,p.Z).Unit
-       hit={Normal=n,Distance=0,shield=true}
-      end
       if hit and (not struck or hit.Distance<struck.Distance) then struck=hit impact=i end
      end
     end
     if struck then
      local closing=math.min(0,vel:Dot(struck.Normal))
      local speed=-closing
-     if type(struck)=="table" and struck.shield then notify("DOME EXCLUSION")
-     elseif speed>=60 then hp[impact]=math.max(0,hp[impact]-math.floor(speed*.87)) end
+     if speed>=60 then hp[impact]=math.max(0,hp[impact]-math.floor(speed*.87)) end
      for _,a in pieces[impact] do
       if hp[impact]==100 then continue end
       if hp[impact]==0 then if a==seat then root.Anchored=true end a:Destroy() else a.Color=Color3.fromHex("b14730") end
@@ -245,7 +265,9 @@ return function(pl,b,x,signal,say)
     if releasing then nav="RELEASING"
     end
     if t<untilTime then nav=notice end
-    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside})
+    if fuel<=0 then nav="NO FUEL / HOLD R" end
+    if oxygen<20 then nav="LOW OXYGEN" end
+    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside,{oxygen,fuel,fuelMax,cargo,cargoMax}})
    end
   end
  end)
@@ -254,7 +276,8 @@ return function(pl,b,x,signal,say)
  if root.Parent then root.Anchored=false end
  if pl.Parent and b.owner==pl then
   for i=#hp,1,-1 do if hp[i]<=0 then table.remove(b.blocks,i) end end
-  if landed and departed then pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+25) say(pl,"Manual landing complete   /   +25 SC")
+  if depleted then say(pl,"Oxygen depleted. Emergency return to bay.")
+  elseif landed and departed then pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+25) say(pl,"Manual landing complete   /   +25 SC")
   elseif not landed and (st.home or limitReached) then
    local msg=limitReached and "Flight limit reached. Returned to your bay." or "Emergency return to your bay."
    if departed and t>6 and hp[cockpit]>0 then

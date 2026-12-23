@@ -5,10 +5,15 @@
 - Rojo Aster Live sur 127.0.0.1:34872, protocole 5. Contrôle MCP en édition réussi sur les 35 scripts. La mise à jour de Concourse a été reçue en direct sans modifier le dossier témoin Studio. Le témoin a été retiré.
 - Connexion Team Create acceptée. Une seule personne pendant la vérification. Accès d'un deuxième compte et permissions de groupe à vérifier. Aucun rôle modifié.
 - MCP Codex testé, commande Antigravity testée hors application. Test solo sur la place avant publication. Avertissement Studio antérieur sur 203785492, absent des sources.
-## Vol et retour
-Le modèle de démonstration comprend un rétropropulseur. Sur une ancienne sauvegarde, ajouter la pièce 6 devant le cockpit vers -Z. Jusqu'à deux rétropropulseurs, avec échappement dégagé. F pour embarquer. O libère le vaisseau avec une montée stabilisée de 3,4 SU. E et Q règlent l'altitude près de la baie. Z accélère et S freine avec les rétropropulseurs. Le clic droit oriente la tête indépendamment des commandes. Le repère et L apparaissent à 750 SU. L ouvre ou ferme la porte jusqu'à 300 SU. La fermeture est automatique au-delà de 500 SU. Entrer entièrement dans sa baie puis appuyer sur O pour le retour animé au point de construction. Maintenir R pendant 1,5 s pour le retour de secours. La limite de vol existante déclenche un avertissement 800 SU avant le retour automatique. Les contacts sous 60 SU/s sont sans dégâts. Le dôme est interdit aux vaisseaux.
+## Vie de la station
+T1 dessert Aster Hotel, Dry Docks, Orbit Bank, Meridian Realty et Vector Parts. Cinq rames, passage toutes les 26 s, arrêt de 11 s. Les trois bâtiments et les voies sont conservés dans la place Studio. Immobilier en exposition uniquement.
 
-Les vaisseaux sont des modèles indépendants dans Workspace.Ships, nommés par UserId. La porte ne bloque que son ouverture. M affiche ou masque la carte, N place ou retire un point devant la baie à Z = -930. La carte montre uniquement Aster. Le ciel natif affiche 4 500 étoiles.
+F aux bornes pour les dépôts, retraits et achats. J pour la tenue, K pour le bracelet, P pour les outils personnels du propriétaire ou des développeurs. RESET exige deux pressions en six secondes à pied. Vérifier la connexion du profil avant un essai de persistance.
+
+## Vol et retour
+Le modèle de démonstration comprend un rétropropulseur. Sur une ancienne sauvegarde, ajouter la pièce 6 devant le cockpit vers -Z. Jusqu'à deux rétropropulseurs, avec échappement dégagé. F pour embarquer. O libère le vaisseau avec une montée stabilisée de 3,4 SU. E et Q règlent l'altitude près de la baie. Z accélère et S freine avec les rétropropulseurs. Le clic droit oriente la tête indépendamment des commandes. Le repère et L apparaissent à 750 SU. L ouvre ou ferme la porte jusqu'à 300 SU. La fermeture est automatique au-delà de 500 SU. Entrer entièrement dans sa baie puis appuyer sur O pour le retour animé au point de construction. Maintenir R pendant 1,5 s pour le retour de secours. La limite de vol existante déclenche un avertissement 800 SU avant le retour automatique. Les contacts sous 60 SU/s sont sans dégâts. Les vaisseaux peuvent franchir le dôme.
+
+Les vaisseaux sont des modèles indépendants dans Workspace.Ships, nommés par UserId. La porte ne bloque que son ouverture. La carte et le point de navigation ont été retirés. Le ciel natif affiche 4 500 étoiles.
 
 K affiche le profil, le solde et le lieu. Le stock apparaît dans les baies uniquement.
 
@@ -22,3 +27,5 @@ La version 7 précède la migration. Les sources Git ne contiennent pas le déco
 - Aster Valley contient les tours, passerelles, parc et façade. Aster night market contient notamment le toit et la guilde. Oxygen Dome contient les faisceaux et leurs supports.
 - Dry docks contient les pièces des douze baies, Aster T1 le métro et East elevator les treize arrêts. Conserver les panneaux, repères, attributs et noms. Déplacer un quai, une grille de construction, le dôme ou un ascenseur nécessite aussi d'adapter les coordonnées de navigation ou de collision dans le code.
 - Les objets mobiles et leurs animations restent pilotés par script. Les vaisseaux des joueurs, le trafic et les personnages d'ambiance restent dynamiques. Conserver le nom Map, ses sous-dossiers et l'attribut AsterMap de Workspace.
+
+Le cockpit fournit 180 s d'air, 100 unités de carburant et 5 kg de place pour le café à chaque sortie. Les modules 7 à 9 ajoutent respectivement 120 s, 80 unités et 25 kg. Le café embarqué est calculé à partir du stock personnel. Les échanges de fret restent à développer.

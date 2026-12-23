@@ -1,5 +1,8 @@
 # Journal
 
+## Quartier ouest et profils
+Cinq rames T1 avec voyageurs, viaduc, banque, agence immobilière, magasin de pièces, publicités et trafic aérien. Profils persistants, outils de développement, quatre tenues et gestes visibles à distance. Réserves du cockpit, modules de stockage et traversée du dôme. Retrait de la carte et du point de navigation.
+
 ## Cockpit
 Base conservée avec hôtel, ville, transports, baies, assemblage, pilotage, communication et audio.
 

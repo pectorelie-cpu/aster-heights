@@ -25,7 +25,7 @@ local function join(pl)
  pl:SetAttribute("Credits",0)
  for i,v in {2,1,1,1,2} do pl:SetAttribute("Stock"..i,v) end
  Hotel.assign(pl)
- task.spawn(register,pl)
+ task.spawn(function()register(pl)end)
  pl.CharacterAdded:Connect(function(char)
   local h=char:WaitForChild("Humanoid",10)
   local root=char:WaitForChild("HumanoidRootPart",10)

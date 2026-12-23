@@ -45,6 +45,11 @@ end
 local function location(pos)
  local x,y,z=pos.X,pos.Y-1600,pos.Z
  local deck=12+(workspace:GetAttribute("SuiteLevels") or 5)*14
+ if x< -330 and x> -440 and y>96 and y<120 then
+  for j,stop in {-256,-60,136} do
+   if math.abs(z-stop)<34 then return ({"ORBIT BANK","MERIDIAN REALTY","VECTOR PARTS"})[j],"T1    /    PLATFORM 0"..(j+2) end
+  end
+ end
  if math.abs(x)<336 and z>=-573 and z<=-467 and y>=-70 and y< -29 then
   return string.format("DRY DOCKS    /    BAY %02d",math.floor((x+336)/56)+1),"",true
  end
@@ -91,17 +96,19 @@ function W.mount(watch)
  local stock,headers={},{}
  title.TextScaled=true
  Instance.new("UITextSizeConstraint",title).MaxTextSize=40
- for i,name in {"HULL","COCKPIT","ENGINE","GYRO","RETRO"} do
-  local x=28+174*(i-1)
-  headers[i]=label(x,235,166,54,name,22,white,"1b3341")
-  stock[i]=label(x,289,166,78,"",45,mint,"1b3341")
+ for i,name in {"HULL","PILOT","ENGINE","GYRO","RETRO","O2","FUEL","CARGO"} do
+  local x=28+108*(i-1)
+  headers[i]=label(x,235,103,54,name,18,white,"1b3341")
+  stock[i]=label(x,289,103,78,"",45,mint,"1b3341")
  end
- label(28,396,861,95,"FAST TRAVEL      /      BAY REGISTRY     >",30,"122536",gold,function()
+ local shortcuts=label(28,374,861,36,"",18,mint)
+ label(28,419,861,75,"FAST TRAVEL      /      BAY REGISTRY     >",30,"122536",gold,function()
   if not session then return end
   W.close() signal:FireServer("RegistryTP")
  end)
  local function refresh()
   if not g.Enabled then return end
+  shortcuts.Text=string.format("BANK   %d SC     /     J  SUIT LOCKER%s",read("Bank",0),read("Developer",false) and "     /     P  DEV TOOLS" or "")
   wallet.Text=string.format("%d   SC",read("Credits",0))
   local root=pl.Character and pl.Character.PrimaryPart
   if not root then return end
@@ -117,7 +124,7 @@ function W.mount(watch)
    if bay then t.Text=tostring(read("Stock"..i,0)) end
   end
  end
- for _,attr in {"Bay","Credits","Stock1","Stock2","Stock3","Stock4","Stock5","Suite","Faction"} do
+ for _,attr in {"Bay","Credits","Stock1","Stock2","Stock3","Stock4","Stock5","Stock6","Stock7","Stock8","Bank","Developer","Suite","Faction"} do
   pl:GetAttributeChangedSignal(attr):Connect(refresh)
  end
  g:GetPropertyChangedSignal("Enabled"):Connect(refresh)

@@ -81,6 +81,64 @@ signal.OnClientEvent:Connect(function(txt,key,data)
   say(txt) life.sound(key) if key=="Cup" then life.cup() end
  end
 end)
+local account=game.ReplicatedStorage:WaitForChild("RegisterCitizen")
+local catalog=require(game.ReplicatedStorage:WaitForChild("Origins"))
+local menu
+local function closeMenu()
+ if not menu then return end
+ menu:Destroy() menu=nil
+ context:UnbindAction("ProfilePanel")
+ prompts.Enabled=not waking
+ pl.CameraMode=Enum.CameraMode.LockFirstPerson input.MouseIconEnabled=false
+end
+local function profileMenu(dev)
+ if menu then closeMenu() return end
+ if dev and not pl:GetAttribute("Developer") then return end
+ menu=Instance.new("Frame",gui) menu.Name="Outfitter" menu.Size=UDim2.fromOffset(604,520)
+ menu.AnchorPoint=Vector2.new(.5,.5) menu.Position=UDim2.fromScale(.5,.5)
+ menu.BackgroundColor3=C("0d1924") menu.BorderSizePixel=0
+ local scale=Instance.new("UIScale",menu)
+ local size=workspace.CurrentCamera.ViewportSize scale.Scale=math.min(1.2,size.X/644,size.Y/570)
+ local head=ui(menu,dev and "ASTER   /   DEVELOPER     ·     OWN PROFILE" or "ASTER   /   SUIT LOCKER",24,20,486,44)
+ head.TextColor3=C("8cebd9")
+ local exit=ui(menu,"X",524,20,56,44,closeMenu) exit.Modal=true
+ local status=ui(menu,"",24,454,556,46)
+ local function refresh()
+  status.Text=string.format("%s    /    %d SC    /    Bank %d SC",pl:GetAttribute("RegistryOnline") and "ONLINE" or "SESSION ONLY",pl:GetAttribute("Credits") or 0,pl:GetAttribute("Bank") or 0)
+ end
+ refresh()
+ local hook=account.OnClientEvent:Connect(function(msg)status.Text=msg end)
+ menu.Destroying:Connect(function()hook:Disconnect()end)
+ if dev then
+  for i,n in {100,1000,10000} do
+   ui(menu,"+ "..n.." SC",24+(i-1)*188,84,180,60,function()account:FireServer("Credit",n)end)
+  end
+  for i,v in catalog.products do
+   ui(menu,"+ "..v[1],24+(i-1)%2*282,162+math.floor((i-1)/2)*68,274,58,function()account:FireServer("Grant",i)end)
+  end
+  local reset=ui(menu,"RESET MY DATA   /   double confirmation",24,385,556,55,function()account:FireServer("Reset")end)
+  reset.BackgroundColor3=C("743b40")
+ else
+  local suit=pl:GetAttribute("Suit") or 1
+  local glove=1
+  for i,g in catalog.colors do if g[2]==pl:GetAttribute("GloveColor") then glove=i end end
+  local function show() status.Text=catalog.suits[suit][1].."    /    "..catalog.colors[glove][1] end
+  for i,v in catalog.suits do
+   local b=ui(menu,v[1],24+(i-1)%2*282,95+math.floor((i-1)/2)*86,274,72,function()suit=i show()end)
+   b.BackgroundColor3=C(v[2]) b.TextColor3=C(i<=2 and "0d1924" or "ffffff")
+  end
+  for i,v in catalog.colors do
+   local b=ui(menu,v[1],24+(i-1)*94,282,86,59,function()glove=i show()end)
+   b.BackgroundColor3=C(v[2]) b.TextColor3=C((i==2 or i==3) and "0d1924" or "ffffff")
+  end
+  ui(menu,"Apply suit and gloves",24,371,556,60,function()account:FireServer("Style",glove,suit)end)
+  show()
+ end
+ prompts.Enabled=false freeze("ProfilePanel")
+ pl.CameraMode=Enum.CameraMode.Classic input.MouseBehavior=Enum.MouseBehavior.Default input.MouseIconEnabled=true
+end
+pl.CharacterRemoving:Connect(closeMenu)
+pl:GetAttributeChangedSignal("SaveFailed"):Connect(function()if pl:GetAttribute("SaveFailed") then say("Profile save delayed. Check your connection.") end end)
 local target
 local hint=ui(gui,"",0,0,208,32)
 hint.Position=UDim2.fromScale(.5,.615) hint.AnchorPoint=Vector2.new(.5,.5)
@@ -89,7 +147,7 @@ local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Exclude
 local function available()
  local char=pl.Character
- return char and not char:GetAttribute("Flying") and not pl:GetAttribute("Editing") and not waking and not scope and not tablet.active()
+ return char and not menu and not char:GetAttribute("Flying") and not pl:GetAttribute("Editing") and not waking and not scope and not tablet.active()
 end
 run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function()
  target=nil hint.Visible=false
@@ -100,7 +158,8 @@ run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function()
  local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*9,params)
  if not hit then return end
  local a=hit.Instance
- if a.Name=="Suite access" and a:GetAttribute("RoomKey")==pl:GetAttribute("Suite") then
+ if a:GetAttribute("Commerce") then hint.Text="F     /     "..a:GetAttribute("Dock")
+ elseif a.Name=="Suite access" and a:GetAttribute("RoomKey")==pl:GetAttribute("Suite") then
   hint.Text=a:GetAttribute("Open") and "F     /     Close door" or "F     /     Open door"
  elseif a.Name=="Suite terminal "..(pl:GetAttribute("Suite") or "") then hint.Text="F     /     Room controls"
  elseif a.Name=="AsterLiftPad" then hint.Text="F     /     Select floor"
@@ -109,12 +168,20 @@ run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function()
  target=a hint.Visible=true
 end)
 input.InputBegan:Connect(function(k,used)
+ if menu then
+  if k.KeyCode==Enum.KeyCode.X or k.KeyCode==Enum.KeyCode.J or k.KeyCode==Enum.KeyCode.P then closeMenu() end
+  return
+ end
+ if not used and (k.KeyCode==Enum.KeyCode.P or k.KeyCode==Enum.KeyCode.J) and available() and prompts.Enabled and not wrist.active() and workspace.CurrentCamera.CameraType==Enum.CameraType.Custom then
+  profileMenu(k.KeyCode==Enum.KeyCode.P) return
+ end
  if not used and k.KeyCode==Enum.KeyCode.K and (wrist.active() or (available() and not life.drinking())) then
   wrist.toggle(signal,freeze) life.sound("Chime") return
  end
  if wrist.active() then return end
  if not used and k.KeyCode==Enum.KeyCode.F and target and available() and prompts.Enabled then
-  if target.Name=="Suite access" then signal:FireServer("Door",target:GetAttribute("RoomKey"))
+  if target:GetAttribute("Commerce") then tablet.open("Commerce",target)
+  elseif target.Name=="Suite access" then signal:FireServer("Door",target:GetAttribute("RoomKey"))
   elseif target.Name=="AsterLiftPad" then signal:FireServer("Pad")
   elseif target.Name=="Call terminal" then tablet.open("Call",target)
   else signal:FireServer("SuitePanel",pl:GetAttribute("Suite")) end

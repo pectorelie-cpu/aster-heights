@@ -17,7 +17,7 @@ local function recolor()
  suit.style()
  for _,arm in hands do arm.kit.style() end
 end
-for _,name in {"Faction","GloveColor"} do player:GetAttributeChangedSignal(name):Connect(recolor) end
+for _,name in {"Faction","GloveColor","Suit"} do player:GetAttributeChangedSignal(name):Connect(recolor) end
 local function make(size,c)
  local p=Instance.new("Part")
  p.Size=size p.Anchored=true p.Color=C(c) p.CanCollide=false p.CanTouch=false p.CanQuery=false
@@ -50,7 +50,6 @@ return function(char,show,drinking,checkWatch)
   -- Run after Roblox's transparency controller, including on jump and during cutscenes.
   for p in skin do
    if not p.Parent then skin[p]=nil
-   elseif player:GetAttribute("ExternalPilot") then p.LocalTransparencyModifier=0
    elseif p.LocalTransparencyModifier~=1 then p.LocalTransparencyModifier=1 end
   end
   local cam=workspace.CurrentCamera

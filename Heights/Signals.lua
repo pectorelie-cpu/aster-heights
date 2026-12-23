@@ -42,44 +42,95 @@ function S.pose(player,s,base,eye)
  return base:Lerp(eye*F(x,y,z)*rot,mix),{curl=mix,open=fingers,split=n==5 and fingers==2,thumb=n<=2 and mix or 0}
 end
 function S.cleanup(player)
- local old=S.active[player]
- if old and old.model then
-  old.model:Destroy()
-  for a,v in old.hidden do if a.Parent then a.LocalTransparencyModifier=v end end
- end
  S.active[player]=nil
 end
 function S.play(player,id,start)
- S.cleanup(player)
  S.active[player]={id=id,start=start,char=player.Character}
+end
+-- Each observer draws the shared rig from replicated poses and attributes.
+-- No client can write another player's character or send a custom transform.
+local visible={}
+local tailor
+local function remove(player,e)
+ e.added:Disconnect()
+ e.model:Destroy()
+ for part,v in e.hidden do
+  if part.Parent then part.LocalTransparencyModifier=v end
+ end
+ visible[player]=nil
+end
+local function attach(player,c,coarse)
+ tailor=tailor or require(script.Parent.Awakening).suit
+ local model=Instance.new("Model")
+ model.Name="EVA / "..player.Name
+ local e={char=c,model=model,kit=tailor(model,player,coarse),hidden={},phase=0,next=0,coarse=coarse}
+ local function hide(p)
+  if p:IsA("BasePart") or p:IsA("Decal") then
+   e.hidden[p]=p.LocalTransparencyModifier
+   p.LocalTransparencyModifier=1
+  end
+ end
+ for _,p in c:GetDescendants() do hide(p) end
+ e.added=c.DescendantAdded:Connect(hide)
+ visible[player]=e
+ return e
 end
 function S.update()
  local now=workspace:GetServerTimeNow()
+ local localPlayer=game.Players.LocalPlayer
  for player,e in S.active do
   local c=e.char
-  if not c or c~=player.Character or not c.PrimaryPart or now-e.start>2.35 or c:GetAttribute("Flying") then S.cleanup(player) continue end
-  if player==game.Players.LocalPlayer then continue end
-  if not e.model then
-   e.model=Instance.new("Model",workspace) e.hidden={}
-   e.kit=require(script.Parent.Awakening).suit(e.model,player)
-   for _,a in c:GetChildren() do
-    if a:IsA("BasePart") and (a.Name:find("Arm") or a.Name:find("Hand")) and (e.id>=10 or a.Name:find("Right")) then
-     e.hidden[a]=a.LocalTransparencyModifier a.LocalTransparencyModifier=1
+  if not c or c~=player.Character or not c.PrimaryPart or now-e.start>2.35 or c:GetAttribute("Flying") then S.cleanup(player) end
+ end
+ for player,e in visible do
+  if not player.Parent or player.Character~=e.char or not e.char.Parent then remove(player,e) end
+ end
+ local camera=workspace.CurrentCamera
+ if not camera then return end
+ for _,player in game.Players:GetPlayers() do
+  local c=player.Character
+  local root=c and c.PrimaryPart
+  local h=root and c:FindFirstChildOfClass("Humanoid")
+  local e=visible[player]
+  if not h or h.Health<=0 or not c.Parent or not c:GetAttribute("CheckedIn") or
+   (player==localPlayer and not player:GetAttribute("ExternalPilot")) then
+   if e then remove(player,e) end
+   continue
+  end
+  local range=(root.Position-camera.CFrame.Position).Magnitude
+  local coarse=range>(e and e.coarse and 105 or 125)
+  if e and (e.coarse~=coarse or e.suit~=player:GetAttribute("Suit")) then
+   remove(player,e) e=nil
+  end
+  if not e then e=attach(player,c,coarse) e.suit=player:GetAttribute("Suit") end
+  if now<e.next then continue end
+  local elapsed=math.clamp(now-(e.last or now),0,.12)
+  e.last=now
+  e.next=now+(coarse and .12 or range>48 and .032 or 0)
+  if range>600 then e.model.Parent=nil continue end
+  e.model.Parent=workspace
+  e.kit.style()
+  local pilot=c:GetAttribute("Piloting")
+  if pilot and not e.controls then
+   local fleet=workspace:FindFirstChild("Ships")
+   local ship=fleet and fleet:FindFirstChild("Ship "..player.UserId)
+   if ship then
+    local grips={}
+    for _,part in ship:GetChildren() do
+     local side=part:GetAttribute("Stick")
+     if side then grips[side]=part end
     end
+    if grips[-1] and grips[1] then e.controls=grips end
    end
-  end
-  local eye=c.PrimaryPart.CFrame*F(0,1.5,0)
-  for _,s in {-1,1} do
-   if s<0 and e.id<10 then continue end
-   local side=s>0 and "R" or "L"
-   local hand,pose=S.pose(player,s,eye*F(s,-2,0)*A(-1.5,0,0),eye)
-   local shoulder=(eye*F(s*.91,-.76,0)).Position
-   local wrist=(hand*F(0,0,.25)).Position
-   local elbow=(shoulder+wrist)*.5+eye.RightVector*.36*s-V(0,.39,0)
-   e.kit.link(side.."arm",shoulder,elbow,.47,.46,"394453",eye.RightVector)
-   e.kit.link(side.."wrist",elbow,wrist,.41,.42,"bdc7be",eye.RightVector)
-   e.kit.hand(side,hand,pose)
-  end
+  elseif not pilot then e.controls=nil end
+  local seated=h.Sit or c:GetAttribute("TransitSeat")~=nil or pilot
+  local velocity=root.AssemblyLinearVelocity*V(1,0,1)
+  local speed=seated and 0 or math.clamp(velocity.Magnitude/14,0,1)
+  e.phase+=elapsed*(2+speed*8)
+  local lift=(h.RigType==Enum.HumanoidRigType.R6 and 2 or h.HipHeight)+root.Size.Y*.5
+  local y=seated and -.53 or 2.56-lift
+  local waist=root.CFrame*F(0,y+.016*math.sin(2.2*now),0)
+  e.kit.outside(waist,e.phase,speed,seated,pilot,S.active[player] and S.pose,e.controls)
  end
 end
 return S

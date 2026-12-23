@@ -9,7 +9,7 @@ task.spawn=function(f)f()end
 local heartbeat=event()
 heartbeat.Wait=function()return .05 end
 game.RunService={Heartbeat=heartbeat}
-local script={Parent={}}
+local script={Parent={Registry={blueprint=function(p,plan)if plan then p.plan=table.clone(plan) return true end return p.plan end}}}
 local function require(f)return f end
 script.Parent.Airframe=(function()
 ${fs.readFileSync('Heights/Airframe.lua','utf8').replace(/^\uFEFF/,'')}
@@ -36,7 +36,7 @@ setup(signal)
 local main=workspace:FindFirstChild("Dry docks")
 local function guest(n)
  local pl=Instance.new("Player",workspace)
- pl.UserId=n pl.Name="P"..n
+ pl:SetAttribute("RegistryReady",true) pl.UserId=n pl.Name="P"..n
  pl.Character=Instance.new("Model",pl)
  local r=Instance.new("Part",pl.Character)
  pl.Character.PrimaryPart=r r.Position=V(46,1604,-398)

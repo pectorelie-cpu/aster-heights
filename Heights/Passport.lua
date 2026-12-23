@@ -34,30 +34,21 @@ return function(valid)
  local view=panel(deck,556,24,320,286,"172730","ViewportFrame")
  view.Ambient=C("aab6c6") view.LightColor=C("fff2d6") view.LightDirection=V(-1,-1,-1)
  local cam=Instance.new("Camera",view) cam.FieldOfView=34 view.CurrentCamera=cam
- local parts,trim={},{}
- local function block(x,y,z,w,h,d,hex,group,angle)
-  local p=Instance.new("Part") p.Size=V(w,h,d) p.Color=C(hex)
-  p.CFrame=F(x,y,z)*CFrame.Angles(0,0,angle or 0) p.Anchored=true p.Parent=view
-  if group then table.insert(group,p) end
+ local tailor=require(script.Parent:WaitForChild("Awakening")).suit
+ local f,g,kind=1,1,1
+ local style={}
+ function style:GetAttribute(k)
+  if k=="Faction" then return f end
+  if k=="GloveColor" then return data.colors[g][2] end
+  if k=="Suit" then return kind end
  end
- block(0,-1.47,0,1.66,1.26,1.21,"222e38")
- block(0,-1.14,0,1.73,.16,1.28,"ffffff",trim)
- block(0,-.8,0,1.76,.36,1.32,"435260")
- block(0,-.78,.7,.84,.27,.15,"111d25")
- block(0,-.78,.78,.62,.07,.04,"ffffff",trim)
- block(0,0,0,1.69,1.31,.86,"ffffff",parts)
- block(0,.1,.47,1.4,.8,.18,"202a32")
- for i=1,3 do block(0,.38-i*.15,.58,1.12,.06,.05,"617079") end
- for i=1,4 do
-  local x=(i-2.5)*.422 local h=({1.21,1.38,1.27,1.03})[i]
-  block(x,.57+h/2,0,.37,h,.55,"151e25")
-  for k=0,2 do block(x,.57+h*(k+.5)/3,.06,.39,h/3-.055,.63,"ffffff",parts) end
-  block(x,.57,.41,.37,.31,.2,"47535b")
- end
- block(-1.07,.08,0,.48,1.18,.65,"ffffff",parts,.55)
- block(-1.4,.7,0,.44,.55,.59,"ffffff",parts,.3)
- local name=text(558,316,320,32,"",16)
- local f,g=1,1
+ local avatar=Instance.new("Model",view)
+ local name=text(558,362,320,24,"",15)
+ local suitLabel=text(604,314,224,43,"",17)
+ suitLabel.TextXAlignment=Enum.TextXAlignment.Center
+ local prev=text(556,314,42,43,"<",22,"ffffff",true)
+ local nextStyle=text(834,314,42,43,">",22,"ffffff",true)
+ prev.TextXAlignment=Enum.TextXAlignment.Center nextStyle.TextXAlignment=Enum.TextXAlignment.Center
  local homes,swatches={},{}
  local confirm=text(556,454,320,58,"     Confirm arrival                      >",19,"0d1822",true)
  confirm.Modal=true
@@ -68,23 +59,28 @@ return function(valid)
    b.TextColor3=i==f and C("101b23") or C("ccdade")
   end
   confirm.BackgroundColor3=accent lore.Text=data.houses[f][4]
-  for _,p in trim do p.Color=accent end
-  for _,p in parts do p.Color=C(data.colors[g][2]) end
+  avatar:ClearAllChildren()
+  local kit=tailor(avatar,style)
+  kit.outside(F(),0,0,false,false)
+  suitLabel.Text=string.format("%02d   /   %s",kind,string.upper(data.suits[kind][1]))
+  suitLabel.TextColor3=accent
   for i,b in swatches do b.Text=i==g and "+" or "" end
   name.Text="GLOVE FINISH     /     "..data.colors[g][1]
  end
+ prev.Activated:Connect(function()kind=(kind-2)%#data.suits+1 selectStyle()end)
+ nextStyle.Activated:Connect(function()kind=kind%#data.suits+1 selectStyle()end)
  for i,row in data.houses do
   local b=text(32,158+58*(i-1),472,50,"    0"..i.."     "..row[1].."     /     "..row[2],17,nil,true)
   homes[i]=b b.Activated:Connect(function()f=i selectStyle()end)
  end
  for i,row in data.colors do
-  local b=text(556+(i-1)*55,360,45,46,"",26,i==2 and "162630" or "ffffff",true)
+  local b=text(556+(i-1)*55,394,45,43,"",26,i==2 and "162630" or "ffffff",true)
   b.TextXAlignment=Enum.TextXAlignment.Center b.BackgroundColor3=C(row[2])
   swatches[i]=b b.Activated:Connect(function()g=i selectStyle()end)
  end
  selectStyle()
  confirm.Activated:Connect(function()
-  event:FireServer(f,g) confirm.Text="     Registering..."
+  event:FireServer(f,g,kind) confirm.Text="     Registering..."
  end)
  pl.CameraMode=Enum.CameraMode.Classic
  mouse.MouseIconEnabled=true
@@ -92,8 +88,8 @@ return function(valid)
   local s=workspace.CurrentCamera.ViewportSize
   scale.Scale=math.min(s.X/950,s.Y/600,1.4)
   mouse.MouseBehavior=Enum.MouseBehavior.Default
-  local a=.36+math.sin(os.clock()*.85)*.31
-  cam.CFrame=F(V(math.sin(a)*8.8,1.4,math.cos(a)*8.8),V())
+  local a=.16+math.sin(os.clock()*.85)*.56
+  cam.CFrame=F(V(math.sin(a)*10.7,.73,-math.cos(a)*10.7),V(0,.15,0))
   game:GetService("RunService").RenderStepped:Wait()
  end
  gui:Destroy()

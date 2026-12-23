@@ -18,7 +18,6 @@ local cockpit=false
 local canopy=Instance.new("Model")
 local deck=require(script.Parent:WaitForChild("FlightDeck"))
 local draw,hide=deck.new(canopy)
-local navigate,mapKey=deck.navigation(gui)
 local rescue=readout(.82)
 rescue.Visible=false
 local hold=0
@@ -75,8 +74,7 @@ local function control(_,state,k)
  if state==Enum.UserInputState.Begin then
   local code=k.KeyCode
   if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
-  if code==Enum.KeyCode.M or code==Enum.KeyCode.N then mapKey(code)
-  elseif code==Enum.KeyCode.V then cockpit=not cockpit
+  if code==Enum.KeyCode.V then cockpit=not cockpit
   elseif code==Enum.KeyCode.O then power()
   elseif not char:GetAttribute("Flying") then
    if code==Enum.KeyCode.X then signal:FireServer("Dock","Exit") end
@@ -146,7 +144,6 @@ local function step(dt)
   cam.CFrame=CFrame.lookAt(view:PointToWorldSpace(eye),view:PointToWorldSpace(Vector3.new(0,1.45,0)))
   cam.Focus=view
  end
- navigate(cam,view)
  draw(view*CFrame.new(0,2.5,.33),craft,looking and Vector2.zero or delta,gas,dt,cockpit,ready,starting>0)
 end
 local function start(c)
@@ -174,7 +171,7 @@ local function start(c)
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
  info.Text="PILOT ONLINE    /    FLIGHT READY"
  keys.Text="O  Power on    /    V  Cockpit    /    X  Exit"
- actions:BindActionAtPriority("CockpitControls",control,false,5100,Enum.KeyCode.M,Enum.KeyCode.N,Enum.KeyCode.O,Enum.KeyCode.L,Enum.KeyCode.V,Enum.KeyCode.X,Enum.KeyCode.R,Enum.KeyCode.Space)
+ actions:BindActionAtPriority("CockpitControls",control,false,5100,Enum.KeyCode.O,Enum.KeyCode.L,Enum.KeyCode.V,Enum.KeyCode.X,Enum.KeyCode.R,Enum.KeyCode.Space)
  if pendingPower>os.clock() then power() end
  pendingPower=-1
  run:BindToRenderStep("Pilot",Enum.RenderPriority.Camera.Value+25,step)

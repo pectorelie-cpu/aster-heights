@@ -107,6 +107,13 @@ return function(signal,life,freeze,canResume)
   local function check(p) if p.Name=="DockPanel" then mount(p,false) end end
   bays.DescendantAdded:Connect(check) for _,p in bays:GetDescendants() do check(p) end
  end)
+ task.spawn(function()
+  local map=workspace:FindFirstChild("Map")
+  local district=map and map:WaitForChild("Exchange",15)
+  if district then for _,a in district:GetDescendants() do
+   if a:GetAttribute("Commerce") then mount(a,false) end
+  end end
+ end)
  function tablet.active() return session~=nil end
  function tablet.close(immediate)
   local s=session
@@ -158,6 +165,30 @@ return function(signal,life,freeze,canResume)
     signal:FireServer("Call",n)
     tablet.close(false)
    end)
+  elseif key=="Commerce" then
+   local remote=game.ReplicatedStorage:WaitForChild("RegisterCitizen")
+   local funds=tile(s,18,103,564,60,"",24,ice)
+   local status=tile(s,18,618,564,58,"",20,gold)
+   local function refresh()
+    funds.Text=string.format("WALLET  %d SC     /     BANK  %d SC",player:GetAttribute("Credits") or 0,player:GetAttribute("Bank") or 0)
+   end
+   refresh()
+   local message=remote.OnClientEvent:Connect(function(msg)status.Text=msg end)
+   local attr=player.AttributeChanged:Connect(refresh)
+   g.Destroying:Connect(function()message:Disconnect() attr:Disconnect()end)
+   if part.Name=="BankTerminal" then
+    for j,action in {"Deposit","Withdraw"} do
+     tile(s,32+(j-1)*277,167,259,50,action,29,gold)
+     for i,amount in {10,100,1000,"All"} do
+      tile(s,32+(j-1)*277,224+(i-1)*96,259,80,tostring(amount).." SC",29,ivory,"233b47",function()remote:FireServer(action,amount)end)
+     end
+    end
+   else
+    for i,item in require(game.ReplicatedStorage.Origins).products do
+     tile(s,32,165+(i-1)*75,536,65,item[1].."     /     "..item[2].." SC",26,ivory,"233b47",function()remote:FireServer("Buy",i)end)
+    end
+   end
+   status.Text=player:GetAttribute("RegistryOnline") and "Account linked" or "Offline    /    session only"
   elseif dock then
    shipyard.panel(s,part,tile,tablet,signal)
   else

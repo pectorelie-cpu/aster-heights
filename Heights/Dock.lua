@@ -67,7 +67,7 @@ function D.panel(s,part,tile,tablet,signal)
   refreshLock()
   local link=pl:GetAttributeChangedSignal("Assembled"):Connect(refreshLock)
   s.Destroying:Connect(function()link:Disconnect()end)
-  for i,row in {{"Save","Save blueprint"},{"Load","Load blueprint"},{"Example","Install sample skiff"},{"Clear","Clear deck + recover all"},{"Purchase","Buy hull plate   /   15 SC"},{"Return","T2    /    Return to registry"}} do
+  for i,row in {{"Save","Save blueprint"},{"Load","Load blueprint"},{"Example","Install sample skiff"},{"Clear","Clear deck + recover all"},{"Purchase","Find parts   /   T1 Exchange"},{"Return","T2    /    Return to registry"}} do
    local b
    b=btn(241+(i-1)*74,row[2],function()
     if row[1]=="Return" then depart("Return") return end
@@ -97,22 +97,23 @@ function D.init(signal,freeze,canResume)
  ghost.Anchored=true ghost.CanCollide=false ghost.CanTouch=false ghost.CanQuery=false
  ghost.Size=V(2.94,2.94,2.94) ghost.Transparency=.52 ghost.Material=Enum.Material.ForceField
  local kind,cell,angle=2,nil,0
+ local modules={1,2,3,4,0,5,6,7,8}
  local oldFov,oldIcon
  local tools=Instance.new("Frame",gui)
- tools.BackgroundTransparency=1 tools.Size=UDim2.fromScale(.17,.48) tools.Position=UDim2.fromScale(.022,.24) tools.Visible=false
+ tools.BackgroundTransparency=1 tools.Size=UDim2.fromScale(.18,.66) tools.Position=UDim2.fromScale(.022,.17) tools.Visible=false
  local choices={}
  local function refresh()
   for i,b in choices do
-   local count=pl:GetAttribute("Stock"..(i==6 and 5 or i)) or 0
-   b.Text="   "..i.."    "..({"Hull","Cockpit","Reactor","Gyro","Remove","Retro"})[i]..(i==5 and "" or "   x"..count)
+   local count=pl:GetAttribute("Stock"..modules[i]) or 0
+   b.Text="   "..i.."    "..({"Hull","Cockpit","Reactor","Gyro","Remove","Retro","O2 tank","Fuel tank","Cargo pod"})[i]..(i==5 and "" or "   x"..count)
    b.BackgroundColor3=C(kind==i and "7ee5d5" or "152634")
    b.TextColor3=C(kind==i and "10232c" or count==0 and i~=5 and "83949e" or white)
   end
  end
- for i=1,6 do
+ for i=1,9 do
   local b=Instance.new("TextButton",tools)
   b.BorderSizePixel=0 b.TextScaled=true b.Font=Enum.Font.GothamMedium b.Modal=true
-  b.Size=UDim2.fromScale(1,.15) b.Position=UDim2.fromScale(0,(i-1)*.165)
+  b.Size=UDim2.fromScale(1,.098) b.Position=UDim2.fromScale(0,(i-1)*.108)
   Instance.new("UITextSizeConstraint",b).MaxTextSize=18
   b.Activated:Connect(function()kind=i refresh()end)
   pl:GetAttributeChangedSignal("Stock"..i):Connect(refresh)
@@ -151,10 +152,10 @@ function D.init(signal,freeze,canResume)
     hud.Text="Cockpit + gyro + reactor    /    6 Retro ahead of cockpit (-Z) for S braking"
    end
   elseif edit then
-   local n=table.find({"One","Two","Three","Four","Five","Six"},k.KeyCode.Name)
+   local n=table.find({"One","Two","Three","Four","Five","Six","Seven","Eight","Nine"},k.KeyCode.Name)
    if n then kind=n refresh() end
    if cell and k.UserInputType==Enum.UserInputType.MouseButton1 then
-    signal:FireServer("Dock","Edit",0,{cell.X,cell.Y,cell.Z,kind==6 and 5 or kind%5})
+    signal:FireServer("Dock","Edit",0,{cell.X,cell.Y,cell.Z,modules[kind]})
    end
   end
  end)
@@ -193,7 +194,7 @@ function D.init(signal,freeze,canResume)
   if not cell or math.abs(cell.X)>4 or math.abs(cell.Z)>5 or cell.Y<0 or cell.Y>8 then cell=nil return end
   ghost.Position=center+cell*3+V(0,kind==2 and 1.5 or 0,0)
   ghost.Size=kind==5 and V(3.08,3.08,3.08) or V(2.94,kind==2 and 5.94 or 2.94,2.94)
-  ghost.Color=C((kind==5 or (pl:GetAttribute("Stock"..(kind==6 and 5 or kind)) or 0)==0) and "ff6758" or ice)
+  ghost.Color=C((kind==5 or (pl:GetAttribute("Stock"..modules[kind]) or 0)==0) and "ff6758" or ice)
   ghost.Parent=workspace
  end)
  signal.OnClientEvent:Connect(function(_,key,data)
