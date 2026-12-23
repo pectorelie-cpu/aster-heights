@@ -4,26 +4,28 @@ const src=fs.readFileSync('Heights/Sortie.lua','utf8').replace(/^\uFEFF/,'')
 .replaceAll('dir.Magnitude','vector.magnitude(dir)').replace('dir.Unit','vector.normalize(dir)')
 .replace('(cell(a)-cell(b.blocks[j])).Magnitude','vector.magnitude(cell(a)-cell(b.blocks[j]))')
 .replace('(root.Position-origin).Magnitude','vector.magnitude(root.Position-origin)')
-.replaceAll('(cf.Position-entry).Magnitude','vector.magnitude(cf.Position-entry)').replace('before:Lerp(','vector.lerp(before,').replace('origin:Lerp(','vector.lerp(origin,').replaceAll('travel.Magnitude','vector.magnitude(travel)').replaceAll('vel.Magnitude','vector.magnitude(vel)').replace('vel.Unit','vector.normalize(vel)').replace('cf.Position.Magnitude','vector.magnitude(cf.Position)').replace('travel.Magnitude','vector.magnitude(travel)').replaceAll('vel:Dot(','vector.dot(vel,').replace('typeof(dir)~="Vector3"','typeof(dir)~="vector"')
+.replaceAll('off.Magnitude','vector.magnitude(off)').replace('sweep.Magnitude','vector.magnitude(sweep)').replace('travel.Unit','vector.normalize(travel)').replaceAll('(cf.Position-entry).Magnitude','vector.magnitude(cf.Position-entry)').replace('before:Lerp(','vector.lerp(before,').replace('origin:Lerp(','vector.lerp(origin,').replaceAll('travel.Magnitude','vector.magnitude(travel)').replaceAll('vel.Magnitude','vector.magnitude(vel)').replace('vel.Unit','vector.normalize(vel)').replace('cf.Position.Magnitude','vector.magnitude(cf.Position)').replace('travel.Magnitude','vector.magnitude(travel)').replaceAll('vel:Dot(','vector.dot(vel,').replace('typeof(dir)~="Vector3"','typeof(dir)~="vector"')
 let file='Heights/flight.tmp.luau'
 fs.writeFileSync(file,pre+`
 local script={Parent={Airframe=(function()
 ${fs.readFileSync('Heights/Airframe.lua','utf8').replace(/^\uFEFF/,'')}
 end)()}}
 local function require(m)return m end
+local OverlapParams={new=function()return {}end}
+function workspace:GetPartBoundsInBox()return {}end
 local RaycastParams={new=function()return {}end}
 cf.__add=function(a,b)return CFrame.new(a.Position+b)end
-cf.__index={LookVector=V(0,0,-1),Lerp=function(a,b,t)return a end}
+cf.__index={ToObjectSpace=function()return {ToAxisAngle=function()return nil,0 end}end,LookVector=V(0,0,-1),Lerp=function(a,b,t)return a end}
 local returning=false
 local mission=0
-local distance=0
+local telemetryZ=0
 local velocity=0
 local gate=0
 local passed=false
 local stopped=false
 local rejection=false
 local landing=false
-local maxBrake=0
+local maxBrake=0 local shut=false local openRequest=false local latched=false
 CFrame.lookAt=function(at,goal)
  cf.__index.LookVector=vector.normalize(goal-at)
  return CFrame.new(at)
@@ -43,18 +45,23 @@ b.moveGate=function(u)gate=u end
 local signal=Instance.new("RemoteEvent")
 local crash=false local previous=0 local coast=false local damaged=false
 function signal:FireClient(_,_,_,state)
+ if state[6]~="TOUCHDOWN" then assert(type(state[16])=="number" and state[16]>=0) end
+ if clock<.4 then assert(state[1].Position.Z==-521 and state[2].Z==0 and gate==0) end
+ if clock>2.65 and clock<2.95 then assert(gate==0) end
+ if clock>4.1 and clock<4.4 then assert(gate==1 and state[1].Position.Y>1541) end
+ if clock>8.9 and gate==0 then shut=true end
  if mission>0 then
-  distance=state[1].Position.Z
+  telemetryZ=state[1].Position.Z
   velocity=state[2].Z
   if state[13] then passed=true end
   if state[6]=="TOUCHDOWN" then landing=true end
   if state[11]=="NO RETRO" then rejection=true end
-  if clock>3 and state[9] and math.abs(velocity)<.01 then stopped=true end
+  if clock>9 and state[9] and math.abs(velocity)<.01 then stopped=true end
   return
  end
  if state[6]=="STRANDED" then damaged=true end
- if clock>4 and clock<5 then
-  assert(state[2].Z< -120)
+ if not crash and clock>6 and clock<7 then
+  assert(state[2].Z< -39)
   if previous~=0 then assert(math.abs(previous-state[2].Z)<.01) coast=true end
   previous=state[2].Z
  end
@@ -62,15 +69,20 @@ end
 game.RunService={Heartbeat={Wait=function()
  clock+=.025
  local remote=game.ReplicatedStorage.children[1]
+ local function pulse(n)return clock>=n and clock<n+.025 end
+ if clock<9 then
+  remote.OnServerEvent.callback(pl,V(0,0,-1),clock>=4 and clock<(crash and 6.7 or 4.9),mission==0 and clock>8.3,false,pulse(.5) or pulse(1.6) or pulse(3),clock>.5 and clock<2.4 and 1 or 0)
+  return .025
+ end
  if mission>0 then
   local burn=false local brake=false local request=false local lift=0
   if mission==1 then brake=true
-  elseif not stopped then brake=true request=mission==2 and clock>3
-  elseif not passed then burn=velocity<19
-  elseif distance< -525 then burn=velocity<9 brake=velocity>11
+  elseif not stopped then brake=true
+  elseif not passed then burn=velocity<19 if mission==2 and telemetryZ> -655 and not openRequest then request=true openRequest=true end
+  elseif telemetryZ< -525 then burn=velocity<9 brake=velocity>11
   else brake=true lift=-1 end
-  remote.OnServerEvent.callback(pl,V(0,0,1),burn,clock>32 or (mission==1 and clock>4) or (mission==3 and clock>17),brake,request,lift)
-  assert(clock<34)
+  remote.OnServerEvent.callback(pl,V(0,0,1),burn,clock>40 or (mission==1 and clock>10) or (mission==3 and clock>26),brake,request,lift)
+  assert(clock<42)
   return .025
  end
  remote.OnServerEvent.callback(pl,V(0,0,-1),clock<3.7,clock>7)
@@ -78,7 +90,7 @@ game.RunService={Heartbeat={Wait=function()
  return .025
 end}}
 function workspace:Blockcast(cf,size,travel,filter)
- if crash and clock>5 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
+ if crash and clock>7 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
 end
 local fly=(function()
 ${src}
@@ -92,14 +104,14 @@ clock=0 previous=0 crash=true test()
 assert(damaged and #b.blocks==2 and pl.attrs.Credits==15 and not root.Anchored)
 clock=0 crash=false mission=1
 b.blocks={{0,0,0,2},{0,0,1,3},{0,0,2,4}}
-test() assert(rejection and not stopped and velocity< -100)
+test() assert(rejection and not stopped and velocity< -39)
 table.insert(b.blocks,{0,0,3,5})
 local valid,reason=script.Parent.Airframe.validate(b.blocks)
 assert(not valid and reason:find("ahead"))
 b.blocks[4][3]=-1
-mission=2 clock=0
+mission=2 clock=0 shut=false
 test()
-assert(stopped and passed and landing and gate==0)
+assert(shut and stopped and passed and landing and gate==0)
 mission=3 clock=0 passed=false landing=false stopped=false
 test()
 assert(not passed and not landing)

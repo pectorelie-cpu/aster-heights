@@ -47,7 +47,7 @@ return function(yard,p,lit,sign,signal)
    lit(a+s*1.36,-65.4,z+.44,.43,.14,.08,amber)
   end
   sign(a,-61,z,7,1.42,"PIP    /    FLIGHT CREW")
-  local instructions={"Walk to the deck. Press B, select a module and click the grid.","Fit one cockpit, gyro and reactor. Click a face to attach another part.","Exit build mode. Select Assemble at the shipyard, then press F at the cockpit.","O launches. Z thrusts. Add a front retro for S braking. L requests landing.","Fly through the open gate. Center on the pad facing +Z. Hold Q below 10 SU/s.","A manual landing earns 25 SC. Buy hull plates at your terminal."}
+  local instructions={"Walk to the deck. Press B, select a module and click the grid.","Fit one cockpit, gyro and reactor. Click a face to attach another part.","Exit build mode. Select Assemble at the shipyard, then press F at the cockpit.","O powers on. Rise with E, open the gate with L, then thrust with Z.","L toggles the gate within 100 SU. Face +Z and hold Q over the pad below 10 SU/s.","A manual landing earns 25 SC. Buy hull plates at your terminal."}
   local step=setmetatable({},{__mode="k"})
   interact(body,"PIP    /    Flight crew","Ask for next tip",function(pl)
    local n=(step[pl] or 0)%#instructions+1 step[pl]=n

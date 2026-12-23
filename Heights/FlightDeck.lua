@@ -35,16 +35,23 @@ function D.new(canopy)
   tile(566+s*73,324,68,2,mint)
   tile(599+s*38,317,2,16,mint)
  end
- local command=tile(342,555,516,38,gold,"O  LAUNCH     V  VIEW     X  EXIT",21)
+ local commands={}
+ for j=1,5 do
+  local x=180+(j-1)*170
+  commands[j]={tile(x,555,46,41,gold,"",21),tile(x+46,555,118,41,white,"",17)}
+  tile(x,596,45,2,mint)
+ end
+ local gateBar=tile(430,60,1,4,mint)
+ local helper=tile(370,160,460,28,mint,"",18)
  local vector=tile(340,115,520,33,mint,"",20)
  local marker=tile(586,311,28,28,gold,"+",26)
  local retro=tile(790,316,152,30,mint,"",17)
  local pitch,roll,lever=0,0,0
- local function draw(cam,data,delta,gas,dt,visible,ready)
+ local function draw(cam,data,delta,gas,dt,visible,ready,starting)
   if not visible then model.Parent=nil return end
   if not model.Parent then kit.style() model.Parent=workspace end
   local bay=pl:GetAttribute("Bay") or 0
-  mode.Text=string.format("BAY %02d  /  %s",bay,ready and "FLIGHT READY" or data[11] or data[6])
+  mode.Text=string.format("BAY %02d  /  %s",bay,ready and (starting and "STARTING" or "POWER OFF") or data[11] or data[6])
   local target=not ready and data[10]
   marker.Visible=target~=nil and target~=false
   vector.Visible=marker.Visible
@@ -63,7 +70,16 @@ function D.new(canopy)
   end
   speed.Text=string.format("%03d",math.round(data[2].Magnitude))
   throttle.Text=data[9] and "BRAKE" or gas and "THRUST" or "IDLE"
-  command.Text=ready and "O  LAUNCH     V  VIEW     X  EXIT" or (data[12] and "Q DOWN   E UP   S BRAKE   V VIEW" or "L REQUEST   Z THRUST   S BRAKE   V VIEW")
+  gateBar.Size=UDim2.fromOffset(math.max(1,342*(data[15] or 0)),4)
+  local cmds=ready and {{"O","POWER"},{"V","VIEW"},{"RMB","LOOK"},{"X","EXIT"}}
+   or {{"E","RISE"},{"Q","LOWER"},{"L",data[12] and "CLOSE" or "OPEN"},{"Z","THRUST"},{"S","BRAKE"}}
+  for j,row in commands do
+   local spec=cmds[j]
+   row[1].Visible=spec~=nil row[2].Visible=spec~=nil
+   if spec then row[1].Text=spec[1] row[2].Text=spec[2] end
+  end
+  helper.Text=ready and "START ENGINE    /    O" or (data[14]==false and "RISE   >   OPEN GATE   >   THRUST" or "V  VIEW    RMB  LOOK    R  RECOVER")
+  if data[16] and data[16]>100 then helper.Text="GATE RANGE   /   100 SU" end
   for i,t in values do
    local hp=data[i+2]
    t[1].Text=t[3].."  "..hp t[2].Size=UDim2.fromOffset(1.28*hp,5)

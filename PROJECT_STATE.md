@@ -6,6 +6,8 @@
 - Connexion Team Create acceptée. Une seule personne pendant la vérification. Accès d'un deuxième compte et permissions de groupe à vérifier. Aucun rôle modifié.
 - MCP Codex testé, commande Antigravity testée hors application. Test solo sur la place avant publication. Avertissement Studio antérieur sur 203785492, absent des sources.
 ## Vol et retour
-Le modèle de démonstration comprend un rétropropulseur. Sur une ancienne sauvegarde, ajouter la pièce 6 devant le cockpit vers -Z. Jusqu'à deux rétropropulseurs, avec échappement dégagé. Demander l'autorisation avec L en vol à moins de 1 800 studs côté espace. Faire demi-tour, viser le repère et freiner avec S. Passer la porte ouverte de sa baie. Q descend, E monte dans les 125 derniers studs. Orienter le nez vers +Z, viser le centre et maintenir Q à 10 studs/s ou moins. Le dernier stud est amorti. R reste un secours.
+Le modèle de démonstration comprend un rétropropulseur. Sur une ancienne sauvegarde, ajouter la pièce 6 devant le cockpit vers -Z. Jusqu'à deux rétropropulseurs, avec échappement dégagé. F pour embarquer, O pour allumer à l'arrêt, E pour monter, L pour ouvrir ou fermer sa porte jusqu'à 100 SU, Z pour accélérer. Fermeture automatique au-delà de 110 SU hors du passage. Clic droit pour regarder autour. E et Q règlent l'altitude dans un rayon de 125 SU. Pour revenir, freiner avec S, ouvrir avec L, entrer vers +Z puis viser le centre et maintenir Q à 10 SU/s ou moins. R reste un secours. Le dôme est interdit aux vaisseaux.
 
-Tests locaux du vol et simulation MCP à commandes injectées réussis. Vérifier la version Studio par la présence de TOUCHDOWN dans ServerScriptService.Sortie et par comparaison des 35 sources. Aucune écriture directe des sources Studio. Le plugin demande parfois une confirmation manuelle. Port 34872, protocole 5.
+K affiche le profil, le solde et le lieu. Le stock apparaît dans les baies uniquement.
+
+Tests locaux et simulation MCP à commandes injectées, avec sol simulé pour la rotation. Vérifier les touches, le rendu et les contacts en Play. Rojo sur le port 34872, protocole 5. Aucune écriture directe des sources Studio.

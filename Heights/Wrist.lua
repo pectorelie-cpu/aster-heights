@@ -42,6 +42,28 @@ function W.toggle(remote,freeze)
   input.MouseBehavior=Enum.MouseBehavior.Default input.MouseIconEnabled=true
  end)
 end
+local function location(pos)
+ local x,y,z=pos.X,pos.Y-1600,pos.Z
+ local deck=12+(workspace:GetAttribute("SuiteLevels") or 5)*14
+ if math.abs(x)<336 and z>=-573 and z<=-467 and y>=-70 and y< -29 then
+  return string.format("DRY DOCKS    /    BAY %02d",math.floor((x+336)/56)+1),"",true
+ end
+ if x>9 and x<24 and z< -468 and z> -482 then return "L2    /    CONCOURSE","ASTER HEIGHTS" end
+ if z< -402 and z> -469 and x<40 and x>8 then return "L2    /    SKYWALK","BAY 07 ACCESS" end
+ if z< -365 and z> -425 and x>=18 then return "BAY REGISTRY","ASTER HEIGHTS    /    T2" end
+ if z< -120 and z>=-428 and x<21 and x> -69 then
+  return "T1    /    METRO",z< -360 and "DRY DOCKS" or z> -190 and "HOTEL STATION" or "IN TRANSIT"
+ end
+ if x>=-66 and x<=80 and y>=10 and z>=5 and z<109 then
+  local floor=math.floor((y-12)/14)+1
+  local area=y>=deck and "ROOFTOP" or x>66 and "EAST LIFT" or z<57 and "LOBBY" or "LEVEL "..floor
+  if z>69 and math.abs(x)<60 and y<deck then area="ROOM "..(floor*100+math.floor((x+60)/24)+1) end
+  return "ASTER HOTEL    /    "..area,"YOUR SUITE    "..read("Suite","--")
+ end
+ if x*x+z*z<540^2 and y>=-12 and y<367 then return "ASTER HEIGHTS","OXYGEN DOME    /    "..(z< -25 and "PROMENADE" or "HOTEL PLAZA") end
+ return "ASTER ORBIT","NEAR ASTER HEIGHTS"
+end
+W.location=location
 function W.mount(watch)
  local g=Instance.new("SurfaceGui") g.ResetOnSpawn=false
  g.Name="Suit OS" g.Adornee=watch g.Face=Enum.NormalId.Back g.LightInfluence=0
@@ -63,10 +85,15 @@ function W.mount(watch)
  label(746,18,151,49,"K   CLOSE",21,white,"2a404b",W.close)
  local title=label(30,90,860,68,"",40,white)
  local details=label(40,159,840,58,"",26,mint)
- local stock={}
+ local houses=require(game.ReplicatedStorage:WaitForChild("Origins")).houses
+ local place=label(28,232,861,77,"",34,white,"1b3341")
+ local sub=label(28,309,861,60,"",24,mint,"1b3341")
+ local stock,headers={},{}
+ title.TextScaled=true
+ Instance.new("UITextSizeConstraint",title).MaxTextSize=40
  for i,name in {"HULL","COCKPIT","ENGINE","GYRO","RETRO"} do
   local x=28+174*(i-1)
-  label(x,235,166,54,name,22,white,"1b3341")
+  headers[i]=label(x,235,166,54,name,22,white,"1b3341")
   stock[i]=label(x,289,166,78,"",45,mint,"1b3341")
  end
  label(28,396,861,95,"FAST TRAVEL      /      BAY REGISTRY     >",30,"122536",gold,function()
@@ -76,11 +103,21 @@ function W.mount(watch)
  local function refresh()
   if not g.Enabled then return end
   wallet.Text=string.format("%d   SC",read("Credits",0))
-  title.Text="ASTER HEIGHTS    /    SUITE "..read("Suite","--")
-  details.Text="HOME   "..read("OriginCity","Aster Heights").."       /       BAY   "..read("Bay","NOT ASSIGNED")
-  for i,t in stock do t.Text=tostring(read("Stock"..i,0)) end
+  local root=pl.Character and pl.Character.PrimaryPart
+  if not root then return end
+  local where,extra,bay=location(root.Position)
+  local team=houses[read("Faction",1)] or houses[1]
+  title.Text=pl.DisplayName.."   /   @"..pl.Name
+  details.Text=team[1]..(bay and "    +    "..where or "")
+  details.TextColor3=C(team[3])
+  place.Visible=not bay sub.Visible=not bay
+  place.Text=where sub.Text=extra
+  for i,t in stock do
+   t.Visible=bay==true headers[i].Visible=t.Visible
+   if bay then t.Text=tostring(read("Stock"..i,0)) end
+  end
  end
- for _,attr in {"Bay","Credits","Stock1","Stock2","Stock3","Stock4","Stock5","Suite","OriginCity"} do
+ for _,attr in {"Bay","Credits","Stock1","Stock2","Stock3","Stock4","Stock5","Suite","Faction"} do
   pl:GetAttributeChangedSignal(attr):Connect(refresh)
  end
  g:GetPropertyChangedSignal("Enabled"):Connect(refresh)
