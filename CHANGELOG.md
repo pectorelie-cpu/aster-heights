@@ -1,8 +1,9 @@
 # Journal
 
-## Parvis sakura et routines de robots
-- Réaménagement dans Studio de la cour devant Aster Hotel (`Workspace.Map["Aster Valley"]["Park and promenade"]`) sur le thème clair du hangar (`Pavement #e2dcbc`, lampadaires et bornes ambre chaud `#ffb971`), avec parcs asymétriques, jardin zen, pétales au sol et trois grands arbres sakura sculptés sans feuillage sphérique.
-- Extension de `Heights/CityView.lua` à 48 robots répliqués (+14 sur le parvis) avec routines déterministes multi-étapes (promeneurs, coursiers, agents de nettoyage, jardiniers patrouillant autour des parcs sakura et inspecteurs) et mise à jour des tests dans `Heights/verify-city.cjs`.
+## Parvis sakura, hôtel, toit et rovers d'astéroïde
+- Réaménagement dans Studio de la cour devant Aster Hotel (`Workspace.Map["Aster Valley"]["Park and promenade"]`) sur le thème clair du hangar (`Pavement #e2dcbc`, lampadaires/bornes ambre `#ffb971`), avec parcs asymétriques, jardin zen, trois grands cerisiers sakura sculptés avec pétales et lucioles, suppression de la guilde du café remplacée par un coin street food, terrasse de tables d'échecs, portail découpé pour le viaduc, bancs modernisés, garde-corps périmétrique habillé et deux mini-parcs vitrés inaccessibles flanquant les escaliers de l'hôtel.
+- Habillage dans Studio des 12 étages d'Aster Hotel (encadrements de portes, appliques lumineuses, plantes à chaque étage et modernisation des blocs de bout de couloir `LINEN / N`) ainsi que du toit-terrasse (4 cerisiers sakura, pergolas, lucioles et pétales volants).
+- Extension de `Heights/CityView.lua` à 48 robots répliqués avec routines multi-étapes dégagées des nouveaux aménagements, ajout de 8 rovers d'astéroïde synchronisés côté serveur dans `Heights/Traffic.lua`, et mise à jour des tests dans `Heights/verify-city.cjs`.
 
 ## Station multijoueur
 Quatre rames T1, réparation de la barrière absente des hangars, voyageurs, robots, personnel et trafic partagés. Scaphandres et mains articulés sur le serveur. Supports de lumière invisibles, inventaire par module et recharge d’oxygène en zone pressurisée. Tous les blocs accessibles au menu développeur.

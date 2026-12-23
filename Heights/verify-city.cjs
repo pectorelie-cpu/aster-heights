@@ -106,13 +106,13 @@ t=0
 air()
 local stepAir=game.RunService.Heartbeat.callback
 local fleet=workspace:FindFirstChild("Air traffic")
-assert(#fleet:GetChildren()==47)
+assert(#fleet:GetChildren()==55)
 server=false
 local traffic=air()
-assert(#fleet:GetChildren()==47)
+assert(#fleet:GetChildren()==55)
 local counts,visited,previous={},{},{}
 for _,v in fleet:GetChildren() do local kind=v:GetAttribute("Type") counts[kind]=(counts[kind] or 0)+1 end
-assert(counts.Drone==30 and counts.Courier==3)
+assert(counts.Drone==30 and counts.Courier==3 and counts.Rover==8)
 for i=0,640 do
  t=i*.25
  stepAir(.25)
@@ -161,7 +161,7 @@ life.init(function()end)
 game.RunService.Heartbeat.callback(.03)
 assert(#team:GetChildren()==5)
 print("Shared city: 48 street robots (patrols, couriers, sweepers, gardeners, inspectors), 5 hotel staff, range-checked conversations and synchronized airframes OK")
-print("City: 48 seats, 6 district visitors, 30 drones, 15 courier stops, steady sky routes and party audio OK")
+print("City: 48 seats, 6 district visitors, 30 drones, 8 asteroid rovers, 15 courier stops, steady sky routes and party audio OK")
 `
 let tmp="Heights/check-city.tmp.luau"
 fs.writeFileSync(tmp,code)

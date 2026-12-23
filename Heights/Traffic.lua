@@ -36,7 +36,24 @@ local function vessel(kind,index)
   shape(x,y,z+r,r*1.1,r*1.1,r*.48,black,"tank")
   shape(x,y,z+r*1.36,r*.76,r*.76,.16,accent,"light")
  end
- if kind=="Drone" then
+ if kind=="Rover" then
+  model.PrimaryPart.Size=V(3.2,1.1,5.6)
+  shape(0,1.05,-.3,3.0,1.35,4.2,bone)
+  shape(0,1.45,-1.95,2.6,.9,1.2,"1b3341","fin")
+  shape(0,1.25,-2.62,2.2,.24,.14,ice,"light")
+  shape(0,1.15,1.55,2.6,1.1,1.65,index%2==0 and red or "bc843c")
+  shape(0,2.15,.5,.36,.52,.36,steel)
+  shape(0,2.52,.5,.52,.32,.52,amber,"light")
+  shape(.95,2.65,2.1,.12,2.2,.12,steel)
+  for _,s in {-1,1} do
+   shape(s*1.15,.55,-2.84,.48,.26,.12,amber,"light")
+   shape(s*1.1,.55,2.84,.45,.22,.12,red,"light")
+   for _,wz in {-1.85,0,1.85} do
+    shape(s*1.85,-.55,wz,1.35,1.35,.68,black,"tank")
+    shape(s*1.92,-.55,wz,.56,.56,.72,steel,"tank")
+   end
+  end
+ elseif kind=="Drone" then
   shape(0,.35,-.67,1.58,.65,1.74,steel)
   shape(0,.35,-1.55,1.24,.26,.12,accent,"light")
   shape(0,-.07,0,3.54,.18,.45,bone)
@@ -180,6 +197,45 @@ end
 for i=1,15 do if roofs[i] then dispatch(roofs[i]) end end
 for i=1,9 do dispatch() end
 for _,z in {-256,-60,136} do for s=-1,1,2 do dispatch(nil,{z=z,side=s}) end end
+-- Server-synchronized surface rovers patrolling the asteroid terrain around the station.
+local roverDefs={
+ {122,-95,158,-15,.085,0},{148,15,134,95,.075,1.2},
+ {-125,-92,-156,-15,.08,2.4},{-152,22,-128,102,.072,3.6},
+ {-78,132,72,136,.062,4.8},{-118,-152,-32,-162,.078,1.9},
+ {42,-162,124,-142,.082,5.3},{170,-68,176,48,.068,3.1},
+}
+local rovers={}
+local function sampleGround(x,z)
+ local y=1602.4
+ pcall(function()
+  local params=RaycastParams.new()
+  params.FilterType=Enum.RaycastFilterType.Include
+  params.FilterDescendantsInstances={workspace.Terrain}
+  local hit=workspace:Raycast(V(x,1900,z),V(0,-600,0),params)
+  if hit then y=math.max(1600.8,hit.Position.Y+1.25) end
+ end)
+ return y
+end
+for i,rd in ipairs(roverDefs) do
+ local ya,yb
+ if server then
+  ya,yb=sampleGround(rd[1],rd[2]),sampleGround(rd[3],rd[4])
+  sky:SetAttribute("RoverYA"..i,ya) sky:SetAttribute("RoverYB"..i,yb)
+ else
+  ya=sky:GetAttribute("RoverYA"..i) or 1602.4
+  yb=sky:GetAttribute("RoverYB"..i) or 1602.4
+ end
+ rovers[i]={model=vessel("Rover",i),a=V(rd[1],ya,rd[2]),b=V(rd[3],yb,rd[4]),speed=rd[5],phase=rd[6]}
+end
+local function roverPose(rv,t)
+ local u=.5-.5*math.cos(t*rv.speed+rv.phase)
+ local pos=rv.a+(rv.b-rv.a)*u
+ local vel=math.sin(t*rv.speed+rv.phase)
+ local dir=vel>=0 and (rv.b-rv.a) or (rv.a-rv.b)
+ local flat=V(dir.X,0,dir.Z)
+ local ahead=pos+flat
+ return F(pos+V(0,.06*math.sin(t*9+rv.phase),0),ahead)
+end
 local function ease(x)
  x=math.clamp(x,0,1)
  return x*x*(3-2*x)
@@ -275,6 +331,7 @@ local function render(dt)
  local eye=server and base or workspace.CurrentCamera.CFrame.Position
  elapsed+=dt
  for _,r in deliveries do place(r.model,deliveryPose(r,t)) end
+ for _,rv in rovers do place(rv.model,roverPose(rv,t)) end
  for i,d in drones do
   if server or not d.nextTick or elapsed>=d.nextTick then
    local pose=dronePose(d,i,t)
