@@ -14,6 +14,7 @@ local function suit(rig,owner,coarse,root)
  local joints,frames={},{}
  local pl=owner or pl
  local parts,colors={},{}
+ local sitW,cuffW,ctrlW,lastOutside
  local glove,trim,kind,paint,metal
  local function style()
   local swatch=pl:GetAttribute("GloveColor")
@@ -170,6 +171,24 @@ local function suit(rig,owner,coarse,root)
  end
  -- Waist origin and forward direction are shared by the preview and world poses.
  local function outside(waist,phase,speed,seated,pilot,gesture,controls,cuff,sip)
+  local hasControls=controls and controls[-1] and controls[1] and controls[-1].Parent and controls[1].Parent
+  local sitT=seated and 1 or 0
+  local cuffT=cuff and 1 or 0
+  local ctrlT=hasControls and 1 or 0
+  local now=workspace:GetServerTimeNow()
+  if not lastOutside or (root and speed==0 and not cuff and not sip and not gesture and not pilot) then
+   sitW=sitT cuffW=cuffT ctrlW=ctrlT
+  else
+   local dt=math.clamp(now-lastOutside,0,.12)
+   local k=1-math.exp(-12*dt)
+   sitW+=(sitT-sitW)*k
+   cuffW+=(cuffT-cuffW)*k
+   ctrlW+=(ctrlT-ctrlW)*k
+   if math.abs(sitT-sitW)<.002 then sitW=sitT end
+   if math.abs(cuffT-cuffW)<.002 then cuffW=cuffT end
+   if math.abs(ctrlT-ctrlW)<.002 then ctrlW=ctrlT end
+  end
+  lastOutside=now
   local forward=waist.LookVector
   local chest=torso(waist*A(-.045*speed,0,.026*speed*math.sin(phase)))
   helmet(waist)
@@ -180,18 +199,23 @@ local function suit(rig,owner,coarse,root)
    local hip=(waist*F(s*.38,0,0)).Position
    local knee=(waist*F(s*.38,-1.02+lift*.19,-.15-.34*swing)).Position
    local foot=(waist*F(s*.38,-2.14+lift*.36,-.68*swing)).Position
-   if seated then
-    knee=hip+forward*1.01-waist.UpVector*.09
-    foot=knee+forward*.12-waist.UpVector*1.1
+   if sitW>0 then
+    local sKnee=hip+forward*1.01-waist.UpVector*.09
+    local sFoot=sKnee+forward*.12-waist.UpVector*1.1
+    knee=knee+(sKnee-knee)*sitW
+    foot=foot+(sFoot-foot)*sitW
    end
    leg(id,hip,knee,foot,forward,1)
    local palm=waist*F(s*1.025,.01,-.21+.53*swing)*A(-1.22+.25*swing,0,-s*.72)
-   if controls and controls[s].Parent then
+   if sitW>0 then
+    local sPalm=waist*F(s*(pilot and .81 or .58),pilot and 1.1 or .18,-1.14)*A(0,0,-s*1.57)
+    palm=palm:Lerp(sPalm,sitW)
+   end
+   if ctrlW>0 and hasControls then
     local grip=controls[s].CFrame
     if root then grip=root.CFrame:ToObjectSpace(grip) end
-    palm=grip*F(s*.127,.188,.088)*A(0,s*.49,-s*1.57)
-   elseif seated then
-    palm=waist*F(s*(pilot and .81 or .58),pilot and 1.1 or .18,-1.14)*A(0,0,-s*1.57)
+    local cPalm=grip*F(s*.127,.188,.088)*A(0,s*.49,-s*1.57)
+    palm=palm:Lerp(cPalm,ctrlW)
    end
    local pose
    if sip and s>0 then
@@ -203,9 +227,13 @@ local function suit(rig,owner,coarse,root)
      local piece=draw(item[1],cup*F(0,item[2],0)*A(0,0,math.pi/2),V(item[3],item[4],item[4]),item[5])
      piece.Shape=Enum.PartType.Cylinder piece.Transparency=0
     end
-   elseif cuff and s<0 then
-    palm=waist*F(.39,1.52,-1.07)*A(0,-math.pi/2,0)
-   elseif gesture then palm,pose=gesture(pl,s,palm,waist*F(0,2.18,0)) end
+   else
+    if cuffW>0 and s<0 then
+     local cuffPalm=waist*F(.39,1.52,-1.07)*A(0,-math.pi/2,0)
+     palm=palm:Lerp(cuffPalm,cuffW)
+    end
+    if gesture and (s>0 or cuffW<.5) then palm,pose=gesture(pl,s,palm,waist*F(0,2.18,0)) end
+   end
    if s>0 and not sip and parts.Cup then
     parts.Cup.Transparency=1 parts.Roast.Transparency=1 parts.Rim.Transparency=1
    end
@@ -215,9 +243,10 @@ local function suit(rig,owner,coarse,root)
    link(id.."arm",shoulder,elbow,.46,.49,steel,forward)
    local sleeve=link(id.."sleeve",elbow,wrist,.41,.42,white,forward)
    if root and s<0 then
-    local face=cuff and waist*F(-.2,1.55,-1.01)*A(.99,0,0) or sleeve*F(0,.24,0)*A(1.57,0,0)
+    local restFace=sleeve*F(0,.24,0)*A(1.57,0,0)
+    local face=cuffW>0 and restFace:Lerp(waist*F(-.2,1.55,-1.01)*A(.99,0,0),cuffW) or restFace
     draw("CuffLink",face,V(.54,.31,.06),brass)
-    draw("CuffDisplay",face*F(0,0,-.04),V(.5,.27,.03),cuff and "69deef" or dark)
+    draw("CuffDisplay",face*F(0,0,-.04),V(.5,.27,.03),cuffW>.15 and "69deef" or dark)
    end
    draw(id.."seal",palm*F(0,0,.29),V(.44,.45,.16),dark)
    draw(id.."cuff",palm*F(0,0,.37),V(.45,.46,.05),brass)
@@ -240,30 +269,47 @@ local function wake(halves,sound,finish,char,valid)
  local link,hand,leg,torso,draw=outfit.link,outfit.hand,outfit.leg,outfit.torso,outfit.draw
  local id="AsterWake"..tostring(os.clock())
  local start=os.clock()
+ local elapsed,lastTick=0,start
+ local eyeEnd=V(0,1.65,-.28) -- Matches Body.lua's eye height (1.55) + CameraOffset (0, .1, -.28)
  local hidden={}
  for _,p in char:GetDescendants() do if p:IsA("BasePart") then table.insert(hidden,p) end end
  local cam=workspace.CurrentCamera
  local done=false
+ local function armUp(a,b,primary,fallback)
+  local d=b-a
+  local lenSq=d.X*d.X+d.Y*d.Y+d.Z*d.Z
+  if lenSq<1e-6 then return primary end
+  local dot=d.X*primary.X+d.Y*primary.Y+d.Z*primary.Z
+  if dot*dot>.72*lenSq then return fallback end
+  return primary
+ end
  local function cleanup()
   if done then return end done=true
   run:UnbindFromRenderStep(id)
+  for _,p in hidden do if p.Parent then p.LocalTransparencyModifier=0 end end
   if not valid() then rig:Destroy() return end
 
   for _,p in halves do p.Size=UDim2.fromScale(1,0) end
   rig:Destroy() cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=73
-  cam.CFrame=CFrame.lookAt(root.Position+V(0,1.55,0),root.Position+V(0,1.46,-5))
+  local endEye=root.Position+eyeEnd
+  cam.CFrame=CFrame.lookAt(endEye,endEye+V(0,-.09,-5))
   finish()
  end
- task.delay(9,cleanup)
+ task.delay(10,cleanup)
  local step=0
  run:BindToRenderStep(id,Enum.RenderPriority.Camera.Value+12,function()
-  local t=os.clock()-start
+  local now=os.clock()
+  elapsed+=math.clamp(now-lastTick,0,.1)
+  lastTick=now
+  local t=elapsed
   if not valid() or t>7.65 or not char.Parent then cleanup() return end
   if t>.5 and step==0 then sound("Chime") step=1 end
   if t>3.1 and step==1 then sound("Cloth") step=2 end
   if t>4.78 and step==2 then sound("Step") step=3 end
   if t>5.85 and step==3 then sound("Cloth") step=4 end
-  local blink=.51*(1-ease(t,.28,1.83))+.32*(ease(t,1.3,1.52)-ease(t,1.52,1.95))
+  local bu=math.clamp((t-1.25)/.7,0,1)
+  local bell=math.sin(math.pi*bu)
+  local blink=.51*(1-ease(t,.28,1.83))+.32*(bell*bell)
   for _,p in halves do p.Size=UDim2.fromScale(1,blink) end
   for _,p in hidden do if p.Parent then p.LocalTransparencyModifier=1 end end
   local sit=ease(t,1.8,3.54)
@@ -278,7 +324,7 @@ local function wake(halves,sound,finish,char,valid)
   local spine=(1-sit)*1.51-.22*lean
   local eye=hips+forward*(.23*math.cos(spine)-2.15*math.sin(spine))
    +V(0,2.15*math.cos(spine)+.23*math.sin(spine)+.026*math.sin(3*t),0)
-  eye=eye:Lerp(root.Position+V(0,1.55,0),face)
+  eye=eye:Lerp(root.Position+eyeEnd,face)
   local theta=yaw+face*math.pi*.5
   -- Roll the view from the ceiling to the raised glove, then to the bed edge.
   local pitch=1.48-1.6*ease(t,1.15,2.54)-.64*ease(t,2.5,3.85)+.74*ease(t,4.85,6.38)
@@ -301,8 +347,8 @@ local function wake(halves,sound,finish,char,valid)
    palm=palm:Lerp(eye+forward*.72+lateral*s*.91-V(0,1.94,0),rise)
    local elbow=(shoulder+palm)*.5+lateral*s*.28-V(0,.35,0)
    local wrist=palm-forward*.31
-   link(id.."arm",shoulder,elbow,.46,.49,steel)
-   local fore=link(id.."sleeve",elbow,wrist,.41,.42,white)
+   link(id.."arm",shoulder,elbow,.46,.49,steel,armUp(shoulder,elbow,lateral,forward))
+   local fore=link(id.."sleeve",elbow,wrist,.41,.42,white,armUp(elbow,wrist,lateral,forward))
    draw(id.."seal",fore*F(0,0,-(wrist-elbow).Magnitude*.4),V(.44,.45,.16),dark)
    hand(id,CFrame.lookAt(palm,palm+forward)*A(lift*.84,0,s*.14))
   end

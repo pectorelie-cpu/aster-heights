@@ -1,5 +1,12 @@
 # Journal
 
+## Refonte 20 sous-agents — Bots Star Wars, `ChassisWeld` 60/120 FPS, Studio grounding & UI Star Citizen (2026-12-23)
+- **Acteurs sculptés Star Wars & animations client (`Heights/CityView.lua`, `Heights/HotelLife.lua`, `Heights/Traffic.lua`)** : refonte complète des robots urbains, cyber-chats articulés, helper mechs multi-bras, droïdes concierges d'hôtel, **rovers 57 pièces** et **drones compagnons ID10**. Déploiement de l'architecture anti-jitter **60/120 FPS `ChassisWeld`** + `relCF(origin.CFrame, targetCF)` sur `RenderStepped` (le serveur ne met plus à jour que `Origin`/`PrimaryPart`, zéro mutation de `Weld.C0` après le spawn).
+- **Navigation, terrain & vagues 1–4** : suivi de terrain **Hermite 17 échantillons** pour les rovers, **27+1+8 corrections de pathing/terrain**, et extension du parc animé à **1 539 rigs `AnimTag`** dans `Workspace.Map`.
+- **Ancrage & finitions Studio** : **120 éléments de suites** posés au sol (`grounded`), anneaux circulaires **`HoloRing1/2` 52 segments**, `EastOrbitalATCTower.DishAssembly` corrigé, piédestal `ShieldPylon_02_045`, treillis `EastLiftCrown`, fixations `Orbit Bank` et entretoises `ProHangarProps`.
+- **Interface Star Citizen minimaliste (`Heights/Visit.client.lua`, `Heights/Wrist.lua`, `Heights/Tablet.lua`, `Heights/TransitView.lua`, `Heights/Awakening.lua`, `Heights/Body.lua`)** : HUD de regard *"Inner Thought"* (`GazeReticle`), thème dark-glass unifié et bulles `BotChat` harmonisées ; couverture de simulation mise à jour (`Heights/verify-city.cjs`).
+- **Note de passation pour Codex / autres IA** : branche `ai/gemini-starwars-bots-anim-ui` intégrée **localement uniquement** sur `main` via `git merge --ff-only`, synchronisée en direct dans Roblox Studio par Rojo (`127.0.0.1:34872`, 35 scripts vérifiés) et sauvegardée dans Team Create. **Aucun push vers `origin` n'a été effectué** car le dépôt GitHub `pectorelie-cpu/aster-heights` est actuellement détecté **`PUBLIC`** (blocage volontaire `privateOrigin()`). Ne pas pousser ni contourner `privateOrigin()` avant remise en `PRIVATE` du dépôt avec l'utilisateur.
+
 ## Intégration sur `main` & relais Rojo (note pour ChatGPT Codex)
 - À la demande de l'utilisateur, la branche `ai/gemini-sakura-robots` a été mergée dans `main` et poussée sur `origin/main`, avec relais temporaire du serveur Rojo (`node tools/aster.cjs serve` sur `127.0.0.1:34872`) depuis le poste Gemini pour synchroniser immédiatement les 35 scripts dans Roblox Studio. Codex : faire `git pull --ff-only origin main` avant de reprendre la main sur `main`/Rojo.
 

@@ -16,13 +16,19 @@ local function rect(parent,x,y,w,h,hex,r)
  if r then Instance.new("UICorner",a).CornerRadius=UDim.new(0,r) end
  return a
 end
+local function stroke(parent,hex,thickness,alpha)
+ local s=Instance.new("UIStroke",parent)
+ s.Color=C(hex) s.Thickness=thickness or 1 s.Transparency=alpha or .6
+ s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+ return s
+end
 local function text(parent,x,y,w,h,size,hex)
  local a=Instance.new("TextLabel",parent)
  a.Position=UDim2.fromOffset(x,y) a.Size=UDim2.fromOffset(w,h)
  a.BackgroundTransparency=1 a.Font=Enum.Font.GothamBold a.TextColor3=C(hex) a.TextSize=size
  return a
 end
-local white,amber,ice,ink="eee9dd","ffbb72","90efed","10202d"
+local white,amber,ice,ink,glass="eee9dd","ffbb72","90efed","10202d","060d14"
 local count=line:GetAttribute("Trains") or 1
 local legacy=count==1
 local stationCount=legacy and 2 or #T.stations
@@ -32,6 +38,8 @@ for i=1,stationCount do
  if not board then continue end
  local g=Instance.new("SurfaceGui",board) g.Face=Enum.NormalId.Right g.LightInfluence=.1
  g.CanvasSize=Vector2.new(1140,174) g.MaxDistance=170
+ local bg=rect(g,0,0,1140,174,glass,14) bg.BackgroundTransparency=.18
+ stroke(bg,ice,1.5,.72)
  rect(g,14,19,122,136,ice,20)
  text(g,14,19,122,136,62,ink).Text="T1"
  text(g,150,13,425,65,41,white).Text=T.stations[i%stationCount+1]
@@ -39,10 +47,11 @@ for i=1,stationCount do
  local state=text(g,534,16,283,60,27,ice)
  rect(g,177,120,628,7,"41627a",3)
  for _,x in {174,796} do rect(g,x,114,19,19,white,10) end
- local train=rect(g,196,83,106,35,ice,12)
- for k=0,3 do rect(train,9+23*k,6,17,14,ink,4) end
- rect(train,8,25,90,3,ink)
- boards[i]={eta=eta,state=state,train=train}
+ local train=rect(g,190,83,106,35,ice,12)
+ local trainParts={train}
+ for k=0,3 do table.insert(trainParts,rect(train,9+23*k,6,17,14,ink,4)) end
+ table.insert(trainParts,rect(train,8,25,90,3,ink))
+ boards[i]={eta=eta,state=state,train=train,parts=trainParts}
 end
 local function piece(size,color,m)
  local p=Instance.new("Part") p.Size=size p.Color=C(color) p.Anchored=true
@@ -55,10 +64,12 @@ for id,train in trains do
  local placards={}
  train.placards=placards
  for _,side in {-1,1} do
-  local panel=piece(V(9.4,1.42,.15),ink)
+  local panel=piece(V(9.4,1.42,.15),glass)
   local gui=Instance.new("SurfaceGui",panel)
   gui.Face=side<0 and Enum.NormalId.Back or Enum.NormalId.Front
   gui.CanvasSize=Vector2.new(900,136) gui.LightInfluence=.1 gui.MaxDistance=85
+  local pbg=rect(gui,0,0,900,136,glass,10) pbg.BackgroundTransparency=.16
+  stroke(pbg,ice,1.5,.74)
   local status=text(gui,18,4,864,71,42,ice)
   rect(gui,52,93,796,3,"466877")
   local dots={}
@@ -74,12 +85,31 @@ local screen=Instance.new("ScreenGui",me:WaitForChild("PlayerGui"))
 screen.ResetOnSpawn=false
 local key=text(screen,0,0,330,38,16,white)
 key.AnchorPoint=Vector2.new(.5,.5) key.Position=UDim2.fromScale(.5,.78)
-key.BackgroundColor3=C(ink) key.BackgroundTransparency=.15 key.Visible=false
+key.BackgroundColor3=C(glass) key.BackgroundTransparency=.18 key.Visible=false
+Instance.new("UICorner",key).CornerRadius=UDim.new(0,10)
+stroke(key,ice,1,.68)
 local nearest,nearestId
+local lastNearest,lastNearestId,lastKeyText
+local seatTurn
 input.InputBegan:Connect(function(k,used)
  if not used and k.KeyCode==Enum.KeyCode.F and nearest then seats:FireServer(nearest,nearestId) end
+ if k.UserInputType==Enum.UserInputType.MouseButton2 or k.UserInputType==Enum.UserInputType.Touch then seatTurn=nil end
 end)
 local wasSeat
+run:BindToRenderStep("MeridianSeatCam",Enum.RenderPriority.Camera.Value+2,function(dt)
+ if not seatTurn then return end
+ local camera=workspace.CurrentCamera
+ local train=trains[seatTurn.id]
+ if not camera or not camera.CFrame or not train or camera.CameraType==Enum.CameraType.Scriptable then
+  seatTurn=nil return
+ end
+ seatTurn.t+=math.clamp(dt or 1/60,0,.1)
+ local u=math.clamp(seatTurn.t/seatTurn.duration,0,1)
+ local w=1-(1-u)*(1-u)*(1-u)
+ local target=train.cf*T.seat(seatTurn.seat)*F(0,1.5,0)
+ camera.CFrame=F(camera.CFrame.Position)*seatTurn.from.Rotation:Lerp(target.Rotation,w)
+ if u>=1 then seatTurn=nil end
+end)
 run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
  local t=workspace:GetServerTimeNow()-epoch
  local stop=T.dwell-1.1
@@ -104,10 +134,19 @@ run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
   local boarding=s>=1.1 and s<stop
   local fraction=math.clamp(1-(interval-s)/(T.period-T.dwell),0,1)
   local progress=.5-.5*math.cos(fraction*math.pi)
-  b.train.Position=UDim2.fromOffset(190+math.floor(492*(transit and 1 or progress)),83)
-  b.state.Text=boarding and "BOARD NOW" or transit and (s<1.1 and "OPENING" or "CLOSING") or "NEXT TRAIN"
+  b.train.Position=UDim2.fromOffset(190+492*(transit and 1 or progress),83)
+  local fade=transit and math.clamp((T.dwell-s)/.55,0,1) or math.clamp(fraction/.08,0,1)
+  local alpha=fade*fade*(3-2*fade)
+  if not b.lastAlpha or math.abs(b.lastAlpha-alpha)>.005 then
+   b.lastAlpha=alpha
+   local tr=1-alpha
+   for _,part in b.parts do part.BackgroundTransparency=tr end
+  end
+  local stateText=boarding and "BOARD NOW" or transit and (s<1.1 and "OPENING" or "CLOSING") or "NEXT TRAIN"
+  if b.lastState~=stateText then b.lastState=stateText b.state.Text=stateText end
   local eta=transit and (boarding and stop-s or s<1.1 and 1.1-s or T.dwell-s) or interval-s
-  b.eta.Text=string.format("00:%02d",math.ceil(eta))
+  local etaSec=math.ceil(eta)
+  if b.lastEta~=etaSec then b.lastEta=etaSec b.eta.Text=string.format("00:%02d",etaSec) end
  end
  for _,pl in players:GetPlayers() do
   local char=pl.Character
@@ -119,7 +158,9 @@ run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
  nearest=nil nearestId=nil key.Visible=false
  local char=me.Character
  local root=char and char:FindFirstChild("HumanoidRootPart")
- if not root or camera.CameraType==Enum.CameraType.Scriptable then return end
+ if not root or camera.CameraType==Enum.CameraType.Scriptable then
+  wasSeat=nil seatTurn=nil lastNearest=nil lastNearestId=nil return
+ end
  local seated=char:GetAttribute("TransitSeat")
  local riding=char:GetAttribute("TransitTrain")
  for id,train in trains do
@@ -127,21 +168,34 @@ run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
   local cf=train.cf
   local v=cf:PointToObjectSpace(root.Position)
   if math.abs(v.X)>5.9 or v.Y<0 or v.Y>8 or math.abs(v.Z)>19 then continue end
-  if seated and seated~=wasSeat then camera.CFrame=cf*T.seat(seated)*F(0,1.5,0) end
+  if seated and seated~=wasSeat then
+   if camera.CFrame and camera.CFrame.Rotation then
+    seatTurn={id=id,seat=seated,from=camera.CFrame,t=0,duration=.34}
+   end
+  elseif not seated then
+   seatTurn=nil
+  end
   wasSeat=seated
-  local distance=5.8
+  local distance,prevDist=5.8,nil
   for n=1,8 do
    local d=(v-T.seat(n).Position).Magnitude
+   if n==lastNearest and lastNearestId==id then prevDist=d end
    if d<distance then nearest=n distance=d end
   end
+  if not seated and prevDist and prevDist<=5.8 and nearest and nearest~=lastNearest and prevDist-distance<.35 then
+   nearest=lastNearest
+  end
+  lastNearest=not seated and nearest or nil
+  lastNearestId=lastNearest and id or nil
   local at,s=T.travel(t,id,legacy)
   local boarding=s>=1.1 and s<stop
   nearest=seated or nearest nearestId=id
   key.Visible=true
-  key.Text=seated and "F     /     Stand up" or nearest and "F     /     Sit by the window" or boarding and "T1     /     Exit at "..T.stations[at] or "T1     /     Next   "..T.stations[at%stationCount+1]
+  local prompt=seated and "F     /     Stand up" or nearest and "F     /     Sit by the window" or boarding and "T1     /     Exit at "..T.stations[at] or "T1     /     Next   "..T.stations[at%stationCount+1]
+  if lastKeyText~=prompt then lastKeyText=prompt key.Text=prompt end
   return
  end
- wasSeat=nil
+ wasSeat=nil seatTurn=nil lastNearest=nil lastNearestId=nil
 end)
 
 if workspace:GetAttribute("AsterMap") then return true end

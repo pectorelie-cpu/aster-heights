@@ -14,30 +14,85 @@ for i=0,1 do
  p.Position=UDim2.fromScale(0,i) p.Size=UDim2.fromScale(1,.51)
  table.insert(halves,p)
 end
+local function corner(p,r)
+ local c=Instance.new("UICorner",p) c.CornerRadius=UDim.new(0,r) return c
+end
+local function hairline(p,hex,trans)
+ local s=Instance.new("UIStroke",p)
+ s.Color=C(hex) s.Thickness=1 s.Transparency=trans
+ s.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+ return s
+end
+local function accentBar(parent,hex,trans,side)
+ local b=Instance.new("Frame",parent)
+ b.BackgroundColor3=C(hex) b.BackgroundTransparency=trans or .1 b.BorderSizePixel=0
+ if side=="top" then
+  b.Size=UDim2.new(1,-4,0,2) b.Position=UDim2.fromOffset(2,0)
+ elseif side=="bottom" then
+  b.Size=UDim2.new(1,-4,0,2) b.Position=UDim2.new(0,2,1,-2)
+ else
+  b.Size=UDim2.new(0,2,1,-2) b.Position=UDim2.fromOffset(0,1)
+ end
+ return b
+end
+local function glassBtn(p,active,accentHex,activeTextHex)
+ local s=p:FindFirstChildOfClass("UIStroke") or hairline(p,accentHex or "84f5ed",.74)
+ p.BackgroundColor3=C(active and "132433" or "0f1d29")
+ p.BackgroundTransparency=active and .16 or .28
+ p.TextColor3=C(active and (activeTextHex or "f2f6fa") or "dce6ef")
+ s.Color=C(accentHex or "84f5ed")
+ s.Transparency=active and .38 or .74
+ local bar=p:FindFirstChild("ActiveBar")
+ if active then
+  if not bar then
+   bar=accentBar(p,accentHex or "84f5ed",.08,"bottom")
+   bar.Name="ActiveBar"
+  else
+   bar.BackgroundColor3=C(accentHex or "84f5ed")
+  end
+  bar.Visible=true
+ elseif bar then
+  bar.Visible=false
+ end
+end
 local function ui(parent,text,x,y,w,h,button)
  local p=Instance.new(button and "TextButton" or "TextLabel")
- p.BackgroundColor3=C(button and "233942" or "101d27") p.BorderSizePixel=0
- p.Font=Enum.Font.GothamMedium p.TextSize=15 p.TextColor3=C("f4ede0") p.Text=text
+ p.BackgroundColor3=C(button and "0f1d29" or "0a1520")
+ p.BackgroundTransparency=button and .28 or .36
+ p.BorderSizePixel=0
+ p.Font=Enum.Font.GothamMedium p.TextSize=14 p.TextColor3=C("edf3f7") p.Text=text
  p.Size=UDim2.fromOffset(w,h) p.Position=UDim2.fromOffset(x,y)
- if button then p.Activated:Connect(button) end
+ if button then
+  p.AutoButtonColor=true
+  p.Activated:Connect(button)
+ end
  p.Parent=parent return p
 end
-local caption=ui(gui,"",0,0,610,46)
-caption.AnchorPoint=Vector2.new(.5,1) caption.TextWrapped=true caption.BackgroundTransparency=.1
-caption.BackgroundColor3=C("0b151f") caption.Font=Enum.Font.GothamBold
-Instance.new("UICorner",caption).CornerRadius=UDim.new(0,10)
-local capStroke=Instance.new("UIStroke",caption) capStroke.Color=C("ffb971") capStroke.Thickness=1.5 capStroke.Transparency=.3
-caption.Position=UDim2.fromScale(.5,.925) caption.Visible=false
+local caption=Instance.new("Frame",gui)
+caption.Name="Caption" caption.Size=UDim2.fromOffset(610,46)
+caption.AnchorPoint=Vector2.new(.5,1) caption.Position=UDim2.fromScale(.5,.925)
+caption.BackgroundColor3=C("060d14") caption.BackgroundTransparency=.3
+caption.BorderSizePixel=0 caption.Visible=false
+corner(caption,3)
+hairline(caption,"ffb971",.72)
+accentBar(caption,"ffb971",.1)
+local captionText=Instance.new("TextLabel",caption)
+captionText.BackgroundTransparency=1 captionText.Size=UDim2.fromScale(1,1)
+captionText.Font=Enum.Font.GothamMedium captionText.TextSize=14
+captionText.TextColor3=C("edf3f7") captionText.TextWrapped=true captionText.Text=""
+local capPad=Instance.new("UIPadding",captionText)
+capPad.PaddingLeft=UDim.new(0,16) capPad.PaddingRight=UDim.new(0,14)
+capPad.PaddingTop=UDim.new(0,6) capPad.PaddingBottom=UDim.new(0,6)
 task.delay(12,function()
  if pl.Character and (gui:GetAttribute("Started") or pl.PlayerGui:FindFirstChild("Immigration")) then return end
  for _,p in halves do p.Size=UDim2.fromScale(1,0) end
- caption.Text="Waiting for hotel check-in… If this persists, check the server Output."
+ captionText.Text="Waiting for hotel check-in… If this persists, check the server Output."
  caption.Visible=true
 end)
 local serial=0
 local function say(txt)
  serial+=1 local ticket=serial
- caption.Text=txt caption.Visible=true
+ captionText.Text=txt caption.Visible=true
  task.delay(4.5,function()if serial==ticket then caption.Visible=false end end)
 end
 local signal=game.ReplicatedStorage:WaitForChild("AsterSignal")
@@ -89,12 +144,21 @@ local catalog=require(game.ReplicatedStorage:WaitForChild("Origins"))
 -- Developer / Owner admin tools state (strictly gated by server-verified Developer attribute)
 local noclip,flySpeed,coordsOn,devTab=false,80,false,2
 local savedCollide={}
-local coordsHud=ui(gui,"",16,16,320,58)
-coordsHud.BackgroundColor3=C("0b151f") coordsHud.BackgroundTransparency=.15
-coordsHud.Font=Enum.Font.GothamBold coordsHud.TextSize=13 coordsHud.TextColor3=C("84f5ed")
-coordsHud.TextWrapped=true coordsHud.Visible=false
-Instance.new("UICorner",coordsHud).CornerRadius=UDim.new(0,8)
-local chStroke=Instance.new("UIStroke",coordsHud) chStroke.Color=C("84f5ed") chStroke.Thickness=1.5 chStroke.Transparency=.3
+local coordsHud=Instance.new("Frame",gui)
+coordsHud.Name="CoordsHUD" coordsHud.Position=UDim2.fromOffset(16,16)
+coordsHud.Size=UDim2.fromOffset(320,54) coordsHud.BackgroundColor3=C("060d14")
+coordsHud.BackgroundTransparency=.32 coordsHud.BorderSizePixel=0 coordsHud.Visible=false
+corner(coordsHud,3)
+hairline(coordsHud,"84f5ed",.74)
+accentBar(coordsHud,"84f5ed",.1)
+local coordsText=Instance.new("TextLabel",coordsHud)
+coordsText.BackgroundTransparency=1 coordsText.Size=UDim2.fromScale(1,1)
+coordsText.Font=Enum.Font.GothamMedium coordsText.TextSize=12
+coordsText.TextColor3=C("cfeef0") coordsText.TextXAlignment=Enum.TextXAlignment.Left
+coordsText.TextWrapped=true coordsText.Text=""
+local chPad=Instance.new("UIPadding",coordsText)
+chPad.PaddingLeft=UDim.new(0,12) chPad.PaddingRight=UDim.new(0,12)
+chPad.PaddingTop=UDim.new(0,6) chPad.PaddingBottom=UDim.new(0,6)
 local function setNoclip(on)
  if on and not pl:GetAttribute("Developer") then return end
  local char=pl.Character local root=char and char.PrimaryPart
@@ -128,7 +192,7 @@ run.RenderStepped:Connect(function(dt)
  if coordsOn and pl:GetAttribute("Developer") and root then
   local p=root.Position
   local where=wrist.location(p)
-  coordsHud.Text=string.format("%s   |   %s\nX %.1f   Y %.1f   Z %.1f",where,noclip and ("NOCLIP "..flySpeed) or "WALK",p.X,p.Y,p.Z)
+  coordsText.Text=string.format("%s   |   %s\nX %.1f   Y %.1f   Z %.1f",where,noclip and ("NOCLIP "..flySpeed) or "WALK",p.X,p.Y,p.Z)
   coordsHud.Visible=true
  elseif coordsHud.Visible then
   coordsHud.Visible=false
@@ -162,19 +226,31 @@ end
 local function profileMenu(dev)
  if menu then closeMenu() return end
  if dev and not pl:GetAttribute("Developer") then return end
+ local accentHex=dev and "ffb971" or "84f5ed"
  menu=Instance.new("Frame",gui) menu.Name="Outfitter" menu.Size=UDim2.fromOffset(640,560)
  menu.AnchorPoint=Vector2.new(.5,.5) menu.Position=UDim2.fromScale(.5,.5)
- menu.BackgroundColor3=C("0b151f") menu.BorderSizePixel=0
- Instance.new("UICorner",menu).CornerRadius=UDim.new(0,12)
- local mStroke=Instance.new("UIStroke",menu) mStroke.Color=C(dev and "ffb971" or "84f5ed") mStroke.Thickness=2 mStroke.Transparency=.25
+ menu.BackgroundColor3=C("060d14") menu.BackgroundTransparency=.2 menu.BorderSizePixel=0
+ corner(menu,4)
+ hairline(menu,accentHex,.68)
+ accentBar(menu,accentHex,.1,"top")
  local scale=Instance.new("UIScale",menu)
  local size=workspace.CurrentCamera.ViewportSize scale.Scale=math.min(1.18,size.X/680,size.Y/610)
- local head=ui(menu,dev and "ASTER   /   DEVELOPER CONSOLE" or "ASTER   /   SUIT LOCKER",24,18,520,42)
- head.TextColor3=C(dev and "ffb971" or "84f5ed") head.Font=Enum.Font.GothamBlack
- local exit=ui(menu,"X",560,18,56,42,closeMenu) exit.Modal=true
- Instance.new("UICorner",exit).CornerRadius=UDim.new(0,8)
- local status=ui(menu,"",24,496,592,46)
- Instance.new("UICorner",status).CornerRadius=UDim.new(0,8)
+ local head=ui(menu,dev and "ASTER   /   DEVELOPER CONSOLE" or "ASTER   /   SUIT LOCKER",24,16,520,38)
+ head.BackgroundTransparency=1 head.TextXAlignment=Enum.TextXAlignment.Left
+ head.TextColor3=C(accentHex) head.Font=Enum.Font.GothamBold head.TextSize=15
+ local divider=Instance.new("Frame",menu)
+ divider.Size=UDim2.new(1,-48,0,1) divider.Position=UDim2.fromOffset(24,58)
+ divider.BackgroundColor3=C(accentHex) divider.BackgroundTransparency=.8 divider.BorderSizePixel=0
+ local exit=ui(menu,"X",576,18,40,34,closeMenu) exit.Modal=true
+ exit.Font=Enum.Font.GothamBold exit.TextSize=13 exit.TextColor3=C("dce6ef")
+ exit.BackgroundColor3=C("0f1d29") exit.BackgroundTransparency=.28
+ corner(exit,2) hairline(exit,accentHex,.7)
+ local status=ui(menu,"",24,498,592,42)
+ status.BackgroundColor3=C("0a1520") status.BackgroundTransparency=.32
+ status.Font=Enum.Font.GothamMedium status.TextSize=12 status.TextColor3=C("b8cddb")
+ status.TextXAlignment=Enum.TextXAlignment.Left
+ corner(status,2) hairline(status,accentHex,.78) accentBar(status,accentHex,.18)
+ local stPad=Instance.new("UIPadding",status) stPad.PaddingLeft=UDim.new(0,12) stPad.PaddingRight=UDim.new(0,12)
  local function refresh()
   status.Text=string.format("%s   •   %d SC   •   Bank %d SC   •   Noclip: %s",pl:GetAttribute("RegistryOnline") and "ONLINE" or "SESSION",pl:GetAttribute("Credits") or 0,pl:GetAttribute("Bank") or 0,noclip and "ON" or "OFF")
  end
@@ -192,13 +268,12 @@ local function profileMenu(dev)
    devTab=idx clearHooks()
    for _,c in body:GetChildren() do c:Destroy() end
    for i,b in tabBtns do
-    b.BackgroundColor3=C(i==idx and "ffb971" or "162635")
-    b.TextColor3=C(i==idx and "0b151f" or "f4ede0")
+    glassBtn(b,i==idx,accentHex,"f2f6fa")
    end
    if idx==1 then
     for i,n in {100,1000,10000} do
      local b=ui(body,"+ "..n.." SC",0+(i-1)*200,0,192,48,function()account:FireServer("Credit",n)end)
-     Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+     b.Font=Enum.Font.GothamBold b.TextSize=13 corner(b,2) glassBtn(b,false,accentHex)
     end
     local items={}
     for i,v in catalog.products do table.insert(items,{idx=i,item=v}) end
@@ -207,47 +282,55 @@ local function profileMenu(dev)
      local item=entry.item
      local col=(slot-1)%3 local row=math.floor((slot-1)/3)
      local b=ui(body,"",col*200,58+row*58,192,50,function()account:FireServer("Grant",entry.idx)end)
-     b.TextSize=13 Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+     b.Font=Enum.Font.GothamMedium b.TextSize=12 corner(b,2) glassBtn(b,false,"84f5ed")
      local attr=item[5] and ("Stock"..item[5]) or item[3]
      local function stock() b.Text="+ "..item[1].."\n"..(pl:GetAttribute(attr) or 0).." owned" end
      stock() table.insert(tabHooks,pl:GetAttributeChangedSignal(attr):Connect(stock))
     end
     local reset=ui(body,"RESET MY DATA   /   double confirmation",0,308,592,48,function()account:FireServer("Reset")end)
-    reset.BackgroundColor3=C("743b40") Instance.new("UICorner",reset).CornerRadius=UDim.new(0,8)
+    reset.BackgroundColor3=C("2a1114") reset.BackgroundTransparency=.24
+    reset.Font=Enum.Font.GothamBold reset.TextSize=13 reset.TextColor3=C("f5b8bc")
+    corner(reset,2) hairline(reset,"e05c64",.55)
    elseif idx==2 then
-    local ncBtn=ui(body,"",0,0,592,54,function() setNoclip(not noclip) refresh() renderTab(2) end)
+    local ncBtn=ui(body,"",0,0,592,52,function() setNoclip(not noclip) refresh() renderTab(2) end)
     ncBtn.Text=noclip and "NOCLIP FLY  :  ON   (Click or press N to disable)" or "NOCLIP FLY  :  OFF   (Click or press N to fly)"
-    ncBtn.BackgroundColor3=C(noclip and "2b7a52" or "1b3344") ncBtn.Font=Enum.Font.GothamBlack
-    Instance.new("UICorner",ncBtn).CornerRadius=UDim.new(0,8)
-    ui(body,"FLIGHT SPEED",0,64,140,42)
+    ncBtn.Font=Enum.Font.GothamBold ncBtn.TextSize=13 corner(ncBtn,2)
+    glassBtn(ncBtn,noclip,noclip and "66e896" or "84f5ed",noclip and "9af5bc" or "f2f6fa")
+    local function sectionLabel(txt,y)
+     local l=ui(body,txt,0,y,140,42)
+     l.BackgroundTransparency=1 l.Font=Enum.Font.GothamMedium l.TextSize=12
+     l.TextColor3=C("8fa8b8") l.TextXAlignment=Enum.TextXAlignment.Left
+    end
+    sectionLabel("FLIGHT SPEED",64)
     for i,sp in {{"SLOW",35},{"NORMAL",80},{"FAST",160},{"TURBO",320}} do
      local b=ui(body,sp[1].." ("..sp[2]..")",148+(i-1)*112,64,106,42,function() flySpeed=sp[2] renderTab(2) end)
-     b.BackgroundColor3=C(flySpeed==sp[2] and "ffb971" or "162635") b.TextColor3=C(flySpeed==sp[2] and "0b151f" or "f4ede0")
-     b.TextSize=12 Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+     b.Font=Enum.Font.GothamMedium b.TextSize=12 corner(b,2)
+     glassBtn(b,flySpeed==sp[2],accentHex)
     end
-    ui(body,"WALK SPEED",0,118,140,42)
+    sectionLabel("WALK SPEED",118)
     for i,ws in {{"NORMAL 16",16},{"FAST 36",36},{"SPRINT 75",75}} do
      local b=ui(body,ws[1],148+(i-1)*150,118,142,42,function()
       local h=pl.Character and pl.Character:FindFirstChildOfClass("Humanoid") if h then h.WalkSpeed=ws[2] say("WalkSpeed = "..ws[2]) end
      end)
-     b.TextSize=13 Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+     b.Font=Enum.Font.GothamMedium b.TextSize=12 corner(b,2) glassBtn(b,false,"84f5ed")
     end
-    ui(body,"JUMP POWER",0,172,140,42)
+    sectionLabel("JUMP POWER",172)
     for i,jp in {{"NORMAL 50",50},{"HIGH 110",110},{"MOON 180",180}} do
      local b=ui(body,jp[1],148+(i-1)*150,172,142,42,function()
       local h=pl.Character and pl.Character:FindFirstChildOfClass("Humanoid") if h then h.UseJumpPower=true h.JumpPower=jp[2] say("JumpPower = "..jp[2]) end
      end)
-     b.TextSize=13 Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+     b.Font=Enum.Font.GothamMedium b.TextSize=12 corner(b,2) glassBtn(b,false,"84f5ed")
     end
-    ui(body,"TIME OF DAY",0,226,140,42)
+    sectionLabel("TIME OF DAY",226)
     for i,tm in {{"NIGHT 0h",0},{"DAWN 6h",6},{"DAY 12h",12},{"DUSK 18h",18}} do
      local b=ui(body,tm[1],148+(i-1)*112,226,106,42,function() light.ClockTime=tm[2] say("Local ClockTime = "..tm[2].."h") end)
-     b.TextSize=12 Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+     b.Font=Enum.Font.GothamMedium b.TextSize=12 corner(b,2) glassBtn(b,false,"84f5ed")
     end
     local hudBtn=ui(body,coordsOn and "COORDS HUD  :  ON" or "COORDS HUD  :  OFF",0,284,290,50,function() coordsOn=not coordsOn renderTab(2) end)
-    hudBtn.BackgroundColor3=C(coordsOn and "2b7a52" or "1b3344") Instance.new("UICorner",hudBtn).CornerRadius=UDim.new(0,8)
+    hudBtn.Font=Enum.Font.GothamBold hudBtn.TextSize=12 corner(hudBtn,2)
+    glassBtn(hudBtn,coordsOn,coordsOn and "66e896" or "84f5ed",coordsOn and "9af5bc" or "f2f6fa")
     local clearBtn=ui(body,"CLEAR FOG / MAX VISIBILITY",302,284,290,50,function() light.FogEnd=100000 say("Local fog cleared") end)
-    Instance.new("UICorner",clearBtn).CornerRadius=UDim.new(0,8)
+    clearBtn.Font=Enum.Font.GothamBold clearBtn.TextSize=12 corner(clearBtn,2) glassBtn(clearBtn,false,"84f5ed")
    else
     local spots={
      {"SAKURA PLAZA",V(0,1604,-55),false},{"HOTEL LOBBY",V(0,1616,30),false},
@@ -259,14 +342,14 @@ local function profileMenu(dev)
     for i,sp in ipairs(spots) do
      local col=(i-1)%2 local row=math.floor((i-1)/2)
      local b=ui(body,sp[1],col*302,row*64,290,54,function() closeMenu() devTeleport(sp[2],sp[3]) say("Teleported  •  "..sp[1]) end)
-     b.TextSize=14 Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+     b.Font=Enum.Font.GothamMedium b.TextSize=13 corner(b,2) glassBtn(b,false,sp[3] and accentHex or "84f5ed")
     end
    end
   end
   for i,label in {"MOVEMENT & NOCLIP","TELEPORT","ECONOMY & PARTS"} do
    local mapIdx=i==1 and 2 or i==2 and 3 or 1
-   local b=ui(menu,label,24+(i-1)*200,70,192,40,function() renderTab(mapIdx) end)
-   b.Font=Enum.Font.GothamBold b.TextSize=13 Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+   local b=ui(menu,label,24+(i-1)*200,70,192,38,function() renderTab(mapIdx) end)
+   b.Font=Enum.Font.GothamBold b.TextSize=12 corner(b,2)
    tabBtns[mapIdx]=b
   end
   renderTab(devTab)
@@ -274,19 +357,35 @@ local function profileMenu(dev)
   local suit=pl:GetAttribute("Suit") or 1
   local glove=1
   for i,g in catalog.colors do if g[2]==pl:GetAttribute("GloveColor") then glove=i end end
-  local function show() status.Text=catalog.suits[suit][1].."    /    "..catalog.colors[glove][1] end
+  local suitBtns,gloveBtns={},{}
+  local function show()
+   status.Text=catalog.suits[suit][1].."    /    "..catalog.colors[glove][1]
+   for i,b in suitBtns do
+    local s=b:FindFirstChildOfClass("UIStroke")
+    if s then s.Color=C(i==suit and accentHex or "84f5ed") s.Transparency=i==suit and .12 or .76 end
+   end
+   for i,b in gloveBtns do
+    local s=b:FindFirstChildOfClass("UIStroke")
+    if s then s.Color=C(i==glove and accentHex or "84f5ed") s.Transparency=i==glove and .12 or .76 end
+   end
+  end
   for i,v in catalog.suits do
    local b=ui(menu,v[1],24+(i-1)%2*300,95+math.floor((i-1)/2)*86,292,72,function()suit=i show()end)
-   b.BackgroundColor3=C(v[2]) b.TextColor3=C(i<=2 and "0d1924" or "ffffff")
-   Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+   b.BackgroundColor3=C(v[2]) b.BackgroundTransparency=.08
+   b.Font=Enum.Font.GothamBold b.TextSize=13 b.TextColor3=C(i<=2 and "0d1924" or "f2f6fa")
+   corner(b,2) hairline(b,accentHex,.76)
+   suitBtns[i]=b
   end
   for i,v in catalog.colors do
    local b=ui(menu,v[1],24+(i-1)*100,282,92,59,function()glove=i show()end)
-   b.BackgroundColor3=C(v[2]) b.TextColor3=C((i==2 or i==3) and "0d1924" or "ffffff")
-   Instance.new("UICorner",b).CornerRadius=UDim.new(0,8)
+   b.BackgroundColor3=C(v[2]) b.BackgroundTransparency=.08
+   b.Font=Enum.Font.GothamMedium b.TextSize=12 b.TextColor3=C((i==2 or i==3) and "0d1924" or "f2f6fa")
+   corner(b,2) hairline(b,accentHex,.76)
+   gloveBtns[i]=b
   end
-  local applyBtn=ui(menu,"Apply suit and gloves",24,376,592,60,function()account:FireServer("Style",glove,suit)end)
-  Instance.new("UICorner",applyBtn).CornerRadius=UDim.new(0,8)
+  local applyBtn=ui(menu,"APPLY SUIT & GLOVES",24,376,592,52,function()account:FireServer("Style",glove,suit)end)
+  applyBtn.Font=Enum.Font.GothamBold applyBtn.TextSize=13 corner(applyBtn,2)
+  glassBtn(applyBtn,true,accentHex,"f2f6fa")
   show()
  end
  prompts.Enabled=false freeze("ProfilePanel")
@@ -295,43 +394,179 @@ end
 pl.CharacterRemoving:Connect(function() setNoclip(false) closeMenu() end)
 pl:GetAttributeChangedSignal("SaveFailed"):Connect(function()if pl:GetAttribute("SaveFailed") then say("Profile save delayed. Check your connection.") end end)
 local target
-local hint=ui(gui,"",0,0,286,38)
-hint.Position=UDim2.fromScale(.5,.615) hint.AnchorPoint=Vector2.new(.5,.5)
-hint.BackgroundColor3=C("0b151f") hint.Font=Enum.Font.GothamBold hint.TextSize=14
-hint.TextColor3=C("84f5ed") hint.BackgroundTransparency=.12 hint.Visible=false
-Instance.new("UICorner",hint).CornerRadius=UDim.new(0,8)
-local hintStroke=Instance.new("UIStroke",hint) hintStroke.Color=C("84f5ed") hintStroke.Thickness=2 hintStroke.Transparency=.2
+local idleWhite=C("e8eff6")
+local gazeAlpha=0
+local lastAccent=C("84f5ed")
+
+-- Minimalist Star Citizen "Inner Thought" reticle (3x3 dot + four 1px corner L-ticks)
 local reticle=Instance.new("Frame",gui)
-reticle.Size=UDim2.fromOffset(6,6) reticle.Position=UDim2.fromScale(.5,.5) reticle.AnchorPoint=Vector2.new(.5,.5)
-reticle.BackgroundColor3=C("84f5ed") reticle.BorderSizePixel=0 reticle.Visible=false
-Instance.new("UICorner",reticle).CornerRadius=UDim.new(1,0)
+reticle.Name="GazeReticle" reticle.Size=UDim2.fromOffset(0,0)
+reticle.Position=UDim2.fromScale(.5,.5) reticle.AnchorPoint=Vector2.new(.5,.5)
+reticle.BackgroundTransparency=1 reticle.Visible=false
+local reticleDot=Instance.new("Frame",reticle)
+reticleDot.Size=UDim2.fromOffset(3,3) reticleDot.Position=UDim2.fromScale(.5,.5)
+reticleDot.AnchorPoint=Vector2.new(.5,.5) reticleDot.BackgroundColor3=idleWhite
+reticleDot.BackgroundTransparency=.25 reticleDot.BorderSizePixel=0
+corner(reticleDot,1)
+local reticleTicks={}
+for _,sy in {-1,1} do
+ for _,sx in {-1,1} do
+  local ax,ay=sx<0 and 0 or 1,sy<0 and 0 or 1
+  local h=Instance.new("Frame",reticle)
+  h.Size=UDim2.fromOffset(6,1) h.AnchorPoint=Vector2.new(ax,ay)
+  h.BackgroundColor3=idleWhite h.BackgroundTransparency=.25 h.BorderSizePixel=0
+  local v=Instance.new("Frame",reticle)
+  v.Size=UDim2.fromOffset(1,6) v.AnchorPoint=Vector2.new(ax,ay)
+  v.BackgroundColor3=idleWhite v.BackgroundTransparency=.25 v.BorderSizePixel=0
+  table.insert(reticleTicks,{h=h,v=v,sx=sx,sy=sy})
+ end
+end
+
+-- Minimalist Star Citizen glass interaction prompt
+local hint=Instance.new("Frame",gui)
+hint.Name="GazeHint" hint.Size=UDim2.fromOffset(0,44)
+hint.AutomaticSize=Enum.AutomaticSize.X
+hint.Position=UDim2.new(.5,0,.615,6) hint.AnchorPoint=Vector2.new(.5,.5)
+hint.BackgroundColor3=C("060d14") hint.BackgroundTransparency=1
+hint.BorderSizePixel=0 hint.Visible=false
+corner(hint,2)
+local hintSize=Instance.new("UISizeConstraint",hint)
+hintSize.MinSize=Vector2.new(172,44)
+local hintStroke=hairline(hint,"84f5ed",1)
+local hintBar=accentBar(hint,"84f5ed",1)
+local hintRow=Instance.new("Frame",hint)
+hintRow.BackgroundTransparency=1 hintRow.Size=UDim2.fromOffset(0,44)
+hintRow.AutomaticSize=Enum.AutomaticSize.X
+local hintPad=Instance.new("UIPadding",hintRow)
+hintPad.PaddingLeft=UDim.new(0,11) hintPad.PaddingRight=UDim.new(0,14)
+local hintLayout=Instance.new("UIListLayout",hintRow)
+hintLayout.FillDirection=Enum.FillDirection.Horizontal
+hintLayout.VerticalAlignment=Enum.VerticalAlignment.Center
+hintLayout.SortOrder=Enum.SortOrder.LayoutOrder
+hintLayout.Padding=UDim.new(0,10)
+
+local keycap=Instance.new("Frame",hintRow)
+keycap.LayoutOrder=1 keycap.Size=UDim2.fromOffset(24,22)
+keycap.BackgroundColor3=C("0c1926") keycap.BackgroundTransparency=1
+keycap.BorderSizePixel=0
+corner(keycap,2)
+local keycapStroke=hairline(keycap,"84f5ed",1)
+local keycapText=Instance.new("TextLabel",keycap)
+keycapText.BackgroundTransparency=1 keycapText.Size=UDim2.fromScale(1,1)
+keycapText.Font=Enum.Font.GothamBold keycapText.TextSize=12
+keycapText.TextColor3=C("f2f6fa") keycapText.TextTransparency=1 keycapText.Text="F"
+
+local labelStack=Instance.new("Frame",hintRow)
+labelStack.LayoutOrder=2 labelStack.BackgroundTransparency=1
+labelStack.Size=UDim2.fromOffset(0,0) labelStack.AutomaticSize=Enum.AutomaticSize.XY
+local stackLayout=Instance.new("UIListLayout",labelStack)
+stackLayout.FillDirection=Enum.FillDirection.Vertical
+stackLayout.VerticalAlignment=Enum.VerticalAlignment.Center
+stackLayout.SortOrder=Enum.SortOrder.LayoutOrder
+stackLayout.Padding=UDim.new(0,1)
+local hintAction=Instance.new("TextLabel",labelStack)
+hintAction.LayoutOrder=1 hintAction.BackgroundTransparency=1
+hintAction.Size=UDim2.fromOffset(0,0) hintAction.AutomaticSize=Enum.AutomaticSize.XY
+hintAction.Font=Enum.Font.GothamBold hintAction.TextSize=12
+hintAction.TextColor3=C("f2f6fa") hintAction.TextTransparency=1
+hintAction.TextXAlignment=Enum.TextXAlignment.Left hintAction.Text=""
+local hintSub=Instance.new("TextLabel",labelStack)
+hintSub.LayoutOrder=2 hintSub.BackgroundTransparency=1
+hintSub.Size=UDim2.fromOffset(0,0) hintSub.AutomaticSize=Enum.AutomaticSize.XY
+hintSub.Font=Enum.Font.GothamMedium hintSub.TextSize=10
+hintSub.TextColor3=C("8fa8b8") hintSub.TextTransparency=1
+hintSub.TextXAlignment=Enum.TextXAlignment.Left hintSub.Text=""
+
 local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Exclude
 local function available()
  local char=pl.Character
  return char and not menu and not char:GetAttribute("Flying") and not pl:GetAttribute("Editing") and not waking and not scope and not tablet.active()
 end
-run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function()
- target=nil hint.Visible=false reticle.Visible=false
- if not available() or not prompts.Enabled or wrist.active() then return end
+run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function(dt)
  local cam=workspace.CurrentCamera
- if cam.CameraType==Enum.CameraType.Scriptable then return end
- params.FilterDescendantsInstances={pl.Character}
- local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*9,params)
- if not hit then return end
- local a=hit.Instance
- local accent="84f5ed"
- if a:GetAttribute("Commerce") then hint.Text="[ F ]   ACCESS   •   "..a:GetAttribute("Dock") accent="ffb971"
- elseif a.Name=="Suite access" and a:GetAttribute("RoomKey")==pl:GetAttribute("Suite") then
-  local isOpen=a:GetAttribute("Open")
-  hint.Text=isOpen and "[ F ]   CYCLE DOOR   •   SEAL" or "[ F ]   CYCLE DOOR   •   OPEN"
-  accent=isOpen and "66e896" or "ffb971"
- elseif a.Name=="Suite terminal "..(pl:GetAttribute("Suite") or "") then hint.Text="[ F ]   SUITE CONTROLS"
- elseif a.Name=="AsterLiftPad" then hint.Text="[ F ]   SELECT FLOOR"
- elseif a.Name=="Call terminal" then hint.Text="[ F ]   CALL ELEVATOR"
- else return end
- hint.TextColor3=C(accent) hintStroke.Color=C(accent) reticle.BackgroundColor3=C(accent)
- target=a hint.Visible=true reticle.Visible=true
+ local canGaze=available() and prompts.Enabled and not wrist.active() and cam.CameraType~=Enum.CameraType.Scriptable
+ target=nil
+ local action,sub,accentHex
+ if canGaze then
+  params.FilterDescendantsInstances={pl.Character}
+  local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*9,params)
+  if hit then
+   local a=hit.Instance
+   accentHex="84f5ed"
+   if a:GetAttribute("Commerce") then
+    action="ACCESS TERMINAL"
+    sub=string.upper(tostring(a:GetAttribute("Dock") or "COMMERCE"))
+    accentHex="ffb971"
+    target=a
+   elseif a.Name=="Suite access" and a:GetAttribute("RoomKey")==pl:GetAttribute("Suite") then
+    local isOpen=a:GetAttribute("Open")
+    action=isOpen and "SEAL DOOR" or "OPEN DOOR"
+    sub=isOpen and "SUITE ACCESS  •  OPEN" or "SUITE ACCESS  •  LOCKED"
+    accentHex=isOpen and "66e896" or "ffb971"
+    target=a
+   elseif a.Name=="Suite terminal "..(pl:GetAttribute("Suite") or "") then
+    action="SUITE CONTROLS"
+    sub="SUITE "..tostring(pl:GetAttribute("Suite") or "").."  •  SYSTEM"
+    target=a
+   elseif a.Name=="AsterLiftPad" then
+    action="SELECT FLOOR"
+    sub="ELEVATOR  •  DIRECTORY"
+    target=a
+   elseif a.Name=="Call terminal" then
+    action="CALL ELEVATOR"
+    sub="LANDING CALL"
+    target=a
+   end
+  end
+ end
+ if target then
+  hintAction.Text=action
+  hintSub.Text=sub
+  lastAccent=C(accentHex)
+ end
+ local goal=target and 1 or 0
+ local step=1-math.exp(-16*math.min(dt or 1/60,.1))
+ gazeAlpha=gazeAlpha+(goal-gazeAlpha)*step
+ if math.abs(goal-gazeAlpha)<.004 then gazeAlpha=goal end
+
+ reticle.Visible=canGaze
+ if canGaze then
+  local radius=10+4*gazeAlpha
+  local rColor=idleWhite:Lerp(lastAccent,gazeAlpha)
+  local rTrans=.25-.06*gazeAlpha
+  reticleDot.BackgroundColor3=rColor
+  reticleDot.BackgroundTransparency=.28-.16*gazeAlpha
+  for _,t in reticleTicks do
+   local pos=UDim2.fromOffset(t.sx*radius,t.sy*radius)
+   t.h.Position=pos t.v.Position=pos
+   t.h.BackgroundColor3=rColor t.v.BackgroundColor3=rColor
+   t.h.BackgroundTransparency=rTrans t.v.BackgroundTransparency=rTrans
+  end
+ end
+
+ if not canGaze then
+  gazeAlpha=0
+  hint.Visible=false
+  return
+ end
+ if gazeAlpha>.004 then
+  hint.Visible=true
+  hint.Position=UDim2.new(.5,0,.615,(1-gazeAlpha)*6)
+  hint.BackgroundTransparency=1-(1-.32)*gazeAlpha
+  hintStroke.Color=lastAccent
+  hintStroke.Transparency=1-(1-.74)*gazeAlpha
+  hintBar.BackgroundColor3=lastAccent
+  hintBar.BackgroundTransparency=1-(1-.10)*gazeAlpha
+  keycap.BackgroundTransparency=1-(1-.25)*gazeAlpha
+  keycapStroke.Color=lastAccent
+  keycapStroke.Transparency=1-(1-.55)*gazeAlpha
+  keycapText.TextTransparency=1-gazeAlpha
+  hintAction.TextTransparency=1-gazeAlpha
+  hintSub.TextTransparency=1-.92*gazeAlpha
+ else
+  hint.Visible=false
+ end
 end)
 input.InputBegan:Connect(function(k,used)
  if menu then

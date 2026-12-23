@@ -76,44 +76,74 @@ function W.mount(watch)
  g.Name="Suit OS" g.Adornee=watch g.Face=Enum.NormalId.Back g.LightInfluence=0
  g.AlwaysOnTop=true g.Active=true g.CanvasSize=Vector2.new(920,520) g.Enabled=false
  g.Parent=pl:WaitForChild("PlayerGui")
- local function label(x,y,w,h,txt,size,color,bg,fn,stroke)
+ local function bar(x,y,w,h,color,alpha,parent)
+  local f=Instance.new("Frame")
+  f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+  f.BorderSizePixel=0 f.BackgroundColor3=C(color) f.BackgroundTransparency=alpha or .18
+  f.Parent=parent or g return f
+ end
+ local function label(x,y,w,h,txt,size,color,bg,fn,stroke,alpha,font,radius)
   local p=Instance.new(fn and "TextButton" or "TextLabel")
   p.Size=UDim2.fromOffset(w,h) p.Position=UDim2.fromOffset(x,y)
-  p.BorderSizePixel=0 p.BackgroundTransparency=bg and 0 or 1
+  p.BorderSizePixel=0
+  local baseAlpha=bg and (alpha or .34) or 1
+  p.BackgroundTransparency=baseAlpha
   if bg then
    p.BackgroundColor3=C(bg)
-   if w<900 then Instance.new("UICorner",p).CornerRadius=UDim.new(0,10) end
+   local r=radius~=nil and radius or (w>=900 and 4 or 2)
+   if r>0 then Instance.new("UICorner",p).CornerRadius=UDim.new(0,r) end
   end
+  local st
   if stroke then
-   local st=Instance.new("UIStroke",p) st.Color=C(stroke) st.Thickness=2 st.Transparency=.35
+   st=Instance.new("UIStroke",p) st.Color=C(stroke) st.Thickness=1 st.Transparency=.72
+   st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
   end
-  p.Font=Enum.Font.GothamBold p.Text=txt p.TextSize=size p.TextColor3=C(color)
-  if fn then p.Modal=true p.Activated:Connect(fn) end
+  p.Font=font or Enum.Font.GothamMedium p.Text=txt p.TextSize=size p.TextColor3=C(color)
+  if fn then
+   p.Modal=true p.AutoButtonColor=false p.Activated:Connect(fn)
+   local baseBg=bg and C(bg)
+   p.MouseEnter:Connect(function()
+    if bg then p.BackgroundColor3=C("10202e") p.BackgroundTransparency=.18 end
+    if st then st.Transparency=.42 end
+   end)
+   p.MouseLeave:Connect(function()
+    if bg then p.BackgroundColor3=baseBg p.BackgroundTransparency=baseAlpha end
+    if st then st.Transparency=.72 end
+   end)
+  end
   p.Parent=g return p
  end
  local white,mint,gold="f3f0e6","84f5ed","ffb971"
- label(0,0,920,520,"",10,white,"0b151f")
- label(24,18,310,49,"ASTER   /   WRIST OS",24,mint)
- local wallet=label(400,18,315,49,"",27,gold)
- label(746,18,151,49,"K   CLOSE",21,white,"1d3240",W.close,mint)
- local title=label(30,90,860,68,"",40,white)
- local details=label(40,159,840,58,"",26,mint)
+ label(1,1,918,518,"",10,white,"060d14",nil,mint,.28,nil,4)
+ bar(2,1,916,2,mint,.22)
+ bar(1,2,2,516,mint,.32)
+ label(24,18,310,49,"ASTER   /   WRIST OS",21,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
+ local wallet=label(400,18,315,49,"",27,gold,nil,nil,nil,nil,Enum.Font.GothamBold)
+ label(746,18,151,49,"K   CLOSE",19,white,"0b1822",W.close,mint,.34,Enum.Font.GothamBold,2)
+ bar(24,74,872,1,mint,.70)
+ local title=label(30,90,860,68,"",40,white,nil,nil,nil,nil,Enum.Font.GothamBold)
+ local details=label(40,159,840,58,"",23,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
  local houses=require(game.ReplicatedStorage:WaitForChild("Origins")).houses
- local place=label(28,232,861,77,"",34,white,"132634",nil,mint)
- local sub=label(28,313,861,56,"",23,mint,"132634")
+ local place=label(28,232,861,77,"",32,white,"0a1620",nil,mint,.34,Enum.Font.GothamBold,2)
+ bar(0,2,2,73,mint,.16,place)
+ local sub=label(28,313,861,56,"",21,mint,"08121b",nil,mint,.42,Enum.Font.GothamMedium,2)
  local stock,headers={},{}
  title.TextScaled=true
  Instance.new("UITextSizeConstraint",title).MaxTextSize=40
  for i,name in {"HULL","PILOT","ENGINE","GYRO","RETRO","O2","FUEL","CARGO"} do
   local x=28+108*(i-1)
-  headers[i]=label(x,235,103,50,name,17,gold,"132634")
-  stock[i]=label(x,290,103,76,"",42,mint,"132634",nil,mint)
+  headers[i]=label(x,235,103,50,name,15,gold,"09141e",nil,gold,.38,Enum.Font.GothamMedium,2)
+  bar(2,0,99,2,gold,.28,headers[i])
+  stock[i]=label(x,290,103,76,"",40,mint,"0a1620",nil,mint,.32,Enum.Font.GothamBold,2)
+  bar(2,0,99,2,mint,.30,stock[i])
  end
- local shortcuts=label(28,374,861,36,"",18,mint)
- label(28,419,861,75,"FAST TRAVEL      /      BAY REGISTRY     >",29,"0b151f",gold,function()
+ local shortcuts=label(28,374,861,36,"",17,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
+ shortcuts.TextTransparency=.16
+ local travel=label(28,419,861,75,"FAST TRAVEL      /      BAY REGISTRY     >",25,gold,"0c1720",function()
   if not session then return end
   W.close() signal:FireServer("RegistryTP")
- end,white)
+ end,gold,.30,Enum.Font.GothamBold,2)
+ bar(0,2,2,71,gold,.08,travel)
  local function refresh()
   if not g.Enabled then return end
   shortcuts.Text=string.format("BANK  %d SC   •   BOTS  %d/3   •   J SUIT%s",read("Bank",0),read("CompanionBots",0),read("Developer",false) and "   •   P DEV" or "")

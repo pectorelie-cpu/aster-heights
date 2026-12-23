@@ -42,11 +42,13 @@ return function(char,show,drinking,checkWatch)
  link=char.DescendantAdded:Connect(remember)
  local humanoid=char:WaitForChild("Humanoid")
  local root=char:WaitForChild("HumanoidRootPart")
- humanoid.CameraOffset=V(0,.1,-.28)
- local height
- local phase,speed,amount,tuck=0,0,0,0
+ local targetOffset,zeroOffset=V(0,.1,-.28),V(0,0,0)
+ humanoid.CameraOffset=targetOffset
+ local height,lastForward,stride
+ local phase,speed,amount,tuck,sitBlend=0,0,0,0,0
  run:UnbindFromRenderStep("SuitMotion")
  run:BindToRenderStep("SuitMotion",Enum.RenderPriority.Camera.Value+16,function(dt)
+  dt=math.clamp(dt,0,.1)
   -- Run after Roblox's transparency controller, including on jump and during cutscenes.
   local external=player:GetAttribute("ExternalPilot")
   for p in skin do
@@ -57,38 +59,72 @@ return function(char,show,drinking,checkWatch)
    end
   end
   local cam=workspace.CurrentCamera
-  if not show() or humanoid.Health<=0 or not root.Parent or not cam or (cam.CameraType==Enum.CameraType.Scriptable and not checkWatch()) then
-   rig.Parent=nil height=nil display.Enabled=false return
+  local visible=show()
+  local scriptable=cam and cam.CameraType==Enum.CameraType.Scriptable
+  if not visible or humanoid.Health<=0 or not root.Parent or not cam or (scriptable and not checkWatch()) then
+   rig.Parent=nil height=nil display.Enabled=false
+   if not scriptable then
+    local nextOff=humanoid.CameraOffset:Lerp(zeroOffset,1-math.exp(-10*dt))
+    humanoid.CameraOffset=nextOff.Magnitude<.002 and zeroOffset or nextOff
+   end
+   return
   end
+  local nextOff=humanoid.CameraOffset:Lerp(targetOffset,1-math.exp(-10*dt))
+  humanoid.CameraOffset=(nextOff-targetOffset).Magnitude<.002 and targetOffset or nextOff
   rig.Parent=workspace
   local seated=humanoid.Sit or char:GetAttribute("TransitSeat")~=nil
   local flight=humanoid:GetState()==Enum.HumanoidStateType.Jumping or humanoid:GetState()==Enum.HumanoidStateType.Freefall
   local raw=cam.CFrame.Position.Y
-  -- Dampen the vertical stair impulse, preserving mouse look and airborne motion.
-  if height and not checkWatch() and not root.Anchored and not seated and not flight and math.abs(raw-height)<2.2 then
+  -- Dampen the vertical stair impulse, snapping only on real teleports (>6 studs).
+  if not height or math.abs(raw-height)>6 then
+   height=raw
+  elseif not checkWatch() and not root.Anchored and not seated and not flight then
    height+=(raw-height)*(1-math.exp(-14*dt))
    cam.CFrame+=V(0,height-raw,0)
   else
-   height=raw
+   height+=(raw-height)*(1-math.exp(-24*dt))
+   if math.abs(height-raw)>.005 then
+    cam.CFrame+=V(0,height-raw,0)
+   else
+    height=raw
+   end
   end
   amount+=((checkWatch() and 1 or 0)-amount)*(1-math.exp(-11*dt))
   watch.Transparency=1-amount bezel.Transparency=1-amount
   display.Enabled=amount>.86 and checkWatch()
   watch.CanQuery=display.Enabled
   local flat=cam.CFrame.LookVector*horizontal
-  local forward=flat.Magnitude>.001 and flat.Unit or root.CFrame.LookVector
+  local forward
+  if flat.Magnitude>.05 then
+   forward=flat.Unit
+   lastForward=forward
+  else
+   local fallback=lastForward or (root.CFrame.LookVector*horizontal)
+   forward=fallback.Magnitude>.001 and fallback.Unit or V(0,0,-1)
+   lastForward=forward
+  end
   local eye=cam.CFrame.Position
   local yaw=CFrame.lookAt(eye,eye+forward)
   local down=math.clamp(-cam.CFrame.LookVector.Y,0,1)
   local velocity=root.AssemblyLinearVelocity*horizontal
-  local moving=(flight or seated or root.Anchored) and 0 or math.clamp(velocity.Magnitude/14,0,1)
+  local velMag=velocity.Magnitude
+  local effVel=velMag<.25 and 0 or velMag
+  local moving=(flight or seated or root.Anchored) and 0 or math.clamp(effVel/14,0,1)
   speed+=(moving-speed)*(1-math.exp(-12*dt))
   tuck+=((flight and not seated and 1 or 0)-tuck)*(1-math.exp(-13*dt))
+  local sitTarget=seated and 1 or 0
+  sitBlend+=(sitTarget-sitBlend)*(1-math.exp(-12*dt))
+  if math.abs(sitTarget-sitBlend)<.002 then sitBlend=sitTarget end
   phase+=dt*(2+speed*8)
   local breath=.018*math.sin(os.clock()*2.2)
   local waist=yaw*F(0,-2.14+breath,.28+.06*down)
   local chest=suit.torso(waist*A(-.045*speed,0,.026*speed*math.sin(phase)))
-  local stride=velocity.Magnitude>.1 and velocity.Unit or forward
+  if not stride then
+   stride=effVel>0 and velocity.Unit or forward
+  elseif effVel>0 then
+   local dir=stride:Lerp(velocity.Unit,1-math.exp(-12*dt))
+   stride=dir.Magnitude>.001 and dir.Unit or velocity.Unit
+  end
   local reach=math.clamp(eye.Y-root.Position.Y+root.Size.Y*.5+(humanoid.RigType==Enum.HumanoidRigType.R6 and 2 or humanoid.HipHeight)-2.54,1.58,2.52)
   for s,arm in hands do
    local id=s<0 and "L" or "R"
@@ -97,16 +133,19 @@ return function(char,show,drinking,checkWatch)
    local hip=(waist*F(s*.38,0,0)).Position
    local knee=hip+forward*(.15+.34*tuck+.17*lift)+stride*(swing*.32)+V(0,-reach*.47+.2*tuck+.15*lift,0)
    local foot=hip+stride*(swing*.63)+V(0,-reach+.31*lift+.37*tuck,0)
-   if seated then
-    knee=hip+forward*1.12-V(0,.09,0)
-    foot=knee+forward*.12-V(0,1.16,0)
+   if sitBlend>0 then
+    local sKnee=hip+forward*1.12-V(0,.09,0)
+    local sFoot=sKnee+forward*.12-V(0,1.16,0)
+    knee=knee:Lerp(sKnee,sitBlend)
+    foot=foot:Lerp(sFoot,sitBlend)
    end
    suit.leg(id,hip,knee,foot,forward,1)
    if s>0 and drinking() then arm.model.Parent=nil continue end
    arm.model.Parent=rig
    local palm=cam.CFrame*F(s*(.75+.19*down),-.93+.045*swing+breath,-1.23+.14*swing)*A(.07+.11*swing,s*.28,s*-.61)
    -- As the gaze drops, hands rest beside the legs instead of crossing the torso.
-   palm=palm:Lerp(yaw*F(s*1.04,-2.1+breath,seated and -.78 or -.19+.24*swing)*A(-1.04,0,-s*.81),down*down)
+   local restZ=-.19+.24*swing
+   palm=palm:Lerp(yaw*F(s*1.04,-2.1+breath,restZ+(-.78-restZ)*sitBlend)*A(-1.04,0,-s*.81),down*down)
    if s<0 then
     palm=palm:Lerp(cam.CFrame*F(.755,-.04,-1.48)*A(0,-math.pi/2,0),amount)
     watch.CFrame=palm*F(.34,.04,.755)*A(0,math.pi/2,0)

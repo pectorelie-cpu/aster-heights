@@ -2,7 +2,18 @@ local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local run=game:GetService("RunService")
 local base=V(0,1600,0)
 local black,steel,bone,red,ice,amber="172531","516377","d4cbb7","a44429","84deff","ffb468"
-local ships={} local beacons={} local roverRigs={} local engineGlows={} local navStrobes={}
+local ships={} local beacons={} local roverRigs={} local engineGlows={} local navStrobes={} local chassisWelds={}
+local function relCF(baseCF,targetCF)
+ return baseCF.ToObjectSpace and baseCF:ToObjectSpace(targetCF) or targetCF
+end
+local function getChassisWeld(model)
+ local cw=chassisWelds[model]
+ if cw and cw.Parent then return cw end
+ local ch=model:FindFirstChild("Chassis")
+ cw=ch and ch:FindFirstChild("ChassisWeld")
+ if cw then chassisWelds[model]=cw end
+ return cw
+end
 local server=run:IsServer()
 local sky=server and Instance.new("Folder") or workspace:WaitForChild("Air traffic")
 local serial=0
@@ -32,15 +43,29 @@ local function vessel(kind,index)
  local model=Instance.new("Model") model.Name="AX"..serial
  model:SetAttribute("Type",kind)
  model.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
- local function shape(x,y,z,w,h,d,c,style,ry,rz)
-  local p=Instance.new(style=="fin" and "WedgePart" or "Part")
+ local function shape(x,y,z,w,h,d,c,style,ry,rz,rx)
+  local p=Instance.new((style=="fin" or style=="visor") and "WedgePart" or "Part")
   p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
-  p.Color=C(c) p.Size=V(w,h,d) p.Material=style=="light" and Enum.Material.Neon or Enum.Material.Metal
-  p.CFrame=F(x,y,z)*A(0,ry or 0,rz or 0)
+  p.Color=C(c) p.Size=V(w,h,d)
+  if style=="light" then p.Material=Enum.Material.Neon
+  elseif style=="visor" then p.Material=Enum.Material.Glass p.Reflectance=.35 p.Transparency=.14
+  else p.Material=Enum.Material.Metal end
+  p.CFrame=F(x,y,z)*A(rx or 0,ry or 0,rz or 0)
   if style=="tank" then p.Shape=Enum.PartType.Cylinder p.Size=V(d,h,w) p.CFrame*=A(0,math.pi/2,0) end
   p.Parent=model return p
  end
- model.PrimaryPart=shape(0,0,0,2.4,1.9,8,black)
+ local root=shape(0,0,0,2.4,1.9,8,black)
+ root.Name="Root" root.Transparency=1
+ model.PrimaryPart=root
+ local chassis=Instance.new("Part")
+ chassis.Name="Chassis" chassis.Size=V(1,1,1) chassis.CFrame=F(0,0,0)
+ chassis.Transparency=1 chassis.Anchored=false chassis.Massless=true
+ chassis.CanCollide=false chassis.CanTouch=false chassis.CanQuery=false chassis.CastShadow=false
+ chassis.Parent=model
+ local cw=Instance.new("Weld")
+ cw.Name="ChassisWeld" cw.Part0=root cw.Part1=chassis cw.C0=F() cw.C1=F()
+ cw.Parent=chassis
+ chassisWelds[model]=cw
  local articulated={}
  local accent=index%2==1 and amber or ice
  local function engine(x,y,z,r)
@@ -50,36 +75,64 @@ local function vessel(kind,index)
   g.Name="EngineGlow"
  end
  if kind=="Rover" then
-  model.PrimaryPart.Size=V(3.2,1.1,5.6)
-  shape(0,1.05,-.3,3.0,1.35,4.2,bone)
-  shape(0,1.45,-1.95,2.6,.9,1.2,"1b3341","fin")
-  shape(0,1.25,-2.62,2.2,.24,.14,ice,"light")
-  shape(0,1.15,1.55,2.6,1.1,1.65,index%2==0 and red or "bc843c")
-  shape(0,2.15,.5,.36,.52,.36,steel)
-  local bcn=shape(0,2.52,.5,.52,.32,.52,amber,"light") bcn.Name="Beacon"
-  local ant=shape(.95,2.65,2.1,.12,2.2,.12,steel) ant.Name="Antenna"
-  local aw=Instance.new("Weld") aw.Name="Weld" aw.Part0=model.PrimaryPart aw.Part1=ant
-  aw.C0=F(.95,1.55,2.1) aw.C1=F(0,-1.1,0) aw.Parent=ant
+  local paint=index%2==0 and red or "bc843c"
+  root.Size=V(3.2,1.1,5.6)
+  -- Sculpted armored lower belly pan with angled front skid & rear diffuser.
+  shape(0,-.16,0,2.25,.42,4.9,black)
+  shape(0,-.06,-2.68,2.0,.34,.68,steel,"fin",0,0,math.pi)
+  shape(0,-.06,2.66,2.05,.34,.68,steel,"fin",math.pi,0,math.pi)
+  -- Sloped pressurized forward cab, curved glass canopy visor & front lightbar.
+  shape(0,.36,-.05,2.55,.56,4.55,bone)
+  shape(0,.92,-.68,2.42,.72,2.45,bone)
+  shape(0,.68,-2.32,2.34,.66,1.05,bone,"fin")
+  shape(0,1.38,-.45,2.16,.24,2.15,steel)
+  shape(0,1.12,-1.78,2.26,.68,1.12,"1b3341","visor")
+  shape(0,.56,-2.86,1.92,.14,.12,ice,"light")
+  -- Rear pressurized cargo/battery module, radiator vents, tank & tail lightbar.
+  shape(0,.94,1.48,2.48,.96,1.78,paint)
+  shape(0,1.50,1.45,2.24,.22,1.62,steel)
+  shape(0,.72,2.46,2.16,.16,.12,red,"light")
+  shape(0,1.90,1.44,.58,.58,1.24,bone,"tank")
+  -- Glowing amber roof beacon & articulated whip antenna.
+  local bcn=shape(0,1.64,-.15,.48,.28,.48,amber,"light") bcn.Name="Beacon"
+  local ant=shape(.92,2.66,2.08,.09,2.1,.09,steel) ant.Name="Antenna"
+  local aw=Instance.new("Weld") aw.Name="Weld" aw.Part0=chassis aw.Part1=ant
+  aw.C0=F(.92,1.61,2.08) aw.C1=F(0,-1.05,0) aw.Parent=ant
   ant.Anchored=false ant.Massless=true articulated[ant]=true
   local wi=0
   for _,s in {-1,1} do
-   shape(s*1.15,.55,-2.84,.48,.26,.12,amber,"light")
-   shape(s*1.1,.55,2.84,.45,.22,.12,red,"light")
+   -- Roof spotlight, nose corner lamp, side radiator louver & dual rear thruster stub.
+   shape(s*.58,1.54,-1.48,.38,.18,.14,"fff1d2","light")
+   shape(s*1.04,.32,-2.86,.34,.18,.12,amber,"light")
+   shape(s*1.27,.96,1.46,.12,.56,1.24,black)
+   shape(s*.68,.26,2.68,.38,.38,.62,steel,"tank")
+   shape(s*.68,.26,2.98,.24,.24,.10,ice,"light")
    for _,wz in {-1.85,0,1.85} do
+    -- Flared wheel fender arch & angled suspension wishbone strut.
+    shape(s*1.72,.30,wz,.94,.12,1.18,bone)
+    shape(s*1.49,-.355,wz,.88,.15,.28,steel,nil,0,-s*.488)
     wi+=1
     local tire=Instance.new("Part")
     tire.Name="Wheel"..wi tire.Shape=Enum.PartType.Cylinder
-    tire.Size=V(.68,1.35,1.35) tire.CFrame=F(s*1.85,-.55,wz)
+    tire.Size=V(.68,1.35,1.35) tire.CFrame=F(s*1.86,-.55,wz)
     tire.Color=C(black) tire.Material=Enum.Material.Metal
     tire.Anchored=false tire.Massless=true tire.CanCollide=false tire.CanTouch=false tire.CanQuery=false tire.CastShadow=false
     tire.Parent=model
-    local wj=Instance.new("Weld") wj.Name="Weld" wj.Part0=model.PrimaryPart wj.Part1=tire
-    wj.C0=F(s*1.85,-.55,wz) wj.C1=F() wj.Parent=tire
+    local wj=Instance.new("Weld") wj.Name="Weld" wj.Part0=chassis wj.Part1=tire
+    wj.C0=F(s*1.86,-.55,wz) wj.C1=F() wj.Parent=tire
     articulated[tire]=true
+    local rim=Instance.new("Part")
+    rim.Name="Rim"..wi rim.Shape=Enum.PartType.Cylinder
+    rim.Size=V(.71,.88,.88) rim.CFrame=F(s*1.88,-.55,wz)
+    rim.Color=C(steel) rim.Material=Enum.Material.Metal
+    rim.Anchored=false rim.Massless=true rim.CanCollide=false rim.CanTouch=false rim.CanQuery=false rim.CastShadow=false
+    rim.Parent=model
+    local rj=Instance.new("WeldConstraint") rj.Part0=tire rj.Part1=rim rj.Parent=rim
+    articulated[rim]=true
     local hub=Instance.new("Part")
-    hub.Name="Hub"..wi hub.Shape=Enum.PartType.Cylinder
-    hub.Size=V(.72,.56,.56) hub.CFrame=F(s*1.92,-.55,wz)
-    hub.Color=C(steel) hub.Material=Enum.Material.Metal
+    hub.Name="Hub"..wi
+    hub.Size=V(.74,.20,.72) hub.CFrame=F(s*1.90,-.55,wz)
+    hub.Color=C(paint) hub.Material=Enum.Material.Metal
     hub.Anchored=false hub.Massless=true hub.CanCollide=false hub.CanTouch=false hub.CanQuery=false hub.CastShadow=false
     hub.Parent=model
     local hj=Instance.new("WeldConstraint") hj.Part0=tire hj.Part1=hub hj.Parent=hub
@@ -87,6 +140,7 @@ local function vessel(kind,index)
    end
   end
  elseif kind=="Drone" then
+  local core=shape(0,0,0,1.38,.93,2.4,black) core.Name="HullCore"
   shape(0,.35,-.67,1.58,.65,1.74,steel)
   shape(0,.35,-1.55,1.24,.26,.12,accent,"light")
   shape(0,-.07,0,3.54,.18,.45,bone)
@@ -96,8 +150,9 @@ local function vessel(kind,index)
    shape(s*1.57,-.26,0,.58,.11,1.1,accent,"light")
    shape(s*.54,-.54,.1,.18,.36,1.42,steel)
   end
-  model.PrimaryPart.Size=V(1.38,.93,2.4)
+  root.Size=V(1.38,.93,2.4)
  elseif kind=="Patrol" or kind=="Runner" then
+  local core=shape(0,0,0,2.4,1.9,8,black) core.Name="HullCore"
   local patrol=kind=="Patrol"
   local paint=patrol and bone or "a83729"
   shape(0,0,-3,3.8,2,9,paint,"fin")
@@ -112,6 +167,7 @@ local function vessel(kind,index)
    end
   end
  elseif kind=="Freighter" then
+  local core=shape(0,0,0,2.4,1.9,8,black) core.Name="HullCore"
   shape(0,.1,0,5,4,36,black)
   shape(0,3,-14,8,4,7,bone,"fin")
   shape(0,4.7,-13,7.8,.51,1.6,ice,"light")
@@ -127,6 +183,7 @@ local function vessel(kind,index)
    st.Name="NavStrobe" st:SetAttribute("StrobeSide",s)
   end
  elseif kind=="Interceptor" then
+  local core=shape(0,0,0,2.4,1.9,8,black) core.Name="HullCore"
   shape(0,.05,-4.5,2.7,1.75,8,bone,"fin")
   shape(0,1.02,-2.33,1.66,1.34,4,"385769","fin")
   for _,s in {-1,1} do
@@ -137,6 +194,7 @@ local function vessel(kind,index)
    engine(s*1.55,0,2.4,1.46)
   end
  elseif kind=="Liner" then
+  local core=shape(0,0,0,2.4,1.9,8,black) core.Name="HullCore"
   shape(0,.2,0,6.6,5.2,28,bone,"tank")
   shape(0,.3,-14,4.45,3.15,5,steel,"fin")
   shape(0,1,-14,4,.34,1,ice,"light")
@@ -148,6 +206,7 @@ local function vessel(kind,index)
    st.Name="NavStrobe" st:SetAttribute("StrobeSide",s)
   end
  else
+  local core=shape(0,0,0,2.4,1.9,8,black) core.Name="HullCore"
   shape(0,2,-3,4,3.1,4,steel)
   shape(0,2.5,-5.1,3.8,.67,.26,ice,"light")
   for _,s in {-1,1} do
@@ -162,11 +221,11 @@ local function vessel(kind,index)
   end
  end
  model:ScaleTo(kind=="Interceptor" and 1.22 or kind=="Courier" and .67 or 1)
- -- Only the root moves over the network, even on the large freighters.
+ -- Only the root moves over the network; hull & articulated welds follow Chassis for smooth 60/120 FPS client rendering.
  for _,p in model:GetChildren() do
-  if p~=model.PrimaryPart and not articulated[p] then
+  if p~=model.PrimaryPart and p~=chassis and not articulated[p] then
    local joint=Instance.new("WeldConstraint")
-   joint.Part0=model.PrimaryPart joint.Part1=p joint.Parent=p
+   joint.Part0=chassis joint.Part1=p joint.Parent=p
    p.Anchored=false p.Massless=true
   end
  end
@@ -247,11 +306,12 @@ for i=1,9 do dispatch() end
 for _,z in {-256,-60,136} do for s=-1,1,2 do dispatch(nil,{z=z,side=s}) end end
 -- Server-synchronized surface rovers patrolling the asteroid terrain around the station.
 local roverDefs={
- {122,-95,158,-15,.085,0},{148,15,134,95,.075,1.2},
- {-125,-92,-156,-15,.08,2.4},{-152,22,-128,102,.072,3.6},
+ {122,-95,158,-15,.085,0},{122,18,122,95,.075,1.2},
+ {-125,-92,-125,-15,.08,2.4},{-152,22,-128,102,.072,3.6},
  {-78,132,72,136,.062,4.8},{-118,-152,-32,-162,.078,1.9},
  {42,-162,124,-142,.082,5.3},{170,-68,176,48,.068,3.1},
 }
+local SAMPLES=17
 local rovers={}
 local function sampleGround(x,z)
  local y=1602.4
@@ -260,37 +320,83 @@ local function sampleGround(x,z)
   params.FilterType=Enum.RaycastFilterType.Include
   params.FilterDescendantsInstances={workspace.Terrain}
   local hit=workspace:Raycast(V(x,1900,z),V(0,-600,0),params)
-  if hit then y=math.max(1600.8,hit.Position.Y+1.25) end
+  y=hit and (hit.Position.Y+1.25) or 1600.8
  end)
  return y
 end
-for i,rd in ipairs(roverDefs) do
- local ya,yb
- if server then
-  ya,yb=sampleGround(rd[1],rd[2]),sampleGround(rd[3],rd[4])
-  sky:SetAttribute("RoverYA"..i,ya) sky:SetAttribute("RoverYB"..i,yb)
- else
-  ya=sky:GetAttribute("RoverYA"..i) or 1602.4
-  yb=sky:GetAttribute("RoverYB"..i) or 1602.4
+local function parseHeights(s)
+ if type(s)~="string" or s=="" then return nil end
+ local hs={}
+ for num in s:gmatch("[^,]+") do
+  local v=tonumber(num)
+  if v then table.insert(hs,v) end
  end
- rovers[i]={model=vessel("Rover",i),a=V(rd[1],ya,rd[2]),b=V(rd[3],yb,rd[4]),speed=rd[5],phase=rd[6]}
+ return #hs>=2 and hs or nil
+end
+local function sampleHeight(hs,u)
+ local n=#hs
+ if n<2 then return hs[1] or 1602.4 end
+ local f=math.clamp(u,0,1)*(n-1)
+ local i=math.min(n-1,math.floor(f)+1)
+ local s=f-(i-1)
+ local h0,h1=hs[i],hs[i+1]
+ local d=h1-h0
+ if n==2 then return h0+d*s end
+ local m0=i>1 and (h1-hs[i-1])*.5 or d
+ local m1=i+1<n and (hs[i+2]-h0)*.5 or d
+ if m0*d<=0 then m0=0 elseif math.abs(m0)>math.abs(d)*3 then m0=d*3 end
+ if m1*d<=0 then m1=0 elseif math.abs(m1)>math.abs(d)*3 then m1=d*3 end
+ local s2,s3=s*s,s*s*s
+ return (2*s3-3*s2+1)*h0+(s3-2*s2+s)*m0+(-2*s3+3*s2)*h1+(s3-s2)*m1
+end
+for i,rd in ipairs(roverDefs) do
+ local hs
+ if server then
+  hs={}
+  for s=0,SAMPLES-1 do
+   local frac=s/(SAMPLES-1)
+   hs[s+1]=sampleGround(rd[1]+(rd[3]-rd[1])*frac,rd[2]+(rd[4]-rd[2])*frac)
+  end
+  local enc={}
+  for k,v in ipairs(hs) do enc[k]=string.format("%.2f",v) end
+  sky:SetAttribute("RoverH"..i,table.concat(enc,","))
+  sky:SetAttribute("RoverYA"..i,hs[1]) sky:SetAttribute("RoverYB"..i,hs[#hs])
+ else
+  hs=parseHeights(sky:GetAttribute("RoverH"..i))
+  if not hs then
+   local ya=sky:GetAttribute("RoverYA"..i) or 1602.4
+   local yb=sky:GetAttribute("RoverYB"..i) or 1602.4
+   hs={ya,yb}
+  end
+ end
+ rovers[i]={model=vessel("Rover",i),a=V(rd[1],hs[1],rd[2]),b=V(rd[3],hs[#hs],rd[4]),heights=hs,speed=rd[5],phase=rd[6]}
 end
 local function roverPose(rv,t)
  local ph=t*rv.speed+rv.phase
  local u=.5-.5*math.cos(ph)
- local span=rv.b-rv.a
- local pos=rv.a+span*u
+ local sx=rv.b.X-rv.a.X
+ local sz=rv.b.Z-rv.a.Z
+ local flatLen=math.sqrt(sx*sx+sz*sz)
+ local hs=rv.heights
+ local y=sampleHeight(hs,u)
  local sv=math.sin(ph)
- local dir=sv>=0 and span or -span
- local flatLen=math.sqrt(dir.X*dir.X+dir.Z*dir.Z)
- local segLen=math.sqrt(span.X*span.X+span.Y*span.Y+span.Z*span.Z)
+ local dirSign=sv>=0 and 1 or -1
  local speedFrac=math.abs(sv)
+ local du=flatLen>1e-3 and math.min(.08,2.2/flatLen) or .02
+ local u1=math.clamp(u-dirSign*du,0,1)
+ local u2=math.clamp(u+dirSign*du,0,1)
+ local y1=sampleHeight(hs,u1)
+ local y2=sampleHeight(hs,u2)
+ local runLen=math.max(1e-3,math.abs(u2-u1)*flatLen)
+ local slope=math.clamp(math.atan2(y2-y1,runLen),-.45,.45)
+ local dySeg=rv.b.Y-rv.a.Y
+ local segLen=math.sqrt(sx*sx+dySeg*dySeg+sz*sz)
  local linSpeed=.5*rv.speed*segLen*speedFrac
- local slope=flatLen>1e-3 and math.atan2(dir.Y,flatLen) or 0
- local pitch=slope+(.026*math.sin(t*7.4+rv.phase)+.012*math.sin(t*13.1+rv.phase*1.7))*speedFrac
- local roll=(.032*math.sin(t*5.2+rv.phase*1.3)+.014*math.cos(t*11.7+rv.phase))*speedFrac
- local bounce=(.05+.045*speedFrac)*math.sin(t*9+rv.phase)
- local ahead=pos+V(dir.X,0,dir.Z)
+ local pos=V(rv.a.X+sx*u,(y1+y2+y)/3,rv.a.Z+sz*u)
+ local pitch=slope+(.022*math.sin(t*7.4+rv.phase)+.01*math.sin(t*13.1+rv.phase*1.7))*speedFrac
+ local roll=(.028*math.sin(t*5.2+rv.phase*1.3)+.012*math.cos(t*11.7+rv.phase))*speedFrac
+ local bounce=(.035+.035*speedFrac)*math.sin(t*9+rv.phase)
+ local ahead=pos+V(sx*dirSign,0,sz*dirSign)
  return F(pos+V(0,bounce,0),ahead)*A(pitch,0,roll),linSpeed,speedFrac
 end
 local function ease(x)
@@ -400,7 +506,7 @@ end
 local function setAnimCF(it,cf)
  if it.isModel then it.inst:PivotTo(cf) else it.inst.CFrame=cf end
 end
-local f=0 local nextBoard=0
+local nextBoard=0
 local elapsed=0
 local function path(r,t)
  -- The inner traffic lanes curve around the hotel in the clear gap between towers.
@@ -426,8 +532,16 @@ local function path(r,t)
  return F(pos,position(t+.05))*A(pitch,0,bank)
 end
 local function place(model,pose)
- -- Before the fleet enters Workspace, constraints are inactive. Move the entire hull once.
- if server and not sky.Parent then model:PivotTo(pose) else model.PrimaryPart.CFrame=pose end
+ if server then
+  -- Before the fleet enters Workspace, constraints are inactive. Move the entire hull once.
+  if not sky.Parent then model:PivotTo(pose) else model.PrimaryPart.CFrame=pose end
+ else
+  -- Keep server-owned PrimaryPart untouched on client; drive ChassisWeld.C0 for zero-jitter 60/120 FPS motion.
+  local cw=getChassisWeld(model)
+  if cw and model.PrimaryPart then
+   cw.C0=relCF(model.PrimaryPart.CFrame,pose)
+  end
+ end
 end
 local function render(dt)
  local t=clock()
@@ -455,7 +569,7 @@ local function render(dt)
    local pose=dronePose(d,i,t)
    place(d.model,pose)
    local dist=(pose.Position-eye).Magnitude
-   d.nextTick=elapsed+(dist>800 and .18 or dist>320 and .05 or 0)
+   d.nextTick=elapsed+(dist>900 and .12 or 0)
   end
  end
  local nearest,dist=1,1e9
@@ -483,9 +597,7 @@ local function render(dt)
   nextBoard=t+.6
   board.Text=string.upper(routes[nearest][1]).."   /   AX-"..(400+nearest).."    •    "..math.round(dist).." STUDS"
  end
- f+=dt
- if (eye-center).Magnitude<130 and f>1/40 then
-  f=0
+ if (eye-center).Magnitude<180 then
   local cf=F(center)
   for _,r in ipairs(rings) do
    r[1].CFrame=cf*A(0,t*(.12+r[2]*.085),0)*r[3]
@@ -516,7 +628,7 @@ local function render(dt)
   elseif tag=="DisplaySpin" then
    setAnimCF(it,it.origin*F(0,math.sin(u*1.1)*.18*it.amp,0)*axisAngle(it.axis or "Y",u*.85))
   elseif tag=="Pulse" then
-   if it.isPart then
+   if it.isPart and it.trans<.99 then
     local b=.5+.5*math.sin(u*2.8)
     it.inst.Transparency=math.clamp(it.trans+.32*(1-b)*it.amp,0,.95)
    end
