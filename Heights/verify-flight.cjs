@@ -15,7 +15,7 @@ local OverlapParams={new=function()return {}end}
 function workspace:GetPartBoundsInBox()return {}end
 local RaycastParams={new=function()return {}end}
 cf.__add=function(a,b)return CFrame.new(a.Position+b)end
-cf.__index={ToObjectSpace=function()return {ToAxisAngle=function()return nil,0 end}end,LookVector=V(0,0,-1),Lerp=function(a,b,t)return a end}
+cf.__index={RightVector=V(1,0,0),UpVector=V(0,1,0),ToObjectSpace=function()return {ToAxisAngle=function()return nil,0 end}end,LookVector=V(0,0,-1),Lerp=function(a,b,t)return a end}
 local returning=false
 local mission=0
 local telemetryZ=0
@@ -25,7 +25,7 @@ local passed=false
 local stopped=false
 local rejection=false
 local landing=false
-local maxBrake=0 local shut=false local openRequest=false local latched=false
+local openRequest,rangeDenied,softHit,autoClosed=false,false,false,false
 CFrame.lookAt=function(at,goal)
  cf.__index.LookVector=vector.normalize(goal-at)
  return CFrame.new(at)
@@ -49,7 +49,17 @@ function signal:FireClient(_,_,_,state)
  if clock<.4 then assert(state[1].Position.Z==-521 and state[2].Z==0 and gate==0) end
  if clock>2.65 and clock<2.95 then assert(gate==0) end
  if clock>4.1 and clock<4.4 then assert(gate==1 and state[1].Position.Y>1541) end
- if clock>8.9 and gate==0 then shut=true end
+ if clock>.31 and clock<.4 then assert(state[1].Position.Y>1534.5) end
+ if mission==4 and clock>7.1 and clock<8 then
+  assert(state[3]==100 and state[2].Z==0) softHit=true
+ end
+ if mission==5 then
+  if state[16]>320 and state[16]<490 then
+   assert(state[12] and gate==1)
+   if state[11]=="RANGE 300 SU" then rangeDenied=true end
+  end
+  if state[16]>560 and gate==0 then autoClosed=true end
+ end
  if mission>0 then
   telemetryZ=state[1].Position.Z
   velocity=state[2].Z
@@ -70,6 +80,11 @@ game.RunService={Heartbeat={Wait=function()
  clock+=.025
  local remote=game.ReplicatedStorage.children[1]
  local function pulse(n)return clock>=n and clock<n+.025 end
+ if clock<.45 then return .025 end
+ if mission==5 and clock>=9 then
+  remote.OnServerEvent.callback(pl,V(0,0,-1),false,clock>21,false,pulse(13.5),0,pulse(10))
+  return .025
+ end
  if clock<9 then
   remote.OnServerEvent.callback(pl,V(0,0,-1),clock>=4 and clock<(crash and 6.7 or 4.9),mission==0 and clock>8.3,false,pulse(.5) or pulse(1.6) or pulse(3),clock>.5 and clock<2.4 and 1 or 0)
   return .025
@@ -78,10 +93,10 @@ game.RunService={Heartbeat={Wait=function()
   local burn=false local brake=false local request=false local lift=0
   if mission==1 then brake=true
   elseif not stopped then brake=true
-  elseif not passed then burn=velocity<19 if mission==2 and telemetryZ> -655 and not openRequest then request=true openRequest=true end
+  elseif not passed then burn=velocity<19 if mission==3 and telemetryZ> -655 and not openRequest then request=true openRequest=true end
   elseif telemetryZ< -525 then burn=velocity<9 brake=velocity>11
   else brake=true lift=-1 end
-  remote.OnServerEvent.callback(pl,V(0,0,1),burn,clock>40 or (mission==1 and clock>10) or (mission==3 and clock>26),brake,request,lift)
+  remote.OnServerEvent.callback(pl,V(0,0,1),burn,clock>40 or (mission==1 and clock>10) or (mission>=3 and clock>26),brake,request,lift,mission==2 and passed and telemetryZ> -550)
   assert(clock<42)
   return .025
  end
@@ -90,7 +105,7 @@ game.RunService={Heartbeat={Wait=function()
  return .025
 end}}
 function workspace:Blockcast(cf,size,travel,filter)
- if crash and clock>7 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
+ if (crash or mission==4) and clock>7 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
 end
 local fly=(function()
 ${src}
@@ -109,13 +124,18 @@ table.insert(b.blocks,{0,0,3,5})
 local valid,reason=script.Parent.Airframe.validate(b.blocks)
 assert(not valid and reason:find("ahead"))
 b.blocks[4][3]=-1
-mission=2 clock=0 shut=false
+mission=2 clock=0
 test()
-assert(shut and stopped and passed and landing and gate==0)
+assert(stopped and passed and landing and gate==0)
 mission=3 clock=0 passed=false landing=false stopped=false
 test()
 assert(not passed and not landing)
-print("Approach: no retro, wrong mounting, braking to rest, clearance, gate crossing, manual descent, denial OK")
+mission=4 clock=0 passed=false stopped=false
+test() assert(softHit and #b.blocks==4 and not landing)
+mission=5 clock=0 landing=false
+test() assert(rangeDenied and autoClosed and not landing)
+print("O release without directional input, soft contact, range lockout, automatic closure and exterior landing refusal OK")
+print("Approach: no retro, wrong mounting, braking to rest, clearance, gate crossing, O landing, denial OK")
 print("Flight: incomplete, disconnected, launch, thrust, inertia, reward, simulated collision, cockpit loss and recovery passed")
 `)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}

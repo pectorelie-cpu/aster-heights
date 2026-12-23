@@ -16,3 +16,8 @@ GitHub privé et synchronisation Rojo vérifiés. Cible limitée à la place du 
 - Séparation du démarrage, de la sustentation et de la porte de baie. Aide au pilotage sur la verrière et regard libre.
 - Affichage des modules en cabine et contrôle des collisions par module en translation et en rotation. Protection du dôme.
 - Le bracelet indique le profil et la position, avec la chambre à l'hôtel et les stocks en baie.
+
+## Décrochage et retour en baie
+- O commande le décrochage puis la pose automatique une fois à l'intérieur. Les tests couvrent le démarrage sans direction, le refus de pose à l'extérieur et le retour.
+- La porte répond à 300 SU, se referme au-delà de 500 SU et disparaît des instruments au-delà de 750 SU.
+- Cockpit et instruments fixes dans le repère du vaisseau, manettes animées et regard indépendant. Interpolation entre positions du serveur, contacts sans rebond et dégâts à partir de 60 SU/s de vitesse normale.

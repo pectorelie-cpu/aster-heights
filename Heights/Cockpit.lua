@@ -38,9 +38,10 @@ function module.fit(b,index,v,part,signal)
    local y=.77+j*2.18
    piece(s*1.416,y,0,.049,2.18,2.54,"508298",M.Glass).Transparency=.83
   end
-  piece(s*.93,.25,-.99,.21,.97,.22,dark)
-  piece(s*.93,.79,-.99,.23,.14,.24,gold)
-  piece(s*.93,.9,-.99,.12,.08,.14,cyan,M.Neon)
+  piece(s*.81,.38,-1.05,.43,2.1,.5,dark)
+  piece(s*.81,1.44,-1.05,.45,.08,.52,gold)
+  local stick=piece(s*.81,1.76,-1.05,.145,.58,.15,metal)
+  stick:SetAttribute("Stick",s)
  end
  for j=0,1 do
   piece(0,.94+j*2.11,-1.373,2.61,2.11,.065,"568299",M.Glass).Transparency=.86

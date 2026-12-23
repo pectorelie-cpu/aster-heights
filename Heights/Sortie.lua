@@ -4,9 +4,10 @@ local remote=Instance.new("RemoteEvent")
 remote.Name="VectorControl"
 remote.Parent=game.ReplicatedStorage
 local pilots={}
-remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical)
+remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land)
  local st=pilots[pl]
  if not st or typeof(dir)~="Vector3" or not (dir.Magnitude>.99 and dir.Magnitude<1.01) then return end
+ st.land=st.land or land==true
  st.brake=braking==true st.request=st.request or request==true
  st.vertical=vertical==1 and 1 or vertical==-1 and -1 or 0
  st.dir=dir.Unit st.gas=thrust==true st.home=home==true st.updated=os.clock()
@@ -23,19 +24,8 @@ return function(pl,b,x,signal,say)
  if (root.Position-origin).Magnitude>12 then say(pl,"Move within 12 studs of your cockpit.") return end
  local valid,reason=require(script.Parent.Airframe).validate(b.blocks)
  if not valid then say(pl,reason) return end
- -- Center the ship envelope in the bay opening, even for an offset pilot seat.
- local low,high=0,0
- local left,right=0,0
  local c=b.blocks[cockpit]
- for _,v in b.blocks do
-  low=math.min(low,v[2]-c[2]) high=math.max(high,v[2]-c[2]+(v[4]==2 and 1 or 0))
-  left=math.min(left,v[1]-c[1]) right=math.max(right,v[1]-c[1])
- end
- local departure=V(x-1.5*(left+right),1551-1.5*(low+high),-521)
- local front,back=0,0
- for _,v in b.blocks do front=math.min(front,v[3]-c[3]) back=math.max(back,v[3]-c[3]) end
- local pad=V(x+1.5*(left+right),1533.9-3*low,-521+1.5*(front+back))
- local entry=V(pad.X,departure.Y,-569)
+ local entry=V(x,1551,-569)
  local hp={} local pieces={}
  for i,v in b.blocks do hp[i]=100 pieces[i]={} end
  for _,a in b.build:GetChildren() do table.insert(pieces[a:GetAttribute("Module")],a) end
@@ -87,6 +77,11 @@ return function(pl,b,x,signal,say)
  local vel=V() local cf=F(origin) local t=0 local last=-1 local impact=0
  local gate,cleared,crossed,landed=0,false,false,false
  local departed=false
+ local releasing=true
+ local controls={}
+ for _,p in b.build:GetChildren() do
+  if p:GetAttribute("Stick") then table.insert(controls,p) end
+ end
  local notice,untilTime="",0
  local function notify(msg)notice=msg untilTime=t+2.4 end
  local function shutter(u)
@@ -105,20 +100,20 @@ return function(pl,b,x,signal,say)
    local braking=live and st.brake and brakes>0
    local distance=(cf.Position-entry).Magnitude
    do
-    local inDoor=math.abs(cf.Position.Z+569)<radius+1
+    local inDoor=math.abs(cf.Position.Z+569)<radius+1 and math.abs(cf.Position.X-x)<22+radius and math.abs(cf.Position.Y-1551)<19+radius
     if st.request then
      st.request=false
      if not live then notify("LINK LOST")
-     elseif distance>100 then notify("RANGE 100 SU")
+     elseif distance>300 then notify("RANGE 300 SU")
      elseif cleared and inDoor then notify("GATE BLOCKED")
      else
       cleared=not cleared untilTime=0
      end
     end
-    if distance>110 and not inDoor then cleared=false end
+    if distance>500 and not inDoor then cleared=false end
     shutter(gate+(cleared and 1 or -1)*dt/.95)
-    local approach=distance<125 and live
-    if live and hp[gyro]>0 then
+    local approach=distance<125
+    if live and hp[gyro]>0 and not releasing then
      local target=CFrame.lookAt(cf.Position,cf.Position+st.dir)
      cf=rotate(cf,cf:Lerp(target,1-math.exp(-4.4*dt)))
     end
@@ -132,29 +127,52 @@ return function(pl,b,x,signal,say)
      vel+=cf.LookVector*47*dt
      if vel.Magnitude>210 then vel=vel.Unit*210 end
     end
-    if approach and hp[gyro]>0 then
-     local lift=st.vertical*6
+    if releasing and (t>=.68 or st.vertical~=0 or hp[cockpit]<=0) then releasing=false end
+    if releasing or (approach and hp[gyro]>0) then
+     local lift=releasing and 5 or live and st.vertical*6 or 0
      vel+=V(0,math.clamp(lift-vel.Y,-32*dt,32*dt),0)
     end
     if live and st.brake and brakes==0 then notify("NO RETRO") end
-    local offset=cf.Position-pad
-    local aligned=cf.LookVector.Z>.975
-    local onPad=crossed and math.abs(offset.X)<=5 and math.abs(offset.Z)<=6
-    if onPad and aligned and live and st.vertical<0 and vel.Magnitude<=10 and offset.Y<=1.05 and offset.Y>=-.35 then
-     landed=true
-     vel=V()
-     local startPose=cf
-     local touchdown=CFrame.lookAt(pad,pad+V(0,0,1))
-     local elapsed=0
-     while elapsed<1.2 and seated() and b.owner==pl do
-      elapsed+=run.Heartbeat:Wait()
-      local u=math.min(1,elapsed/1.2)
-      cf=startPose:Lerp(touchdown,u*u*(3-2*u))
-      b.build:PivotTo(cf)
-      shutter(1-u)
-      signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],"TOUCHDOWN",100,brakes,false,pad,"DOCKED"})
+    local inside=not releasing and hp[cockpit]>0 and cf.Position.Z> -569 and cf.Position.Z< -473
+    if inside then
+     for i,box in boxes do
+      if hp[i]<=0 then continue end
+      local center=(cf*box.offset).Position
+      local half=box.size*.5
+      local function extent(axis)
+       return math.abs(cf.RightVector[axis])*half.X+math.abs(cf.UpVector[axis])*half.Y+math.abs(cf.LookVector[axis])*half.Z
+      end
+      if math.abs(center.Z+521)+extent("Z")>47.9 or math.abs(center.X-x)+extent("X")>22.1
+       or math.abs(center.Y-1551)+extent("Y")>19.1 then inside=false break end
      end
-     break
+    end
+    st.inside=inside
+    if st.land then
+     st.land=false
+     if not inside or not live then notify("ENTER YOUR BAY")
+     else
+      vel=V()
+      local startPose=cf
+      local hub=F(V(x,1551,-521))
+      local approachPose=F(origin+V(0,math.min(7,1551-origin.Y),0))
+      local elapsed=0
+      local initialGate=gate
+      while elapsed<3 and seated() and b.owner==pl and pl.Character==char and char.Humanoid.Health>0 do
+       elapsed+=run.Heartbeat:Wait()
+       local u=math.min(1,elapsed/3)
+       local function smooth(v)return v*v*(3-2*v) end
+       if u<.42 then
+        cf=startPose:Lerp(startPose+(hub.Position-startPose.Position),smooth(u/.42))
+       elseif u<.72 then
+        cf=(startPose+(hub.Position-startPose.Position)):Lerp(approachPose,smooth((u-.42)/.3))
+       else cf=approachPose:Lerp(F(origin),smooth((u-.72)/.28)) end
+       b.build:PivotTo(cf)
+       shutter(initialGate*(1-smooth(u)))
+       signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],"TOUCHDOWN",100,brakes,false,nil,"LANDING",false,false,departed,gate,distance})
+      end
+      landed=elapsed>=3
+      break
+     end
     end
     local travel=vel*dt
     local struck
@@ -173,14 +191,16 @@ return function(pl,b,x,signal,say)
      end
     end
     if struck then
-     local speed=math.abs(vel:Dot(struck.Normal))
+     local closing=math.min(0,vel:Dot(struck.Normal))
+     local speed=-closing
      if type(struck)=="table" and struck.shield then notify("DOME EXCLUSION")
-     elseif speed>3 then hp[impact]=math.max(0,hp[impact]-math.floor(speed*.87)) end
+     elseif speed>=60 then hp[impact]=math.max(0,hp[impact]-math.floor(speed*.87)) end
      for _,a in pieces[impact] do
       if hp[impact]==100 then continue end
       if hp[impact]==0 then if a==seat then root.Anchored=true end a:Destroy() else a.Color=Color3.fromHex("b14730") end
      end
-     vel=(vel-1.42*vel:Dot(struck.Normal)*struck.Normal)*.78
+     vel-=closing*struck.Normal
+     if vel.Magnitude<.05 then vel=V() end
      if struck.Distance>.05 then cf+=travel.Unit*(struck.Distance-.05) end
     else
      local before=cf.Position
@@ -191,7 +211,7 @@ return function(pl,b,x,signal,say)
      elseif before.Z< -569 and after.Z>=-569 then
       local at=before:Lerp(after,(-569-before.Z)/travel.Z)
       if not cleared or gate<.999 or math.abs(at.X-x)>20 or math.abs(at.Y-1551)>18 then
-       vel=V(vel.X,vel.Y,-math.abs(vel.Z)*.36) notify("ACCESS DENIED")
+       vel=V(vel.X,vel.Y,0) notify("ACCESS DENIED")
       else crossed=true cf+=travel end
      else
       if after.Z< -570 then crossed=false end
@@ -202,19 +222,23 @@ return function(pl,b,x,signal,say)
    end
    b.build:PivotTo(cf)
    if hp[cockpit]==0 then root.CFrame=cf end
-   if t-last>.1 then
+   if t-last>.05 then
+    for _,p in controls do
+     if p.Parent then
+      local side=p:GetAttribute("Stick")
+      local stick=cf*F(side*.81,1.47,-1.05)
+      local axis=cf:VectorToObjectSpace(st.dir)
+      local tilt=side==1 and math.clamp(-axis.Y,-.34,.34) or (braking and -.4 or st.gas and .32 or 0)
+      p.CFrame=stick*CFrame.Angles(tilt,0,side==1 and math.clamp(-axis.X,-.3,.3) or 0)*F(0,.29,0)
+     end
+    end
     last=t
     local state=hp[cockpit]<=0 and "STRANDED" or not departed and "POWER ON" or "INERTIAL"
-    local nav=cleared and (gate<.999 and "OPENING" or "GATE OPEN") or (gate>0 and "CLOSING" or distance>100 and "OUT OF RANGE" or "GATE CLOSED")
-    if crossed then
-     local off=cf.Position-pad
-     if math.abs(off.X)>5 or math.abs(off.Z)>6 then nav="CENTER ON PAD"
-     elseif cf.LookVector.Z<=.975 then nav="FACE +Z"
-     elseif vel.Magnitude>10 then nav="SLOW DOWN"
-     else nav="Q DESCEND" end
+    local nav=cleared and (gate<.999 and "OPENING" or "GATE OPEN") or (gate>0 and "CLOSING" or distance>300 and "OUT OF RANGE" or "GATE CLOSED")
+    if releasing then nav="RELEASING"
     end
     if t<untilTime then nav=notice end
-    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,crossed and pad or entry,nav,cleared,crossed,departed,gate,distance})
+    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside})
    end
   end
  end)
@@ -223,7 +247,7 @@ return function(pl,b,x,signal,say)
  if root.Parent then root.Anchored=false end
  if pl.Parent and b.owner==pl then
   for i=#hp,1,-1 do if hp[i]<=0 then table.remove(b.blocks,i) end end
-  if landed then pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+25) say(pl,"Manual landing complete   /   +25 SC")
+  if landed and departed then pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+25) say(pl,"Manual landing complete   /   +25 SC")
   elseif departed and t>6 and hp[cockpit]>0 then pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+15) say(pl,"Test sortie complete   /   +15 SC") end
  end
  if not ok then warn(err) end

@@ -16,30 +16,14 @@ end
 local info,keys=readout(.03),readout(.91)
 local cockpit=false
 local canopy=Instance.new("Model")
-local function rib(x,y,z,w,h,d,angle,color)
- local a=Instance.new("Part")
- a.Size=Vector3.new(w,h,d) a.Anchored=true a.CastShadow=false
- a.CanCollide=false a.CanTouch=false a.CanQuery=false
- a.Material=color and Enum.Material.Neon or Enum.Material.Metal
- a.Color=Color3.fromHex(color or "182735")
- a.CFrame=CFrame.new(x,y,z)*CFrame.Angles(0,0,angle) a.Parent=canopy
-end
-for _,s in {-1,1} do
- rib(s*2.35,.04,-2.36,.16,4.2,.26,s*.27)
- rib(s*2.22,.04,-2.34,.023,4.2,.03,s*.27,"698782")
- rib(s*1.78,-1.47,-2.28,2.1,.42,.68,s*.26)
- rib(s*1.78,-1.22,-2.26,1.35,.022,.035,s*.26,"eba95e")
- for i=1,7 do rib(s*(.29+i*.073),-1.09,-2.13,.052,.09,.04,0,i<6 and "82dcd7" or "ffa251") end
-end
-rib(0,-1.46,-2.27,2.3,.55,.49,0)
-rib(0,1.79,-2.44,4.8,.47,.35,0)
-rib(0,0,-2.46,.11,.009,.01,0,"80e2d9")
-rib(0,0,-2.46,.009,.11,.01,0,"80e2d9")
 local draw,hide=require(script.Parent:WaitForChild("FlightDeck")).new(canopy)
 canopy.WorldPivot=CFrame.new()
 local actions=game:GetService("ContextActionService")
 local requesting=false
 local starting=0
+local land=false
+local powerDown=false
+local fromPose,interval
 local retryAt=0
 local aimX,aimY=0,0
 local visuals=Instance.new("Model")
@@ -64,9 +48,18 @@ local function finish()
 end
 local pendingPower=-1
 local function power()
- if starting~=0 or not gui.Enabled or not char or char:GetAttribute("Flying") or input:GetFocusedTextBox() then return end
+ if powerDown or not gui.Enabled or not char or input:GetFocusedTextBox() then return end
+ powerDown=true
+ if char:GetAttribute("Flying") then
+  land=true
+  return
+ end
+ if starting~=0 then return end
  starting=os.clock() retryAt=starting+.38 signal:FireServer("Dock","Launch")
 end
+input.InputEnded:Connect(function(key)
+ if key.KeyCode==Enum.KeyCode.O then powerDown=false end
+end)
 input.InputBegan:Connect(function(key)
  if key.KeyCode~=Enum.KeyCode.O or input:GetFocusedTextBox() then return end
  if gui.Enabled then power() return end
@@ -77,8 +70,8 @@ local function control(_,state,k)
  if state==Enum.UserInputState.Begin then
   local code=k.KeyCode
   if code==Enum.KeyCode.V then cockpit=not cockpit
+  elseif code==Enum.KeyCode.O then power()
   elseif not char:GetAttribute("Flying") then
-   if code==Enum.KeyCode.O then power() end
    if code==Enum.KeyCode.X then signal:FireServer("Dock","Exit") end
   elseif code==Enum.KeyCode.L then requesting=true
   elseif code==Enum.KeyCode.R then recall=true end
@@ -90,6 +83,7 @@ local function step(dt)
  local cam=workspace.CurrentCamera
  cam.CameraType=Enum.CameraType.Scriptable input.MouseBehavior=Enum.MouseBehavior.LockCenter
  local ready=not char:GetAttribute("Flying")
+ if input:IsKeyDown(Enum.KeyCode.O) then power() else powerDown=false end
  local delta=input:GetMouseDelta()
  local gas=not ready and (input:IsKeyDown(Enum.KeyCode.Z) or input:IsKeyDown(Enum.KeyCode.W))
  local now=os.clock()
@@ -109,13 +103,13 @@ local function step(dt)
    local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
    if net then
     local vertical=(input:IsKeyDown(Enum.KeyCode.E) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.Q) and 1 or 0)
-    net:FireServer(CFrame.fromOrientation(pitch,yaw,0).LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical)
-    requesting=false
+    net:FireServer(CFrame.fromOrientation(pitch,yaw,0).LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical,land)
+    requesting=false land=false
    end
   end
  end
- local pose=craft[1]+craft[2]*math.min(.13,now-stamp)
- view=view:Lerp(pose,1-math.exp(-22*dt))
+ local pose=fromPose:Lerp(craft[1],math.clamp((now-stamp)/interval,0,1))
+ view=view:Lerp(pose,1-math.exp(-45*dt))
  cam.FieldOfView=72
  info.Visible=not cockpit keys.Visible=not cockpit
  visibleHull(not cockpit)
@@ -126,16 +120,17 @@ local function step(dt)
    if source.Parent then copy.part.CFrame=view*copy.offset copy.part.Color=source.Color
    else copy.part:Destroy() mirrors[source]=nil end
   end
-  cam.CFrame=view*CFrame.new(0,2.77,-.32)*CFrame.fromOrientation(aimY,aimX,0)
-  canopy.Parent=workspace canopy:PivotTo(cam.CFrame)
-  cam.Focus=view*CFrame.new(0,0,-30)
+  local head=view*CFrame.new(0,2.5,.33)
+  cam.CFrame=head*CFrame.fromOrientation(aimY,aimX,0)*CFrame.new(0,0,-.16)
+  canopy.Parent=workspace canopy:PivotTo(head)
+  cam.Focus=cam.CFrame*CFrame.new(0,0,-30)
  else
   visuals.Parent=nil canopy.Parent=nil
   local eye=ready and Vector3.new(6,4,-8) or Vector3.new(0,6,17)
   cam.CFrame=CFrame.lookAt(view:PointToWorldSpace(eye),view:PointToWorldSpace(Vector3.new(0,1.45,0)))
   cam.Focus=view
  end
- draw(cam.CFrame,craft,delta,gas,dt,cockpit,ready,starting>0)
+ draw(view*CFrame.new(0,2.5,.33),craft,looking and Vector2.zero or delta,gas,dt,cockpit,ready,starting>0)
 end
 local function start(c)
  if gui.Enabled or c~=pl.Character or not c:GetAttribute("Piloting") then return end
@@ -150,12 +145,13 @@ local function start(c)
  starting=0 aimX=0 aimY=0 requesting=false cockpit=true gui.Enabled=true prompts.Enabled=false yaw=0 pitch=0 nextSend=0 recall=false
  view=seat.CFrame*CFrame.new(0,.46,-.28)
  for _,p in parts do
-  if p:IsA("BasePart") and p:GetAttribute("Module")~=seat:GetAttribute("Module") then
+  if p:IsA("BasePart") and p~=seat and not p:GetAttribute("Stick") then
    local copy=p:Clone()
    copy.CanCollide=false copy.CanQuery=false copy.CanTouch=false copy.LocalTransparencyModifier=0
    copy.Parent=visuals mirrors[p]={part=copy,offset=view:ToObjectSpace(p.CFrame)}
   end
  end
+ powerDown=false land=false fromPose=view interval=.05
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
  info.Text="PILOT ONLINE    /    FLIGHT READY"
  keys.Text="O  Power on    /    V  Cockpit    /    X  Exit"
@@ -175,7 +171,10 @@ pl.CharacterRemoving:Connect(finish)
 if pl.Character then watch(pl.Character) end
 signal.OnClientEvent:Connect(function(_,key,data)
  if key~="Flight" or not gui.Enabled then return end
- craft=data stamp=os.clock()
+ local now=os.clock()
+ fromPose=craft[1] interval=math.clamp(now-stamp,.015,.1)
+ craft=data stamp=now
  info.Text=string.format("%s   %03d SU/s    CAB %d    ENG %d    GYRO %d",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5])
- keys.Text=string.format("BAY %02d   %s    /    S Brake   L Gate   Q Down   E Up   R Recover",pl:GetAttribute("Bay") or 0,data[11] or "")
+ local near=data[16] and data[16]<=750
+ keys.Text=(data[17] and "O Land    /    " or "")..(near and string.format("BAY %02d   %s   L Gate    /    ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z Thrust   S Brake   Q Down   E Up   R Recover"
 end)

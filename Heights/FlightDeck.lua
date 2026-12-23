@@ -5,9 +5,9 @@ function D.new(canopy)
  local model=Instance.new("Model")
  local kit=require(script.Parent:WaitForChild("Awakening")).suit(model)
  local screen=Instance.new("Part")
- screen.Name="Projected instruments" screen.Size=V(5.2,2.83,.012)
+ screen.Name="Projected instruments" screen.Size=V(2.56,1.39,.012)
  screen.Anchored=true screen.CanCollide=false screen.CanTouch=false screen.CanQuery=false
- screen.Transparency=1 screen.CFrame=F(0,0,-2.62) screen.Parent=canopy
+ screen.Transparency=1 screen.CFrame=F(0,0,-1.62) screen.Parent=canopy
  local g=Instance.new("SurfaceGui",screen)
  g.Face=Enum.NormalId.Back g.CanvasSize=Vector2.new(1200,650) g.LightInfluence=0 g.AlwaysOnTop=true
  local mint,gold,white="8ffff0","ffbc62","eafaff"
@@ -50,9 +50,12 @@ function D.new(canopy)
  local function draw(cam,data,delta,gas,dt,visible,ready,starting)
   if not visible then model.Parent=nil return end
   if not model.Parent then kit.style() model.Parent=workspace end
+  local near=ready or (data[16] or math.huge)<=750
   local bay=pl:GetAttribute("Bay") or 0
   mode.Text=string.format("BAY %02d  /  %s",bay,ready and (starting and "STARTING" or "POWER OFF") or data[11] or data[6])
-  local target=not ready and data[10]
+  gateBar.Visible=near
+  if not near then mode.Text=data[6] end
+  local target=near and not ready and data[10]
   marker.Visible=target~=nil and target~=false
   vector.Visible=marker.Visible
   retro.Visible=not ready
@@ -65,21 +68,25 @@ function D.new(canopy)
    marker.Text=p.Z>0 and (p.X>=0 and ">" or "<") or "+"
    marker.TextColor3=C(data[12] and mint or gold)
    local stop=data[8]>0 and math.ceil(data[2].Magnitude^2/(104*data[8])).." SU" or "--"
-   vector.Text=data[13] and string.format("PAD   X %+.1f   Z %+.1f   ALT %.1f",d.X,d.Z,-d.Y)
-    or string.format("%s   %d SU   /   BRAKE DIST  %s",p.Z>0 and "TURN BACK" or "ENTRY",math.round(d.Magnitude),stop)
+   vector.Text=string.format("%s   %d SU   /   BRAKE DIST  %s",p.Z>0 and "TURN BACK" or "ENTRY",math.round(d.Magnitude),stop)
   end
   speed.Text=string.format("%03d",math.round(data[2].Magnitude))
   throttle.Text=data[9] and "BRAKE" or gas and "THRUST" or "IDLE"
   gateBar.Size=UDim2.fromOffset(math.max(1,342*(data[15] or 0)),4)
   local cmds=ready and {{"O","POWER"},{"V","VIEW"},{"RMB","LOOK"},{"X","EXIT"}}
    or {{"E","RISE"},{"Q","LOWER"},{"L",data[12] and "CLOSE" or "OPEN"},{"Z","THRUST"},{"S","BRAKE"}}
+  if not near then cmds={{"Z","THRUST"},{"S","BRAKE"},{"V","VIEW"},{"RMB","LOOK"},{"R","RECOVER"}}
+  elseif data[17] then cmds[5]={"O","LAND"} end
+  if data[6]=="TOUCHDOWN" then cmds={} end
   for j,row in commands do
    local spec=cmds[j]
    row[1].Visible=spec~=nil row[2].Visible=spec~=nil
    if spec then row[1].Text=spec[1] row[2].Text=spec[2] end
   end
   helper.Text=ready and "START ENGINE    /    O" or (data[14]==false and "RISE   >   OPEN GATE   >   THRUST" or "V  VIEW    RMB  LOOK    R  RECOVER")
-  if data[16] and data[16]>100 then helper.Text="GATE RANGE   /   100 SU" end
+  if near and data[16] and data[16]>300 then helper.Text="GATE RANGE   /   300 SU" end
+  if data[17] then helper.Text="O  LAND    /    S  BRAKE    /    RMB  LOOK" end
+  if data[6]=="TOUCHDOWN" then helper.Text="AUTOMATIC LANDING" end
   for i,t in values do
    local hp=data[i+2]
    t[1].Text=t[3].."  "..hp t[2].Size=UDim2.fromOffset(1.28*hp,5)
@@ -94,7 +101,7 @@ function D.new(canopy)
    local base=cam*F(s*.81,-1.03,-1.38)
    local stick=base*A(s==1 and pitch or .49*lever-.17,0,s==1 and -roll or 0)
    local grip=stick*F(0,.39,0)
-   kit.draw(id.."plinth",base,V(.43,.29,.53),"192637")
+   kit.draw(id.."shoulder",cam*F(s*.68,-.58,.29),V(.5,.46,.54),"b6c1bd",true)
    kit.draw(id.."joint",base*F(0,.13,0),V(.29,.26,.29),"b27a4d",true)
    kit.draw(id.."stick",grip,V(.144,.56,.154),"172633")
    kit.draw(id.."button",grip*F(0,.31,0),V(.135,.076,.135),s==1 and gold or mint)
@@ -102,7 +109,7 @@ function D.new(canopy)
    kit.hand(id,palm,{open=0,curl=.94,thumb=.32})
    local cuff=palm*F(0,0,.37)
    kit.draw(id.."cuff",cuff,V(.44,.45,.17),"b27a4d")
-   kit.link(id.."sleeve",(cam*F(s*.85,-.91,-.36)).Position,cuff.Position,.42,.46,"b6c1bd",cam.UpVector)
+   kit.link(id.."sleeve",(cam*F(s*.75,-.72,.24)).Position,cuff.Position,.42,.46,"b6c1bd",cam.UpVector)
   end
  end
  return draw,function()model.Parent=nil end
