@@ -43,7 +43,9 @@ function mapping(){
   }
   for(const [name,value] of Object.entries(node))if(!name.startsWith('$'))visit(value,key?key+'.'+name:name)
  }
- const tree=require('../live.project.json').tree
+ const project=require('../live.project.json')
+ check(JSON.stringify(project.servePlaceIds)==='[136325499654443]','Wrong live place')
+ const tree=project.tree
  check(Object.keys(tree).filter(k=>!k.startsWith('$')).every(k=>['ReplicatedStorage','ServerScriptService','StarterPlayer'].includes(k)),'Unexpected service')
  visit(tree,'')
  check(Object.keys(nodes).length===35 && new Set(Object.values(nodes)).size===35,'Review managed scripts')

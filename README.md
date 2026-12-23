@@ -1,6 +1,6 @@
 # Aster Heights
 
-Ouvrir la place Cockpit conservée dans Studio, puis la même expérience privée après sa publication. Lancer Start-Aster.cmd une fois par session et garder la console ouverte. Un seul opérateur connecte le plugin Rojo à 127.0.0.1:34872. Vérifier « Aster Live » et les différences avant connexion. Annuler toute suppression ou modification inattendue. Arrêter Play pour actualiser les scripts chargés au prochain test.
+Ouvrir Space Coffee dans Studio (place 136325499654443, groupe 7300278). Le manifeste limite la synchronisation à cette place. Lancer Start-Aster.cmd une fois par session et garder la console ouverte. Un seul opérateur connecte le plugin Rojo à 127.0.0.1:34872. Vérifier « Aster Live » et les différences avant connexion. Annuler toute suppression ou modification inattendue. Arrêter Play pour actualiser les scripts chargés au prochain test.
 
 Le projet actif est live.project.json. Le default.project.json racine et les archives concernent les anciens prototypes. Heights/default.project.json décrit le projet historique autonome. Aucun export de place n'est nécessaire pour développer.
 

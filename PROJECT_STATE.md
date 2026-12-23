@@ -1,12 +1,10 @@
-# État
+# État de Space Coffee
 
-Point stable initial cockpit-baseline. Place locale Aster-Cockpit.rbxl, 35 sources comparées. Serveur Aster Live sur le port 34872. Le contrôle audit compare le serveur Rojo au disque, pas à l'éditeur.
-
-En attente de connexion GitHub, de publication privée, de vérification des droits Team Create et de connexion du plugin. Après authentification officielle via GitHub-Login.cmd, exécuter Connect-GitHub.cmd depuis main propre. Crée aster-heights privé sous le compte authentifié, contrôle la visibilité puis pousse main et ses tags. Configurer les règles de protection côté plateforme si le compte le permet.
-
-MCP Codex testé en édition et en Play solo. Configuration Antigravity vérifiée par protocole hors application. Test cloud à deux comptes restant. Dans Studio, créer un modèle témoin dans Community, modifier une propriété avec le second compte, puis vérifier sa conservation après une mise à jour Rojo et une reconnexion. Avertissement Studio observé sur 203785492, absent des sources.
-
-
+- Place 136325499654443, univers 10793310892, groupe 7300278. Open Cloud indique PRIVATE au contrôle. Vérifier la visibilité dans Creator Dashboard avant toute diffusion.
+- GitHub privé https://github.com/pectorelie-cpu/aster-heights, origin/main synchronisé. Tags cockpit-baseline, aster-live-base et aster-landing-local. Le dépôt ne contient pas les décors créés dans Studio.
+- Rojo Aster Live sur 127.0.0.1:34872, protocole 5. Contrôle MCP en édition réussi sur les 35 scripts. La mise à jour de Concourse a été reçue en direct sans modifier le dossier témoin Studio. Le témoin a été retiré.
+- Connexion Team Create acceptée. Une seule personne pendant la vérification. Accès d'un deuxième compte et permissions de groupe à vérifier. Aucun rôle modifié.
+- MCP Codex testé, commande Antigravity testée hors application. Test solo sur la place avant publication. Avertissement Studio antérieur sur 203785492, absent des sources.
 ## Vol et retour
 Le modèle de démonstration comprend un rétropropulseur. Sur une ancienne sauvegarde, ajouter la pièce 6 devant le cockpit vers -Z. Jusqu'à deux rétropropulseurs, avec échappement dégagé. Demander l'autorisation avec L en vol à moins de 1 800 studs côté espace. Faire demi-tour, viser le repère et freiner avec S. Passer la porte ouverte de sa baie. Q descend, E monte dans les 125 derniers studs. Orienter le nez vers +Z, viser le centre et maintenir Q à 10 studs/s ou moins. Le dernier stud est amorti. R reste un secours.
 
