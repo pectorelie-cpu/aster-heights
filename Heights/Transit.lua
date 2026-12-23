@@ -2,7 +2,8 @@
 local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local mat=Enum.Material
 local navy,slate,bone,bronze,gold,ice,glass="12202c","394954","d8d2bb","a26943","ffb971","8fedef","31596b"
-local line=Instance.new("Model")
+local map=workspace:FindFirstChild("Map")
+local line=map and map:FindFirstChild("Aster T1") or Instance.new("Folder")
 line.Name="Aster T1"
 local target=line
 local function p(x,y,z,w,h,d,c,m,solid)
@@ -30,6 +31,12 @@ local function sign(x,y,z,w,h,str,c,face)
 end
 local T=require(game.ReplicatedStorage:WaitForChild("LineT1"))
 local from,to=T.origin,T.finish
+local stops={}
+local car
+if map then
+ car=line:FindFirstChild("Meridian")
+ for i,z in {from,to} do stops[i]={gate=line:FindFirstChild("Platform gate "..i,true),z=z} end
+else
 -- Three-dimensional rails follow the same curve as the car.
 for n=-5,42 do
  local u,v=n/38,(n+1)/38
@@ -59,7 +66,6 @@ end
 for _,x in {5,13} do lit(x,.058,-81,.086,.04,79,ice) end
 sign(9,9,-119,18,3.8,"T1   /   HANGARS",ice,faces.Back)
 for _,x in {0,18} do p(x,5,-119,.48,10,.48,bronze,nil,true) end
-local stops={}
 for i,z in {from,to} do
  local departure=i==1
  local destination=departure and "HANGARS" or "ASTER HOTEL"
@@ -114,6 +120,7 @@ for i,z in {from,to} do
  for _,side in {-1,1} do
   lit(-.64,8.9,z+side*9.38,.05,2.72,.1,ice)
  end
+ gate.Name="Platform gate "..i
  stops[i]={gate=gate,z=z}
 end
 -- Hangar customs, exterior only. The pressure doors remain shut.
@@ -153,7 +160,7 @@ sign(28,8,z,16,3.5,"T1   /   HOTEL",ice,faces.Right)
 for _,s in {-1,1} do p(28,4,z+s*8,.44,8,.44,bronze,nil,true) end
 
 -- Observation car. All panels are visual, with client interpolation on a fixed route.
-local car=Instance.new("Model") car.Name="Meridian" target=car
+car=Instance.new("Model") car.Name="Meridian" target=car
 car.PrimaryPart=p(-9,-.47,from,12,.94,39,navy)
 p(-9,.02,from,11.8,.12,38,slate,mat.Slate)
 p(-9,8.5,from,12,.74,39,bone)
@@ -187,11 +194,12 @@ for _,s in {-1,1} do
 end
 lamp(lit(-9,8,from,1,.1,8,gold),gold,19)
 car.Parent=line
+end
 local event=Instance.new("RemoteEvent",line) event.Name="CabinSeat"
 local riders,occupied={},{}
 local epoch=workspace:GetServerTimeNow()
 line:SetAttribute("Epoch",epoch)
-line.Parent=workspace
+if not map then line.Parent=workspace end
 local function board(pl,root,h)
  local r={root=root,char=pl.Character,h=h,rotate=h.AutoRotate}
  root.Anchored=true h.AutoRotate=false riders[pl]=r

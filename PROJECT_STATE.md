@@ -13,3 +13,12 @@ Les vaisseaux sont des modèles indépendants dans Workspace.Ships, nommés par 
 K affiche le profil, le solde et le lieu. Le stock apparaît dans les baies uniquement.
 
 Tests locaux et simulation MCP à commandes injectées, avec sol simulé pour la rotation. Vérifier les touches, le rendu et les contacts en Play. Rojo sur le port 34872, protocole 5. Aucune écriture directe des sources Studio.
+
+## Décor permanent dans Studio
+La version 7 précède la migration. Les sources Git ne contiennent pas le décor. Sauvegarder la place dans Studio pour conserver les modifications. Ne pas déplacer Map dans un chemin contrôlé par Rojo.
+
+- Modifier les pièces hors Play dans Workspace > Map. Le sol de l'astéroïde est dans Workspace > Terrain. Le centre de la station est près de (0, 1600, 0).
+- Aster Hotel contient Lobby et Floor 01 à Floor 12, avec cinq dossiers Suite par étage. Pour le réveil, déplacer Mattress avec le reste du lit et SpawnLocation avec la zone de sortie. Garder les attributs SuiteId et RoomKey et les noms fonctionnels. Une suite privée de ses équipements essentiels sera ignorée.
+- Aster Valley contient les tours, passerelles, parc et façade. Aster night market contient notamment le toit et la guilde. Oxygen Dome contient les faisceaux et leurs supports.
+- Dry docks contient les pièces des douze baies, Aster T1 le métro et East elevator les treize arrêts. Conserver les panneaux, repères, attributs et noms. Déplacer un quai, une grille de construction, le dôme ou un ascenseur nécessite aussi d'adapter les coordonnées de navigation ou de collision dans le code.
+- Les objets mobiles et leurs animations restent pilotés par script. Les vaisseaux des joueurs, le trafic et les personnages d'ambiance restent dynamiques. Conserver le nom Map, ses sous-dossiers et l'attribut AsterMap de Workspace.

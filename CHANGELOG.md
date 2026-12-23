@@ -27,3 +27,7 @@ GitHub privé et synchronisation Rojo vérifiés. Cible limitée à la place du 
 - Limitation du contrôle de porte à son ouverture. Ajout du test de survol aller-retour porte fermée.
 - Verrière dégagée en vue pilote, contours du dôme renforcés et étoiles du ciel visibles loin de la station.
 - Mini-carte et point d'approche avec M et N. Retour d'urgence sur appui prolongé et avertissement de limite.
+
+## Station éditable
+- Décor et terrain enregistrés en mode édition. Chargement des équipements existants sans reconstruire la station.
+- Contrôles sur copies Studio des 60 suites, des 12 portes de baie, du métro et des ascenseurs. Test de régression pour un matelas déplacé.

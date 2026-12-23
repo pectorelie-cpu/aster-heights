@@ -21,9 +21,10 @@ end
 `
 pre=pre.replace('fromHex=function(a)return a end','fromHex=function(a) assert(type(a)==\x22string\x22 and #a==6 and string.match(a,\x22^%x+$\x22),\x22bad hex: \x22..tostring(a)) return a end'); const wake=src('Awakening').replaceAll('(a-b).Magnitude','vector.magnitude(a-b)').replace('(wrist-elbow).Magnitude','vector.magnitude(wrist-elbow)').replace('eye:Lerp(', 'vector.lerp(eye,').replaceAll('palm:Lerp(','vector.lerp(palm,').replaceAll('os.clock()', 'clock')
 const script=pre+`
-local H=(function()
+local function loadHotel()
 ${src('Hotel')}
-end)()
+end
+local H=loadHotel()
 local district=(function()
 ${src('District')}
 end)()
@@ -43,6 +44,31 @@ local first=population[1]
 H.release(first)
 assert(H.assign(first).number=="303")
 print("25 unique guest suites allocated and reused")
+function methods:GetDescendants()
+ local out={}
+ for _,v in self.children do
+  table.insert(out,v)
+  for _,sub in v:GetDescendants() do table.insert(out,sub) end
+ end
+ return out
+end
+local shallow=methods.FindFirstChild
+function methods:FindFirstChild(name,recursive)
+ if not recursive then return shallow(self,name) end
+ for _,v in self:GetDescendants() do if v.Name==name then return v end end
+end
+local area=Instance.new("Folder",workspace) area.Name="Map"
+local campus=workspace:FindFirstChild("Aster Hotel")
+table.insert(area.children,campus)
+local mattress=campus:FindFirstChild("Suite 303",true):FindFirstChild("Mattress")
+mattress.Position=V(4,1622,21)
+local count=#campus:GetDescendants()
+local placed=loadHotel()
+local guest={attrs={},SetAttribute=methods.SetAttribute}
+assert(placed.assign(guest).bed==mattress and guest.attrs.Berth.X==4)
+assert(#campus:GetDescendants()==count)
+area.Name="Inactive"
+print("Edited bed reused and hotel bound without regenerating parts")
 local lift=(function()
 ${src('Lift')}
 end)()

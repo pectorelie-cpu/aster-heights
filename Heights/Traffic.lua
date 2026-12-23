@@ -95,7 +95,7 @@ task.spawn(function()
 end)
 local center=base+V(14,21,32)
 local rings={} local sat,satB,board
-local campus=workspace:WaitForChild("Aster Hotel")
+local campus=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster Hotel")
 local function register(p)
  if p.Name=="OrbitBand" then
   table.insert(rings,{p,p:GetAttribute("Tilt") or 0,p.CFrame-center})

@@ -1,7 +1,7 @@
 local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local run=game:GetService("RunService")
 local players=game:GetService("Players")
-local line=workspace:WaitForChild("Aster T1")
+local line=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster T1")
 local car=line:WaitForChild("Meridian")
 while not car.PrimaryPart or not line:GetAttribute("Epoch") do task.wait() end
 local epoch=line:GetAttribute("Epoch")
@@ -120,6 +120,7 @@ run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
  key.Text=seated and "F     /     Stand up" or nearest and "F     /     Sit by the window" or "T1     /     Walk out when doors open"
 end)
 
+if workspace:GetAttribute("AsterMap") then return true end
 -- Cubic quarter-ellipses let the field read against the stars from inside.
 -- No enclosing opaque sphere, collision surface or full-screen tint.
 local field=Instance.new("Part")

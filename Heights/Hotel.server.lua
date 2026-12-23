@@ -1,6 +1,7 @@
 local players=game:GetService("Players")
 players.CharacterAutoLoads=false
-local levels=math.max(5,math.ceil(players.MaxPlayers/5))
+local map=workspace:FindFirstChild("Map")
+local levels=map and map:GetAttribute("SuiteLevels") or math.max(5,math.ceil(players.MaxPlayers/5))
 workspace:SetAttribute("SuiteLevels",levels)
 local signal=Instance.new("RemoteEvent",game.ReplicatedStorage)
 signal.Name="AsterSignal"
@@ -9,8 +10,11 @@ function Hotel.message(pl,...)
  if pl.Parent then signal:FireClient(pl,...) end
 end
 signal.OnServerEvent:Connect(Hotel.controlSuite)
-require(script.Parent.District)
-task.spawn(function()require(script.Parent.City)end)
+if not map then
+ require(script.Parent.District)
+ task.spawn(function()require(script.Parent.City)end)
+ task.spawn(require(script.Parent.Asteroid))
+end
 task.spawn(function()require(script.Parent.Transit)end)
 require(script.Parent.Lift)(signal)
 local register=require(script.Parent.Registry)
@@ -42,7 +46,6 @@ players.PlayerAdded:Connect(join)
 players.PlayerRemoving:Connect(function(pl)active[pl]=nil Hotel.release(pl)end)
 for _,pl in players:GetPlayers() do join(pl) end
 task.spawn(function()require(script.Parent.Bays)(signal)end)
-task.spawn(require(script.Parent.Asteroid))
 while task.wait(.5) do
  for pl in pairs(active) do
   local char=pl.Character local root=char and char.PrimaryPart

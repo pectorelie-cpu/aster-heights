@@ -1,8 +1,8 @@
 # Architecture
 
-Le manifeste live.project.json associe explicitement les sources de Heights à leurs noms Roblox. Chaque nœud conserve les enfants inconnus. Aucun contrôle de Workspace, Lighting, StarterGui ou des propriétés des services. Les modules créent le décor et les écrans au démarrage. Les objets apparus seulement en Play ne constituent pas une map éditable persistante.
+Le manifeste live.project.json associe explicitement les sources de Heights à leurs noms Roblox. Chaque nœud conserve les enfants inconnus. Aucun contrôle de Workspace, Lighting, StarterGui ou des propriétés des services. La place Roblox conserve le décor dans Workspace.Map et les voxels dans Workspace.Terrain. Les scripts retrouvent les objets interactifs par nom et attribut. Les générateurs restent disponibles pour une place vide sans Map.
 
-- Serveur — Reception (Hotel.server.lua) orchestre Suites (Hotel.lua), Registry, Lift, District, City, Asteroid, Transit et Bays. Le terrain est écrit par voxels au démarrage.
+- Serveur — Reception (Hotel.server.lua) orchestre Suites (Hotel.lua), Registry, Lift, District, City, Asteroid, Transit et Bays. La génération de terrain au démarrage est désactivée en présence de Map.
 - Hangars — Bays, LocalLift, Concourse, Cockpit et Airframe contrôlent réservations, inventaire et siège. Sortie simule le vol et les dommages au serveur.
 - Client — Visit orchestre Awakening, Body, Passport, Wrist, HotelLife, CityView, Cabin, Traffic, TransitView et Tablet. Pilot et FlightDeck pilotent la vue. Comm, Signals, Ambience et Acoustics gèrent les gestes, la radio et les sons locaux.
 - Partagé — Origins, LineT1 et AsterShipyard (Dock.lua, exécuté côté client). Les événements AsterSignal, RegisterCitizen, CrewSignals, VectorControl et CabinSeat séparent entrées et décisions serveur.

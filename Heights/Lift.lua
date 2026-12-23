@@ -5,8 +5,9 @@ local base=V(0,1600,0)
 local dark,bronze,gold,blue="192933","ae7447","ffd79b","9fdcec"
 local function height(i)return 12+14*(i-1) end
 return function(signal)
- local shaft=Instance.new("Model",workspace) shaft.Name="East elevator"
- local car=Instance.new("Model",shaft) car.Name="Glass car"
+ local map=workspace:FindFirstChild("Map")
+ local shaft=map and map:FindFirstChild("East elevator") or Instance.new("Folder",workspace) shaft.Name="East elevator"
+ local car=shaft:FindFirstChild("Glass car") or Instance.new("Model",shaft) car.Name="Glass car"
  local function p(parent,x,y,z,w,h,d,c,mat)
   local a=Instance.new("Part") a.Anchored=true a.Size=V(w,h,d) a.Position=base+V(x,y,z)
   a.Material=mat or Enum.Material.Metal a.Color=C(c)
@@ -27,11 +28,14 @@ return function(signal)
   if requested[i] or (i==current and not busy) then return end
   requested[i]=true table.insert(queue,i)
  end
- local function door(parent,x,y)
+ local function door(parent,x,y,landing)
   local pair={}
   for _,side in {-1,1} do
    local a=p(parent,x,y+4.7,63+side*2, .28,9.4,4,dark)
    local stripe=p(parent,x-.17,y+4.7,63+side*.17,.08,9.1,.09,gold,Enum.Material.Neon)
+   for _,v in {a,stripe} do
+    v:SetAttribute("DoorFloor",landing) v:SetAttribute("DoorOffset",v==a and side*2 or side*.17)
+   end
    table.insert(pair,{a,side*2}) table.insert(pair,{stripe,side*.17})
   end
   return pair
@@ -42,14 +46,27 @@ return function(signal)
    a.Position=V(a.Position.X,a.Position.Y,63+d+math.sign(d)*4.12*ratio)
   end
  end
+ local floor,keypad,inner
+ if map then
+  floor=car.PrimaryPart keypad=car:FindFirstChild("AsterLiftPad")
+  inner={}
+  for i=1,roof do landings[i]={} end
+  for _,node in shaft:GetDescendants() do
+   local i=node:GetAttribute("DoorFloor")
+   if i then table.insert(i==0 and inner or landings[i],{node,node:GetAttribute("DoorOffset")})
+   elseif node.Name=="Call terminal" then hall[node:GetAttribute("Landing")]=node
+   elseif node:GetAttribute("FloorDisplay") then displays[node:GetAttribute("FloorDisplay")]=node end
+  end
+ else
  for i=1,roof do
   local h=height(i)
   p(shaft,64.9,h-.5,63,3.8,1,12,dark)
   p(shaft,66,h+11.7,63,.68,4.6,12,dark)
   for _,s in {-1,1} do p(shaft,66,h+4.7,63+s*5,.7,9.4,2,bronze) end
-  landings[i]=door(shaft,66,h)
+  landings[i]=door(shaft,66,h,i)
   local title=p(shaft,65.58,h+10.7,63,.13,1.87,8,dark)
   displays[i]=label(title,"LIFT    01",Enum.NormalId.Left)
+  displays[i]:SetAttribute("FloorDisplay",i)
   p(shaft,65.48,h+4.2,58.13,.37,3.34,2.52,bronze)
   local button=p(shaft,65.15,h+4.2,58.13,.35,3.06,2.295,dark)
   button.Name="Call terminal" button:SetAttribute("Landing",i) hall[i]=button
@@ -57,7 +74,7 @@ return function(signal)
  for _,s in {-1,1} do
   for _,x in {67,79} do p(shaft,x,53+(roof-6)*7,63+6.6*s,.7,86+(roof-6)*14,.7,bronze) end
  end
- local floor=p(car,73,11.67,63,12.6,.66,11.8,dark) car.PrimaryPart=floor
+ floor=p(car,73,11.67,63,12.6,.66,11.8,dark) car.PrimaryPart=floor
  p(car,73,22.26,63,12.6,.64,11.8,dark)
  p(car,79,17,63,.3,10,11.8,blue,Enum.Material.Glass)
  for _,s in {-1,1} do
@@ -66,10 +83,11 @@ return function(signal)
   p(car,73,21.82,63+s*4.85,11,.12,.19,gold,Enum.Material.Neon)
   p(car,66.8,17,63+s*4.9,.27,10,1.82,dark)
  end
- local keypad=p(car,78.45,16,63,.85,4,3,dark)
+ keypad=p(car,78.45,16,63,.85,4,3,dark)
  keypad.Name="AsterLiftPad"
  local lamp=Instance.new("PointLight",keypad) lamp.Range=14 lamp.Color=C(gold) lamp.Brightness=1.6
- local inner=door(car,66.8,12)
+ inner=door(car,66.8,12,0)
+ end
  slide(inner,1) slide(landings[1],1)
  local function inside(root)
   local v=root.Position-floor.Position

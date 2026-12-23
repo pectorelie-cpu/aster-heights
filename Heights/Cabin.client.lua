@@ -1,5 +1,5 @@
 local run=game:GetService("RunService")
-local car=workspace:WaitForChild("East elevator"):WaitForChild("Glass car")
+local car=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("East elevator"):WaitForChild("Glass car")
 local departure,route
 local function readRoute()
  local nextDeparture=car:GetAttribute("Departure")
@@ -24,7 +24,7 @@ run:BindToRenderStep("AsterCabin",Enum.RenderPriority.Camera.Value-3,function()
  end
 end)
 task.spawn(function()
- local lift=workspace:WaitForChild("Dry docks"):WaitForChild("L2")
+ local lift=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Dry docks"):WaitForChild("L2")
  run:BindToRenderStep("L2Ride",Enum.RenderPriority.Camera.Value-4,function()
   local start=lift:GetAttribute("Start")
   local from=lift:GetAttribute("From")

@@ -4,7 +4,8 @@ local frame=require(script.Parent.Airframe)
 local Cockpit=require(script.Parent.Cockpit)
 local ink,steel,ivory,brass,cyan,amber="101c29","354757","bcc5bf","a5673e","84f5ed","ffb967"
 local fleet=Instance.new("Folder",workspace) fleet.Name="Ships"
-local yard=Instance.new("Model") yard.Name="Dry docks"
+local map=workspace:FindFirstChild("Map")
+local yard=map and map:FindFirstChild("Dry docks") or Instance.new("Folder") yard.Name="Dry docks"
 local function p(x,y,z,w,h,d,c,solid,m,parent)
  local a=Instance.new("Part")
  a.Anchored=true a.Size=V(w,h,d) a.Position=V(x,1600+y,z)
@@ -22,6 +23,7 @@ local function sign(x,y,z,w,h,str,face)
  l.Text=str l.Font=Enum.Font.GothamBold l.TextScaled=true l.TextColor3=C(ivory)
  return l
 end
+if not map then
 -- Perimeter follows the paving, with openings only at the two station crossings.
 for _,s in {-1,1} do
  wall(s*94,18,-65,1,44,114)
@@ -41,6 +43,7 @@ end
 wall(18,7,-155,.45,18,68)
 
 wall(44,9,-370,52,21,.5) wall(23,9,-416,10,21,.5) wall(55,9,-416,32,21,.5)
+end
 local bays,owned,panels,storage,busy={},{},{},{},{}
 local function panel(x,y,z,n,title)
  p(x,y+1.09,z-.24,2,2.18,.85,steel,true)
@@ -53,11 +56,41 @@ local function panel(x,y,z,n,title)
 end
 local function center(i)return (i-6.5)*56 end
 return function(signal)
- local function terminal(x,y,z,i,label)
-  panel(x,y,z,i,label).Triggered:Connect(function(pl)
+ local function bindGate(i,glass,leaves)
+  local ratio=0
+  bays[i].moveGate=function(u)
+   if math.abs(u-ratio)<.00001 then return end
+   local delta=19.3*(u-ratio)
+   ratio=u
+   for _,row in leaves do
+    local offset=V(0,row[3]*delta,0)
+    row[1].Position+=offset
+    if row[1]:GetAttribute("Edge") then row[1].Color=C(u>.99 and cyan or amber) end
+    if row[2] then row[2].Position+=offset row[2].Color=C(u>.99 and cyan or amber) end
+   end
+   glass.Transparency=.9+.1*u
+  end
+ end
+ local function bindTerminal(i,q)
+  q.Triggered:Connect(function(pl)
    signal:FireClient(pl,"","Bays",panels[i])
   end)
  end
+ if map then
+  for i=1,12 do bays[i]={blocks={},leaves={}} end
+  for _,a in yard:GetDescendants() do
+   local i=a:GetAttribute("GateBay")
+   if i then table.insert(bays[i].leaves,{a,nil,a:GetAttribute("Direction")})
+   elseif a:GetAttribute("ShieldBay") then bays[a:GetAttribute("ShieldBay")].shield=a
+   elseif a:GetAttribute("LabelBay") then bays[a:GetAttribute("LabelBay")].label=a
+   elseif a.Name=="DockPanel" then
+    local n=a:GetAttribute("Index") panels[n]=a
+    bindTerminal(n,a:FindFirstChildOfClass("ProximityPrompt"))
+   end
+  end
+  for i,b in bays do bindGate(i,b.shield,b.leaves) end
+ else
+ local function terminal(x,y,z,i,label)bindTerminal(i,panel(x,y,z,i,label))end
  terminal(46,0,-404,0,"BAY REGISTRY")
  sign(46,8.35,-404.45,17.8,1.9,"T2    /    FLIGHT SERVICES")
  for _,s in {-1,1} do
@@ -144,18 +177,15 @@ return function(signal)
     table.insert(leaves,{stripe,nil,s})
    end
   end
-  local ratio=0
-  bays[i].moveGate=function(u)
-   if math.abs(u-ratio)<.00001 then return end
-   local delta=19.3*(u-ratio)
-   ratio=u
-   for _,row in leaves do
-    local offset=V(0,row[3]*delta,0)
-    row[1].Position+=offset
-    if row[2] then row[2].Position+=offset row[2].Color=C(u>.99 and cyan or amber) end
+  glass:SetAttribute("ShieldBay",i)
+  bays[i].label:SetAttribute("LabelBay",i)
+  for _,row in leaves do
+   row[1]:SetAttribute("GateBay",i) row[1]:SetAttribute("Direction",row[3])
+   if row[2] then
+    row[2]:SetAttribute("GateBay",i) row[2]:SetAttribute("Direction",row[3]) row[2]:SetAttribute("Edge",true)
    end
-   glass.Transparency=.9+.1*u
   end
+  bindGate(i,glass,leaves)
   p(x,-67.8,-521,27,.4,33,ink,true).Name="BuildGrid"
   for j=-5,4 do lit(x+j*3+1.5,-67.56,-521,.045,.035,33,"416574") end
   for j=-6,5 do lit(x,-67.55,-521+j*3+1.5,27,.035,.035,"416574") end
@@ -183,6 +213,7 @@ return function(signal)
   for _,s in {-1,1} do p(x+6*s,-63,-494,.36,10,.36,steel,true) end
  end
  yard.Parent=workspace
+ end
  task.spawn(function()require(script.Parent.LocalLift)(yard,p,lit,sign)end)
  task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
  local function remaining(pl,blocks)

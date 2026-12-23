@@ -7,7 +7,7 @@ local function later(t,part,key,level,speed,duration)
  task.delay(t,function()play(part,key,level,speed,duration)end)
 end
 task.spawn(function()
- local hotel=workspace:WaitForChild("Aster Hotel")
+ local hotel=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster Hotel")
  local function connect(a)
   if a.Name~="EspressoHead" then return end
   a:GetAttributeChangedSignal("Extraction"):Connect(function()
@@ -20,8 +20,8 @@ task.spawn(function()
    later(2.12,a,"tone",.11,1.45,.29)
   end)
  end
- hotel.ChildAdded:Connect(connect)
- for _,p in hotel:GetChildren() do connect(p) end
+ hotel.DescendantAdded:Connect(connect)
+ for _,p in hotel:GetDescendants() do connect(p) end
 end)
 task.spawn(function()
  local street=workspace:WaitForChild("Night shift")
@@ -53,7 +53,7 @@ task.spawn(function()
  end
 end)
 task.spawn(function()
- local line=workspace:WaitForChild("Aster T1")
+ local line=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster T1")
  local car=line:WaitForChild("Meridian")
  while not car.PrimaryPart or not line:GetAttribute("Epoch") do task.wait() end
  local p=car.PrimaryPart

@@ -3,6 +3,9 @@ local V,F=Vector3.new,CFrame.new
 local run=game:GetService("RunService")
 local ink,metal,white,ice="172533","455765","c3c0ae","77eae5"
 return function(yard,p,lit,sign)
+ local car=yard:FindFirstChild("L2")
+ local placed=car~=nil
+ if not placed then
  local function deck(x,z,w,d)
   p(x,-.55,z,w,1.1,d,metal,true)
   p(x,11,z,w,1,d,ink,true)
@@ -28,7 +31,7 @@ return function(yard,p,lit,sign)
  p(16,-23,-480.7,10,70,.6,ink,true)
  p(16,-29,-469.3,10,58,.6,metal,true)
  for j=1,10 do lit(16,-6*j,-480.32,9,.27,.12,ice) end
- local car=Instance.new("Model",yard) car.Name="L2"
+ car=Instance.new("Model",yard) car.Name="L2"
  local function cab(dx,y,z,w,h,d,c,solid,m)return p(16+dx,y,-475+z,w,h,d,c,solid,m,car)end
  car.PrimaryPart=cab(0,-.4,0,9.95,.8,11,ink,true)
  cab(0,9.6,0,9.95,.65,11,metal,true)
@@ -38,7 +41,8 @@ return function(yard,p,lit,sign)
   cab(s*4.52,8.6,0,.1,.13,10,ice,false,Enum.Material.Neon)
  end
  cab(0,9.1,0,8,.1,.3,ice,false,Enum.Material.Neon)
- local buttons={}
+ cab(-4.52,4,0,.19,2,2,ice,true,Enum.Material.Neon).Name="L2 control"
+ end
  local current,busy=0,false
  local function trip(target)
   if busy or current==target then return end
@@ -68,7 +72,7 @@ return function(yard,p,lit,sign)
   busy=false
  end
  local function control(a,name,target)
-  local q=Instance.new("ProximityPrompt",a)
+  local q=a:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt",a)
   q.KeyboardKeyCode=Enum.KeyCode.F q.ObjectText="L2    /    Concourse" q.ActionText=name
   q.MaxActivationDistance=7 q.RequiresLineOfSight=false
   q.Triggered:Connect(function(pl)
@@ -76,14 +80,23 @@ return function(yard,p,lit,sign)
    if root and (root.Position-a.Position).Magnitude<=8 and (target or root.Position.Z< -470) then trip(target or -68-current) end
   end)
  end
- control(cab(-4.52,4,0,.19,2,2,ice,true,Enum.Material.Neon),"Change level",nil)
+ control(car:FindFirstChild("L2 control"),"Change level",nil)
  for _,y in {0,-68} do
   local z=y==0 and -469.18 or -480.82
+  local a,doors=nil,{}
+  if placed then
+   a=yard:FindFirstChild("L2 call "..y,true)
+   for _,s in {-1,1} do doors[s]=yard:FindFirstChild("L2 door "..y.."/"..s,true) end
+  else
   sign(16,y+8.8,y==0 and -468.84 or -481.35,8,1.5,y==0 and "L2   /   BAY 07" or "L2   /   REGISTRY",y==0 and Enum.NormalId.Back or Enum.NormalId.Front)
-  local a=p(20.3,y+4,y==0 and -468.7 or -481.3,.84,1.6,.4,ice,true,Enum.Material.Neon)
+  a=p(20.3,y+4,y==0 and -468.7 or -481.3,.84,1.6,.4,ice,true,Enum.Material.Neon)
+  a.Name="L2 call "..y
+  for _,s in {-1,1} do
+   doors[s]=p(16+s*2.35,y+4,z,4.7,8,.27,metal,true)
+   doors[s].Name="L2 door "..y.."/"..s
+  end
+  end
   control(a,"Call lift",y)
-  local doors={}
-  for _,s in {-1,1} do doors[s]=p(16+s*2.35,y+4,z,4.7,8,.27,metal,true) end
   local open=0
   run.Heartbeat:Connect(function(dt)
    local near=false

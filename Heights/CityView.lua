@@ -84,8 +84,8 @@ end
 for i=1,28 do
  drones[i]={make(V(1.8,.65,1.2),ink),make(V(.86,.43,.86),i%3==0 and rose or ice,true,true),make(V(3.2,.18,.23),bone)}
 end
-for _,a in workspace:WaitForChild("Aster Valley"):GetChildren() do if a.Name=="Office" then table.insert(windows,a) end end
-for _,a in workspace:WaitForChild("Aster night market"):GetChildren() do if a.Name=="Meter" then table.insert(meters,a) end end
+for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster Valley"):GetDescendants() do if a.Name=="Office" then table.insert(windows,a) end end
+for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster night market"):GetDescendants() do if a.Name=="Meter" then table.insert(meters,a) end end
 -- Spatial, procedural 120 BPM instrumental. Reuse pooled local sounds.
 local dj=make(V(.1,.1,.1),ink)
 dj.Position=base+V(0,deck+5,82) dj.Transparency=1

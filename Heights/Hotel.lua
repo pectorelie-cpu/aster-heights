@@ -7,14 +7,20 @@ local origin=V(0,1600,0)
 local H={}
 local claimed,rooms,floors={},{},{}
 local levels=workspace:GetAttribute("SuiteLevels") or 5
-local campus=Instance.new("Model",workspace) campus.Name="Aster Hotel"
+local map=workspace:FindFirstChild("Map")
+local campus=map and map:FindFirstChild("Aster Hotel") or Instance.new("Folder",workspace)
+campus.Name="Aster Hotel"
+local group=campus
+local function section(parent,name)
+ local folder=Instance.new("Folder",parent) folder.Name=name return folder
+end
 local function part(x,y,z,w,h,d,c,m,solid,class)
  local p=Instance.new(class or "Part")
  p.Anchored=true p.Color=C(c) p.Size=V(w,h,d) p.Material=m or mat.Metal
  p.Position=origin+V(x,y,z) p.CanCollide=solid==true
  p.CanQuery=p.CanCollide p.CanTouch=false
  if m==glow then p.CastShadow=false end
- p.Parent=campus return p
+ p.Parent=group return p
 end
 local function disc(x,y,z,r,h,col,m,solid)
  local p=part(x,y,z,h,2*r,2*r,col,m,solid) p.Shape=Enum.PartType.Cylinder p.Orientation=V(0,0,90) return p
@@ -40,7 +46,7 @@ local function lettering(x,y,z,w,h,txt,col,angle,bg)
  return l
 end
 local function prompt(p,name,action,cb)
- local q=Instance.new("ProximityPrompt",p) q.ActionText=action q.ObjectText=name q.HoldDuration=.24 q.MaxActivationDistance=8
+ local q=p:FindFirstChild("ProximityPrompt") or Instance.new("ProximityPrompt",p) q.ActionText=action q.ObjectText=name q.HoldDuration=.24 q.MaxActivationDistance=8
  q.RequiresLineOfSight=false
  q.Triggered:Connect(function(pl)
   local root=pl.Character and pl.Character.PrimaryPart
@@ -91,6 +97,18 @@ local function cup(x,y,z)
  disc(x,y+.53,z,.24,.02,"40261e")
  part(x+.31,y+.27,z,.2,.26,.1,bone)
 end
+local function bindCoffee(panel,pour,name)
+ local q
+ q=prompt(panel,"Bar Aster  /  "..name,"Brew coffee",function(pl)
+  if not q.Enabled then return end
+  q.Enabled=false pour.Transparency=0
+  panel:SetAttribute("Extraction",workspace:GetServerTimeNow())
+  H.message(pl,"Coffee "..name.."  •  Brewing","Brew")
+  task.delay(2.2,function()
+   pour.Transparency=1 q.Enabled=true H.message(pl,"Your "..name.." is ready. Enjoy!","Cup")
+  end)
+ end)
+end
 local function cafe(x,z,i)
  part(x,16.76,z,3.52,3.1,2.24,black,nil,true)
  for _,s in {-1,1} do
@@ -106,17 +124,12 @@ local function cafe(x,z,i)
  disc(x,16.88,z+1.28,.24,.36,brass)
  cup(x,15.5,z+1.33)
  local pour=part(x,16.43,z+1.33,.061,.55,.061,"995635") pour.Transparency=1
- local q
- panel.Name="EspressoHead"
- q=prompt(panel,"Bar Aster  /  "..name,"Brew coffee",function(pl)
-  if not q.Enabled then return end
-  q.Enabled=false pour.Transparency=0
-  panel:SetAttribute("Extraction",workspace:GetServerTimeNow())
-  H.message(pl,"Coffee "..name.."  •  Brewing","Brew")
-  task.delay(2.2,function()
-   pour.Transparency=1 q.Enabled=true H.message(pl,"Your "..name.." is ready. Enjoy!","Cup")
-  end)
- end)
+ panel.Name="EspressoHead" panel:SetAttribute("Blend",name)
+ pour.Name="Pour"
+ bindCoffee(panel,pour,name)
+end
+local function bindScope(scope)
+ prompt(scope,"Observatory","Watch traffic",function(pl)H.message(pl,"Press E or Space to leave the telescope.","Scope")end)
 end
 local function lobby()
  -- Travertine floor, inlaid brass strips and stepped canopy.
@@ -189,7 +202,12 @@ local function lobby()
  part(-46,12.43,18.33,29,.11,.08,amber,glow)
  part(-46,21.5,14,31,3.55,.65,black)
  lettering(-46,21.52,14.4,27,2,"T H E    R O A S T E R Y",amber)
- for i=1,5 do cafe(-64+i*6,16,i) end
+ local bar=group
+ for i=1,5 do
+  group=section(bar,"Coffee machine "..i)
+  cafe(-64+i*6,16,i)
+ end
+ group=bar
  for _,x in {-55,-40,42,55} do for _,z in {29,44} do
   disc(x,13.5,z,.55,3,iron,nil,true)
   disc(x,15,z,3.12,.28,bone,stone,true)
@@ -209,12 +227,61 @@ local function lobby()
  for _,x in {36,56} do pot(x,12,16,1.23) end
  local scope=part(46,14,17,3.8,4,1.42,iron,nil,true)
  lettering(46,15,17.8,3.6,.64,"OPTICS",frost)
- prompt(scope,"Observatory","Watch traffic",function(pl)H.message(pl,"Press E or Space to leave the telescope.","Scope")end)
+ scope.Name="Observatory" bindScope(scope)
 end
-lobby()
+local function bindRoom(level,index,number,pad,door,target,switch,lamp,blind,bed)
+  if not (pad and door and target and switch and lamp and blind) then
+   warn("Missing interactive fixture in suite "..number..". Skipping room.") return
+  end
+  local closed=door.CFrame
+  local open,busy=false,false
+  local function toggle(pl,root)
+   if busy or (root.Position-target.Position).Magnitude>10 then return end
+   if open then
+    for _,guest in game.Players:GetPlayers() do
+     local r=guest.Character and guest.Character.PrimaryPart
+     if r then
+      local rel=r.Position-target.Position
+      if math.abs(rel.X)<4 and math.abs(rel.Y)<6 and math.abs(rel.Z)<1.9 then
+       H.message(pl,"Please step clear of the doorway.","Chime") return
+      end
+     end
+    end
+   end
+   open=not open busy=true target:SetAttribute("Open",open)
+   local tween=game:GetService("TweenService"):Create(door,TweenInfo.new(.48),{CFrame=open and closed*F(-6.3,0,0) or closed})
+   tween:Play()
+   H.message(pl,"Suite "..number..(open and "   /   Unlocked" or "   /   Secured"),"Door")
+   task.delay(.54,function() busy=false end)
+  end
+  local function reset()
+   open=false busy=false door.CFrame=closed target:SetAttribute("Open",false)
+  end
+  floors[level][index]={number=number,level=level,pad=pad,cf=F(pad.Position+V(0,3.29,0)),
+   panel=switch,lamp=lamp,blind=blind,rest=blind.Position,bed=bed,toggle=toggle,reset=reset}
+end
+if map then
+ for _,p in campus:GetDescendants() do
+  if p.Name=="EspressoHead" and p.Parent:FindFirstChild("Pour") then bindCoffee(p,p.Parent:FindFirstChild("Pour"),p:GetAttribute("Blend"))
+  elseif p.Name=="Observatory" then bindScope(p)
+  elseif p:GetAttribute("SuiteId") then
+   local id=p:GetAttribute("SuiteId")
+   local level=math.floor(id/100)-1
+   floors[level]=floors[level] or {}
+   local function find(name)return p:FindFirstChild(name,true) end
+   bindRoom(level,id%100,tostring(id),find("SpawnLocation"),find("Sliding door"),find("Suite access"),
+    find("Suite terminal "..id),find("Reading light"),find("Window shade"),find("Mattress"))
+  end
+ end
+else
+ group=section(campus,"Lobby")
+ lobby()
+end
 local function wing(level)
  if floors[level] then return end
  floors[level]={}
+ local floorFolder=section(campus,string.format("Floor %02d",level+1))
+ group=section(floorFolder,"Hall")
  local y=12+level*14
  for _,s in {-1,1} do
   part(63*s,y+6.5,88,5.97,13,38,iron,nil,true)
@@ -239,6 +306,9 @@ local function wing(level)
  part(-59.9,y+2,62,.1,.11,8,frost,glow)
  for i=-2,2 do
   local x=i*24
+  local id=(level+1)*100+i+3
+  group=section(floorFolder,"Suite "..id)
+  group:SetAttribute("SuiteId",id)
   light(x,y+9.4,63,"ffdda8",18,1.7)
   part(x,y+12.85,63,15,.1,1,amber,glow)
   part(x-7.5,y+6.5,69,9,13,.5,oak,wood,true)
@@ -249,35 +319,12 @@ local function wing(level)
   local number=tostring((level+1)*100+i+3)
   lettering(x+5,y+5,68.65,3,1.8,number,amber,180,black)
   local door=part(x,y+4.5,69,6,9,.35,iron,nil,true)
-  local closed=door.CFrame
+  door.Name="Sliding door"
   for _,side in {-1,1} do part(x+3.12*side,y+4.5,69,.15,9,.8,frost,glow) end
   -- A fixed target stays in the opening when the leaf is recessed.
   local target=part(x,y+4.5,69,6,9,.48,iron)
   target.Transparency=1 target.CanQuery=true target.Name="Suite access"
   target:SetAttribute("RoomKey",number)
-  local open,busy=false,false
-  local function toggle(pl,root)
-   if busy or (root.Position-target.Position).Magnitude>10 then return end
-   if open then
-    for _,guest in game.Players:GetPlayers() do
-     local r=guest.Character and guest.Character.PrimaryPart
-     if r then
-      local rel=r.Position-target.Position
-      if math.abs(rel.X)<4 and math.abs(rel.Y)<6 and math.abs(rel.Z)<1.9 then
-       H.message(pl,"Please step clear of the doorway.","Chime") return
-      end
-     end
-    end
-   end
-   open=not open busy=true target:SetAttribute("Open",open)
-   local tween=game:GetService("TweenService"):Create(door,TweenInfo.new(.48),{CFrame=open and closed*F(-6.3,0,0) or closed})
-   tween:Play()
-   H.message(pl,"Suite "..number..(open and "   /   Unlocked" or "   /   Secured"),"Door")
-   task.delay(.54,function() busy=false end)
-  end
-  local function reset()
-   open=false busy=false door.CFrame=closed target:SetAttribute("Open",false)
-  end
   -- A berth, work alcove, illuminated wardrobe, and a recessed panoramic window.
   part(x,y+.07,88,23.5,.12,37,oak,mat.WoodPlanks)
   part(x+.4,y+.15,84,6,.06,27,"34464b",cloth)
@@ -301,7 +348,7 @@ local function wing(level)
   part(x-7.48,y+6.17,70.2,8.2,.09,.16,amber,glow)
   part(x-7.54,y+.93,74.62,7.99,1.64,9.34,black,nil,true)
   part(x-7.54,y+.63,74.62,8,.085,9.4,amber,glow)
-  part(x-7.54,y+1.98,74.62,7.88,.65,9.34,bone,cloth,true)
+  local bed=part(x-7.54,y+1.98,74.62,7.88,.65,9.34,bone,cloth,true) bed.Name="Mattress"
   for j=0,1 do orb(x-9.46+j*3.76,y+2.46,71.25,3.36,.66,1.84,"eee5cf",cloth) end
   part(x-7.54,y+2.4,78.05,7.96,.35,2.52,teal,cloth)
   part(x-7.54,y+2.59,77.23,7.98,.12,.21,brass)
@@ -346,7 +393,8 @@ local function wing(level)
   end
   local pad=part(x-1.74,y+.21,73.8,3,.08,3,black,nil,true,"SpawnLocation")
   pad.Transparency=1 pad.Neutral=true pad.Duration=0
-  floors[level][i+3]={number=number,x=x,level=level,pad=pad,cf=F(origin+V(x-1.74,y+3.5,73.8)),panel=switch,lamp=lamp,blind=blind,toggle=toggle,reset=reset}
+  lamp.Name="Reading light" blind.Name="Window shade"
+  bindRoom(level,i+3,number,pad,door,target,switch,lamp,blind,bed)
  end
 end
 function H.controlSuite(pl,verb,key,value)
@@ -375,7 +423,7 @@ function H.controlSuite(pl,verb,key,value)
   r.lamp.Enabled=value
  else
   game:GetService("TweenService"):Create(r.blind,TweenInfo.new(1.2),{
-   Size=V(15.5,value and 8.6 or .2,.13),Position=origin+V(r.x,12+14*r.level+(value and 6.5 or 10.7),105.55)}):Play()
+   Size=V(15.5,value and 8.6 or .2,.13),Position=r.rest-V(0,value and 4.2 or 0,0)}):Play()
  end
 end
 function H.assign(pl)
@@ -384,18 +432,25 @@ function H.assign(pl)
  for _,floor in {2,3,4,1,0} do
   for _,room in {3,2,4,1,5} do
    local k=floor*5+room
-   if not claimed[k] then index=k break end
+   if not claimed[k] and (not map or (floors[floor] and floors[floor][room])) then index=k break end
   end
   if index then break end
  end
+ if not index and map then
+  for k=26,levels*5 do
+   local floor=floors[math.floor((k-1)/5)]
+   if not claimed[k] and floor and floor[(k-1)%5+1] then index=k break end
+  end
+  assert(index,"No free hotel suite. Check Workspace.Map and server capacity.")
+ end
  if not index then index=26 while claimed[index] do index+=1 end end
  local level=math.floor((index-1)/5)
- wing(level)
+ if not map then wing(level) end
  local r=floors[level][(index-1)%5+1]
  r.index=index rooms[pl]=r claimed[index]=true
  pl.RespawnLocation=r.pad
  pl:SetAttribute("Suite",r.number)
- pl:SetAttribute("Berth",r.cf.Position-V(5.8,1.18,0))
+ pl:SetAttribute("Berth",r.bed and r.bed.Position+V(0,.34,-.82) or r.cf.Position-V(5.8,1.18,0))
  return r
 end
 function H.release(pl)
@@ -403,5 +458,5 @@ function H.release(pl)
  if r then r.reset() claimed[r.index]=nil rooms[pl]=nil end
 end
 function H.start(pl)return H.assign(pl).cf end
-for level=0,levels-1 do wing(level) end
+if not map then for level=0,levels-1 do wing(level) end end
 return H

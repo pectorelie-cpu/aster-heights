@@ -88,24 +88,24 @@ return function(signal,life,freeze,canResume)
   tile(s,50,611,500,91,lift and "F   /   SELECT FLOOR" or "F   /   ROOM CONTROLS",32,gold,"1d3742")
  end
  task.spawn(function()
-  local car=workspace:WaitForChild("East elevator"):WaitForChild("Glass car")
+  local car=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("East elevator"):WaitForChild("Glass car")
   mount(car:WaitForChild("AsterLiftPad"),true)
   local function check(p) if p.Name=="Call terminal" then mount(p,true) end end
   car.Parent.ChildAdded:Connect(check)
   for _,p in car.Parent:GetChildren() do check(p) end
  end)
  task.spawn(function()
-  local hotel=workspace:WaitForChild("Aster Hotel")
+  local hotel=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster Hotel")
   local function check(p)
    if p.Name:match("^Suite terminal ") then mount(p,false) end
   end
-  hotel.ChildAdded:Connect(function(p) task.defer(check,p) end)
-  for _,p in hotel:GetChildren() do check(p) end
+  hotel.DescendantAdded:Connect(function(p) task.defer(check,p) end)
+  for _,p in hotel:GetDescendants() do check(p) end
  end)
  task.spawn(function()
-  local bays=workspace:WaitForChild("Dry docks")
+  local bays=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Dry docks")
   local function check(p) if p.Name=="DockPanel" then mount(p,false) end end
-  bays.ChildAdded:Connect(check) for _,p in bays:GetChildren() do check(p) end
+  bays.DescendantAdded:Connect(check) for _,p in bays:GetDescendants() do check(p) end
  end)
  function tablet.active() return session~=nil end
  function tablet.close(immediate)
