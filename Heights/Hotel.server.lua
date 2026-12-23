@@ -6,6 +6,21 @@ workspace:SetAttribute("SuiteLevels",levels)
 local signal=Instance.new("RemoteEvent",game.ReplicatedStorage)
 signal.Name="AsterSignal"
 local Hotel=require(script.Parent.Suites)
+local FALLBACK_HAND_TOOLS={
+ {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.48,minYield=1,maxYield=2,range=16},
+ {name="Mk-I Core Drill",price=280,radius=4.8,cooldown=0.34,minYield=2,maxYield=4,range=18},
+ {name="Mk-II Plasma Bore",price=850,radius=6.2,cooldown=0.24,minYield=4,maxYield=7,range=20},
+ {name="Mk-III Quantum Extractor",price=2200,radius=8.0,cooldown=0.18,minYield=7,maxYield=11,range=22,unlocksShipDrill=true},
+}
+local catalog={handTools=FALLBACK_HAND_TOOLS}
+task.spawn(function()
+ local ok,mod=pcall(function()
+  return require(game.ReplicatedStorage:WaitForChild("Origins",15))
+ end)
+ if ok and type(mod)=="table" and type(mod.handTools)=="table" and #mod.handTools>0 then
+  catalog=mod
+ end
+end)
 function Hotel.message(pl,...)
  if pl.Parent then
   if select(2,...)=="Cup" and pl.Character then pl.Character:SetAttribute("CoffeeAt",workspace:GetServerTimeNow()) end
@@ -17,6 +32,8 @@ local lastDig={}
 local lastPropInteract={}
 local buffTokens={}
 local interactables={}
+local oreNodes={}
+local ORE_REGEN_SECONDS=18
 local djTrackIndex=0
 local chessMoveIndex=0
 local DEFAULT_STATS={WalkSpeed=14,JumpHeight=3.4}
@@ -253,6 +270,200 @@ local function buildInteractables()
  print(string.format("[Interactables] Registered %d props (Map=%s, O2=%d/6, Fire=%d/5, Pedestals=%d/3)",registered,tostring(m~=nil),o2Count,fireCount,pedCount))
 end
 task.spawn(buildInteractables)
+local function buildMiningShop()
+ local deadline=os.clock()+6
+ local m=workspace:FindFirstChild("Map")
+ while not m and os.clock()<deadline do
+  task.wait(0.25)
+  m=workspace:FindFirstChild("Map")
+ end
+ local existing=workspace:FindFirstChild("MiningShop")
+ if existing then existing:Destroy() end
+ local shop=Instance.new("Folder")
+ shop.Name="MiningShop"
+ shop.Parent=workspace
+ local nodesFolder=Instance.new("Folder")
+ nodesFolder.Name="OreNodes"
+ nodesFolder.Parent=shop
+ table.clear(oreNodes)
+
+ local C=Color3.fromHex
+ local titanium=C("26323d")
+ local slate=C("17222c")
+ local backing=C("101922")
+ local brass=C("9e7744")
+ local amber=C("ffb971")
+ local cyan=C("84f5ed")
+ local emerald=C("66e896")
+ local violet=C("c6a4ff")
+ local basalt=C("2c3239")
+
+ local function partAt(parent,baseCF,localCF,size,color,material,collide,name,trans)
+  local p=Instance.new("Part")
+  p.Name=name or "Part"
+  p.Anchored=true
+  p.CanCollide=collide~=false
+  p.CanTouch=false
+  p.CanQuery=true
+  p.Size=size
+  p.CFrame=baseCF*localCF
+  p.Color=color
+  p.Material=material or Enum.Material.Metal
+  p.Transparency=trans or 0
+  if material==Enum.Material.Neon or material==Enum.Material.Glass then p.CastShadow=false end
+  p.Parent=parent
+  return p
+ end
+
+ local function buildKiosk(name,baseCF)
+  local kiosk=Instance.new("Model")
+  kiosk.Name=name
+  kiosk.Parent=shop
+  -- Solid base plinth & trim
+  partAt(kiosk,baseCF,CFrame.new(0,0.3,0),Vector3.new(6.4,0.6,4.2),titanium,Enum.Material.Metal,true,"Plinth")
+  partAt(kiosk,baseCF,CFrame.new(0,0.63,0),Vector3.new(6.52,0.08,4.32),brass,Enum.Material.Metal,false,"PlinthTrim")
+  partAt(kiosk,baseCF,CFrame.new(0,0.62,2.08),Vector3.new(5.8,0.08,0.08),cyan,Enum.Material.Neon,false,"BaseGlow")
+  -- Main housing & side pillars
+  partAt(kiosk,baseCF,CFrame.new(0,4.45,-0.75),Vector3.new(5.5,7.7,2.0),slate,Enum.Material.Metal,true,"Body")
+  partAt(kiosk,baseCF,CFrame.new(0,4.45,0.28),Vector3.new(4.4,5.6,0.2),backing,Enum.Material.SmoothPlastic,true,"ScreenBack")
+  for _,side in {-1,1} do
+   partAt(kiosk,baseCF,CFrame.new(side*2.82,4.55,-0.15),Vector3.new(0.72,8.0,2.75),titanium,Enum.Material.Metal,true,"Pillar")
+   partAt(kiosk,baseCF,CFrame.new(side*2.82,4.55,1.24),Vector3.new(0.1,7.3,0.08),amber,Enum.Material.Neon,false,"AmberStrip")
+   partAt(kiosk,baseCF,CFrame.new(side*2.44,4.55,0.88),Vector3.new(0.08,6.2,0.08),cyan,Enum.Material.Neon,false,"CyanStrip")
+   partAt(kiosk,baseCF,CFrame.new(side*2.82,0.85,1.26),Vector3.new(0.78,0.42,0.26),brass,Enum.Material.Metal,false,"CornerCap")
+  end
+  -- Console ledge below screen
+  partAt(kiosk,baseCF,CFrame.new(0,1.72,0.92),Vector3.new(5.0,0.34,1.25),titanium,Enum.Material.Metal,true,"Shelf")
+  partAt(kiosk,baseCF,CFrame.new(0,1.91,1.48),Vector3.new(4.8,0.06,0.06),amber,Enum.Material.Neon,false,"ShelfGlow")
+  -- Top canopy hood & marquee
+  partAt(kiosk,baseCF,CFrame.new(0,8.58,0.08),Vector3.new(6.6,0.68,3.6),titanium,Enum.Material.Metal,true,"Canopy")
+  partAt(kiosk,baseCF,CFrame.new(0,8.24,1.28),Vector3.new(5.6,0.08,0.08),cyan,Enum.Material.Neon,false,"HoodLight")
+  local marquee=partAt(kiosk,baseCF,CFrame.new(0,8.58,1.92),Vector3.new(6.2,0.98,0.14),slate,Enum.Material.SmoothPlastic,false,"Marquee")
+  local mg=Instance.new("SurfaceGui")
+  mg.Name="MarqueeGui"
+  mg.Face=Enum.NormalId.Back
+  mg.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+  mg.CanvasSize=Vector2.new(620,98)
+  mg.LightInfluence=0
+  mg.Adornee=marquee
+  mg.Parent=marquee
+  local mbg=Instance.new("Frame",mg)
+  mbg.Size=UDim2.fromScale(1,1) mbg.BackgroundColor3=C("0a141d") mbg.BorderSizePixel=0
+  local mstroke=Instance.new("UIStroke",mbg) mstroke.Color=amber mstroke.Thickness=2 mstroke.Transparency=.35
+  local mt=Instance.new("TextLabel",mbg)
+  mt.Size=UDim2.new(1,-16,0,50) mt.Position=UDim2.fromOffset(8,6)
+  mt.BackgroundTransparency=1 mt.Font=Enum.Font.GothamBold mt.TextSize=28
+  mt.TextColor3=amber mt.Text="MINING & COFFEE EXCHANGE"
+  local ms=Instance.new("TextLabel",mbg)
+  ms.Size=UDim2.new(1,-16,0,30) ms.Position=UDim2.fromOffset(8,58)
+  ms.BackgroundTransparency=1 ms.Font=Enum.Font.GothamMedium ms.TextSize=17
+  ms.TextColor3=cyan ms.Text="TOOLS  •  SHIP PARTS  •  SELL ORE & COFFEE"
+  -- Decorative ore crystal cluster on top of canopy
+  partAt(kiosk,baseCF,CFrame.new(0,9.12,-0.1)*CFrame.Angles(0,0.4,0),Vector3.new(2.4,0.52,1.6),basalt,Enum.Material.Basalt,false,"ClusterBase")
+  for _,shard in ipairs({
+   {cf=CFrame.new(-0.55,9.75,-0.1)*CFrame.Angles(0.18,0.2,0.34),sz=Vector3.new(0.36,1.35,0.36),col=emerald},
+   {cf=CFrame.new(0.0,10.02,-0.05)*CFrame.Angles(-0.08,0.5,-0.08),sz=Vector3.new(0.42,1.82,0.42),col=cyan},
+   {cf=CFrame.new(0.58,9.68,0.12)*CFrame.Angles(0.22,-0.4,-0.36),sz=Vector3.new(0.32,1.22,0.32),col=violet},
+   {cf=CFrame.new(-0.22,9.54,0.32)*CFrame.Angles(0.38,0.1,0.18),sz=Vector3.new(0.26,0.92,0.26),col=amber},
+   {cf=CFrame.new(0.28,9.52,-0.38)*CFrame.Angles(-0.34,0.3,-0.22),sz=Vector3.new(0.26,0.96,0.26),col=emerald},
+  }) do
+   partAt(kiosk,baseCF,shard.cf,shard.sz,shard.col,Enum.Material.Neon,false,"DecorCrystal")
+  end
+  -- Glass terminal screen (3:4 ratio facing +Z local / -LookVector)
+  local screen=partAt(kiosk,baseCF,CFrame.new(0,4.55,0.54),Vector3.new(3.3,4.4,0.18),C("0b1822"),Enum.Material.Glass,false,"MiningTerminal",0.08)
+  screen:SetAttribute("Commerce","MINING & ROASTERY")
+  kiosk.PrimaryPart=screen
+  local prompt=Instance.new("ProximityPrompt")
+  prompt.Name="MiningTerminalPrompt"
+  prompt.KeyboardKeyCode=Enum.KeyCode.F
+  prompt.ObjectText="Mining & Coffee Exchange"
+  prompt.ActionText="Open Shop"
+  prompt.HoldDuration=0.16
+  prompt.MaxActivationDistance=10
+  prompt.RequiresLineOfSight=false
+  prompt.Parent=screen
+  local glow=Instance.new("PointLight",screen)
+  glow.Color=cyan glow.Range=14 glow.Brightness=1.15
+ end
+
+ buildKiosk("MiningKiosk_Exchange",CFrame.new(-384,1700,-48)*CFrame.Angles(0,math.rad(90),0))
+ buildKiosk("MiningKiosk_DryDocks",CFrame.new(60,1600,-396))
+
+ -- 8 Regenerating Surface Ore Veins around Dry Docks outer rim & Exchange outer terrace
+ local rp=RaycastParams.new()
+ rp.FilterType=Enum.RaycastFilterType.Include
+ local targets={workspace.Terrain}
+ local curMap=workspace:FindFirstChild("Map")
+ if curMap then table.insert(targets,curMap) end
+ rp.FilterDescendantsInstances=targets
+
+ local function groundPos(x,fallbackY,z)
+  local hit=workspace:Raycast(Vector3.new(x,fallbackY+22,z),Vector3.new(0,-56,0),rp)
+  if hit and hit.Position.Y>fallbackY-12 then
+   return hit.Position
+  end
+  return Vector3.new(x,fallbackY,z)
+ end
+
+ local veinSpecs={
+  {112,1600,-396,emerald},
+  {140,1600,-430,amber},
+  {-112,1600,-396,cyan},
+  {-140,1600,-430,emerald},
+  {-428,1700,-48,amber},
+  {-432,1700,12,cyan},
+  {-432,1700,-108,emerald},
+  {-384,1700,198,amber},
+ }
+ for i,spec in ipairs(veinSpecs) do
+  local pos=groundPos(spec[1],spec[2],spec[3])
+  local col=spec[4]
+  local altCol=(col==emerald and cyan) or (col==amber and emerald) or violet
+  local vein=Instance.new("Model")
+  vein.Name="OreVein_"..i
+  vein:SetAttribute("OreNode",true)
+  vein:SetAttribute("Depleted",false)
+  vein.Parent=nodesFolder
+
+  local baseCF=CFrame.new(pos)*CFrame.Angles(0,i*0.9,0)
+  local core=partAt(vein,baseCF,CFrame.new(0,1.0,0),Vector3.new(4.4,2.0,3.8),basalt,Enum.Material.Basalt,true,"Core")
+  core:SetAttribute("OreNode",true)
+  core:SetAttribute("Depleted",false)
+  vein.PrimaryPart=core
+  partAt(vein,baseCF,CFrame.new(0.8,0.65,0.9)*CFrame.Angles(0.15,0.5,-0.12),Vector3.new(2.8,1.3,2.4),C("343b44"),Enum.Material.Rock,true,"RockLobe")
+  partAt(vein,baseCF,CFrame.new(-1.0,0.55,-0.7)*CFrame.Angles(-0.18,-0.6,0.14),Vector3.new(2.6,1.1,2.2),C("262c33"),Enum.Material.Rock,true,"RockLobe")
+
+  local light=Instance.new("PointLight",core)
+  light.Color=col light.Range=14 light.Brightness=1.25
+
+  local crystals={}
+  for _,shard in ipairs({
+   {cf=CFrame.new(0,2.55,0)*CFrame.Angles(0.08,0.2,-0.1),sz=Vector3.new(0.85,3.2,0.85),c=col},
+   {cf=CFrame.new(1.05,2.05,0.55)*CFrame.Angles(0.32,0.7,-0.45),sz=Vector3.new(0.62,2.45,0.62),c=col},
+   {cf=CFrame.new(-1.0,1.95,-0.35)*CFrame.Angles(-0.28,-0.5,0.42),sz=Vector3.new(0.58,2.25,0.58),c=altCol},
+   {cf=CFrame.new(0.35,1.72,-1.05)*CFrame.Angles(-0.46,0.2,-0.18),sz=Vector3.new(0.48,1.85,0.48),c=col},
+   {cf=CFrame.new(-0.42,1.68,1.02)*CFrame.Angles(0.42,-0.35,0.22),sz=Vector3.new(0.46,1.75,0.46),c=altCol},
+  }) do
+   local cp=partAt(vein,baseCF,shard.cf,shard.sz,shard.c,Enum.Material.Neon,false,"OreCrystal")
+   cp:SetAttribute("OreNode",true)
+   table.insert(crystals,{part=cp,size=shard.sz,color=shard.c,material=Enum.Material.Neon,transparency=0})
+  end
+
+  local node={
+   model=vein,
+   core=core,
+   pos=core.Position,
+   crystals=crystals,
+   light=light,
+   baseBrightness=light.Brightness,
+   depleted=false,
+   regenToken=0,
+  }
+  table.insert(oreNodes,node)
+ end
+ print(string.format("[MiningShop] Built 2 MiningTerminal kiosks and %d OreNodes",#oreNodes))
+end
+task.spawn(buildMiningShop)
 signal.OnServerEvent:Connect(function(pl,key,on)
  if key=="PropInteract" then
   local now=os.clock()
@@ -347,17 +558,65 @@ signal.OnServerEvent:Connect(function(pl,key,on)
  end
  if key=="Dig" then
   local now=os.clock()
-  if (lastDig[pl] or 0)+.25>now then return end
+  local tier=math.clamp(math.floor(tonumber(pl:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
+  local tool=catalog.handTools[tier]
+  if (lastDig[pl] or 0)+tool.cooldown>now then return end
   if typeof(on)~="Vector3" then return end
   local c=pl.Character local root=c and c.PrimaryPart local h=c and c:FindFirstChild("Humanoid")
   if not root or not h or h.Health<=0 or c:GetAttribute("Piloting") then return end
-  if not ((on-root.Position).Magnitude<=24) then return end
+  if not ((on-root.Position).Magnitude<=tool.range+6) then return end
+  local hitNode
+  local nodesFolder=workspace:FindFirstChild("MiningShop") and workspace.MiningShop:FindFirstChild("OreNodes")
+  if nodesFolder then
+   for _,node in ipairs(oreNodes) do
+    if not node.depleted and node.model and node.model.Parent==nodesFolder and (on-node.pos).Magnitude<=10 then
+     hitNode=node
+     break
+    end
+   end
+  end
+  if hitNode then
+   lastDig[pl]=now
+   hitNode.depleted=true
+   hitNode.regenToken+=1
+   local token=hitNode.regenToken
+   hitNode.model:SetAttribute("Depleted",true)
+   hitNode.core:SetAttribute("Depleted",true)
+   hitNode.light.Brightness=0.08
+   local rockColor=Color3.fromHex("353b42")
+   for _,cr in ipairs(hitNode.crystals) do
+    if cr.part and cr.part.Parent then
+     cr.part.Size=cr.size*0.38
+     cr.part.Material=Enum.Material.Basalt
+     cr.part.Color=rockColor
+    end
+   end
+   task.delay(ORE_REGEN_SECONDS,function()
+    if hitNode.regenToken~=token or not hitNode.model or not hitNode.model.Parent then return end
+    hitNode.depleted=false
+    hitNode.model:SetAttribute("Depleted",false)
+    hitNode.core:SetAttribute("Depleted",false)
+    hitNode.light.Brightness=hitNode.baseBrightness
+    for _,cr in ipairs(hitNode.crystals) do
+     if cr.part and cr.part.Parent then
+      cr.part.Size=cr.size
+      cr.part.Material=cr.material
+      cr.part.Color=cr.color
+     end
+    end
+   end)
+   local yield=math.random(tool.minYield,tool.maxYield)+1
+   local total=(pl:GetAttribute("Ore") or 0)+yield
+   pl:SetAttribute("Ore",total)
+   signal:FireClient(pl,"","DigHit",{on,yield,total})
+   return
+  end
   local onNova=(on-Vector3.new(0,2200,-10000)).Magnitude<=720
   local onOuterAster=on.X*on.X+on.Z*on.Z>460*460 or on.Y<1515
   if not onNova and not onOuterAster then return end
   lastDig[pl]=now
-  workspace.Terrain:FillBall(on,5.2,Enum.Material.Air)
-  local yield=math.random(1,3)
+  workspace.Terrain:FillBall(on,tool.radius,Enum.Material.Air)
+  local yield=math.random(tool.minYield,tool.maxYield)
   local total=(pl:GetAttribute("Ore") or 0)+yield
   pl:SetAttribute("Ore",total)
   signal:FireClient(pl,"","DigHit",{on,yield,total})
@@ -388,8 +647,13 @@ local function join(pl)
  active[pl]=true
  pl:SetAttribute("Credits",0)
  for i,v in {2,1,1,1,2} do pl:SetAttribute("Stock"..i,v) end
- pl:SetAttribute("Stock9",1)
+ pl:SetAttribute("ToolTier",1)
+ pl:SetAttribute("Stock9",0)
+ pl:SetAttribute("Stock10",1)
  pl:SetAttribute("Ore",0)
+ pl:SetAttribute("RoastedCoffee",0)
+ pl:SetAttribute("GroundCoffee",0)
+ pl:SetAttribute("InfusedCoffee",0)
  Hotel.assign(pl)
  task.spawn(function()register(pl)end)
  pl.CharacterAdded:Connect(function(char)

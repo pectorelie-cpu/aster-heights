@@ -32,7 +32,87 @@ local starting=0
 local land=false
 local disembark=false
 local autoLand=false
+local chMask=0
 local lastPower=0
+local crewMask=0
+local crewChar=nil
+local crewGui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
+crewGui.Name="CrewStationGui" crewGui.ResetOnSpawn=false crewGui.Enabled=false
+local crewBar=Instance.new("Frame",crewGui)
+crewBar.BackgroundColor3=Color3.fromHex("060d14") crewBar.BackgroundTransparency=.22 crewBar.BorderSizePixel=0
+crewBar.Position=UDim2.fromScale(.18,.86) crewBar.Size=UDim2.fromScale(.64,.09)
+Instance.new("UICorner",crewBar).CornerRadius=UDim.new(0,4)
+local crewStroke=Instance.new("UIStroke",crewBar)
+crewStroke.Thickness=1 crewStroke.Color=Color3.fromHex("68ede7") crewStroke.Transparency=.58
+local crewHead=Instance.new("TextLabel",crewBar)
+crewHead.BackgroundTransparency=1 crewHead.Position=UDim2.fromScale(.02,.06) crewHead.Size=UDim2.fromScale(.96,.34)
+crewHead.Font=Enum.Font.Code crewHead.TextScaled=true crewHead.TextColor3=Color3.fromHex("e6f0f5")
+crewHead.Text="CREW STATION   •   [1-4] TOGGLE SYSTEMS   •   [X] LEAVE SEAT"
+Instance.new("UITextSizeConstraint",crewHead).MaxTextSize=14
+local crewPills={}
+local crewMeta={{"[1] DRILL","68ede7"},{"[2] COFFEE LAB","ffb971"},{"[3] LIGHTS","66e896"},{"[4] SHIELD","c6a4ff"}}
+for i,m in crewMeta do
+ local p=Instance.new("Frame",crewBar)
+ p.Position=UDim2.fromScale(.02+(i-1)*.245,.46) p.Size=UDim2.fromScale(.225,.42)
+ p.BorderSizePixel=0 p.BackgroundColor3=Color3.fromHex("101c26") p.BackgroundTransparency=.32
+ Instance.new("UICorner",p).CornerRadius=UDim.new(0,3)
+ local ps=Instance.new("UIStroke",p) ps.Thickness=1 ps.Color=Color3.fromHex(m[2]) ps.Transparency=.72
+ local tl=Instance.new("TextLabel",p)
+ tl.BackgroundTransparency=1 tl.Size=UDim2.fromScale(1,1) tl.Font=Enum.Font.Code tl.TextScaled=true
+ tl.Text=m[1] tl.TextColor3=Color3.fromHex("6f8d9c")
+ Instance.new("UITextSizeConstraint",tl).MaxTextSize=13
+ crewPills[i]={p,tl,ps,m[2]}
+end
+local function hasBit(mask,ch)
+ return math.floor((mask or 0)/(2^(ch-1)))%2==1
+end
+local function toggleBit(mask,ch)
+ local b=2^(ch-1)
+ if math.floor(mask/b)%2==1 then return mask-b end
+ return mask+b
+end
+local function refreshCrewPills()
+ for i,cp in crewPills do
+  local on=hasBit(crewMask,i)
+  cp[1].BackgroundColor3=Color3.fromHex(on and cp[4] or "101c26")
+  cp[1].BackgroundTransparency=on and .62 or .32
+  cp[2].TextColor3=Color3.fromHex(on and cp[4] or "6f8d9c")
+  cp[3].Transparency=on and .1 or .72
+ end
+end
+local function endCrew()
+ if not crewGui.Enabled then return end
+ crewGui.Enabled=false
+ crewChar=nil
+ crewMask=0
+ actions:UnbindAction("CrewControls")
+end
+local function crewControl(_,state,k)
+ if state~=Enum.UserInputState.Begin then return Enum.ContextActionResult.Sink end
+ if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+ local code=k.KeyCode
+ local chMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4}
+ if chMap[code] then
+  crewMask=toggleBit(crewMask,chMap[code])
+  refreshCrewPills()
+  local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
+  if net then
+   net:FireServer(Vector3.new(0,0,-1),false,false,false,false,0,false,false,0,false,false,crewMask)
+  end
+ elseif code==Enum.KeyCode.X then
+  signal:FireServer("Dock","CrewExit")
+  endCrew()
+ end
+ return Enum.ContextActionResult.Sink
+end
+local function startCrew(c)
+ if gui.Enabled or crewGui.Enabled or c~=pl.Character or c:GetAttribute("Piloting") or c:GetAttribute("CrewShip")==nil then return end
+ crewChar=c
+ crewMask=0
+ refreshCrewPills()
+ crewGui.Enabled=true
+ actions:BindActionAtPriority("CrewControls",crewControl,false,7900,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.X)
+end
 local fromPose,interval
 local retryAt=0
 local aimX,aimY=0,0
@@ -92,6 +172,10 @@ local function control(_,state,k)
    refresh(craft[18],bins,code==Enum.KeyCode.Right and 1 or -1)
   elseif code==Enum.KeyCode.V then cockpit=not cockpit
   elseif code==Enum.KeyCode.O then power()
+  elseif code==Enum.KeyCode.One then chMask=toggleBit(chMask,1) nextSend=0
+  elseif code==Enum.KeyCode.Two then chMask=toggleBit(chMask,2) nextSend=0
+  elseif code==Enum.KeyCode.Three then chMask=toggleBit(chMask,3) nextSend=0
+  elseif code==Enum.KeyCode.Four then chMask=toggleBit(chMask,4) nextSend=0
   elseif code==Enum.KeyCode.G and char:GetAttribute("Flying") then
    autoLand=true nextSend=0
   elseif not char:GetAttribute("Flying") then
@@ -142,7 +226,7 @@ local function step(dt)
    local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
    if net then
     local vertical=(input:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
-    net:FireServer(shipRot.LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical,land,disembark,rollInput,autoLand,drill)
+    net:FireServer(shipRot.LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical,land,disembark,rollInput,autoLand,drill,chMask)
     requesting=false land=false disembark=false autoLand=false
    end
   end
@@ -199,6 +283,7 @@ local function step(dt)
 end
 local function start(c)
  if gui.Enabled or c~=pl.Character or not c:GetAttribute("Piloting") then return end
+ endCrew()
  char=c
  local fleet=workspace:FindFirstChild("Ships")
  frame=fleet and fleet:FindFirstChild("Ship "..pl.UserId)
@@ -224,25 +309,30 @@ local function start(c)
   end
  end
  hold=0 rescue.Visible=false
- lastPower=0 land=false disembark=false autoLand=false fromPose=view interval=.05
+ lastPower=0 land=false disembark=false autoLand=false chMask=0 fromPose=view interval=.05
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
  craft[18]=deck.parked(parts,pl:GetAttribute("Coffee") or 0)
  bins=craft[18][8]
  info.Text="PILOT ONLINE  /  FLIGHT READY"
- keys.Text="O Power On  /  V Cockpit  /  I Stores  /  X Exit"
- actions:BindActionAtPriority("CockpitControls",control,false,8000,Enum.KeyCode.O,Enum.KeyCode.G,Enum.KeyCode.X,Enum.KeyCode.L,Enum.KeyCode.I,Enum.KeyCode.V,Enum.KeyCode.R,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.Q,Enum.KeyCode.A,Enum.KeyCode.E,Enum.KeyCode.Left,Enum.KeyCode.Right)
+ keys.Text="O Power On  /  V Cockpit  /  I Stores  /  [1-4] Systems  /  X Exit"
+ actions:BindActionAtPriority("CockpitControls",control,false,8000,Enum.KeyCode.O,Enum.KeyCode.G,Enum.KeyCode.X,Enum.KeyCode.L,Enum.KeyCode.I,Enum.KeyCode.V,Enum.KeyCode.R,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.Q,Enum.KeyCode.A,Enum.KeyCode.E,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four)
  if pendingPower>os.clock() then power() end
  pendingPower=-1
  run:BindToRenderStep("Pilot",Enum.RenderPriority.Camera.Value+25,step)
 end
 local function watch(c)
  c:GetAttributeChangedSignal("Piloting"):Connect(function()
-  if c:GetAttribute("Piloting") then start(c) elseif char==c then finish() end
+  if c:GetAttribute("Piloting") then start(c) elseif char==c then finish() if c:GetAttribute("CrewShip")~=nil then startCrew(c) end end
+ end)
+ c:GetAttributeChangedSignal("CrewShip"):Connect(function()
+  if c:GetAttribute("CrewShip")~=nil and not c:GetAttribute("Piloting") then startCrew(c)
+  elseif crewChar==c then endCrew() end
  end)
  start(c)
+ if not c:GetAttribute("Piloting") and c:GetAttribute("CrewShip")~=nil then startCrew(c) end
 end
 pl.CharacterAdded:Connect(watch)
-pl.CharacterRemoving:Connect(finish)
+pl.CharacterRemoving:Connect(function() finish() endCrew() end)
 if pl.Character then watch(pl.Character) end
 signal.OnClientEvent:Connect(function(_,key,data)
  if key~="Flight" or not gui.Enabled then return end
@@ -254,11 +344,24 @@ signal.OnClientEvent:Connect(function(_,key,data)
   refresh(data[18],bins)
  end
  local drills=(data[20] or 0)>0 and string.format("  DRL %d",data[20]) or ""
- info.Text=string.format("%s  %03d SU/s  CAB %d  ENG %d  GYRO %d%s",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5],drills)
+ local pwrTxt=""
+ local s18=data[18]
+ if s18 and s18[9]~=nil then
+  local e=math.floor(s18[9] or 0)
+  local em=math.floor(s18[10] or 40)
+  local g=s18[11] or 0
+  local m=s18[12] or 0
+  local ch=""
+  for i=1,4 do
+   if hasBit(m,i) then ch=ch..tostring(i) end
+  end
+  pwrTxt=string.format("  PWR %d/%d (+%d/s) [%s]",e,em,math.floor(g+.5),ch~="" and ch or "-")
+ end
+ info.Text=string.format("%s  %03d SU/s  CAB %d  ENG %d  GYRO %d%s%s",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5],drills,pwrTxt)
  local near=data[16] and data[16]<=750
  if data[6]=="PLANET LANDED" then
-  keys.Text="O Liftoff  /  X Exit Ship  /  V Cockpit  /  LMB Drill  /  Hold R Return"
+  keys.Text="O Liftoff  /  X Exit Ship  /  V Cockpit  /  [1-4] Systems  /  LMB Drill  /  Hold R Return"
  else
-  keys.Text=(data[17] and "O Land  /  " or "")..(near and string.format("BAY %02d %s L Gate  /  ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z/W Thrust  S Brake  A/Q/E Roll  G Auto-Land  X Exit  LMB Drill  Hold R Return"
+  keys.Text=(data[17] and "O Land  /  " or "")..(near and string.format("BAY %02d %s L Gate  /  ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z/W Thrust  S Brake  A/Q/E Roll  [1-4] Systems  G Auto-Land  X Exit  LMB Drill  Hold R Return"
  end
 end)

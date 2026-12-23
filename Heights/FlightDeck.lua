@@ -3,7 +3,7 @@ local pl=game.Players.LocalPlayer
 local D={}
 -- Readout is available before ignition, without depending on flight telemetry.
 function D.parked(parts,coffee)
- local bins={{{0,180,180}},{{0,100,100}},{{0,0,5}}}
+ local bins={{{0,180,180}},{{0,100,100}},{{0,0,5}},{{0,40,40}}}
  local kinds={}
  for _,part in parts do
   local index,kind=part:GetAttribute("Module"),part:GetAttribute("ModuleKind")
@@ -13,6 +13,7 @@ function D.parked(parts,coffee)
  for i in kinds do table.insert(modules,i) end
  table.sort(modules)
  local limits={180,100,5}
+ local batteries,generators=0,0
  for _,i in modules do
   local kind=kinds[i]
   if kind==2 then
@@ -22,6 +23,11 @@ function D.parked(parts,coffee)
    local limit=({120,80,25})[category]
    limits[category]+=limit
    table.insert(bins[category],{i,category==3 and 0 or limit,limit})
+  elseif kind==10 then
+   batteries+=1
+   table.insert(bins[4],{i,150,150})
+  elseif kind==11 then
+   generators+=1
   elseif kind==9 then
    -- Drill rigs are tracked separately from consumables/cargo bins.
   end
@@ -31,7 +37,9 @@ function D.parked(parts,coffee)
   row[2]=math.min(row[3],remaining)
   remaining-=row[2]
  end
- return {limits[1],limits[2],limits[2],coffee-remaining,limits[3],limits[1],"BAY",bins}
+ local energyMax=40+150*batteries
+ local genRate=1.5+18*generators
+ return {limits[1],limits[2],limits[2],coffee-remaining,limits[3],limits[1],"BAY",bins,energyMax,genRate}
 end
 
 function D.manifest(gui)
@@ -62,7 +70,20 @@ function D.manifest(gui)
  box(panel,.02,.031,.32,.053,"e6f0f5","VEHICLE  /  STORES")
  local source=box(panel,.35,.031,.4,.053,"7ef2eb","")
  box(panel,.8,.031,.17,.053,"f5b864","I   CLOSE")
- local footer=box(panel,.04,.925,.92,.05,"6f8d9c","")
+ local footer=box(panel,.04,.945,.92,.042,"6f8d9c","")
+ local pwrStrip=box(panel,.02,.885,.96,.05,"0a1622")
+ pwrStrip.BackgroundTransparency=.42
+ stroke(pwrStrip,"68ede7",.68)
+ local pwrLabel=box(pwrStrip,.015,.1,.38,.8,"68ede7","PWR 40/40 kWh  (+1.5/s)")
+ local chPills={}
+ local chMeta={{"[1] MINE","68ede7"},{"[2] COFFEE","ffb971"},{"[3] LIGHTS","66e896"},{"[4] SHIELD","c6a4ff"}}
+ for k,info in chMeta do
+  local pill=box(pwrStrip,.41+(k-1)*.145,.16,.138,.68,"101c26")
+  pill.BackgroundTransparency=.35
+  local pStroke=stroke(pill,info[2],.72)
+  local txt=box(pill,.03,.05,.94,.9,"6f8d9c",info[1])
+  chPills[k]={pill,txt,pStroke,info[2]}
+ end
  local cols={}
  local colors={"7ef2eb","f5b864","f0b394"}
  local units={"s","u","kg"}
@@ -77,8 +98,8 @@ function D.manifest(gui)
   box(panel,x+.01,.12,.293,.051,colors[i],title)
   col.total=box(panel,x+.01,.18,.293,.05,"e6f0f5","")
   for j=1,7 do
-   local y=.26+(j-1)*.093
-   local card=box(panel,x,y,.313,.082,"08131d")
+   local y=.255+(j-1)*.088
+   local card=box(panel,x,y,.313,.079,"08131d")
    card.BackgroundTransparency=.48
    stroke(card,"6f8d9c",.72)
    local name=box(card,.04,.14,.29,.58,"6f8d9c","")
@@ -96,6 +117,26 @@ function D.manifest(gui)
   source.Text=fill and (summary[7].."  /  "..(summary[1]<summary[6] and "REFILLING O2" or "O2 FULL")) or "VACUUM  /  ON RESERVE"
   source.TextColor3=C(fill and "7ef2eb" or "f5b864")
   footer.Text=pages>1 and string.format("<   %d / %d   >    ARROW KEYS TO PAGE",page,pages) or "CAB   Cockpit     /     #   Module number"
+  local energy,energyMax,genRate,chMask
+  if summary[11]~=nil then
+   energy=summary[9] or 0
+   energyMax=summary[10] or 40
+   genRate=summary[11] or 1.5
+   chMask=summary[12] or 0
+  else
+   energyMax=summary[9] or 40
+   energy=energyMax
+   genRate=summary[10] or 1.5
+   chMask=0
+  end
+  pwrLabel.Text=string.format("PWR %d/%d kWh  (+%.1f/s)",math.floor(energy),math.floor(energyMax),genRate)
+  for k,cp in chPills do
+   local on=math.floor(chMask/(2^(k-1)))%2==1
+   cp[1].BackgroundColor3=C(on and cp[4] or "101c26")
+   cp[1].BackgroundTransparency=on and .68 or .35
+   cp[2].TextColor3=C(on and cp[4] or "6f8d9c")
+   cp[3].Transparency=on and .15 or .72
+  end
   for i,col in cols do
    local total,limit=0,0
    for _,entry in bins[i] do

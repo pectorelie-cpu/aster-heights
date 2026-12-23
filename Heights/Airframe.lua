@@ -4,11 +4,14 @@ function A.distance(a,b)
  return math.abs(a[1]-b[1])+math.abs(a[3]-b[3])+math.max(0,a[2]-A.top(b),b[2]-A.top(a))
 end
 function A.validate(blocks)
- local count={0,0,0,0,0,0,0,0,0}
+ local count={}
+ for k=1,17 do count[k]=0 end
  local pilot
  for i,v in blocks do
-  count[v[4]]+=1
-  if v[4]==2 then pilot=i end
+  local kind=v[4]
+  if type(kind)~="number" or kind%1~=0 or kind<1 or kind>17 then return nil,"Invalid module type." end
+  count[kind]+=1
+  if kind==2 then pilot=i end
   for j=1,i-1 do
    if A.distance(v,blocks[j])==0 then return nil,"Overlapping parts. Leave two cells for the cockpit." end
   end

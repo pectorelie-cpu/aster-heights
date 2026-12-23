@@ -1,7 +1,43 @@
 return {
  suits={{"Survey","e6e3d8","26323d"},{"Salvage","e07b39","202a34"},{"Abyss","1c7c94","121e2b"},{"Eclipse","2b2738","b08cff"}},
  devParts={{"Cockpit",0,"Cockpits",4,2},{"Reactor",0,"Reactors",3,3},{"Gyroscope",0,"Gyros",3,4}},
- products={{"Hull plate",150,"Plates",90,1},{"Retro thruster",450,"Retro",12,5},{"O2 tank",680,"OxygenTanks",12,6},{"Fuel tank",850,"FuelTanks",12,7},{"Cargo pod",1100,"CargoPods",12,8},{"Coffee / 1 kg",12,"Coffee",250},{"Companion bot",950,"CompanionBots",3},{"Mining drill",750,"MiningDrills",8,9}},
+ products={
+ {"Hull plate",150,"Plates",90,1},
+ {"Retro thruster",450,"Retro",12,5},
+ {"O2 tank",680,"OxygenTanks",12,6},
+ {"Fuel tank",850,"FuelTanks",12,7},
+ {"Cargo pod",1100,"CargoPods",12,8},
+ {"Coffee / 1 kg",12,"Coffee",250},
+ {"Companion bot",950,"CompanionBots",3},
+ {"Mining drill",750,"MiningDrills",8,9,4},
+ {"Battery pack",520,"Batteries",12,10},
+ {"Solar generator",1350,"Generators",8,11},
+ {"Crew seat",600,"CrewSeats",6,12},
+ {"Coffee roaster",1250,"Roasters",4,13},
+ {"Grinder & infuser",1650,"Infusers",4,14},
+ {"Spotlight array",380,"Spotlights",10,15},
+ {"Armor wing",320,"Wings",24,16},
+ {"Shield capacitor",1800,"ShieldCaps",4,17}
+},
+handTools={
+ {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.48,minYield=1,maxYield=2,range=16,style="pickaxe",accent="ffb971"},
+ {name="Mk-I Core Drill",price=280,radius=4.8,cooldown=0.34,minYield=2,maxYield=4,range=18,style="drill1",accent="68ede7"},
+ {name="Mk-II Plasma Bore",price=850,radius=6.2,cooldown=0.24,minYield=4,maxYield=7,range=20,style="drill2",accent="ffb95c"},
+ {name="Mk-III Quantum Extractor",price=2200,radius=8.0,cooldown=0.18,minYield=7,maxYield=11,range=22,style="drill3",accent="c6a4ff",unlocksShipDrill=true}
+},
+commodities={
+ {key="Ore",name="Mined Asteroid Ore",sell=14,unit="kg",color="8ef0b8"},
+ {key="Coffee",name="Raw Coffee Beans",sell=10,unit="kg",color="d2a97e"},
+ {key="RoastedCoffee",name="Roasted Aster Beans",sell=32,unit="kg",color="ffb971"},
+ {key="GroundCoffee",name="Ground Espresso",sell=58,unit="kg",color="68ede7"},
+ {key="InfusedCoffee",name="NOVA-Infused Reserve",sell=125,unit="kg",color="c6a4ff"}
+},
+channels={
+ {name="CH 1 • MINING",color="68ede7",key="1"},
+ {name="CH 2 • COFFEE LAB",color="ffb971",key="2"},
+ {name="CH 3 • LIGHTS / AUX",color="66e896",key="3"},
+ {name="CH 4 • SHIELD / BOOST",color="c6a4ff",key="4"}
+},
  houses={
   {"SOL MERIDIAN","Aster Heights","f3b86e","The first survey crews carved a refuge into this rock. Their children still light the hotel windows for ships returning from the dark."},
   {"TIDELINE","Pelagos","67ded5","When the ice fleets lost contact with Earth, their navigators mapped the currents between stars. Every child inherits a chart."},

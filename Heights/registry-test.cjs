@@ -10,7 +10,7 @@ local Enum={CreatorType={User="User"}}
 local now=0 local os={clock=function()now+=.25 return now end}
 local close
 local location=vector.create(0,0,0)
-local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" then return {Position=location} end return self end}
+local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" then return {Position=location} end return self end}
 local Instance={new=function()return {FireClient=function(_,p,msg)p.msg=msg end,OnServerEvent={Connect=function(_,f)handler=f end}}end}
 local saved={}
 local store={}
@@ -24,7 +24,7 @@ function game:GetService()return {GetDataStore=function()return store end,IsStud
  GetRolesInGroupAsync=function(_,id)return {Roles={{Name="Développeur",Rank=id==8 and 254 or 1}}} end}end
 local task={delay=function()end,spawn=function(fn,...)fn(...)end,wait=function()return nil end}
 local register=(function()
-${load("Registry").replace("(root.Position-a.Position).Magnitude","vector.magnitude(root.Position-a.Position)")}
+${load("Registry").replace("(root.Position-a.Position).Magnitude","vector.magnitude(root.Position-a.Position)").replace("(root.Position-b.Position).Magnitude","vector.magnitude(root.Position-b.Position)")}
 end)()
 local function guest(id)
  return {Character={PrimaryPart={Position=location},GetAttribute=function()end},LoadCharacterAsync=function(self)self.respawn=true end,Parent=true,UserId=id,SetAttribute=function(self,k,v) self[k]=v end,GetAttribute=function(self,k)return self[k]end}
@@ -41,33 +41,63 @@ for f=1,3 do for g=1,6 do
  assert(q.Faction==f and q.GloveColor==catalog.colors[g][2] and q.OriginCity==catalog.houses[f][2])
 end end
 local dev=guest(8) register(dev) assert(dev.Developer)
-assert(dev.Stock9==1 and dev.Ore==0)
-handler(dev,2,4,3) handler(dev,"Credit",5000) handler(dev,"Deposit",1200)
-assert(dev.Credits==3800 and dev.Bank==1200)
+assert(dev.ToolTier==1 and dev.Stock9==0 and dev.Stock10==1 and dev.Ore==0)
+handler(dev,2,4,3) handler(dev,"Credit",20000) handler(dev,"Deposit",1200)
+assert(dev.Credits==18800 and dev.Bank==1200)
 handler(dev,"Withdraw",-7) handler(dev,"Withdraw",0/0) assert(dev.Bank==1200)
 handler(dev,"Withdraw",200) handler(dev,"Buy",3) handler(dev,"Grant",5)
-assert(dev.Bank==1000 and dev.Credits==3320 and dev.Stock6==1 and dev.Stock8==1)
-handler(dev,"Buy",7) assert(dev.Credits==2370 and dev.CompanionBots==1)
-handler(dev,"Buy",8) assert(dev.Credits==1620 and dev.MiningDrills==1 and dev.Stock9==2)
-for i=9,11 do handler(dev,"Buy",i) assert(dev["Stock"..(i-7)]==1) handler(dev,"Grant",i) assert(dev["Stock"..(i-7)]==2) end
-dev:SetAttribute("Ore",42)
+assert(dev.Bank==1000 and dev.Credits==18320 and dev.Stock6==1 and dev.Stock8==1)
+handler(dev,"Buy",7) assert(dev.Credits==17370 and dev.CompanionBots==1)
+-- Mining drill (product 8) MUST be blocked until ToolTier >= 4
+handler(dev,"Buy",8) assert(dev.MiningDrills==0 and dev.Stock9==0 and dev.Credits==17370)
+-- Upgrade hand tool 1->2->3->4 (280 + 850 + 2200 = 3330 SC)
+handler(dev,"UpgradeTool") assert(dev.ToolTier==2 and dev.Credits==17090)
+handler(dev,"UpgradeTool") assert(dev.ToolTier==3 and dev.Credits==16240)
+handler(dev,"UpgradeTool") assert(dev.ToolTier==4 and dev.Credits==14040)
+-- Now Mining drill purchase succeeds!
+handler(dev,"Buy",8) assert(dev.Credits==13290 and dev.MiningDrills==1 and dev.Stock9==1)
+-- Buy all 8 new ship blocks (products 9..16 -> Stock10..Stock17)
+local expectedSpend=0
+for i=9,16 do
+ local prod=catalog.products[i]
+ expectedSpend+=prod[2]
+ handler(dev,"Buy",i)
+ assert(dev[prod[3]]==1,"expected "..prod[3].."==1")
+ assert(dev["Stock"..prod[5]]==(prod[5]==10 and 2 or 1),"expected Stock"..prod[5])
+end
+assert(dev.Credits==13290-expectedSpend)
+-- Grant & Buy devParts (indices 17..19)
+for i=17,19 do handler(dev,"Buy",i) assert(dev["Stock"..(i-15)]==1) handler(dev,"Grant",i) assert(dev["Stock"..(i-15)]==2) end
+-- Test Sell Market for Ore + Coffee grades
+local cBefore=dev.Credits
+dev:SetAttribute("Ore",10) dev:SetAttribute("RoastedCoffee",2) dev:SetAttribute("GroundCoffee",1) dev:SetAttribute("InfusedCoffee",1)
+handler(dev,"Sell","Ore",4) assert(dev.Ore==6 and dev.Credits==cBefore+4*14)
+handler(dev,"Sell","RoastedCoffee","All") assert(dev.RoastedCoffee==0 and dev.Credits==cBefore+56+64)
+handler(dev,"Sell","GroundCoffee",1) assert(dev.GroundCoffee==0 and dev.Credits==cBefore+56+64+58)
+handler(dev,"Sell","InfusedCoffee",1) assert(dev.InfusedCoffee==0 and dev.Credits==cBefore+56+64+58+125)
+local savedCredits=dev.Credits
+dev:SetAttribute("Ore",42) dev:SetAttribute("InfusedCoffee",3)
 dev.Character.PrimaryPart.Position=vector.create(99,0,0)
 handler(dev,"Deposit","All") assert(dev.Bank==1000)
-register.blueprint(dev,{{1,2,3,6}}) close(dev)
+register.blueprint(dev,{{1,2,3,6}},{{1,2,2}}) close(dev)
 local back=guest(8) register(back)
-assert(back.Stock2==2 and back.Stock3==2 and back.Stock4==2 and back.Stock9==2 and back.MiningDrills==1 and back.Ore==42 and back.CompanionBots==1)
-assert(back.Bank==1000 and back.Credits==1620 and back.Suit==3 and back.GloveColor==catalog.colors[4][2])
-assert(register.blueprint(back)[1][4]==6)
+assert(back.ToolTier==4 and back.Stock2==2 and back.Stock3==2 and back.Stock4==2 and back.Stock9==1 and back.Stock10==2 and back.Stock17==1)
+assert(back.MiningDrills==1 and back.Batteries==1 and back.ShieldCaps==1 and back.Ore==42 and back.InfusedCoffee==3 and back.CompanionBots==1)
+assert(back.Bank==1000 and back.Credits==savedCredits and back.Suit==3 and back.GloveColor==catalog.colors[4][2])
+local bp,links=register.blueprint(back)
+assert(bp[1][4]==6 and links and links[1][1]==1 and links[1][2]==2 and links[1][3]==2)
 handler(back,"Reset") assert(not back.respawn) handler(back,"Reset") assert(back.respawn and not back.Faction)
 close(back)
-local clean=guest(8) register(clean) assert(clean.Bank==0 and clean.Stock6==0 and clean.Stock9==1 and clean.Ore==0 and clean.CompanionBots==0 and not clean.Faction and not register.blueprint(clean))
+local clean=guest(8) register(clean)
+assert(clean.ToolTier==1 and clean.Bank==0 and clean.Stock6==0 and clean.Stock9==0 and clean.Stock10==1 and clean.Ore==0 and clean.RoastedCoffee==0 and clean.GroundCoffee==0 and clean.InfusedCoffee==0 and clean.CompanionBots==0 and not clean.Faction and not register.blueprint(clean))
 saved.guest_99={f=1,g=4}
-local normal=guest(99) register(normal) assert(normal.Faction==1 and normal.Stock9==1 and normal.Ore==0)
-handler(normal,"Grant",9) assert(normal.Stock2==1)
+local normal=guest(99) register(normal) assert(normal.Faction==1 and normal.ToolTier==1 and normal.Stock9==0 and normal.Stock10==1 and normal.Ore==0)
+handler(normal,"Grant",17) assert(normal.Stock2==1)
+handler(normal,"DevTool","MaxTool") assert(normal.ToolTier==1)
 handler(normal,"Credit",10000) handler(normal,"Grant",4) handler(normal,"Reset") handler(normal,"Reset")
-assert(normal.Credits==0 and normal.Stock7==0 and normal.Stock9==1 and normal.Ore==0 and normal.Faction==1)
+assert(normal.Credits==0 and normal.Stock7==0 and normal.Stock9==0 and normal.Stock10==1 and normal.Ore==0 and normal.Faction==1)
 local owner=guest(7) register(owner) assert(owner.Developer)
-print("Bank, shop, mining drill, ore persistence, proximity, migration, access control, reset, blueprint and reconnect OK")
+print("Bank, mining tool T1-T4 gate, 16-block shop, sell market, coffee grades, wiring blueprint persistence, access control, reset and reconnect OK")
 local offline=guest(-1) register(offline) handler(offline,2,4)
 assert(offline.Faction==2 and not offline.RegistryOnline)
 print("Registry: 18 persisted combinations, invalid requests, offline fallback passed")

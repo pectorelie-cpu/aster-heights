@@ -15,6 +15,18 @@ function module.exit(b,char)
  if b.prompt and b.prompt.Parent then b.prompt.Enabled=true end
  b.pilot=nil
 end
+function module.exitCrew(seat,char)
+ if not char then return end
+ char:SetAttribute("CrewShip",nil)
+ char:SetAttribute("CrewSeatModule",nil)
+ local h=char:FindFirstChild("Humanoid")
+ if h then
+  local weld=seat and seat:FindFirstChild("SeatWeld")
+  if weld and weld.Part1 and weld.Part1:IsDescendantOf(char) then weld:Destroy() end
+  h.Sit=false h.AutoRotate=true
+  h:SetStateEnabled(Enum.HumanoidStateType.Jumping,true)
+ end
+end
 function module.fit(b,index,v,part,signal)
  local function piece(x,y,z,w,h,d,c,m)
   local a=part(x,y,z,w,h,d,c,m)

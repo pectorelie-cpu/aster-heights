@@ -115,7 +115,7 @@ task.spawn(function()
  if m then local ok,mod=pcall(require,m) if ok then acoustics=mod end end
 end)
 local equippedTool,invOpen,invFrame,digging,lastDigAt="Hands",false,nil,false,0
-local oreFlashUntil,oreFlashText=0,nil
+local oreFlashUntil,oreFlashText,pickSwingQueued=0,nil,false
 local closeInv,setEquippedTool,stopDigging,exitEVA,updateHotbar
 local lbOpen,lbFrame,lbRows,lbOnline,lbFooter,closeLb,openLb,refreshLb=false
 local evaActive=false
@@ -264,7 +264,7 @@ signal.OnClientEvent:Connect(function(txt,key,data)
   return
  end
  if key=="DigHit" then
-  local gain=(type(data)=="number" and data) or (type(data)=="table" and (data.gain or data.delta or data.amount))
+  local gain=(type(data)=="number" and data) or (type(data)=="table" and (data[2] or data.gain or data.delta or data.amount))
   if gain and gain>0 then
    oreFlashText="+"..fmtVal(gain).." kg ORE"
   else
@@ -482,24 +482,49 @@ local function profileMenu(dev)
    end
    if idx==1 then
     for i,n in {100,1000,10000} do
-     local b=ui(body,"+ "..n.." SC",0+(i-1)*200,0,192,48,function()account:FireServer("Credit",n)end)
-     b.Font=Enum.Font.GothamBold b.TextSize=13 corner(b,2) glassBtn(b,false,accentHex)
+     local b=ui(body,"+ "..n.." SC",0+(i-1)*200,0,192,36,function()account:FireServer("Credit",n)end)
+     b.Font=Enum.Font.GothamBold b.TextSize=12 corner(b,2) glassBtn(b,false,accentHex)
     end
+    local devQuick={
+     {"MAX TOOL (T4)","c6a4ff",function()account:FireServer("DevTool","MaxTool")end},
+     {"+25 ORE","8ef0b8",function()account:FireServer("DevTool","Ore",25)end},
+     {"+25 RAW COFFEE","d2a97e",function()account:FireServer("DevTool","Coffee",25)end},
+    }
+    for i,q in devQuick do
+     local b=ui(body,q[1],0+(i-1)*200,44,192,36,q[3])
+     b.Font=Enum.Font.GothamBold b.TextSize=11 corner(b,2) glassBtn(b,false,q[2])
+    end
+    local scroll=Instance.new("ScrollingFrame",body)
+    scroll.Position=UDim2.fromOffset(0,88)
+    scroll.Size=UDim2.fromOffset(592,222)
+    scroll.CanvasSize=UDim2.new(0,0,0,0)
+    scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+    scroll.ScrollBarThickness=4
+    scroll.ScrollBarImageColor3=C("84f5ed")
+    scroll.BackgroundTransparency=1
+    scroll.BorderSizePixel=0
+    local grid=Instance.new("UIGridLayout",scroll)
+    grid.CellSize=UDim2.fromOffset(286,40)
+    grid.CellPadding=UDim2.fromOffset(10,6)
+    grid.SortOrder=Enum.SortOrder.LayoutOrder
+    local scPad=Instance.new("UIPadding",scroll)
+    scPad.PaddingRight=UDim.new(0,10)
+    scPad.PaddingBottom=UDim.new(0,4)
     local items={}
     for i,v in catalog.products do table.insert(items,{idx=i,item=v}) end
     for i,v in catalog.devParts do table.insert(items,{idx=#catalog.products+i,item=v}) end
     for slot,entry in ipairs(items) do
      local item=entry.item
-     local col=(slot-1)%3 local row=math.floor((slot-1)/3)
-     local b=ui(body,"",col*200,58+row*58,192,50,function()account:FireServer("Grant",entry.idx)end)
+     local b=ui(scroll,"",0,0,286,40,function()account:FireServer("Grant",entry.idx)end)
+     b.LayoutOrder=slot
      b.Font=Enum.Font.GothamMedium b.TextSize=12 corner(b,2) glassBtn(b,false,"84f5ed")
      local attr=item[5] and ("Stock"..item[5]) or item[3]
-     local function stock() b.Text="+ "..item[1].."\n"..(pl:GetAttribute(attr) or 0).." owned" end
+     local function stock() b.Text="+ "..item[1].."   •   "..(pl:GetAttribute(attr) or 0).." owned" end
      stock() table.insert(tabHooks,pl:GetAttributeChangedSignal(attr):Connect(stock))
     end
-    local reset=ui(body,"RESET MY DATA   /   double confirmation",0,308,592,48,function()account:FireServer("Reset")end)
+    local reset=ui(body,"RESET MY DATA   /   double confirmation",0,320,592,42,function()account:FireServer("Reset")end)
     reset.BackgroundColor3=C("2a1114") reset.BackgroundTransparency=.24
-    reset.Font=Enum.Font.GothamBold reset.TextSize=13 reset.TextColor3=C("f5b8bc")
+    reset.Font=Enum.Font.GothamBold reset.TextSize=12 reset.TextColor3=C("f5b8bc")
     corner(reset,2) hairline(reset,"e05c64",.55)
    elseif idx==2 then
     local ncBtn=ui(body,"",0,0,592,52,function() setNoclip(not noclip) refresh() renderTab(2) end)
@@ -928,6 +953,7 @@ input.InputBegan:Connect(function(k,used)
    return
   elseif k.UserInputType==Enum.UserInputType.MouseButton1 and equippedTool=="HandDrill" and onFoot then
    digging=true
+   pickSwingQueued=true
    return
   end
  end
@@ -961,9 +987,29 @@ input.InputEnded:Connect(function(k)
  if k.UserInputType==Enum.UserInputType.MouseButton1 then digging=false end
 end)
 
--- Minimalist Star Citizen Hotbar + Inventory Drawer + Sculpted Hand Mining Drill + Zero-G EVA
+-- Minimalist Star Citizen Hotbar + Inventory Drawer + 4-Tier Hand Mining Tools + Zero-G EVA
 do
  local invRefreshTools
+ local TOOL_SHORT={
+  pickaxe="PICKAXE",
+  drill1="MK-I DRILL",
+  drill2="MK-II BORE",
+  drill3="MK-III QUANTUM",
+ }
+ local function getToolTier()
+  local list=catalog.handTools
+  local n=math.floor(tonumber(pl:GetAttribute("ToolTier")) or 1)
+  if not list or #list==0 then return 1 end
+  return math.clamp(n,1,#list)
+ end
+ local function getToolSpec(tier)
+  local list=catalog.handTools
+  local t=tier or getToolTier()
+  return (list and list[t]) or {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.48,minYield=1,maxYield=2,range=16,style="pickaxe",accent="ffb971"}
+ end
+ local function getToolShort(spec)
+  return TOOL_SHORT[spec.style] or string.upper(spec.name or "TOOL")
+ end
  local function isOnFootHud()
   local char=pl.Character
   local hum=char and char:FindFirstChildOfClass("Humanoid")
@@ -1013,7 +1059,11 @@ do
  end
 
  local slotHands,stHands,barHands=makeSlot(1,"[1]  HANDS",104,function() setEquippedTool("Hands") end)
- local slotDrill,stDrill,barDrill=makeSlot(2,"[2]  HAND DRILL",132,function() setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill") end)
+ local slotDrill,stDrill,barDrill=makeSlot(2,"[2]  PICKAXE",132,function() setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill") end)
+ slotDrill.AutomaticSize=Enum.AutomaticSize.X
+ local drillSlotPad=Instance.new("UIPadding",slotDrill)
+ drillSlotPad.PaddingLeft=UDim.new(0,12)
+ drillSlotPad.PaddingRight=UDim.new(0,12)
  local chipInv,stInv=makeSlot(3,"[I] INV  •  0 kg ORE",182,function()
   if not invOpen and isOnFootHud() and prompts.Enabled then
    -- toggled via openInv below
@@ -1026,19 +1076,25 @@ do
  chipPad.PaddingLeft=UDim.new(0,12)
  chipPad.PaddingRight=UDim.new(0,12)
 
- local function styleSlot(btn,st,bar,active)
+ local function styleSlot(btn,st,bar,active,accentHex)
+  local acc=accentHex or "84f5ed"
   btn.BackgroundColor3=C(active and "0d1d2a" or "060d14")
   btn.BackgroundTransparency=active and .22 or .34
   btn.TextColor3=C(active and "f2f6fa" or "9ab0c0")
-  st.Color=C("84f5ed")
-  st.Transparency=active and .32 or .72
+  st.Color=C(acc)
+  st.Transparency=active and .28 or .70
+  bar.BackgroundColor3=C(acc)
   bar.Visible=active
  end
 
  updateHotbar=function()
+  local spec=getToolSpec()
+  local accent=spec.accent or "84f5ed"
   local isHands=equippedTool=="Hands"
-  styleSlot(slotHands,stHands,barHands,isHands)
-  styleSlot(slotDrill,stDrill,barDrill,not isHands)
+  slotDrill.Text="[2]  "..getToolShort(spec)
+  styleSlot(slotHands,stHands,barHands,isHands,"84f5ed")
+  styleSlot(slotDrill,stDrill,barDrill,not isHands,accent)
+  if isHands then slotDrill.TextColor3=C(accent):Lerp(C("dce6ef"),.55) end
   local ore=fmtVal(pl:GetAttribute("Ore") or 0)
   local now=os.clock()
   if now<oreFlashUntil then
@@ -1063,12 +1119,20 @@ do
  pl:GetAttributeChangedSignal("Ore"):Connect(updateHotbar)
  updateHotbar()
 
- -- 2. Hand Mining Drill Model + Beam & Spark Orb
+ -- 2. Dynamic 4-Tier Hand Mining Tool Model + Beam & Spark Fx
  local drillModel=Instance.new("Model")
- drillModel.Name="HandMiningDrill"
- local augerGroup={}
+ drillModel.Name="HandMiningTool"
+ local staticParts={}
+ local spinParts={}
+ local counterSpinParts={}
+ local ringSpinParts={}
  local glowCells={}
- local function drillPart(name,size,hex,mat,shape,trans)
+ local emitterCore=nil
+ local currentToolTier=0
+ local currentToolSpec=getToolSpec(1)
+ local A=CFrame.Angles
+
+ local function makeToolPart(name,size,hex,mat,shape,trans)
   local p=Instance.new("Part")
   p.Name=name
   p.Size=size
@@ -1084,70 +1148,209 @@ do
   p.Parent=drillModel
   return p
  end
- local staticParts={}
  local function addStatic(name,localCF,size,hex,mat,shape,trans)
-  local p=drillPart(name,size,hex,mat,shape,trans)
+  local p=makeToolPart(name,size,hex,mat,shape,trans)
   table.insert(staticParts,{part=p,cf=localCF})
   return p
  end
- local function addAuger(name,localCF,size,hex,mat,shape)
-  local p=drillPart(name,size,hex,mat,shape,0)
-  table.insert(augerGroup,{part=p,cf=localCF})
+ local function addSpin(name,localCF,size,hex,mat,shape,trans)
+  local p=makeToolPart(name,size,hex,mat,shape,trans)
+  table.insert(spinParts,{part=p,cf=localCF})
   return p
  end
- local A=CFrame.Angles
- -- Ergonomic slate grip & pommel
- addStatic("Grip",F(0,-.24,.18)*A(.28,0,0),V(.105,.34,.135),"1e2832",Enum.Material.SmoothPlastic)
- addStatic("GripPommel",F(0,-.41,.22)*A(.28,0,0),V(.122,.05,.165),"334250",Enum.Material.Metal)
- -- Trigger guard & amber trigger
- addStatic("GuardBottom",F(0,-.24,-.02),V(.044,.024,.22),"283440",Enum.Material.Metal)
- addStatic("GuardFront",F(0,-.17,-.12),V(.044,.13,.024),"283440",Enum.Material.Metal)
- addStatic("Trigger",F(0,-.15,.03)*A(.24,0,0),V(.036,.085,.036),"d9873e",Enum.Material.Metal)
- -- Brushed metal receiver chassis
- addStatic("Chassis",F(0,0,0),V(.20,.21,.58),"4c5b69",Enum.Material.Metal)
- addStatic("ChassisTop",F(0,.12,.02),V(.12,.048,.50),"6e7e8c",Enum.Material.Metal)
- addStatic("ChassisSideL",F(-.11,-.01,.02),V(.03,.13,.46),"2b3742",Enum.Material.Metal)
- addStatic("ChassisSideR",F(.11,-.01,.02),V(.03,.13,.46),"2b3742",Enum.Material.Metal)
- -- 3 copper cooling ribs
- for i,z in {-0.14,-0.22,-0.30} do
-  addStatic("CoolRib"..i,F(0,.005,z),V(.24,.195,.038),"c9743b",Enum.Material.Metal)
+ local function addCounterSpin(name,localCF,size,hex,mat,shape,trans)
+  local p=makeToolPart(name,size,hex,mat,shape,trans)
+  table.insert(counterSpinParts,{part=p,cf=localCF})
+  return p
  end
- -- Glowing cyan power-cell cylinder + end caps + rear status LED
- local pCell=addStatic("PowerCell",F(0,.11,.10)*A(0,math.pi/2,0),V(.29,.10,.10),"4cf5e8",Enum.Material.Neon,Enum.PartType.Cylinder)
- table.insert(glowCells,pCell)
- addStatic("CellCapRear",F(0,.11,.25)*A(0,math.pi/2,0),V(.04,.118,.118),"222d38",Enum.Material.Metal,Enum.PartType.Cylinder)
- addStatic("CellCapFront",F(0,.11,-.05)*A(0,math.pi/2,0),V(.04,.118,.118),"222d38",Enum.Material.Metal,Enum.PartType.Cylinder)
- local statusLed=addStatic("StatusLED",F(0,.05,.295),V(.075,.028,.018),"84f5ed",Enum.Material.Neon)
- table.insert(glowCells,statusLed)
- -- Forward shroud collar + side prongs
- addStatic("Shroud",F(0,0,-.38)*A(0,math.pi/2,0),V(.16,.23,.23),"33414f",Enum.Material.Metal,Enum.PartType.Cylinder)
- addStatic("ShroudRim",F(0,0,-.455)*A(0,math.pi/2,0),V(.036,.245,.245),"1b242e",Enum.Material.Metal,Enum.PartType.Cylinder)
- addStatic("ProngL",F(-.115,-.03,-.50),V(.028,.03,.17),"5c6b78",Enum.Material.Metal)
- addStatic("ProngR",F(.115,-.03,-.50),V(.028,.03,.17),"5c6b78",Enum.Material.Metal)
- -- Rotating tapered conical auger + 3 spiral flutes + glowing emitter core
- addAuger("AugerRing",F(0,0,-.49)*A(0,math.pi/2,0),V(.08,.18,.18),"5a6975",Enum.Material.Metal,Enum.PartType.Cylinder)
- addAuger("AugerTaper1",F(0,0,-.57)*A(0,math.pi/2,0),V(.11,.145,.145),"768694",Enum.Material.Metal,Enum.PartType.Cylinder)
- addAuger("AugerTaper2",F(0,0,-.67)*A(0,math.pi/2,0),V(.11,.108,.108),"8c9ca8",Enum.Material.Metal,Enum.PartType.Cylinder)
- addAuger("AugerTaper3",F(0,0,-.77)*A(0,math.pi/2,0),V(.11,.072,.072),"a0b0bc",Enum.Material.Metal,Enum.PartType.Cylinder)
- addAuger("AugerNose",F(0,0,-.86)*A(0,math.pi/2,0),V(.09,.044,.044),"687784",Enum.Material.Metal,Enum.PartType.Cylinder)
- for fi=0,2 do
-  local baseAng=fi*(math.pi*2/3)
-  for si=0,2 do
-   local zPos=-.52-si*.12
-   local rOff=.072-si*.016
-   local twist=baseAng+si*.68
-   local fluteCF=F(math.cos(twist)*rOff,math.sin(twist)*rOff,zPos)*A(0,0,twist)*A(.48,0,0)
-   addAuger("Flute"..fi.."_"..si,fluteCF,V(.036,.018,.125),"d68942",Enum.Material.Metal)
+ local function addRingPart(list,name,localCF,size,hex,mat,shape,trans)
+  local p=makeToolPart(name,size,hex,mat,shape,trans)
+  table.insert(list,{part=p,cf=localCF})
+  return p
+ end
+
+ local function buildPickaxe()
+  -- Sculpted titanium shaft angled slightly upright in view
+  addStatic("ShaftCore",F(0,-.08,.04)*A(.22,0,0),V(.064,.96,.068),"9aa9b5",Enum.Material.Metal)
+  addStatic("ShaftSpine",F(0,-.06,.076)*A(.22,0,0),V(.028,.88,.024),"4c5c6b",Enum.Material.Metal)
+  -- Insulated dark rubberized grip & ribbed rings
+  addStatic("Grip",F(0,-.34,.10)*A(.22,0,0),V(.082,.42,.088),"19212a",Enum.Material.SmoothPlastic)
+  for i=0,3 do
+   addStatic("GripBand"..i,F(0,-.20-i*.09,.068+i*.02)*A(.22,0,0),V(.090,.022,.096),"2c3945",Enum.Material.SmoothPlastic)
+  end
+  addStatic("Pommel",F(0,-.56,.148)*A(.22,0,0),V(.098,.052,.106),"b88446",Enum.Material.Metal)
+  -- Brass collar & reinforced head mount
+  addStatic("CollarLower",F(0,.26,-.036)*A(.22,0,0),V(.092,.065,.098),"c9924a",Enum.Material.Metal)
+  addStatic("CollarUpper",F(0,.34,-.054)*A(.22,0,0),V(.105,.095,.118),"d6a15c",Enum.Material.Metal)
+  local led=addStatic("SurveyLED",F(0,.31,.015)*A(.22,0,0),V(.042,.024,.02),"ffb971",Enum.Material.Neon)
+  table.insert(glowCells,led)
+  -- Forged steel double-headed pickaxe
+  addStatic("HeadHub",F(0,.41,-.072)*A(.22,0,0),V(.11,.125,.24),"3a4856",Enum.Material.Metal)
+  addStatic("HeadCheekL",F(-.06,.41,-.072)*A(.22,0,0),V(.02,.085,.18),"6d7d8c",Enum.Material.Metal)
+  addStatic("HeadCheekR",F(.06,.41,-.072)*A(.22,0,0),V(.02,.085,.18),"6d7d8c",Enum.Material.Metal)
+  -- Forward curved tungsten pick beak
+  addStatic("PickFwd1",F(0,.42,-.24)*A(.12,0,0),V(.072,.088,.22),"526270",Enum.Material.Metal)
+  addStatic("PickFwd2",F(0,.39,-.42)*A(-.08,0,0),V(.052,.064,.20),"6a7b8a",Enum.Material.Metal)
+  addStatic("PickFwd3",F(0,.33,-.57)*A(-.28,0,0),V(.036,.042,.15),"2b3640",Enum.Material.Metal)
+  emitterCore=addStatic("PickTipFwd",F(0,.265,-.665)*A(-.36,0,0),V(.032,.032,.095),"ffb971",Enum.Material.Neon)
+  table.insert(glowCells,emitterCore)
+  -- Rear forged chisel / adze blade
+  addStatic("PickBack1",F(0,.42,.11)*A(.30,0,0),V(.074,.082,.18),"526270",Enum.Material.Metal)
+  addStatic("PickBack2",F(0,.40,.25)*A(.48,0,0),V(.086,.048,.16),"687987",Enum.Material.Metal)
+  local rearEdge=addStatic("PickTipBack",F(0,.35,.34)*A(.56,0,0),V(.092,.024,.045),"ffb971",Enum.Material.Neon)
+  table.insert(glowCells,rearEdge)
+ end
+
+ local function buildDrill1()
+  -- Compact cyan industrial rotary drill (Mk-I Core Drill)
+  addStatic("Grip",F(0,-.24,.18)*A(.28,0,0),V(.105,.34,.135),"1e2832",Enum.Material.SmoothPlastic)
+  addStatic("GripPommel",F(0,-.41,.22)*A(.28,0,0),V(.122,.05,.165),"334250",Enum.Material.Metal)
+  addStatic("GuardBottom",F(0,-.24,-.02),V(.044,.024,.22),"283440",Enum.Material.Metal)
+  addStatic("GuardFront",F(0,-.17,-.12),V(.044,.13,.024),"283440",Enum.Material.Metal)
+  addStatic("Trigger",F(0,-.15,.03)*A(.24,0,0),V(.036,.085,.036),"d9873e",Enum.Material.Metal)
+  addStatic("Chassis",F(0,0,0),V(.20,.21,.58),"4c5b69",Enum.Material.Metal)
+  addStatic("ChassisTop",F(0,.12,.02),V(.12,.048,.50),"6e7e8c",Enum.Material.Metal)
+  addStatic("ChassisSideL",F(-.11,-.01,.02),V(.03,.13,.46),"2b3742",Enum.Material.Metal)
+  addStatic("ChassisSideR",F(.11,-.01,.02),V(.03,.13,.46),"2b3742",Enum.Material.Metal)
+  for i,z in {-0.14,-0.22,-0.30} do
+   addStatic("CoolRib"..i,F(0,.005,z),V(.24,.195,.038),"c9743b",Enum.Material.Metal)
+  end
+  local pCell=addStatic("PowerCell",F(0,.11,.10)*A(0,math.pi/2,0),V(.29,.10,.10),"68ede7",Enum.Material.Neon,Enum.PartType.Cylinder)
+  table.insert(glowCells,pCell)
+  addStatic("CellCapRear",F(0,.11,.25)*A(0,math.pi/2,0),V(.04,.118,.118),"222d38",Enum.Material.Metal,Enum.PartType.Cylinder)
+  addStatic("CellCapFront",F(0,.11,-.05)*A(0,math.pi/2,0),V(.04,.118,.118),"222d38",Enum.Material.Metal,Enum.PartType.Cylinder)
+  local statusLed=addStatic("StatusLED",F(0,.05,.295),V(.075,.028,.018),"68ede7",Enum.Material.Neon)
+  table.insert(glowCells,statusLed)
+  addStatic("Shroud",F(0,0,-.38)*A(0,math.pi/2,0),V(.16,.23,.23),"33414f",Enum.Material.Metal,Enum.PartType.Cylinder)
+  addStatic("ShroudRim",F(0,0,-.455)*A(0,math.pi/2,0),V(.036,.245,.245),"1b242e",Enum.Material.Metal,Enum.PartType.Cylinder)
+  addStatic("ProngL",F(-.115,-.03,-.50),V(.028,.03,.17),"5c6b78",Enum.Material.Metal)
+  addStatic("ProngR",F(.115,-.03,-.50),V(.028,.03,.17),"5c6b78",Enum.Material.Metal)
+  addSpin("AugerRing",F(0,0,-.49)*A(0,math.pi/2,0),V(.08,.18,.18),"5a6975",Enum.Material.Metal,Enum.PartType.Cylinder)
+  addSpin("AugerTaper1",F(0,0,-.57)*A(0,math.pi/2,0),V(.11,.145,.145),"768694",Enum.Material.Metal,Enum.PartType.Cylinder)
+  addSpin("AugerTaper2",F(0,0,-.67)*A(0,math.pi/2,0),V(.11,.108,.108),"8c9ca8",Enum.Material.Metal,Enum.PartType.Cylinder)
+  addSpin("AugerTaper3",F(0,0,-.77)*A(0,math.pi/2,0),V(.11,.072,.072),"a0b0bc",Enum.Material.Metal,Enum.PartType.Cylinder)
+  addSpin("AugerNose",F(0,0,-.86)*A(0,math.pi/2,0),V(.09,.044,.044),"687784",Enum.Material.Metal,Enum.PartType.Cylinder)
+  for fi=0,2 do
+   local baseAng=fi*(math.pi*2/3)
+   for si=0,2 do
+    local zPos=-.52-si*.12
+    local rOff=.072-si*.016
+    local twist=baseAng+si*.68
+    addSpin("Flute"..fi.."_"..si,F(math.cos(twist)*rOff,math.sin(twist)*rOff,zPos)*A(0,0,twist)*A(.48,0,0),V(.036,.018,.125),"d68942",Enum.Material.Metal)
+   end
+  end
+  emitterCore=addSpin("EmitterCore",F(0,0,-.925),V(.072,.072,.072),"68ede7",Enum.Material.Neon,Enum.PartType.Ball)
+  table.insert(glowCells,emitterCore)
+ end
+
+ local function buildDrill2()
+  -- Heavy dual-coil amber/gold plasma drill (Mk-II Plasma Bore)
+  addStatic("Grip",F(0,-.27,.20)*A(.28,0,0),V(.12,.38,.15),"1c232b",Enum.Material.SmoothPlastic)
+  addStatic("GripPommel",F(0,-.46,.25)*A(.28,0,0),V(.14,.06,.19),"d48d3a",Enum.Material.Metal)
+  addStatic("Guard",F(0,-.26,-.02),V(.05,.028,.26),"2b3440",Enum.Material.Metal)
+  addStatic("Trigger",F(0,-.17,.04)*A(.24,0,0),V(.04,.095,.04),"ffb95c",Enum.Material.Neon)
+  -- Wide gunmetal housing + rear plasma capacitor
+  addStatic("BodyCore",F(0,0,.02),V(.28,.26,.68),"313c47",Enum.Material.Metal)
+  addStatic("BodyTop",F(0,.145,.04),V(.20,.055,.60),"63707d",Enum.Material.Metal)
+  addStatic("RearCap",F(0,.02,.39)*A(0,math.pi/2,0),V(.14,.22,.22),"232c36",Enum.Material.Metal,Enum.PartType.Cylinder)
+  local rearGlow=addStatic("RearCore",F(0,.02,.465),V(.11,.08,.02),"ffb95c",Enum.Material.Neon)
+  table.insert(glowCells,rearGlow)
+  -- Dual glowing amber plasma coils on left & right rails
+  for _,side in {-1,1} do
+   addStatic("Rail"..side,F(side*.175,0,-.12),V(.048,.12,.76),"4c5966",Enum.Material.Metal)
+   local coil=addStatic("Coil"..side,F(side*.16,.05,-.02)*A(0,math.pi/2,0),V(.44,.078,.078),"ffb95c",Enum.Material.Neon,Enum.PartType.Cylinder)
+   table.insert(glowCells,coil)
+   addStatic("Fin"..side.."A",F(side*.205,-.06,.06),V(.05,.04,.24),"d48d3a",Enum.Material.Metal)
+   addStatic("Fin"..side.."B",F(side*.205,-.06,-.24),V(.05,.04,.22),"d48d3a",Enum.Material.Metal)
+  end
+  addStatic("BarrelBase",F(0,0,-.40)*A(0,math.pi/2,0),V(.20,.26,.26),"262f38",Enum.Material.Metal,Enum.PartType.Cylinder)
+  addStatic("BarrelTrim",F(0,0,-.49)*A(0,math.pi/2,0),V(.045,.285,.285),"c98234",Enum.Material.Metal,Enum.PartType.Cylinder)
+  -- Counter-rotating dual focus rings + glowing plasma auger
+  for i=0,3 do
+   local ang=i*(math.pi/2)
+   addSpin("RingA_Seg"..i,F(math.cos(ang)*.165,math.sin(ang)*.165,-.62)*A(0,0,ang),V(.045,.11,.07),"e3a14f",Enum.Material.Metal)
+   local aGlow=addSpin("RingA_Glow"..i,F(math.cos(ang+.785)*.148,math.sin(ang+.785)*.148,-.62)*A(0,0,ang+.785),V(.028,.06,.038),"ffb95c",Enum.Material.Neon)
+   table.insert(glowCells,aGlow)
+  end
+  for i=0,5 do
+   local ang=i*(math.pi/3)
+   addCounterSpin("RingB_Seg"..i,F(math.cos(ang)*.135,math.sin(ang)*.135,-.82)*A(0,0,ang),V(.036,.075,.06),"5c6a78",Enum.Material.Metal)
+   local bGlow=addCounterSpin("RingB_Glow"..i,F(math.cos(ang+.52)*.122,math.sin(ang+.52)*.122,-.82)*A(0,0,ang+.52),V(.022,.042,.03),"ffe094",Enum.Material.Neon)
+   table.insert(glowCells,bGlow)
+  end
+  addSpin("PlasmaShaft",F(0,0,-.72)*A(0,math.pi/2,0),V(.46,.072,.072),"ffb95c",Enum.Material.Neon,Enum.PartType.Cylinder)
+  emitterCore=addSpin("EmitterCore",F(0,0,-.98),V(.11,.11,.11),"ffe39c",Enum.Material.Neon,Enum.PartType.Ball)
+  table.insert(glowCells,emitterCore)
+ end
+
+ local function buildDrill3()
+  -- Sleek violet/cyan quantum extraction lance (Mk-III Quantum Extractor)
+  addStatic("Grip",F(0,-.26,.22)*A(.30,0,0),V(.10,.36,.13),"171422",Enum.Material.SmoothPlastic)
+  addStatic("GripTrim",F(0,-.43,.265)*A(.30,0,0),V(.118,.042,.155),"9f7aea",Enum.Material.Metal)
+  -- Sculpted obsidian & porcelain-white rail lance chassis
+  addStatic("LanceCore",F(0,0,.04),V(.18,.19,.74),"1d192c",Enum.Material.Metal)
+  addStatic("ShellTop",F(0,.105,-.02),V(.16,.042,.78),"d7d2ea",Enum.Material.SmoothPlastic)
+  addStatic("ShellBot",F(0,-.105,.04),V(.13,.036,.58),"d7d2ea",Enum.Material.SmoothPlastic)
+  for _,side in {-1,1} do
+   addStatic("WingFin"..side,F(side*.155,.01,-.04)*A(0,0,side*.24),V(.08,.024,.66),"d7d2ea",Enum.Material.SmoothPlastic)
+   addStatic("RailLance"..side,F(side*.115,0,-.58),V(.032,.042,.66),"362f4d",Enum.Material.Metal)
+   local railGlow=addStatic("RailNeon"..side,F(side*.115,0,-.58),V(.018,.018,.62),"c6a4ff",Enum.Material.Neon)
+   table.insert(glowCells,railGlow)
+  end
+  local coreChamber=addStatic("QuantumChamber",F(0,.03,.08)*A(0,math.pi/2,0),V(.38,.115,.115),"c6a4ff",Enum.Material.Neon,Enum.PartType.Cylinder)
+  table.insert(glowCells,coreChamber)
+  local innerCyan=addStatic("QuantumCyan",F(0,.03,.08)*A(0,math.pi/2,0),V(.20,.13,.13),"68ede7",Enum.Material.Neon,Enum.PartType.Cylinder)
+  table.insert(glowCells,innerCyan)
+  -- Triple rotating energy rings at Z = -0.52, -0.74, -0.96
+  local ringSpecs={
+   {z=-.52,r=.19,col="c6a4ff",list={}},
+   {z=-.74,r=.155,col="68ede7",list={}},
+   {z=-.96,r=.12,col="d9c2ff",list={}},
+  }
+  for ri,rs in ipairs(ringSpecs) do
+   for si=0,5 do
+    local ang=si*(math.pi/3)
+    local p=addRingPart(rs.list,"QRing"..ri.."_"..si,F(math.cos(ang)*rs.r,math.sin(ang)*rs.r,rs.z)*A(0,0,ang),V(.022,.072*(1-ri*.12),.036),rs.col,Enum.Material.Neon)
+    table.insert(glowCells,p)
+   end
+   table.insert(ringSpinParts,{parts=rs.list,speed=(ri%2==0 and -1 or 1)*(2.8+ri*1.15),tilt=(ri==2 and .28 or ri==3 and -.34 or .12),angle=ri*1.1})
+  end
+  local rearLed=addStatic("RearQuantumLED",F(0,.04,.415),V(.08,.045,.02),"68ede7",Enum.Material.Neon)
+  table.insert(glowCells,rearLed)
+  emitterCore=addStatic("EmitterCore",F(0,0,-1.08),V(.115,.115,.115),"e4d4ff",Enum.Material.Neon,Enum.PartType.Ball)
+  table.insert(glowCells,emitterCore)
+ end
+
+ local function rebuildHandTool(tier)
+  tier=math.clamp(math.floor(tonumber(tier) or 1),1,4)
+  if currentToolTier==tier and #staticParts>0 then return end
+  drillModel:ClearAllChildren()
+  table.clear(staticParts)
+  table.clear(spinParts)
+  table.clear(counterSpinParts)
+  table.clear(ringSpinParts)
+  table.clear(glowCells)
+  emitterCore=nil
+  currentToolTier=tier
+  currentToolSpec=getToolSpec(tier)
+  local style=currentToolSpec.style
+  if style=="pickaxe" then
+   buildPickaxe()
+  elseif style=="drill2" then
+   buildDrill2()
+  elseif style=="drill3" then
+   buildDrill3()
+  else
+   buildDrill1()
   end
  end
- local emitterCore=addAuger("EmitterCore",F(0,0,-.925),V(.072,.072,.072),"5ff7ee",Enum.Material.Neon,Enum.PartType.Ball)
- table.insert(glowCells,emitterCore)
+ rebuildHandTool(getToolTier())
 
  local beamPart=Instance.new("Part")
  beamPart.Name="MiningBeam"
  beamPart.Shape=Enum.PartType.Cylinder
  beamPart.Material=Enum.Material.Neon
- beamPart.Color=C("5ff7ee")
+ beamPart.Color=C("68ede7")
  beamPart.Anchored=true beamPart.CanCollide=false beamPart.CanQuery=false beamPart.CanTouch=false beamPart.CastShadow=false
 
  local sparkPart=Instance.new("Part")
@@ -1160,15 +1363,71 @@ do
  local sparkLight=Instance.new("PointLight",sparkPart)
  sparkLight.Color=C("84f5ed") sparkLight.Range=11 sparkLight.Brightness=2.2
 
+ local function spawnPickaxeSparks(pos,accentHex)
+  local colA=C(accentHex or "ffb971")
+  local colB=C("fff0c8")
+  local flash=Instance.new("Part")
+  flash.Shape=Enum.PartType.Ball
+  flash.Size=V(.38,.38,.38)
+  flash.Color=colB
+  flash.Material=Enum.Material.Neon
+  flash.Anchored=true flash.CanCollide=false flash.CanQuery=false flash.CanTouch=false flash.CastShadow=false
+  flash.Position=pos
+  flash.Parent=workspace
+  local fl=Instance.new("PointLight",flash)
+  fl.Color=colA fl.Range=10 fl.Brightness=4
+  tweenService:Create(flash,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(1.15,1.15,1.15),Transparency=1}):Play()
+  tweenService:Create(fl,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Brightness=0}):Play()
+  debris:AddItem(flash,.2)
+  for i=1,7 do
+   local dir=V(math.random()-.5,math.random()*.75+.15,math.random()-.5)
+   dir=dir.Magnitude>1e-3 and dir.Unit or V(0,1,0)
+   local sp=Instance.new("Part")
+   sp.Shape=Enum.PartType.Block
+   sp.Size=V(.06,.06,.38+math.random()*.28)
+   sp.Color=i%2==0 and colA or colB
+   sp.Material=Enum.Material.Neon
+   sp.Anchored=true sp.CanCollide=false sp.CanQuery=false sp.CanTouch=false sp.CastShadow=false
+   sp.CFrame=CFrame.lookAt(pos+dir*.18,pos+dir)
+   sp.Parent=workspace
+   local dist=1.8+math.random()*2.4
+   tweenService:Create(sp,TweenInfo.new(.28+math.random()*.12,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+    CFrame=CFrame.lookAt(pos+dir*dist,pos+dir*(dist+1)),
+    Size=V(0,0,0),
+    Transparency=1,
+   }):Play()
+   debris:AddItem(sp,.45)
+  end
+ end
+
  local digRayParams=RaycastParams.new()
  digRayParams.FilterType=Enum.RaycastFilterType.Include
- digRayParams.FilterDescendantsInstances={workspace.Terrain}
+ local function refreshDigRayParams()
+  local inc={workspace.Terrain}
+  local shop=workspace:FindFirstChild("MiningShop")
+  if shop then table.insert(inc,shop) end
+  digRayParams.FilterDescendantsInstances=inc
+ end
+ refreshDigRayParams()
 
+ local swingPhase,swingActive,swingDidHit=0,false,false
  stopDigging=function()
   digging=false
+  pickSwingQueued=false
+  swingPhase=0
+  swingActive=false
+  swingDidHit=false
   beamPart.Parent=nil
   sparkPart.Parent=nil
  end
+
+ pl:GetAttributeChangedSignal("ToolTier"):Connect(function()
+  rebuildHandTool(getToolTier())
+  swingPhase=0 swingActive=false swingDidHit=false
+  beamPart.Parent=nil sparkPart.Parent=nil
+  updateHotbar()
+  if invRefreshTools then invRefreshTools() end
+ end)
 
  setEquippedTool=function(tool)
   tool=tool=="HandDrill" and "HandDrill" or "Hands"
@@ -1181,11 +1440,21 @@ do
   if invRefreshTools then invRefreshTools() end
  end
 
- -- 3. Minimalist Star Citizen Inventory Drawer (620x480)
+ -- 3. Minimalist Star Citizen Inventory Drawer (660x540)
  local MODULES={
   {"Hull","Stock1"},{"Cockpit","Stock2"},{"Reactor","Stock3"},
   {"Gyro","Stock4"},{"Retro","Stock5"},{"O2 Tank","Stock6"},
   {"Fuel Tank","Stock7"},{"Cargo Pod","Stock8"},{"Mining Drill","Stock9"},
+  {"Battery Pack","Stock10"},{"Solar Gen","Stock11"},{"Crew Seat","Stock12"},
+  {"Roaster","Stock13"},{"Infuser","Stock14"},{"Spotlight","Stock15"},
+  {"Armor Wing","Stock16"},{"Shield Cap","Stock17"},
+ }
+ local COMM_LABELS={
+  Ore="ORE",
+  Coffee="RAW COFFEE",
+  RoastedCoffee="ROASTED",
+  GroundCoffee="GROUND",
+  InfusedCoffee="INFUSED",
  }
  closeInv=function()
   if not invOpen then return end
@@ -1212,7 +1481,7 @@ do
   local hooks={}
   local frame=Instance.new("Frame",gui)
   frame.Name="InventoryDrawer"
-  frame.Size=UDim2.fromOffset(620,480)
+  frame.Size=UDim2.fromOffset(660,540)
   frame.AnchorPoint=Vector2.new(.5,.5)
   frame.Position=UDim2.fromScale(.5,.5)
   frame.BackgroundColor3=C("060d14")
@@ -1223,20 +1492,20 @@ do
   accentBar(frame,"84f5ed",.1,"top")
   local sc=Instance.new("UIScale",frame)
   local vp=workspace.CurrentCamera.ViewportSize
-  sc.Scale=math.min(1.16,vp.X/660,vp.Y/520)
+  sc.Scale=math.min(1.16,vp.X/700,vp.Y/580)
   invFrame=frame
   frame.Destroying:Connect(function()
    for _,h in hooks do h:Disconnect() end
    table.clear(hooks)
   end)
 
-  local title=ui(frame,"ASTER   /   INVENTORY & LOADOUT",24,14,480,36)
+  local title=ui(frame,"ASTER   /   INVENTORY & LOADOUT",24,14,480,34)
   title.BackgroundTransparency=1 title.TextXAlignment=Enum.TextXAlignment.Left
   title.TextColor3=C("84f5ed") title.Font=Enum.Font.GothamBold title.TextSize=15
   local div=Instance.new("Frame",frame)
-  div.Size=UDim2.new(1,-48,0,1) div.Position=UDim2.fromOffset(24,54)
+  div.Size=UDim2.new(1,-48,0,1) div.Position=UDim2.fromOffset(24,52)
   div.BackgroundColor3=C("84f5ed") div.BackgroundTransparency=.78 div.BorderSizePixel=0
-  local xBtn=ui(frame,"X",560,16,36,32,closeInv)
+  local xBtn=ui(frame,"X",600,15,36,32,closeInv)
   xBtn.Modal=true xBtn.Font=Enum.Font.GothamBold xBtn.TextSize=13
   xBtn.TextColor3=C("dce6ef") xBtn.BackgroundColor3=C("0f1d29") xBtn.BackgroundTransparency=.28
   corner(xBtn,2) hairline(xBtn,"84f5ed",.7)
@@ -1248,63 +1517,88 @@ do
    return l
   end
 
-  -- Section 1: TOOLS
-  secHead("TOOLS",24,66,240)
+  -- Section 1: MINING TOOL TIER
+  secHead("MINING TOOL TIER",24,62,240)
   local toolCard=Instance.new("Frame",frame)
-  toolCard.Position=UDim2.fromOffset(24,84) toolCard.Size=UDim2.fromOffset(572,64)
+  toolCard.Position=UDim2.fromOffset(24,80) toolCard.Size=UDim2.fromOffset(612,62)
   toolCard.BackgroundColor3=C("0a1520") toolCard.BackgroundTransparency=.28 toolCard.BorderSizePixel=0
   corner(toolCard,2)
   local tcStroke=hairline(toolCard,"84f5ed",.72)
   local tcBar=accentBar(toolCard,"84f5ed",.15,"left")
-  local tName=ui(toolCard,"Hand Mining Drill",18,12,380,22)
+  local tName=ui(toolCard,"T1 Survey Pickaxe",18,10,330,22)
   tName.BackgroundTransparency=1 tName.Font=Enum.Font.GothamBold tName.TextSize=14
   tName.TextColor3=C("f2f6fa") tName.TextXAlignment=Enum.TextXAlignment.Left
-  local tDesc=ui(toolCard,"18 SU range  •  5.2 SU bore  •  Works on NOVA-9 & outer Aster",18,35,410,18)
+  local unlockBadge=ui(toolCard,"SHIP DRILL UNLOCKED",316,12,152,18)
+  unlockBadge.BackgroundColor3=C("241a38") unlockBadge.BackgroundTransparency=.15
+  unlockBadge.Font=Enum.Font.GothamBold unlockBadge.TextSize=9 unlockBadge.TextColor3=C("c6a4ff")
+  unlockBadge.Visible=false
+  corner(unlockBadge,2) hairline(unlockBadge,"c6a4ff",.45)
+  local tDesc=ui(toolCard,"",18,34,450,18)
   tDesc.BackgroundTransparency=1 tDesc.Font=Enum.Font.GothamMedium tDesc.TextSize=11
   tDesc.TextColor3=C("8fa8b8") tDesc.TextXAlignment=Enum.TextXAlignment.Left
-  local eqBtn=ui(toolCard,"EQUIP",446,14,110,36,function()
+  local eqBtn=ui(toolCard,"EQUIP",486,13,110,36,function()
    setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill")
   end)
   eqBtn.Modal=true eqBtn.Font=Enum.Font.GothamBold eqBtn.TextSize=12
   corner(eqBtn,2)
+  local footer=ui(frame,"",24,512,612,18)
+  footer.BackgroundTransparency=1 footer.Font=Enum.Font.GothamMedium footer.TextSize=10
+  footer.TextColor3=C("6a8394")
   invRefreshTools=function()
+   local tier=getToolTier()
+   local spec=getToolSpec(tier)
+   local acc=spec.accent or "84f5ed"
    local eq=equippedTool=="HandDrill"
+   tName.Text=string.format("T%d  %s",tier,spec.name)
+   tName.TextColor3=C(acc):Lerp(C("f2f6fa"),.45)
+   tDesc.Text=string.format("%d SU range  •  %.1f SU bore  •  %d-%d kg/hit  •  %.2fs cycle",spec.range,spec.radius,spec.minYield,spec.maxYield,spec.cooldown)
+   unlockBadge.Visible=(tier>=4 or spec.unlocksShipDrill==true)
    eqBtn.Text=eq and "UNEQUIP" or "EQUIP"
-   glassBtn(eqBtn,eq,"84f5ed","f2f6fa")
-   tcStroke.Transparency=eq and .36 or .74
-   tcBar.BackgroundColor3=C(eq and "84f5ed" or "4a6170")
+   glassBtn(eqBtn,eq,acc,"f2f6fa")
+   tcStroke.Color=C(acc)
+   tcStroke.Transparency=eq and .32 or .68
+   tcBar.BackgroundColor3=C(eq and acc or "4a6170")
    tcBar.BackgroundTransparency=eq and .06 or .45
+   footer.Text=string.format("I / X CLOSE   •   [1] HANDS   •   [2] %s   •   LMB MINE ORE",getToolShort(spec))
   end
   invRefreshTools()
 
-  -- Section 2: RESOURCES
-  secHead("RESOURCES",24,162,240)
-  local resources={
-   {"ORE","kg","Ore","84f5ed"},
-   {"COFFEE","kg","Coffee","ffb971"},
-   {"CREDITS","SC","Credits","66e896"},
-   {"BANK","SC","Bank","9cb8ff"},
-  }
-  for i,r in resources do
+  -- Section 2: ORE & COFFEE GRADES (with Credits & Bank summary in header)
+  secHead("CARGO & COMMODITIES",24,154,240)
+  local bankReadout=secHead("CREDITS 0 SC   •   BANK 0 SC",276,154,360,Enum.TextXAlignment.Right)
+  bankReadout.TextColor3=C("8ef0b8")
+  local function syncFunds()
+   bankReadout.Text=string.format("CREDITS %s SC   •   BANK %s SC",fmtVal(pl:GetAttribute("Credits") or 0),fmtVal(pl:GetAttribute("Bank") or 0))
+  end
+  syncFunds()
+  table.insert(hooks,pl:GetAttributeChangedSignal("Credits"):Connect(syncFunds))
+  table.insert(hooks,pl:GetAttributeChangedSignal("Bank"):Connect(syncFunds))
+
+  local commList=catalog.commodities or {}
+  for i,comm in ipairs(commList) do
+   local acc=comm.color or "84f5ed"
    local tile=Instance.new("Frame",frame)
-   tile.Position=UDim2.fromOffset(24+(i-1)*145,180)
-   tile.Size=UDim2.fromOffset(137,66)
+   tile.Position=UDim2.fromOffset(24+(i-1)*124,174)
+   tile.Size=UDim2.fromOffset(116,66)
    tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.30 tile.BorderSizePixel=0
-   corner(tile,2) hairline(tile,r[4],.76) accentBar(tile,r[4],.18,"top")
-   local lbl=ui(tile,r[1].."  ("..r[2]..")",12,11,113,16)
-   lbl.BackgroundTransparency=1 lbl.Font=Enum.Font.GothamBold lbl.TextSize=10
+   corner(tile,2) hairline(tile,acc,.72) accentBar(tile,acc,.14,"top")
+   local lbl=ui(tile,COMM_LABELS[comm.key] or string.upper(comm.key),8,9,100,14)
+   lbl.BackgroundTransparency=1 lbl.Font=Enum.Font.GothamBold lbl.TextSize=9
    lbl.TextColor3=C("8fa8b8") lbl.TextXAlignment=Enum.TextXAlignment.Left
-   local val=ui(tile,"0",12,29,113,28)
-   val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=20
+   local val=ui(tile,"0",8,23,100,24)
+   val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=19
    val.TextColor3=C("f2f6fa") val.TextXAlignment=Enum.TextXAlignment.Left
-   local function sync() val.Text=fmtVal(pl:GetAttribute(r[3]) or 0) end
+   local priceLbl=ui(tile,tostring(comm.sell).." SC/"..(comm.unit or "kg"),8,48,100,13)
+   priceLbl.BackgroundTransparency=1 priceLbl.Font=Enum.Font.GothamMedium priceLbl.TextSize=9
+   priceLbl.TextColor3=C(acc) priceLbl.TextXAlignment=Enum.TextXAlignment.Left
+   local function sync() val.Text=fmtVal(pl:GetAttribute(comm.key) or 0).." "..(comm.unit or "kg") end
    sync()
-   table.insert(hooks,pl:GetAttributeChangedSignal(r[3]):Connect(sync))
+   table.insert(hooks,pl:GetAttributeChangedSignal(comm.key):Connect(sync))
   end
 
-  -- Section 3: SHIPYARD MODULES (3x3 Stock1..Stock9 + Companion Bots)
-  secHead("SHIPYARD MODULES",24,260,260)
-  local botReadout=secHead("COMPANION BOTS   0 / 3",356,260,240,Enum.TextXAlignment.Right)
+  -- Section 3: SHIPYARD MODULES (Scrollable 17 Stock1..Stock17 + Companion Bots)
+  secHead("SHIPYARD MODULES (17)",24,252,260)
+  local botReadout=secHead("COMPANION BOTS   0 / 3",396,252,240,Enum.TextXAlignment.Right)
   botReadout.TextColor3=C("9ab8c9")
   local function syncBots()
    local n=tonumber(pl:GetAttribute("CompanionBots")) or 0
@@ -1314,20 +1608,35 @@ do
   syncBots()
   table.insert(hooks,pl:GetAttributeChangedSignal("CompanionBots"):Connect(syncBots))
 
+  local modScroll=Instance.new("ScrollingFrame",frame)
+  modScroll.Position=UDim2.fromOffset(24,272)
+  modScroll.Size=UDim2.fromOffset(612,230)
+  modScroll.CanvasSize=UDim2.new(0,0,0,0)
+  modScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+  modScroll.ScrollBarThickness=4
+  modScroll.ScrollBarImageColor3=C("84f5ed")
+  modScroll.BackgroundTransparency=1
+  modScroll.BorderSizePixel=0
+  local modGrid=Instance.new("UIGridLayout",modScroll)
+  modGrid.CellSize=UDim2.fromOffset(194,40)
+  modGrid.CellPadding=UDim2.fromOffset(8,6)
+  modGrid.SortOrder=Enum.SortOrder.LayoutOrder
+  local modPad=Instance.new("UIPadding",modScroll)
+  modPad.PaddingRight=UDim.new(0,10)
+  modPad.PaddingBottom=UDim.new(0,4)
+
   for i,mod in ipairs(MODULES) do
-   local col=(i-1)%3
-   local row=math.floor((i-1)/3)
-   local tile=Instance.new("Frame",frame)
-   tile.Position=UDim2.fromOffset(24+col*193,280+row*56)
-   tile.Size=UDim2.fromOffset(186,48)
+   local tile=Instance.new("Frame",modScroll)
+   tile.LayoutOrder=i
+   tile.Size=UDim2.fromOffset(194,40)
    tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.32 tile.BorderSizePixel=0
    corner(tile,2)
    local st=hairline(tile,"84f5ed",.80)
-   local mName=ui(tile,mod[1],14,0,126,48)
+   local mName=ui(tile,mod[1],12,0,136,40)
    mName.BackgroundTransparency=1 mName.Font=Enum.Font.GothamMedium mName.TextSize=12
    mName.TextColor3=C("dce6ef") mName.TextXAlignment=Enum.TextXAlignment.Left
-   local mCount=ui(tile,"0",134,0,38,48)
-   mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=15
+   local mCount=ui(tile,"0",148,0,34,40)
+   mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=14
    mCount.TextXAlignment=Enum.TextXAlignment.Right
    local function syncMod()
     local n=tonumber(pl:GetAttribute(mod[2])) or 0
@@ -1338,10 +1647,6 @@ do
    syncMod()
    table.insert(hooks,pl:GetAttributeChangedSignal(mod[2]):Connect(syncMod))
   end
-
-  local footer=ui(frame,"I / X CLOSE   •   [1] HANDS   •   [2] HAND DRILL   •   LMB MINE TERRAIN",24,450,572,18)
-  footer.BackgroundTransparency=1 footer.Font=Enum.Font.GothamMedium footer.TextSize=10
-  footer.TextColor3=C("6a8394")
 
   prompts.Enabled=false
   freeze("InventoryPanel")
@@ -1849,7 +2154,7 @@ do
   evaHud.Visible=not modalOpen and not waking and not scope
  end)
 
- -- 5. Hotbar + Hand Drill Render Loop
+ -- 5. Hotbar + 4-Tier Hand Tool Render Loop
  local augerAngle,drillKick=0,0
  local swayT=0
  run:BindToRenderStep("AsterHandDrill",Enum.RenderPriority.Camera.Value+18,function(dt)
@@ -1861,13 +2166,16 @@ do
   local showDrill=isDrillVisible()
   if not showDrill then
    if drillModel.Parent then drillModel.Parent=nil end
-   if digging or beamPart.Parent or sparkPart.Parent then stopDigging() end
+   if digging or swingActive or beamPart.Parent or sparkPart.Parent then stopDigging() end
    return
   end
   if digging and not input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
    digging=false
   end
 
+  local spec=currentToolSpec
+  local style=spec.style or "pickaxe"
+  local isPick=style=="pickaxe"
   local cam=workspace.CurrentCamera
   if drillModel.Parent~=workspace then drillModel.Parent=workspace end
   swayT+=dt
@@ -1877,33 +2185,125 @@ do
   local idleX=math.sin(swayT*1.6)*.014+math.sin(swayT*7.2)*.018*spd
   local idleY=math.cos(swayT*2.2)*.016+math.abs(math.cos(swayT*7.2))*.016*spd
 
-  local jitter=digging and V((math.random()-.5)*.024,(math.random()-.5)*.024,(math.random()-.5)*.016) or V()
-  drillKick+=((digging and .055 or 0)-drillKick)*(1-math.exp(-16*dt))
-  augerAngle+=dt*(digging and 26 or 1.4)
+  if isPick then
+   -- Pickaxe swing arc (NO continuous laser beam; spark burst & clank SFX at impact!)
+   beamPart.Parent=nil
+   sparkPart.Parent=nil
+   if (digging or pickSwingQueued) and not swingActive then
+    swingActive=true
+    swingPhase=0
+    swingDidHit=false
+    pickSwingQueued=false
+   end
+   local dur=math.max(.26,tonumber(spec.cooldown) or .48)
+   local pPitch,pRoll,pYaw,pFwd,pUp,pSide=0,0,0,0,0,0
+   if swingActive then
+    swingPhase+=dt/dur
+    local t=math.min(swingPhase,1)
+    if t<.26 then
+     -- Crisp wind-up back & up
+     local u=math.sin((t/.26)*math.pi*.5)
+     pPitch=.68*u pRoll=-.22*u pYaw=-.10*u pFwd=.14*u pUp=.22*u pSide=.06*u
+    elseif t<.60 then
+     -- Explosive forward/downward chop curve
+     local u=(t-.26)/.34
+     local ease=u*u
+     pPitch=.68-1.88*ease
+     pRoll=-.22+.36*ease
+     pYaw=-.10+.22*ease
+     pFwd=.14-.52*ease
+     pUp=.22-.40*ease
+     pSide=.06-.16*ease
+    else
+     -- Smooth recovery back to idle rest
+     local u=(t-.60)/.40
+     local ease=1-(1-u)*(1-u)
+     pPitch=-1.20*(1-ease)
+     pRoll=.14*(1-ease)
+     pYaw=.12*(1-ease)
+     pFwd=-.38*(1-ease)
+     pUp=-.18*(1-ease)
+     pSide=-.10*(1-ease)
+    end
+    if not swingDidHit and t>=.54 then
+     swingDidHit=true
+     refreshDigRayParams()
+     local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*(spec.range or 16),digRayParams)
+     if hit then
+      lastDigAt=os.clock()
+      signal:FireServer("Dig",hit.Position)
+      spawnPickaxeSparks(hit.Position,spec.accent)
+      if acoustics and acoustics.voice then
+       acoustics.voice(nil,"click",.22,1.32+math.random()*.28,.11)
+       acoustics.voice(nil,"thud",.15,1.52+math.random()*.2,.09)
+      end
+     elseif acoustics and acoustics.voice then
+      acoustics.voice(nil,"air",.08,1.95,.14)
+     end
+    end
+    if swingPhase>=1 then
+     swingActive=false
+     swingPhase=0
+    end
+   end
+   local baseCF=cam.CFrame
+    *F(.62+idleX+pSide,-.38+idleY+pUp,-1.08+pFwd)
+    *A(.12+pPitch,-.18+pYaw,.08+pRoll)
+   for _,item in staticParts do
+    item.part.CFrame=baseCF*item.cf
+   end
+   local pulse=.5+.5*math.sin(swayT*(swingActive and 18 or 3))
+   local tipCol=C(spec.accent or "ffb971"):Lerp(C("fff0c8"),swingActive and (.35+.3*pulse) or pulse*.2)
+   for _,gp in glowCells do gp.Color=tipCol end
+   return
+  end
+
+  -- Drills (Tier 2 Mk-I Core Drill, Tier 3 Mk-II Plasma Bore, Tier 4 Mk-III Quantum Extractor)
+  local jitterAmp=style=="drill3" and .018 or style=="drill2" and .030 or .024
+  local jitter=digging and V((math.random()-.5)*jitterAmp,(math.random()-.5)*jitterAmp,(math.random()-.5)*(jitterAmp*.7)) or V()
+  drillKick+=((digging and (style=="drill2" and .07 or .05) or 0)-drillKick)*(1-math.exp(-16*dt))
+  local spinRate=style=="drill3" and (digging and 32 or 2.8) or style=="drill2" and (digging and 28 or 2.0) or (digging and 26 or 1.4)
+  augerAngle+=dt*spinRate
 
   local baseCF=cam.CFrame*F(.62+idleX+jitter.X,-.44+idleY+jitter.Y,-1.10+drillKick+jitter.Z)*A(.02+(digging and .025 or 0),-.06,.02)
   local spinCF=A(0,0,augerAngle)
+  local counterCF=A(0,0,-augerAngle*1.25)
   for _,item in staticParts do
    item.part.CFrame=baseCF*item.cf
   end
-  for _,item in augerGroup do
+  for _,item in spinParts do
    item.part.CFrame=baseCF*spinCF*item.cf
   end
+  for _,item in counterSpinParts do
+   item.part.CFrame=baseCF*counterCF*item.cf
+  end
+  for _,ring in ringSpinParts do
+   ring.angle+=dt*ring.speed*(digging and 3.4 or 1.0)
+   local rCF=A(ring.tilt*math.sin(swayT*1.6),ring.tilt*math.cos(swayT*1.4),ring.angle)
+   for _,item in ring.parts do
+    item.part.CFrame=baseCF*rCF*item.cf
+   end
+  end
 
-  local pulse=.5+.5*math.sin(swayT*(digging and 22 or 3.5))
-  local glowCol=digging and C("4cf5e8"):Lerp(C("ffb95c"),.42+.35*pulse) or C("4cf5e8"):Lerp(C("84f5ed"),pulse*.35)
+  local pulse=.5+.5*math.sin(swayT*(digging and 24 or 3.5))
+  local accCol=C(spec.accent or "68ede7")
+  local altCol=style=="drill3" and C("68ede7") or style=="drill2" and C("fff0b8") or C("ffb95c")
+  local glowCol=digging and accCol:Lerp(altCol,.35+.35*pulse) or accCol:Lerp(altCol,pulse*.28)
   for _,gp in glowCells do gp.Color=glowCol end
 
   if digging then
-   local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*18,digRayParams)
+   refreshDigRayParams()
+   local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*(spec.range or 18),digRayParams)
    if hit then
-    local tipPos=emitterCore.Position
+    local tipPos=emitterCore and emitterCore.Position or (baseCF*F(0,0,-.95)).Position
     local hitPos=hit.Position
     local delta=hitPos-tipPos
     local dist=delta.Magnitude
     if dist>.05 then
      local mid=tipPos+delta*.5
-     local thick=.085+.04*pulse
+     local baseThick=style=="drill3" and .16 or style=="drill2" and .125 or .085
+     local pulseThick=style=="drill3" and .07 or style=="drill2" and .055 or .04
+     local thick=baseThick+pulseThick*pulse
      beamPart.Size=V(dist,thick,thick)
      beamPart.Color=glowCol
      beamPart.CFrame=CFrame.lookAt(mid,hitPos)*A(0,math.pi/2,0)
@@ -1911,20 +2311,24 @@ do
     else
      beamPart.Parent=nil
     end
-    local sSize=.58+.42*pulse
+    local sBase=style=="drill3" and .78 or style=="drill2" and .68 or .58
+    local sSize=sBase+.42*pulse
     sparkPart.Size=V(sSize,sSize,sSize)
-    sparkPart.Color=C("ffb95c"):Lerp(C("84f5ed"),pulse*.5)
+    sparkPart.Color=altCol:Lerp(accCol,pulse*.5)
     sparkPart.Position=hitPos
     sparkLight.Color=sparkPart.Color
+    sparkLight.Brightness=style=="drill3" and 3.4 or style=="drill2" and 2.8 or 2.2
     sparkPart.Parent=workspace
 
     local now=os.clock()
-    if now-lastDigAt>=.28 then
+    local cd=math.max(.16,tonumber(spec.cooldown) or .28)
+    if now-lastDigAt>=cd then
      lastDigAt=now
      signal:FireServer("Dig",hitPos)
      if acoustics and acoustics.voice then
-      acoustics.voice(nil,"tone",.09,1.82+math.random()*.28,.08)
-      acoustics.voice(nil,"thud",.065,1.42,.07)
+      local pitch=style=="drill3" and 2.15 or style=="drill2" and 1.38 or 1.82
+      acoustics.voice(nil,"tone",.09,pitch+math.random()*.28,.08)
+      acoustics.voice(nil,"thud",.065,style=="drill2" and 1.15 or 1.42,.07)
      end
     end
    else

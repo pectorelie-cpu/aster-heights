@@ -37,7 +37,11 @@ do
 end
 do
  local d=origins.products[8]
- assert(type(d)=="table" and d[1]=="Mining drill" and d[2]==750 and d[3]=="MiningDrills" and d[4]==8 and d[5]==9,"Origins.products[8] must be Mining drill")
+ assert(type(d)=="table" and d[1]=="Mining drill" and d[2]==750 and d[3]=="MiningDrills" and d[4]==8 and d[5]==9 and d[6]==4,"Origins.products[8] must be Mining drill requiring ToolTier 4")
+ assert(#origins.products==16,"Origins.products must have 16 items")
+ assert(#origins.handTools==4 and origins.handTools[1].name=="Survey Pickaxe" and origins.handTools[4].unlocksShipDrill,"Origins.handTools must have 4 tiers")
+ assert(#origins.commodities==5 and origins.commodities[5].sell==125,"Origins.commodities must have 5 grades")
+ assert(#origins.channels==4,"Origins.channels must have 4 wiring channels")
 end
 game.ReplicatedStorage.Origins=origins
 do
@@ -67,6 +71,14 @@ end
 local preview=deck.parked(parts,32)
 assert(preview[1]==420 and preview[2]==180 and preview[4]==32 and preview[5]==55)
 assert(preview[8][3][1][2]==5 and preview[8][3][2][2]==25 and preview[8][3][3][2]==2)
+assert(preview[9]==40 and preview[10]==1.5,"expected base cockpit energy 40 kWh and 1.5 kWh/s")
+do
+ local p2=table.clone(parts)
+ local bat=Instance.new("Part") bat:SetAttribute("Module",9) bat:SetAttribute("ModuleKind",10) table.insert(p2,bat)
+ local gen=Instance.new("Part") gen:SetAttribute("Module",10) gen:SetAttribute("ModuleKind",11) table.insert(p2,gen)
+ local pv2=deck.parked(p2,0)
+ assert(pv2[9]==190 and pv2[10]==19.5,"expected 190 kWh and 19.5 kWh/s with battery + solar generator")
+end
 
 local panel,update=deck.manifest(Instance.new("ScreenGui"))
 local function hasLabel(text)
@@ -193,6 +205,11 @@ game.RunService={Heartbeat={Wait=function()
   assert(clock<9)
   return .025
  end
+ if mission==12 then
+  remote.OnServerEvent.callback(pl,V(0,0,-1),false,clock>7.5,false,pulse(.5) or pulse(1.6) or pulse(3),clock>.5 and clock<2.4 and 1 or 0,false,false,0,false,false,2)
+  assert(clock<8.5)
+  return .025
+ end
  if mission==11 then
   remote.OnServerEvent.callback(pl,V(0,0,-1),clock>=4 and clock<10.5,clock>11,false,pulse(.5) or pulse(1.6) or pulse(3),clock>.5 and clock<2.4 and 1 or 0)
   assert(clock<12)
@@ -303,6 +320,15 @@ end
 assert(#explosions>=2 and m11Catastrophic and m11MaxBlocks>=2,"mission 11 expected catastrophic multi-block splash explosion")
 assert(m11Removed>m0Removed,"mission 11 expected strictly more blocks removed than mission 0")
 assert(m11MaxIntensity>moderateFx.intensity and m11MaxIntensity>m0Intensity,"mission 11 expected higher explosion intensity than moderate and mission 0 impacts")
+mission=12 crash=false clock=0 explosions={}
+pl.attrs.Coffee=3 pl.attrs.Ore=2 pl.attrs.RoastedCoffee=0 pl.attrs.GroundCoffee=0 pl.attrs.InfusedCoffee=0
+b.blocks={{0,0,0,2},{0,0,1,3},{0,0,2,4},{1,0,0,10},{2,0,0,11},{-1,0,0,13},{-1,0,1,14}}
+b.links={{1,6,2},{1,7,2}}
+test()
+assert((pl.attrs.RoastedCoffee or 0)>=1 or (pl.attrs.InfusedCoffee or 0)>=1,"mission 12 expected coffee roasting/infusion")
+assert((pl.attrs.InfusedCoffee or 0)>=1 or (pl.attrs.GroundCoffee or 0)>=1,"mission 12 expected infused or ground coffee")
+assert(pl.attrs.Coffee<3,"mission 12 expected raw coffee consumed from cargo")
+print("Energy, Solar Gen, Coffee Roaster & Grinder/Infuser (CH 2 wiring) OK")
 assert(sawBay,"no closed bay recharge") assert(sawDome,"no dome recharge")
 assert(sawBins and sawLoss and sawThrust)
 print("Kinetic destruction: softHit 0 dmg/0 FX, moderate dmg/FX < high-speed splash multi-block catastrophic FX OK")

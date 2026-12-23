@@ -6,6 +6,7 @@ local context=game:GetService("ContextActionService")
 local prompts=game:GetService("ProximityPromptService")
 local C,F=Color3.fromHex,CFrame.new
 local ivory,ice,gold,ink,glass,hover="f5eddf","84f5ed","ffb971","060d14","0b1822","10202e"
+local emerald,violet,amber="66e896","c6a4ff","ffb971"
 local function accent(parent,x,y,w,h,col,alpha)
  local bar=Instance.new("Frame")
  bar.Position=UDim2.fromOffset(x,y) bar.Size=UDim2.fromOffset(w,h)
@@ -60,7 +61,8 @@ local function surface(part,lift,active)
  local screen=tile(g,1,1,598,798,"",12,ice,ink,nil,.28,nil,4)
  stroke(screen,ice,.72)
  accent(screen,2,0,594,2,ice,.24)
- tile(screen,32,28,536,42,"A S T E R     /     "..(part:GetAttribute("Dock") or (lift and "EAST LIFT" or "HOSPITALITY")),21,gold,nil,nil,nil,Enum.Font.GothamMedium)
+ local headerTitle=part.Name=="MiningTerminal" and "MINING & ROASTERY" or (part:GetAttribute("Dock") or (lift and "EAST LIFT" or "HOSPITALITY"))
+ tile(screen,32,28,536,42,"A S T E R     /     "..headerTitle,21,gold,nil,nil,nil,Enum.Font.GothamMedium)
  accent(screen,32,87,536,1,ice,.70)
  return g,screen
 end
@@ -111,6 +113,20 @@ return function(signal,life,freeze,canResume)
    landLabel.TextTransparency=.12
    return
   end
+  if part.Name=="MiningTerminal" then
+   for i=0,2 do
+    local sz=210-i*48
+    local diamond=tile(s,300-sz/2,286-sz/2,sz,sz,"",1,ice,i==0 and glass or i==1 and ink or glass,nil,i==0 and .52 or i==1 and .74 or .40,nil,0)
+    stroke(diamond,i==0 and gold or i==1 and emerald or ice,i==0 and .32 or i==1 and .52 or .45)
+    diamond.Rotation=45
+   end
+   tile(s,25,472,550,58,"MINING & COFFEE",40,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   tile(s,25,530,550,38,"TOOLS   •   PARTS   •   MARKET",20,ice,nil,nil,nil,Enum.Font.GothamMedium)
+   local access=tile(s,42,616,516,82,"F   /   OPEN SHOP",32,gold,glass,nil,.32,Enum.Font.GothamBold,2)
+   stroke(access,gold,.68)
+   accent(access,0,2,2,78,gold,.14)
+   return
+  end
   if part:GetAttribute("Dock") then
    for i=0,2 do
     local sz=240-i*54
@@ -158,13 +174,23 @@ return function(signal,life,freeze,canResume)
    if a:GetAttribute("Commerce") then mount(a,false) end
   end end
  end)
+ task.spawn(function()
+  local shop=workspace:WaitForChild("MiningShop",30)
+  if not shop then return end
+  local function check(p)
+   if p:IsA("BasePart") and p:GetAttribute("Commerce") then mount(p,false) end
+  end
+  shop.DescendantAdded:Connect(function(p) task.defer(check,p) end)
+  for _,p in shop:GetDescendants() do check(p) end
+ end)
  function tablet.active() return session~=nil end
  function tablet.close(immediate)
   local s=session
   if not s then return end
   if not immediate then s.closing=true return end
   session=nil run:UnbindFromRenderStep("AsterTerminal")
-  s.gui:Destroy() idle[s.part].Enabled=true
+  s.gui:Destroy()
+  if idle[s.part] then idle[s.part].Enabled=true end
   context:UnbindAction("AsterTerminal")
   local cam=workspace.CurrentCamera
   cam.CFrame=s.start cam.Focus=s.focus cam.FieldOfView=s.fov
@@ -213,11 +239,15 @@ return function(signal,life,freeze,canResume)
    accent(callBtn,0,2,2,147,gold,.10)
   elseif key=="Commerce" then
    local remote=game.ReplicatedStorage:WaitForChild("RegisterCitizen")
-   local funds=tile(s,18,103,564,60,"",22,ice,nil,nil,nil,Enum.Font.GothamBold)
+   local catalog=require(game.ReplicatedStorage.Origins)
+   local isMining=part.Name=="MiningTerminal"
+   local funds=tile(s,18,isMining and 96 or 103,564,isMining and 50 or 60,"",22,ice,nil,nil,nil,Enum.Font.GothamBold)
    local status=tile(s,18,618,564,58,"",18,gold,nil,nil,nil,Enum.Font.GothamMedium)
    status.TextTransparency=.12
+   local extraRefresh
    local function refresh()
     funds.Text=string.format("WALLET  %d SC     /     BANK  %d SC",player:GetAttribute("Credits") or 0,player:GetAttribute("Bank") or 0)
+    if extraRefresh then extraRefresh() end
    end
    refresh()
    local message=remote.OnClientEvent:Connect(function(msg)status.Text=msg end)
@@ -233,11 +263,206 @@ return function(signal,life,freeze,canResume)
       accent(btn,0,2,2,76,j==1 and ice or gold,.36)
      end
     end
-   else
-    for i,item in require(game.ReplicatedStorage.Origins).products do
-     local btn=tile(s,32,165+(i-1)*75,536,65,item[1].."     /     "..item[2].." SC",23,ivory,glass,function()remote:FireServer("Buy",i)end,.34,Enum.Font.GothamMedium,2)
-     accent(btn,0,2,2,61,ice,.40)
+   elseif isMining then
+    local tabNames={"TOOLS","SHIP PARTS","SELL MARKET"}
+    local tabBtns={}
+    local tabBars={}
+    local pages={}
+    local activeTab=1
+    local function setTab(idx)
+     activeTab=idx
+     for i=1,3 do
+      local on=i==idx
+      pages[i].Visible=on
+      tabBtns[i].TextColor3=C(on and gold or ivory)
+      tabBtns[i].BackgroundColor3=C(on and hover or glass)
+      tabBtns[i].BackgroundTransparency=on and .16 or .42
+      local st=tabBtns[i]:FindFirstChildOfClass("UIStroke")
+      if st then st.Color=C(on and gold or ice) st.Transparency=on and .26 or .74 end
+      tabBars[i].BackgroundColor3=C(on and gold or ice)
+      tabBars[i].BackgroundTransparency=on and .08 or .78
+     end
     end
+    for i,label in ipairs(tabNames) do
+     local bx=32+(i-1)*182
+     local btn=tile(s,bx,156,172,46,label,18,ivory,glass,function()setTab(i)end,.42,Enum.Font.GothamBold,2)
+     tabBtns[i]=btn
+     tabBars[i]=accent(btn,8,42,156,2,ice,.78)
+     local page=Instance.new("Frame",s)
+     page.Position=UDim2.fromOffset(0,212) page.Size=UDim2.fromOffset(600,396)
+     page.BackgroundTransparency=1 page.BorderSizePixel=0
+     pages[i]=page
+    end
+
+    -- Tab 1: Hand Tools
+    local toolCards={}
+    for i,tool in ipairs(catalog.handTools) do
+     local acc=tool.accent or ice
+     local card=tile(pages[1],32,4+(i-1)*78,536,70,"",12,ivory,glass,nil,.34,Enum.Font.GothamMedium,2)
+     local cst=stroke(card,acc,.68)
+     local cbar=accent(card,0,2,3,66,acc,.18)
+     local title=tile(card,16,8,390,26,"T"..i.."  •  "..tool.name,19,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     title.TextXAlignment=Enum.TextXAlignment.Left
+     local stats=tile(card,16,37,tool.unlocksShipDrill and 258 or 390,24,string.format("R %.1f  •  %d–%d kg  •  CD %.2fs  •  RNG %d",tool.radius,tool.minYield,tool.maxYield,tool.cooldown,tool.range),13,ivory,nil,nil,nil,Enum.Font.GothamMedium)
+     stats.TextXAlignment=Enum.TextXAlignment.Left stats.TextTransparency=.2
+     if tool.unlocksShipDrill then
+      local badge=tile(card,278,38,130,22,"UNLOCKS SHIP DRILL",10,violet,ink,nil,.22,Enum.Font.GothamBold,2)
+      stroke(badge,violet,.48)
+     end
+     local tag=tile(card,416,18,108,34,"",16,gold,ink,nil,.24,Enum.Font.GothamBold,2)
+     local tst=stroke(tag,gold,.55)
+     toolCards[i]={card=card,stroke=cst,bar=cbar,title=title,tag=tag,tagStroke=tst,acc=acc,tool=tool}
+    end
+    local upgradeBtn=tile(pages[1],32,320,536,68,"",17,gold,glass,function()
+     local cur=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
+     if cur<#catalog.handTools then remote:FireServer("UpgradeTool") end
+    end,.28,Enum.Font.GothamBold,2)
+    local upgStroke=upgradeBtn:FindFirstChildOfClass("UIStroke")
+    local upgBar=accent(upgradeBtn,0,2,3,64,gold,.12)
+
+    -- Tab 2: Ship Parts (ScrollingFrame, all 16 products)
+    local partsScroll=Instance.new("ScrollingFrame",pages[2])
+    partsScroll.Position=UDim2.fromOffset(28,4) partsScroll.Size=UDim2.fromOffset(548,386)
+    partsScroll.CanvasSize=UDim2.fromOffset(0,#catalog.products*66)
+    partsScroll.ScrollBarThickness=4 partsScroll.ScrollBarImageColor3=C(ice) partsScroll.ScrollBarImageTransparency=.4
+    partsScroll.BackgroundTransparency=1 partsScroll.BorderSizePixel=0
+    local partRows={}
+    for i,item in ipairs(catalog.products) do
+     local btn=tile(partsScroll,4,(i-1)*66,530,58,"",14,ivory,glass,function()remote:FireServer("Buy",i)end,.34,Enum.Font.GothamMedium,2)
+     local bar=accent(btn,0,2,3,54,ice,.32)
+     local nameLbl=tile(btn,16,0,260,58,item[1],20,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     nameLbl.TextXAlignment=Enum.TextXAlignment.Left
+     local qtyLbl=tile(btn,282,0,76,58,"x0",17,ice,nil,nil,nil,Enum.Font.GothamMedium)
+     qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
+     local priceLbl=tile(btn,366,0,148,58,item[2].." SC",19,gold,nil,nil,nil,Enum.Font.GothamBold)
+     priceLbl.TextXAlignment=Enum.TextXAlignment.Right
+     partRows[i]={btn=btn,bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item=item}
+    end
+
+    -- Tab 3: Sell Market (all 5 commodities)
+    local sellRows={}
+    for i,comm in ipairs(catalog.commodities) do
+     local row=tile(pages[3],32,6+(i-1)*76,536,68,"",12,ivory,glass,nil,.34,Enum.Font.GothamMedium,2)
+     accent(row,0,2,3,64,comm.color,.12)
+     local nameLbl=tile(row,16,8,300,26,comm.name,19,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     nameLbl.TextXAlignment=Enum.TextXAlignment.Left
+     local subLbl=tile(row,16,36,300,24,"",15,comm.color,nil,nil,nil,Enum.Font.GothamMedium)
+     subLbl.TextXAlignment=Enum.TextXAlignment.Left
+     local s1=tile(row,330,11,86,46,"SELL 1",15,ice,ink,function()remote:FireServer("Sell",comm.key,1)end,.28,Enum.Font.GothamBold,2)
+     local sAll=tile(row,424,11,100,46,"SELL ALL",15,gold,ink,function()remote:FireServer("Sell",comm.key,"All")end,.28,Enum.Font.GothamBold,2)
+     sellRows[i]={comm=comm,sub=subLbl,s1=s1,sAll=sAll}
+    end
+
+    extraRefresh=function()
+     local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
+     local credits=player:GetAttribute("Credits") or 0
+     for i,entry in ipairs(toolCards) do
+      local eq=i==tier
+      local owned=i<tier
+      entry.card.BackgroundColor3=C(eq and hover or glass)
+      entry.card.BackgroundTransparency=eq and .16 or .38
+      entry.stroke.Color=C(eq and gold or owned and emerald or entry.acc)
+      entry.stroke.Transparency=eq and .18 or owned and .48 or .72
+      entry.bar.BackgroundColor3=C(eq and gold or owned and emerald or entry.acc)
+      entry.title.TextColor3=C(eq and gold or owned and ivory or "cfd8e3")
+      if eq then
+       entry.tag.Text="EQUIPPED"
+       entry.tag.TextColor3=C(gold)
+       entry.tagStroke.Color=C(gold)
+      elseif owned then
+       entry.tag.Text="OWNED"
+       entry.tag.TextColor3=C(emerald)
+       entry.tagStroke.Color=C(emerald)
+      else
+       entry.tag.Text=entry.tool.price.." SC"
+       entry.tag.TextColor3=C(credits>=entry.tool.price and ice or amber)
+       entry.tagStroke.Color=C(credits>=entry.tool.price and ice or amber)
+      end
+     end
+     if tier<#catalog.handTools then
+      local nxt=catalog.handTools[tier+1]
+      local canAfford=credits>=nxt.price
+      upgradeBtn.Text="UPGRADE TO "..string.upper(nxt.name).."   /   "..nxt.price.." SC"
+      upgradeBtn.TextColor3=C(canAfford and gold or ivory)
+      upgradeBtn.TextTransparency=canAfford and 0 or .28
+      if upgStroke then upgStroke.Color=C(canAfford and gold or ice) upgStroke.Transparency=canAfford and .22 or .68 end
+      upgBar.BackgroundColor3=C(canAfford and gold or ice)
+     else
+      upgradeBtn.Text="MAX TIER UNLOCKED  •  SHIP DRILL READY"
+      upgradeBtn.TextColor3=C(emerald)
+      upgradeBtn.TextTransparency=0
+      if upgStroke then upgStroke.Color=C(emerald) upgStroke.Transparency=.32 end
+      upgBar.BackgroundColor3=C(emerald)
+     end
+     for _,entry in ipairs(partRows) do
+      local item=entry.item
+      local qty=player:GetAttribute(item[3]) or 0
+      local locked=item[6]~=nil and tier<item[6]
+      entry.qty.Text="x"..qty
+      entry.qty.TextColor3=C(qty>0 and emerald or ice)
+      if locked then
+       entry.bar.BackgroundColor3=C(amber)
+       entry.name.TextColor3=C("a8b4c0")
+       entry.price.Text="NEED T"..item[6]
+       entry.price.TextColor3=C(amber)
+      else
+       entry.bar.BackgroundColor3=C(ice)
+       entry.name.TextColor3=C(ivory)
+       entry.price.Text=item[2].." SC"
+       entry.price.TextColor3=C(credits>=item[2] and gold or "b8a48c")
+      end
+     end
+     for _,entry in ipairs(sellRows) do
+      local comm=entry.comm
+      local have=player:GetAttribute(comm.key) or 0
+      entry.sub.Text=string.format("%d SC/%s   •   OWNED: %d %s",comm.sell,comm.unit,have,comm.unit)
+      entry.s1.TextTransparency=have>0 and 0 or .55
+      entry.sAll.TextTransparency=have>0 and 0 or .55
+     end
+    end
+    extraRefresh()
+    setTab(1)
+   else
+    local partsScroll=Instance.new("ScrollingFrame",s)
+    partsScroll.Position=UDim2.fromOffset(28,166) partsScroll.Size=UDim2.fromOffset(548,442)
+    partsScroll.CanvasSize=UDim2.fromOffset(0,#catalog.products*68)
+    partsScroll.ScrollBarThickness=4 partsScroll.ScrollBarImageColor3=C(ice) partsScroll.ScrollBarImageTransparency=.4
+    partsScroll.BackgroundTransparency=1 partsScroll.BorderSizePixel=0
+    local partRows={}
+    for i,item in ipairs(catalog.products) do
+     local btn=tile(partsScroll,4,(i-1)*68,530,60,"",14,ivory,glass,function()remote:FireServer("Buy",i)end,.34,Enum.Font.GothamMedium,2)
+     local bar=accent(btn,0,2,3,56,ice,.36)
+     local nameLbl=tile(btn,16,0,260,60,item[1],21,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     nameLbl.TextXAlignment=Enum.TextXAlignment.Left
+     local qtyLbl=tile(btn,282,0,76,60,"x0",18,ice,nil,nil,nil,Enum.Font.GothamMedium)
+     qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
+     local priceLbl=tile(btn,366,0,148,60,item[2].." SC",20,gold,nil,nil,nil,Enum.Font.GothamBold)
+     priceLbl.TextXAlignment=Enum.TextXAlignment.Right
+     partRows[i]={bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item=item}
+    end
+    extraRefresh=function()
+     local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
+     local credits=player:GetAttribute("Credits") or 0
+     for _,entry in ipairs(partRows) do
+      local item=entry.item
+      local qty=player:GetAttribute(item[3]) or 0
+      local locked=item[6]~=nil and tier<item[6]
+      entry.qty.Text="x"..qty
+      entry.qty.TextColor3=C(qty>0 and emerald or ice)
+      if locked then
+       entry.bar.BackgroundColor3=C(amber)
+       entry.name.TextColor3=C("a8b4c0")
+       entry.price.Text="NEED T"..item[6]
+       entry.price.TextColor3=C(amber)
+      else
+       entry.bar.BackgroundColor3=C(ice)
+       entry.name.TextColor3=C(ivory)
+       entry.price.Text=item[2].." SC"
+       entry.price.TextColor3=C(credits>=item[2] and gold or "b8a48c")
+      end
+     end
+    end
+    extraRefresh()
    end
    status.Text=player:GetAttribute("RegistryOnline") and "Account linked" or "Offline    /    session only"
   elseif dock then
@@ -317,5 +542,12 @@ return function(signal,life,freeze,canResume)
    g.AlwaysOnTop=t>.97
   end)
  end
+ prompts.PromptTriggered:Connect(function(prompt,who)
+  if who and who~=player then return end
+  local targetPart=prompt and prompt.Parent
+  if targetPart and targetPart:IsA("BasePart") and targetPart.Name=="MiningTerminal" and not session and canResume() then
+   tablet.open("Commerce",targetPart)
+  end
+ end)
  return tablet
 end

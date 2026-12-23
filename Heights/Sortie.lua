@@ -18,9 +18,43 @@ end
 local okCockpit,cockpitMod=pcall(function()return require(script.Parent.Cockpit)end)
 if not okCockpit then cockpitMod=nil end
 local pilots={}
-remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land,disembark,roll,autoLand,drill)
+local crewStates={}
+local function hasBit(mask,ch)
+ return math.floor((mask or 0)/(2^(ch-1)))%2==1
+end
+local function decodeWiring(str)
+ if type(str)~="string" or str=="" then return nil end
+ local out={}
+ for entry in string.gmatch(str,"[^;]+") do
+  local s,d,c=string.match(entry,"^(%d+):(%d+):(%d+)$")
+  if s and d and c then
+   table.insert(out,{tonumber(s),tonumber(d),tonumber(c)})
+  end
+ end
+ return #out>0 and out or nil
+end
+if game.Players and game.Players.PlayerRemoving then
+ game.Players.PlayerRemoving:Connect(function(pl) crewStates[pl]=nil end)
+end
+remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land,disembark,roll,autoLand,drill,chMask)
  local st=pilots[pl]
- if not st or typeof(dir)~="Vector3" or not (dir.Magnitude>.99 and dir.Magnitude<1.01) then return end
+ if not st then
+  local c=pl.Character
+  if c and c.GetAttribute then
+   local shipOwnerId=c:GetAttribute("CrewShip")
+   local seatMod=c:GetAttribute("CrewSeatModule")
+   if shipOwnerId~=nil and seatMod~=nil and type(chMask)=="number" then
+    crewStates[pl]={
+     shipOwnerId=shipOwnerId,
+     seatMod=seatMod,
+     chMask=math.clamp(math.floor(chMask),0,15),
+     updated=os.clock()
+    }
+   end
+  end
+  return
+ end
+ if typeof(dir)~="Vector3" or not (dir.Magnitude>.99 and dir.Magnitude<1.01) then return end
  st.land=st.land or land==true
  st.disembark=st.disembark or disembark==true
  st.roll=(roll==1 and 1) or (roll==-1 and -1) or 0
@@ -29,6 +63,11 @@ remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertica
  st.brake=braking==true st.request=st.request or request==true
  st.vertical=vertical==1 and 1 or vertical==-1 and -1 or 0
  st.dir=dir.Unit st.gas=thrust==true st.home=home==true st.updated=os.clock()
+ if type(chMask)=="number" then
+  st.chMask=math.clamp(math.floor(chMask),0,15)
+ else
+  st.chMask=st.chMask or 0
+ end
 end)
 local function cell(v)return V(v[1],v[2],v[3])end
 return function(pl,b,x,signal,say)
@@ -44,11 +83,34 @@ return function(pl,b,x,signal,say)
  if not valid then say(pl,reason) return end
  local c=b.blocks[cockpit]
  local entry=V(x,1551,-569)
- local hp={} local pieces={}
- for i,v in b.blocks do hp[i]=100 pieces[i]={} end
- for _,a in b.build:GetChildren() do table.insert(pieces[a:GetAttribute("Module")],a) end
+ local hp={} local pieces={} local spotLights={}
+ for i,v in b.blocks do hp[i]=(v[4]==16) and 220 or 100 pieces[i]={} end
+ for _,a in b.build:GetChildren() do
+  local mod=a:GetAttribute("Module")
+  if mod and pieces[mod] then
+   table.insert(pieces[mod],a)
+   if a.GetDescendants then
+    for _,d in a:GetDescendants() do
+     if d:IsA("SpotLight") and d.Name=="ShipSpotLight" then
+      table.insert(spotLights,{light=d,mod=mod})
+     end
+    end
+   end
+  end
+ end
  local filter=RaycastParams.new()
  local ignored={char,b.build,b.shield}
+ local crewChars={}
+ if type(b.crewSeats)=="table" then
+  for _,cs in b.crewSeats do
+   local occ=cs and cs.Occupant
+   local occChar=occ and occ.Parent
+   if occChar and not crewChars[occChar] then
+    crewChars[occChar]=true
+    table.insert(ignored,occChar)
+   end
+  end
+ end
  local map=workspace:FindFirstChild("Map")
  if map then
   for _,area in {"Dry docks","Aster T1"} do
@@ -91,7 +153,7 @@ return function(pl,b,x,signal,say)
   end
   return safe
  end
- local st={dir=V(0,0,-1),updated=os.clock(),vertical=0,roll=0}
+ local st={dir=V(0,0,-1),updated=os.clock(),vertical=0,roll=0,chMask=0}
  pilots[pl]=st
  local seat=b.seat
  local function seated()return seat and seat.Parent and seat.Occupant==char.Humanoid end
@@ -105,6 +167,9 @@ return function(pl,b,x,signal,say)
  local shipParked=false
  local autoLanding=false
  local nextDrill=0
+ local nextRoast=0
+ local nextInfuse=0
+ local genRate=1.5
  local drillHit=nil
  local drillActiveUntil=0
  local releasing=true
@@ -114,12 +179,14 @@ return function(pl,b,x,signal,say)
  end
  -- Each row is a physical module index, quantity and limit. Keep the cockpit
  -- reserves for last, so losing a full external tank actually costs its contents.
- local bins={{{cockpit,180,180}},{{cockpit,100,100}},{{cockpit,0,5}}}
+ local bins={{{cockpit,180,180}},{{cockpit,100,100}},{{cockpit,0,5}},{{cockpit,40,40}}}
  for i,v in b.blocks do
   local kind=v[4]-5
   if kind>=1 and kind<=3 then
    local limit=({120,80,25})[kind]
    table.insert(bins[kind],{i,kind==3 and 0 or limit,limit})
+  elseif v[4]==10 then
+   table.insert(bins[4],{i,150,150})
   end
  end
  local function adjust(bank,delta)
@@ -148,16 +215,98 @@ return function(pl,b,x,signal,say)
   if mag(p-P_CENTER)<=P_ATMO then return P_NAME end
   return "VACUUM"
  end
+ local function parseLinks()
+  if type(b.links)=="table" and #b.links>0 then return b.links end
+  if b.build and b.build.GetAttribute then
+   local raw=b.build:GetAttribute("Wiring")
+   if type(raw)=="string" and raw~="" then return decodeWiring(raw) end
+  end
+  return nil
+ end
+ local function getCrewPlayer(seatObj)
+  if not seatObj or not seatObj.Occupant or not seatObj.Occupant.Parent then return nil end
+  local okP,crewPl=pcall(function()
+   return game.Players and game.Players.GetPlayerFromCharacter and game.Players:GetPlayerFromCharacter(seatObj.Occupant.Parent)
+  end)
+  return okP and crewPl or nil
+ end
+ local function getCrewMask(srcIdx)
+  if type(b.crewSeats)~="table" then return 0 end
+  local seatObj=b.crewSeats[srcIdx]
+  local crewPl=getCrewPlayer(seatObj)
+  if not crewPl then return 0 end
+  local cs=crewStates[crewPl]
+  return cs and cs.chMask or 0
+ end
+ local function moduleActive(idx,kind)
+  local links=parseLinks()
+  local hasTarget=false
+  if links then
+   for _,lnk in links do
+    if type(lnk)=="table" and lnk[2]==idx then
+     hasTarget=true
+     local src,ch=lnk[1],lnk[3]
+     if type(ch)=="number" and ch>=1 and ch<=4 then
+      if src==cockpit then
+       if hasBit(st.chMask,ch) or (kind==9 and ch==1 and st.drill) then return true end
+      elseif type(b.crewSeats)=="table" and b.crewSeats[src] then
+       if hasBit(getCrewMask(src),ch) then return true end
+      end
+     end
+    end
+   end
+  end
+  if hasTarget then return false end
+  if kind==9 then return st.drill or hasBit(st.chMask,1)
+  elseif kind==13 or kind==14 then return hasBit(st.chMask,2)
+  elseif kind==15 then return hasBit(st.chMask,3)
+  elseif kind==17 then return hasBit(st.chMask,4) end
+  return false
+ end
+ local function updateSpotlights(dt)
+  if #spotLights==0 then return end
+  local energy=totals(bins[4])
+  for _,sl in spotLights do
+   local on=sl.light and sl.light.Parent and hp[sl.mod] and hp[sl.mod]>0 and moduleActive(sl.mod,15) and energy>0
+   if on then
+    sl.light.Enabled=true
+    adjust(bins[4],-1.5*dt)
+    energy=totals(bins[4])
+   elseif sl.light and sl.light.Parent then
+    sl.light.Enabled=false
+   end
+  end
+ end
  local nextManifest=0
  local function telemetry()
   local air,airMax=totals(bins[1])
   local fuel,fuelMax=totals(bins[2])
   local cargo,cargoMax=totals(bins[3])
+  local energy,energyMax=totals(bins[4])
+  local roasters,infusers,lights,shields,crewCount=0,0,0,0,0
+  for i,v in b.blocks do
+   if hp[i]<=0 then continue end
+   local k=v[4]
+   if k==13 then roasters+=1
+   elseif k==14 then infusers+=1
+   elseif k==15 then lights+=1
+   elseif k==17 then shields+=1 end
+  end
+  if type(b.crewSeats)=="table" then
+   for _,cs in b.crewSeats do
+    if cs and cs.Occupant then crewCount+=1 end
+   end
+  end
   local summary={air,fuel,fuelMax,cargo,cargoMax,airMax,atmosphere(cf.Position)}
   if t>=nextManifest then
    summary[8]=bins
    nextManifest=t+.25
   end
+  summary[9]=math.floor(energy)
+  summary[10]=energyMax
+  summary[11]=genRate
+  summary[12]=st.chMask or 0
+  summary[13]={roasters,infusers,lights,shields,crewCount}
   return summary
  end
  local depleted=false
@@ -182,7 +331,7 @@ return function(pl,b,x,signal,say)
     st.updated=os.clock()
     notify("SYSTEMS ONLINE")
    end
-   local brakes,engines,drills=0,0,0
+   local brakes,engines,drills,solars=0,0,0,0
    for i,v in b.blocks do
     if hp[i]<=0 then continue end
     if v[4]==5 and v[3]<c[3] then brakes+=1
@@ -190,8 +339,29 @@ return function(pl,b,x,signal,say)
      engines+=1
      if hp[i]>hp[engine] then engine=i end
     elseif v[4]==4 and hp[i]>hp[gyro] then gyro=i
-    elseif v[4]==9 then drills+=1 end
+    elseif v[4]==9 then drills+=1
+    elseif v[4]==11 then solars+=1 end
    end
+   if type(b.crewSeats)=="table" then
+    local addedCrew=false
+    for _,cs in b.crewSeats do
+     local occ=cs and cs.Occupant
+     local occChar=occ and occ.Parent
+     if occChar and not crewChars[occChar] then
+      crewChars[occChar]=true
+      table.insert(ignored,occChar)
+      addedCrew=true
+     end
+    end
+    if addedCrew then
+     filter.FilterDescendantsInstances=ignored
+     overlap.FilterDescendantsInstances=filter.FilterDescendantsInstances
+    end
+   end
+   local curSource=atmosphere(cf.Position)
+   genRate=1.5+((curSource=="BAY" or curSource=="DOME") and 6 or 18)*solars
+   adjust(bins[4],genRate*dt)
+   updateSpotlights(dt)
    local fuel=totals(bins[2])
    local live=os.clock()-st.updated<.5 and hp[cockpit]>0
    local distance=(cf.Position-entry).Magnitude
@@ -199,8 +369,7 @@ return function(pl,b,x,signal,say)
    local pDist=mag(pVec)
    local localUp=unit(pVec)
    if shipParked then
-    local source=atmosphere(cf.Position)
-    if source~="VACUUM" then adjust(bins[1],12*dt) end
+    if curSource~="VACUUM" then adjust(bins[1],12*dt) end
     vel=V()
     st.disembark=false st.autoLand=false st.drill=false st.land=false autoLanding=false
     continue
@@ -226,28 +395,75 @@ return function(pl,b,x,signal,say)
     end
    end
    local braking=not planetLanded and not autoLanding and live and fuel>0 and st.brake and brakes>0
-   if st.drill and live and drills>0 and not shipParked and t>=nextDrill then
+   local activeDrills=0
+   for i,v in b.blocks do
+    if hp[i]>0 and v[4]==9 and moduleActive(i,9) then activeDrills+=1 end
+   end
+   if (st.drill or activeDrills>0) and live and drills>0 and not shipParked and t>=nextDrill then
     nextDrill=t+.30
-    local hit
-    if workspace.Raycast then
-     local okR,pr=pcall(function()
-      local rp=RaycastParams.new()
-      rp.FilterType=Enum.RaycastFilterType.Include
-      rp.FilterDescendantsInstances={workspace.Terrain}
-      return rp
-     end)
-     if okR and pr then hit=workspace:Raycast(cf.Position,cf.LookVector*95,pr) end
+    if totals(bins[4])<2.5 then
+     notify("LOW ENERGY — ADD BATTERIES / GENERATORS")
+    else
+     adjust(bins[4],-2.5)
+     local hit
+     if workspace.Raycast then
+      local okR,pr=pcall(function()
+       local rp=RaycastParams.new()
+       rp.FilterType=Enum.RaycastFilterType.Include
+       rp.FilterDescendantsInstances={workspace.Terrain}
+       return rp
+      end)
+      if okR and pr then hit=workspace:Raycast(cf.Position,cf.LookVector*95,pr) end
+     end
+     if hit then
+      local hp0=hit.Position
+      local inNova=mag(hp0-P_CENTER)<=720
+      local inOuterAster=hp0.X*hp0.X+hp0.Z*hp0.Z>460*460 or hp0.Y<1515
+      if inNova or inOuterAster then
+       pcall(function() workspace.Terrain:FillBall(hp0,9,Enum.Material.Air) end)
+       local yield=3*math.min(3,activeDrills>0 and activeDrills or drills)
+       pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
+       drillHit=hp0
+       drillActiveUntil=t+.36
+      end
+     end
     end
-    if hit then
-     local hp0=hit.Position
-     local inNova=mag(hp0-P_CENTER)<=720
-     local inOuterAster=hp0.X*hp0.X+hp0.Z*hp0.Z>460*460 or hp0.Y<1515
-     if inNova or inOuterAster then
-      pcall(function() workspace.Terrain:FillBall(hp0,9,Enum.Material.Air) end)
-      local yield=3*math.min(3,drills)
-      pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
-      drillHit=hp0
-      drillActiveUntil=t+.36
+   end
+   if live and not shipParked and t>=nextRoast then
+    nextRoast=t+2.0
+    for i,v in b.blocks do
+     if hp[i]>0 and v[4]==13 and moduleActive(i,13) then
+      local beans=pl:GetAttribute("Coffee") or 0
+      if beans>=1 and totals(bins[3])>=1 and totals(bins[4])>=12 then
+       adjust(bins[4],-12)
+       adjust(bins[3],-1)
+       pl:SetAttribute("Coffee",beans-1)
+       pl:SetAttribute("RoastedCoffee",(pl:GetAttribute("RoastedCoffee") or 0)+1)
+       notify("ROASTED +1 kg COFFEE (32 SC/kg)")
+      end
+     end
+    end
+   end
+   if live and not shipParked and t>=nextInfuse then
+    nextInfuse=t+2.5
+    for i,v in b.blocks do
+     if hp[i]>0 and v[4]==14 and moduleActive(i,14) then
+      local roasted=pl:GetAttribute("RoastedCoffee") or 0
+      if roasted>=1 then
+       local ore=pl:GetAttribute("Ore") or 0
+       if ore>=1 and totals(bins[4])>=24 then
+        adjust(bins[4],-24)
+        pl:SetAttribute("RoastedCoffee",roasted-1)
+        pl:SetAttribute("Ore",ore-1)
+        pl:SetAttribute("InfusedCoffee",(pl:GetAttribute("InfusedCoffee") or 0)+1)
+        notify("BREWED +1 kg NOVA-INFUSED RESERVE (125 SC/kg)")
+       elseif totals(bins[4])>=16 then
+        adjust(bins[4],-16)
+        pl:SetAttribute("RoastedCoffee",roasted-1)
+        pl:SetAttribute("GroundCoffee",(pl:GetAttribute("GroundCoffee") or 0)+1)
+        notify("GROUND +1 kg ESPRESSO (58 SC/kg)")
+       end
+      end
      end
     end
    end
@@ -447,6 +663,21 @@ return function(pl,b,x,signal,say)
       if speed>=60 then
        local excess=(speed-60)/100
        local dmg=math.floor(18+(speed-60)*1.15+excess*excess*185)
+       local activeShields=0
+       for i,v in b.blocks do
+        if hp[i]>0 and v[4]==17 and moduleActive(i,17) then activeShields+=1 end
+       end
+       local shieldEnergy=totals(bins[4])
+       if activeShields>0 and shieldEnergy>0 then
+        local absorbFrac=math.min(0.55,0.25*activeShields)
+        local wanted=dmg*absorbFrac
+        local affordable=math.min(wanted,shieldEnergy/1.4)
+        if affordable>0 then
+         adjust(bins[4],-affordable*1.4)
+         dmg=math.max(0,dmg-affordable)
+         notify("SHIELD ABSORBED "..math.floor(affordable).." DMG")
+        end
+       end
        local blocksBroken=0
        local catastrophic=false
        local function applyBlockDamage(idx,amount)
@@ -455,6 +686,9 @@ return function(pl,b,x,signal,say)
         if hp[idx]==0 then
          nextManifest=0
          blocksBroken+=1
+         for _,sl in spotLights do
+          if sl.mod==idx and sl.light and sl.light.Parent then sl.light.Enabled=false end
+         end
          for _,a in pieces[idx] do
           if a==seat then root.Anchored=true end
           if a and a.Parent then a:Destroy() end
@@ -462,7 +696,8 @@ return function(pl,b,x,signal,say)
          pieces[idx]={}
          return true
         end
-        local dmgColor=hp[idx]<38 and Color3.fromHex("6e2218") or Color3.fromHex("b14730")
+        local maxHp=(b.blocks[idx] and b.blocks[idx][4]==16) and 220 or 100
+        local dmgColor=hp[idx]<maxHp*.38 and Color3.fromHex("6e2218") or Color3.fromHex("b14730")
         for _,a in pieces[idx] do
          if a and a.Parent then a.Color=dmgColor end
         end
@@ -547,6 +782,32 @@ return function(pl,b,x,signal,say)
   end
  end)
  pilots[pl]=nil
+ for _,sl in spotLights do
+  if sl.light and sl.light.Parent then sl.light.Enabled=false end
+ end
+ if type(b.crewSeats)=="table" then
+  for _,cs in b.crewSeats do
+   local occ=cs and cs.Occupant
+   local occChar=occ and occ.Parent
+   if occChar then
+    local crewPl=getCrewPlayer(cs)
+    if crewPl then crewStates[crewPl]=nil end
+    if cockpitMod and cockpitMod.exitCrew then
+     pcall(function() cockpitMod.exitCrew(b,occChar) end)
+    end
+    local cRoot=occChar.PrimaryPart
+    if cRoot and cRoot.Parent then
+     pcall(function()
+      cRoot.Anchored=false
+      cRoot.CFrame=F(x+4,1536,-498)
+     end)
+    end
+   end
+  end
+ end
+ for crewPl,cs in crewStates do
+  if cs.shipOwnerId==pl.UserId then crewStates[crewPl]=nil end
+ end
  b.planetParked=nil
  char:SetAttribute("PlanetLanded",nil)
  char:SetAttribute("ZeroGEVA",nil)

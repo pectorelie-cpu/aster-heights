@@ -78,7 +78,7 @@ return function(signal)
   end)
  end
  if map then
-  for i=1,12 do bays[i]={blocks={},leaves={}} end
+  for i=1,12 do bays[i]={blocks={},leaves={},links={},crewSeats={}} end
   for _,a in yard:GetDescendants() do
    local i=a:GetAttribute("GateBay")
    if i then table.insert(bays[i].leaves,{a,nil,a:GetAttribute("Direction")})
@@ -127,7 +127,7 @@ return function(signal)
   local tag=string.format("%02d",i)
   sign(x,-62,-463,14,9,tag)
   local accent=i%2==0 and cyan or amber
-  bays[i]={blocks={}}
+  bays[i]={blocks={},links={},crewSeats={}}
   p(x,-72,-520,56,8,106,steel,true)
   if i==7 then
    p(x,-27,-527,56,6,92,ink,true)
@@ -219,14 +219,139 @@ return function(signal)
  task.spawn(function()require(script.Parent.LocalLift)(yard,p,lit,sign)end)
  task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
  local function remaining(pl,blocks)
-  local left={2+(pl:GetAttribute("Plates") or 0),1+(pl:GetAttribute("Cockpits") or 0),1+(pl:GetAttribute("Reactors") or 0),1+(pl:GetAttribute("Gyros") or 0),2+(pl:GetAttribute("Retro") or 0),pl:GetAttribute("OxygenTanks") or 0,pl:GetAttribute("FuelTanks") or 0,pl:GetAttribute("CargoPods") or 0,1+(pl:GetAttribute("MiningDrills") or 0)}
-  for _,v in blocks do left[v[4]]-=1 end
+  local left={
+   2+(pl:GetAttribute("Plates") or 0),
+   1+(pl:GetAttribute("Cockpits") or 0),
+   1+(pl:GetAttribute("Reactors") or 0),
+   1+(pl:GetAttribute("Gyros") or 0),
+   2+(pl:GetAttribute("Retro") or 0),
+   pl:GetAttribute("OxygenTanks") or 0,
+   pl:GetAttribute("FuelTanks") or 0,
+   pl:GetAttribute("CargoPods") or 0,
+   pl:GetAttribute("MiningDrills") or 0,
+   1+(pl:GetAttribute("Batteries") or 0),
+   pl:GetAttribute("Generators") or 0,
+   pl:GetAttribute("CrewSeats") or 0,
+   pl:GetAttribute("Roasters") or 0,
+   pl:GetAttribute("Infusers") or 0,
+   pl:GetAttribute("Spotlights") or 0,
+   pl:GetAttribute("Wings") or 0,
+   pl:GetAttribute("ShieldCaps") or 0,
+  }
+  for _,v in blocks do
+   local k=v[4]
+   if left[k]~=nil then left[k]-=1 end
+  end
   return left
  end
+ local function isController(kind)return kind==2 or kind==12 end
+ local function isControllable(kind)
+  return kind==3 or kind==5 or kind==9 or kind==13 or kind==14 or kind==15 or kind==17
+ end
+ local function defaultChannel(kind)
+  if kind==9 then return 1
+  elseif kind==13 or kind==14 then return 2
+  elseif kind==15 then return 3
+  elseif kind==17 or kind==3 or kind==5 then return 4
+  end
+  return 4
+ end
+ local function encodeLinks(links)
+  if not links or #links==0 then return "" end
+  local out={}
+  for _,l in links do
+   if type(l)=="table" and type(l[1])=="number" and type(l[2])=="number" and type(l[3])=="number" then
+    table.insert(out,tostring(l[1])..":"..tostring(l[2])..":"..tostring(l[3]))
+   end
+  end
+  return table.concat(out,";")
+ end
+ local function findCockpit(blocks)
+  for idx,v in blocks do if v[4]==2 then return idx end end
+ end
+ local function hasLink(links,src,dst)
+  for idx,l in links do if l[1]==src and l[2]==dst then return idx end end
+ end
+ local function dstLinked(links,dst)
+  for _,l in links do if l[2]==dst then return true end end
+  return false
+ end
+ local function autoLink(b,newIdx)
+  b.links=b.links or {}
+  local v=b.blocks[newIdx]
+  if not v then return end
+  if v[4]==2 then
+   for idx,a in b.blocks do
+    if isControllable(a[4]) and not dstLinked(b.links,idx) then
+     table.insert(b.links,{newIdx,idx,defaultChannel(a[4])})
+    end
+   end
+  elseif isControllable(v[4]) then
+   local cp=findCockpit(b.blocks)
+   if cp and not hasLink(b.links,cp,newIdx) then
+    table.insert(b.links,{cp,newIdx,defaultChannel(v[4])})
+   end
+  end
+ end
+ local function sanitizeLinks(blocks,links)
+  local out={}
+  if type(links)=="table" then
+   for _,l in links do
+    if type(l)=="table" and #l==3 then
+     local s,d,ch=l[1],l[2],l[3]
+     if type(s)=="number" and type(d)=="number" and type(ch)=="number"
+      and s%1==0 and d%1==0 and ch%1==0
+      and s>=1 and s<=#blocks and d>=1 and d<=#blocks and ch>=1 and ch<=4
+      and isController(blocks[s][4]) and isControllable(blocks[d][4])
+      and not hasLink(out,s,d) then
+      table.insert(out,{s,d,ch})
+     end
+    end
+   end
+  elseif links==nil then
+   local cp=findCockpit(blocks)
+   if cp then
+    for idx,a in blocks do
+     if isControllable(a[4]) then table.insert(out,{cp,idx,defaultChannel(a[4])}) end
+    end
+   end
+  end
+  return out
+ end
+ local function exitCrewChar(pl,char,root)
+  local h=char:FindFirstChild("Humanoid")
+  for bi,bay in bays do
+   if bay.crewSeats then
+    for _,seat in bay.crewSeats do
+     local sameOwner=bay.owner and char:GetAttribute("CrewShip")==bay.owner.UserId
+     if seat and seat.Parent and ((h and seat.Occupant==h) or (sameOwner and char:GetAttribute("CrewSeatModule")==seat:GetAttribute("Module"))) then
+      local cf=seat.CFrame
+      Cockpit.exitCrew(seat,char)
+      if root and root.Parent then
+       root.AssemblyLinearVelocity=V(0,0,0)
+       root.CFrame=cf and (cf*F(4,2,0)) or F(center(bi),1536,-498)
+      end
+      return true
+     end
+    end
+   end
+  end
+  if char:GetAttribute("CrewShip") then
+   Cockpit.exitCrew(nil,char)
+   local own=pl and owned[pl]
+   if own and root and root.Parent then
+    root.AssemblyLinearVelocity=V(0,0,0)
+    root.CFrame=F(center(own),1536,-498)
+   end
+   return true
+  end
+  return false
+ end
  local function draw(i)
-  local b=bays[i] b.seat=nil b.prompt=nil
+  local b=bays[i] b.seat=nil b.prompt=nil b.crewSeats={} b.links=b.links or {}
   if b.owner then b.owner:SetAttribute("Assembled",b.assembled==true) b.owner:SetAttribute("Used",#b.blocks) for k,n in remaining(b.owner,b.blocks) do b.owner:SetAttribute("Stock"..k,n) end end
   if #b.blocks==0 then
+   b.links={}
    if b.build then b.build:Destroy() b.build=nil end
    return
   end
@@ -238,6 +363,7 @@ return function(signal)
    ship.Parent=fleet b.build=ship
   end
   b.build:ClearAllChildren()
+  b.build:SetAttribute("Wiring",encodeLinks(b.links))
   for index,v in b.blocks do
    local x,y,z=center(i)+v[1]*3,-66.1+3*v[2],-521+3*v[3]
    local function part(dx,dy,dz,w,h,d,c,m)
@@ -273,6 +399,215 @@ return function(signal)
     local tip=part(0,0,-1.74,.28,.44,.44,cyan,M.Neon)
     tip.Shape=Enum.PartType.Cylinder tip.Orientation=V(0,90,0)
     tip:SetAttribute("DrillTip",true)
+   elseif kind==10 then
+    -- Battery pack: twin dark steel cells, copper busbars, glowing cyan charge strips
+    local copper="c0743f"
+    part(0,-1.18,0,2.78,.36,2.72,steel)
+    part(0,1.14,0,2.52,.22,1.96,ink)
+    for _,s in {-1,1} do
+     part(s*.68,-.04,0,1.12,2.08,2.14,ink)
+     part(s*.68,.98,0,1.18,.2,2.2,steel)
+     part(s*.68,-.96,0,1.18,.2,2.2,steel)
+     for _,z in {-1.09,1.09} do
+      local glow=part(s*.68,.02,z,.24,1.52,.08,cyan,M.Neon)
+      glow.Name="BatteryGlow"
+     end
+     local topGlow=part(s*.68,1.28,0,.64,.1,1.36,cyan,M.Neon)
+     topGlow.Name="BatteryGlow"
+     part(s*.68,1.18,.82,.42,.24,.28,copper)
+     part(s*.68,1.18,-.82,.42,.24,.28,copper)
+    end
+    for _,z in {-.82,.82} do part(0,1.24,z,1.76,.18,.24,copper) end
+    part(0,1.32,0,1.88,.1,.26,brass)
+   elseif kind==11 then
+    -- Solar generator: plasma turbine hub, brass coil collar, twin angled dark-blue collector wings
+    local solar="1d4268"
+    part(0,-1.14,0,1.72,.44,2.08,steel)
+    local hub=part(0,0,0,2.45,1.28,1.28,steel)
+    hub.Shape=Enum.PartType.Cylinder hub.Orientation=V(0,90,0)
+    local collar=part(0,0,0,.42,1.52,1.52,brass)
+    collar.Shape=Enum.PartType.Cylinder collar.Orientation=V(0,90,0)
+    local core=part(0,0,0,.18,1.4,1.4,cyan,M.Neon)
+    core.Shape=Enum.PartType.Cylinder core.Orientation=V(0,90,0)
+    for _,z in {-1.16,1.16} do
+     local cap=part(0,0,z,.22,1.08,1.08,ink)
+     cap.Shape=Enum.PartType.Cylinder cap.Orientation=V(0,90,0)
+    end
+    for _,s in {-1,1} do
+     part(s*.56,.42,0,.22,.62,1.8,steel)
+     local wing=part(s*.98,.66,0,1.18,.12,2.76,solar)
+     wing.Orientation=V(0,0,s*18)
+     local trim=part(s*1.48,.82,0,.14,.16,2.82,brass)
+     trim.Orientation=V(0,0,s*18)
+     local spine=part(s*.98,.72,0,1.12,.06,.16,cyan,M.Neon)
+     spine.Orientation=V(0,0,s*18)
+     for _,z in {-1.38,1.38} do
+      local endTrim=part(s*.98,.66,z,1.2,.16,.12,brass)
+      endTrim.Orientation=V(0,0,s*18)
+     end
+    end
+   elseif kind==12 then
+    -- Crew seat: bolted titanium co-pilot chair + side console + glowing cyan status bar
+    part(0,-1.22,0,2.82,.32,2.82,steel)
+    for _,sx in {-1,1} do
+     for _,sz in {-1,1} do part(sx*1.12,-1.04,sz*1.12,.22,.1,.22,brass) end
+    end
+    local base=part(-.2,-.78,.2,1.72,.44,1.62,ink,M.Fabric)
+    part(-.2,.28,.96,1.64,1.98,.32,steel,M.Fabric)
+    part(-.2,.36,.78,1.22,1.48,.16,ink,M.Fabric)
+    part(-.2,1.48,.86,1.02,.52,.28,ink,M.Fabric)
+    part(-.2,.85,1.16,1.82,.18,.16,ivory)
+    part(-.96,-.32,.14,.2,.72,1.42,steel)
+    part(.96,-.16,-.32,.72,1.36,1.92,steel)
+    part(.96,.56,-.32,.76,.14,1.96,ink)
+    part(.96,.66,-.78,.64,.12,.58,cyan,M.Neon)
+    part(.96,.72,.12,.14,.32,.16,brass)
+    part(0,-.48,-1.24,2.52,.62,.28,ink)
+    part(0,-.24,-1.39,2.1,.12,.06,cyan,M.Neon)
+    if b.assembled then
+     local seat=Instance.new("Seat")
+     seat.Name="CrewSeat"
+     seat.Size=V(1.85,.24,1.55)
+     seat.Position=base.Position+V(0,.28,0)
+     seat.Anchored=true seat.CanCollide=false seat.CanTouch=false seat.Transparency=1
+     seat:SetAttribute("Module",index) seat:SetAttribute("ModuleKind",12)
+     seat.Parent=b.build
+     b.crewSeats[index]=seat
+     local q=Instance.new("ProximityPrompt",seat)
+     q.KeyboardKeyCode=Enum.KeyCode.F q.HoldDuration=.22 q.RequiresLineOfSight=false
+     q.ObjectText="Crew station" q.ActionText="Board crew seat" q.MaxActivationDistance=10
+     local occupant
+     q.Triggered:Connect(function(pl)
+      if not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
+      local char=pl.Character local root=char and char.PrimaryPart local h=char and char:FindFirstChild("Humanoid")
+      if not h or h.Health<=0 or h.Sit or not root or root.Anchored then return end
+      local dp=root.Position-seat.Position
+      if dp.X*dp.X+dp.Y*dp.Y+dp.Z*dp.Z>121 then return end
+      q.Enabled=false
+      h.PlatformStand=false
+      seat:Sit(h)
+      task.delay(.25,function()
+       if not seat.Parent or not b.crewSeats or b.crewSeats[index]~=seat then return end
+       if seat.Occupant~=h then
+        q.Enabled=true signal:FireClient(pl,"Seat unavailable. Step closer and press F again.","Chime") return
+       end
+       h:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
+       h.AutoRotate=false
+       occupant=char
+       if b.owner then char:SetAttribute("CrewShip",b.owner.UserId) end
+       char:SetAttribute("CrewSeatModule",index)
+       char:SetAttribute("PlanetLanded",nil)
+       char:SetAttribute("ZeroGEVA",nil)
+      end)
+     end)
+     seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+      if not seat.Occupant and seat.Parent then
+       q.Enabled=true
+       if occupant then
+        local c=occupant occupant=nil
+        if not c:GetAttribute("Flying") then Cockpit.exitCrew(seat,c) end
+       end
+      end
+     end)
+    end
+   elseif kind==13 then
+    -- Coffee roaster: copper roasting drum, amber heating coils, top intake hopper, rear exhaust chimney
+    local copper="c0743f"
+    part(0,-1.18,0,2.76,.36,2.76,steel)
+    for _,s in {-1,1} do part(s*.88,-.52,0,.28,1.16,1.88,ink) end
+    local drum=part(0,-.14,-.08,1.52,1.62,1.62,copper)
+    drum.Shape=Enum.PartType.Cylinder drum.Orientation=V(0,0,90)
+    for _,s in {-1,1} do
+     local flange=part(s*.82,-.14,-.08,.18,1.76,1.76,brass)
+     flange.Shape=Enum.PartType.Cylinder flange.Orientation=V(0,0,90)
+     part(s*.56,-.92,-.08,.22,.16,1.44,amber,M.Neon)
+    end
+    part(0,-.92,-.08,.22,.16,1.44,amber,M.Neon)
+    part(0,.88,-.08,1.36,.42,1.36,steel)
+    part(0,1.22,-.08,1.68,.3,1.68,brass)
+    part(0,1.38,-.08,1.28,.12,1.28,ink)
+    local chimney=part(0,.42,1.04,1.98,.54,.54,ink)
+    chimney.Shape=Enum.PartType.Cylinder chimney.Orientation=V(0,0,90)
+    local rim=part(0,1.36,1.04,.16,.66,.66,brass)
+    rim.Shape=Enum.PartType.Cylinder rim.Orientation=V(0,0,90)
+    part(0,-.14,-1.04,1.12,.22,.36,amber,M.Neon)
+   elseif kind==14 then
+    -- Grinder & infuser: conical burr hopper, glowing infusion chamber, pressurized brass spout
+    part(0,-1.16,0,2.72,.38,2.72,steel)
+    part(0,-.1,.86,1.88,1.88,.84,ink)
+    part(0,.62,-.12,1.56,.34,1.56,steel)
+    part(0,.98,-.12,1.28,.42,1.28,brass)
+    part(0,1.3,-.12,1.64,.24,1.64,steel)
+    local glass=part(0,-.24,-.12,1.26,1.22,1.22,"8fd6f2",M.Glass)
+    glass.Transparency=.48
+    local core=part(0,-.24,-.12,.72,.92,.72,"c6a4ff",M.Neon)
+    core.Shape=Enum.PartType.Cylinder core.Orientation=V(0,0,90)
+    for _,s in {-1,1} do
+     part(s*.76,-.24,-.12,.16,1.38,.22,brass)
+    end
+    local spout=part(0,-.52,-1.04,.84,.34,.34,brass)
+    spout.Shape=Enum.PartType.Cylinder spout.Orientation=V(0,90,0)
+    local nozzle=part(0,-.62,-1.44,.16,.44,.44,cyan,M.Neon)
+    nozzle.Shape=Enum.PartType.Cylinder nozzle.Orientation=V(0,90,0)
+    part(0,-1.02,-.98,.98,.12,.52,amber,M.Neon)
+   elseif kind==15 then
+    -- Spotlight array: armored yoke, twin floodlight bezels, glowing front -Z lenses + ShipSpotLight
+    part(0,-1.08,0,2.54,.44,2.04,steel)
+    part(0,-.58,.36,2.32,.46,.52,ink)
+    for _,s in {-1,1} do
+     part(s*1.08,.04,.22,.28,1.56,.62,steel)
+     part(s*1.08,.18,.22,.34,.36,.36,brass)
+     part(s*.56,.2,-.04,.92,1.06,1.38,ink)
+     part(s*.56,.2,-.78,.98,1.12,.18,steel)
+     part(s*.56,.78,-.16,.84,.12,1.12,brass)
+     local lens=part(s*.56,.2,-.9,.76,.88,.1,"fff1d6",M.Neon)
+     pcall(function()
+      local sl=Instance.new("SpotLight")
+      sl.Name="ShipSpotLight"
+      sl.Face=Enum.NormalId.Front
+      sl.Enabled=false
+      sl.Range=120
+      sl.Brightness=4
+      sl.Angle=55
+      sl.Color=C("fff1d6")
+      sl.Parent=lens
+     end)
+    end
+    part(0,.2,.2,1.42,.26,.44,brass)
+   elseif kind==16 then
+    -- Armor wing: sloped reinforced titanium plate, brass leading edge, ivory dorsal panel, cyan wingtip strobe
+    part(0,-.24,.12,2.98,.56,2.62,steel)
+    part(0,.12,.24,2.46,.22,1.98,ivory)
+    part(0,-.18,-1.28,2.99,.66,.44,brass)
+    part(0,-.56,.08,2.84,.16,2.14,ink)
+    for _,s in {-1,1} do
+     part(s*.92,-.08,-.12,.18,.34,2.64,ink)
+     local strobe=part(s*1.46,-.16,.06,.1,.22,1.62,cyan,M.Neon)
+     strobe.Name="WingStrobe"
+     local slope=part(s*.56,.08,.96,1.22,.34,.82,steel)
+     slope.Orientation=V(-18,0,0)
+    end
+    part(0,.14,1.22,2.68,.2,.42,brass)
+   elseif kind==17 then
+    -- Shield capacitor: twin hexagonal coil pylons + glowing violet plasma ring core
+    local violet="c6a4ff"
+    part(0,-1.18,0,2.78,.36,2.78,steel)
+    part(0,1.2,0,2.48,.24,2.48,ink)
+    for _,s in {-1,1} do
+     part(s*.96,0,0,.52,2.24,1.32,steel)
+     for _,y in {-.68,0,.68} do
+      part(s*.96,y,0,.68,.24,1.52,brass)
+     end
+     part(s*1.26,0,0,.12,1.64,.36,violet,M.Neon)
+    end
+    for j=0,7 do
+     local t=math.rad(j*45)
+     local seg=part(0,math.sin(t)*.84,math.cos(t)*.84,.36,.3,.54,violet,M.Neon)
+     seg.Orientation=V(j*45,0,0)
+    end
+    part(0,0,0,.92,.92,.92,violet,M.Neon).Shape=Enum.PartType.Ball
+    part(0,-.94,0,1.32,.16,1.32,brass)
+    part(0,.98,0,1.32,.16,1.32,brass)
    elseif kind>=6 then
     local stripe=({[6]=cyan,[7]=amber,[8]="b47455"})[kind]
     if kind==8 then
@@ -310,7 +645,7 @@ return function(signal)
  local function free(pl)
   local i=owned[pl] if not i then return end
   bays[i].moveGate(0)
-  owned[pl]=nil bays[i].assembled=false bays[i].pilot=nil bays[i].blocks={} draw(i) bays[i].owner=nil
+  owned[pl]=nil bays[i].assembled=false bays[i].pilot=nil bays[i].blocks={} bays[i].links={} bays[i].crewSeats={} draw(i) bays[i].owner=nil
   bays[i].label.Text="VACANT" panels[0]:SetAttribute("Bay"..i,nil) pl:SetAttribute("Bay",nil)
  end
  local function say(pl,msg) signal:FireClient(pl,msg,"Chime") end
@@ -331,7 +666,11 @@ return function(signal)
   local i=owned[pl]
   if not root or root.Anchored then return end
   local function near(j)return (root.Position-panels[j].Position).Magnitude<11 end
+  if action=="CrewExit" then exitCrewChar(pl,char,root) return end
   if char:GetAttribute("Piloting") and action~="Exit" and action~="Launch" then return end
+  if action=="Exit" and not char:GetAttribute("Piloting") and char:GetAttribute("CrewShip") then
+   exitCrewChar(pl,char,root) return
+  end
   if near(0) then
    if action=="Claim" and not i and type(n)=="number" and bays[n] and not bays[n].owner then
     bays[n].owner=pl owned[pl]=n pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
@@ -398,10 +737,22 @@ return function(signal)
   if action=="Edit" then
    local d=root.Position-V(x,1532,-521)
    if math.abs(d.X)>24 or math.abs(d.Z)>38 or math.abs(d.Y)>28 or type(v)~="table" then return end
-   for j,k in {4,8,5,9} do local a=v[j] if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end end
+   for j,k in {4,8,5,17} do local a=v[j] if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end end
    for j,a in b.blocks do
     if frame.distance(a,v)==0 then
-     if v[4]==0 then table.remove(b.blocks,j) draw(i) end
+     if v[4]==0 then
+      table.remove(b.blocks,j)
+      if b.links then
+       local kept={}
+       for _,l in b.links do
+        if l[1]~=j and l[2]~=j then
+         table.insert(kept,{l[1]>j and l[1]-1 or l[1],l[2]>j and l[2]-1 or l[2],l[3]})
+        end
+       end
+       b.links=kept
+      end
+      draw(i)
+     end
      return
     end
    end
@@ -410,18 +761,47 @@ return function(signal)
    local supported=v[2]==0
    for _,a in b.blocks do if frame.distance(a,v)==1 then supported=true end end
    if not supported then return end
-   table.insert(b.blocks,{v[1],v[2],v[3],v[4]}) draw(i) return
+   table.insert(b.blocks,{v[1],v[2],v[3],v[4]})
+   autoLink(b,#b.blocks)
+   draw(i) return
+  end
+  if action=="Wire" then
+   local d=root.Position-V(x,1532,-521)
+   if math.abs(d.X)>24 or math.abs(d.Z)>38 or math.abs(d.Y)>28 or type(v)~="table" then return end
+   local srcIdx,dstIdx,ch=v[1],v[2],v[3]
+   if type(srcIdx)~="number" or type(dstIdx)~="number" or type(ch)~="number" then return end
+   if srcIdx%1~=0 or dstIdx%1~=0 or ch%1~=0 then return end
+   if srcIdx<1 or srcIdx>#b.blocks or dstIdx<1 or dstIdx>#b.blocks or ch<1 or ch>4 then return end
+   if not isController(b.blocks[srcIdx][4]) or not isControllable(b.blocks[dstIdx][4]) then
+    say(pl,"Select a controller (Cockpit/Crew seat) and a controllable module.") return
+   end
+   b.links=b.links or {}
+   local existing=hasLink(b.links,srcIdx,dstIdx)
+   if existing then
+    if b.links[existing][3]==ch then
+     table.remove(b.links,existing)
+     say(pl,"Wire removed.")
+    else
+     b.links[existing][3]=ch
+     say(pl,"Wire updated to CH "..ch..".")
+    end
+   else
+    table.insert(b.links,{srcIdx,dstIdx,ch})
+    say(pl,"Wired module #"..srcIdx.." → #"..dstIdx.." (CH "..ch..").")
+   end
+   draw(i) return
   end
   if not near(i) then return end
   if action=="Purchase" then
    say(pl,"Take T1 to the ship parts exchange.") return
   elseif action=="Example" then
    b.blocks={{0,0,-1,2},{0,0,0,4},{0,0,1,3},{1,0,0,1},{-1,0,0,1},{0,0,-2,5}}
-  elseif action=="Clear" then b.blocks={} b.assembled=false
+   b.links=sanitizeLinks(b.blocks,nil)
+  elseif action=="Clear" then b.blocks={} b.links={} b.assembled=false
   elseif action=="Save" or action=="Load" then
    busy[pl]=true
    local save=action=="Save"
-   local result=profiles.blueprint(pl,save and b.blocks or nil)
+   local result,links=profiles.blueprint(pl,save and b.blocks or nil,save and b.links or nil)
    busy[pl]=nil
    if not pl.Parent or not owned[pl] then return end
    if save then say(pl,result and "Blueprint saved." or "Blueprint saved for this session.") return end
@@ -429,7 +809,7 @@ return function(signal)
    if not plan then say(pl,"No blueprint available.") return end
    for _,block in plan do
     if type(block)~="table" or #block~=4 then return end
-    for j,max in {4,8,5,9} do
+    for j,max in {4,8,5,17} do
      local a=block[j]
      if type(a)~="number" or a%1~=0 or math.abs(a)>max or (j==2 and a<0) or (j==4 and a<=0) then return end
     end
@@ -437,6 +817,7 @@ return function(signal)
    for _,left in remaining(pl,plan) do if left<0 then say(pl,"Blueprint exceeds current stock.") return end end
    for j,a in plan do for k=1,j-1 do if frame.distance(a,plan[k])==0 then say(pl,"Legacy blueprint overlaps the taller cockpit.") return end end end
    b.blocks=table.clone(plan)
+   b.links=sanitizeLinks(b.blocks,links)
   else return end
   draw(i) say(pl,"Build deck ready. Press B beside the grid to edit.")
  end)
