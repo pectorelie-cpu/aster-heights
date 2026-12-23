@@ -22,8 +22,11 @@ local function ui(parent,text,x,y,w,h,button)
  if button then p.Activated:Connect(button) end
  p.Parent=parent return p
 end
-local caption=ui(gui,"",0,0,594,44)
-caption.AnchorPoint=Vector2.new(.5,1) caption.TextWrapped=true caption.BackgroundTransparency=.12
+local caption=ui(gui,"",0,0,610,46)
+caption.AnchorPoint=Vector2.new(.5,1) caption.TextWrapped=true caption.BackgroundTransparency=.1
+caption.BackgroundColor3=C("0b151f") caption.Font=Enum.Font.GothamBold
+Instance.new("UICorner",caption).CornerRadius=UDim.new(0,10)
+local capStroke=Instance.new("UIStroke",caption) capStroke.Color=C("ffb971") capStroke.Thickness=1.5 capStroke.Transparency=.3
 caption.Position=UDim2.fromScale(.5,.925) caption.Visible=false
 task.delay(12,function()
  if pl.Character and (gui:GetAttribute("Started") or pl.PlayerGui:FindFirstChild("Immigration")) then return end
@@ -150,9 +153,16 @@ end
 pl.CharacterRemoving:Connect(closeMenu)
 pl:GetAttributeChangedSignal("SaveFailed"):Connect(function()if pl:GetAttribute("SaveFailed") then say("Profile save delayed. Check your connection.") end end)
 local target
-local hint=ui(gui,"",0,0,208,32)
+local hint=ui(gui,"",0,0,286,38)
 hint.Position=UDim2.fromScale(.5,.615) hint.AnchorPoint=Vector2.new(.5,.5)
-hint.TextColor3=C("a7f2e6") hint.BackgroundTransparency=.24 hint.Visible=false
+hint.BackgroundColor3=C("0b151f") hint.Font=Enum.Font.GothamBold hint.TextSize=14
+hint.TextColor3=C("84f5ed") hint.BackgroundTransparency=.12 hint.Visible=false
+Instance.new("UICorner",hint).CornerRadius=UDim.new(0,8)
+local hintStroke=Instance.new("UIStroke",hint) hintStroke.Color=C("84f5ed") hintStroke.Thickness=2 hintStroke.Transparency=.2
+local reticle=Instance.new("Frame",gui)
+reticle.Size=UDim2.fromOffset(6,6) reticle.Position=UDim2.fromScale(.5,.5) reticle.AnchorPoint=Vector2.new(.5,.5)
+reticle.BackgroundColor3=C("84f5ed") reticle.BorderSizePixel=0 reticle.Visible=false
+Instance.new("UICorner",reticle).CornerRadius=UDim.new(1,0)
 local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Exclude
 local function available()
@@ -160,7 +170,7 @@ local function available()
  return char and not menu and not char:GetAttribute("Flying") and not pl:GetAttribute("Editing") and not waking and not scope and not tablet.active()
 end
 run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function()
- target=nil hint.Visible=false
+ target=nil hint.Visible=false reticle.Visible=false
  if not available() or not prompts.Enabled or wrist.active() then return end
  local cam=workspace.CurrentCamera
  if cam.CameraType==Enum.CameraType.Scriptable then return end
@@ -168,14 +178,18 @@ run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function()
  local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*9,params)
  if not hit then return end
  local a=hit.Instance
- if a:GetAttribute("Commerce") then hint.Text="F     /     "..a:GetAttribute("Dock")
+ local accent="84f5ed"
+ if a:GetAttribute("Commerce") then hint.Text="[ F ]   ACCESS   •   "..a:GetAttribute("Dock") accent="ffb971"
  elseif a.Name=="Suite access" and a:GetAttribute("RoomKey")==pl:GetAttribute("Suite") then
-  hint.Text=a:GetAttribute("Open") and "F     /     Close door" or "F     /     Open door"
- elseif a.Name=="Suite terminal "..(pl:GetAttribute("Suite") or "") then hint.Text="F     /     Room controls"
- elseif a.Name=="AsterLiftPad" then hint.Text="F     /     Select floor"
- elseif a.Name=="Call terminal" then hint.Text="F     /     Lift terminal"
+  local isOpen=a:GetAttribute("Open")
+  hint.Text=isOpen and "[ F ]   CYCLE DOOR   •   SEAL" or "[ F ]   CYCLE DOOR   •   OPEN"
+  accent=isOpen and "66e896" or "ffb971"
+ elseif a.Name=="Suite terminal "..(pl:GetAttribute("Suite") or "") then hint.Text="[ F ]   SUITE CONTROLS"
+ elseif a.Name=="AsterLiftPad" then hint.Text="[ F ]   SELECT FLOOR"
+ elseif a.Name=="Call terminal" then hint.Text="[ F ]   CALL ELEVATOR"
  else return end
- target=a hint.Visible=true
+ hint.TextColor3=C(accent) hintStroke.Color=C(accent) reticle.BackgroundColor3=C(accent)
+ target=a hint.Visible=true reticle.Visible=true
 end)
 input.InputBegan:Connect(function(k,used)
  if menu then

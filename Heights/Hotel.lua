@@ -249,6 +249,8 @@ local function bindRoom(level,index,number,pad,door,target,switch,lamp,blind,bed
     end
    end
    open=not open busy=true target:SetAttribute("Open",open)
+   local led=door:FindFirstChild("DoorHandleLed")
+   if led then led.Color=C(open and "66e896" or "ffb971") end
    local tween=game:GetService("TweenService"):Create(door,TweenInfo.new(.48),{CFrame=open and closed*F(-6.3,0,0) or closed})
    tween:Play()
    H.message(pl,"Suite "..number..(open and "   /   Unlocked" or "   /   Secured"),"Door")
@@ -256,6 +258,8 @@ local function bindRoom(level,index,number,pad,door,target,switch,lamp,blind,bed
   end
   local function reset()
    open=false busy=false door.CFrame=closed target:SetAttribute("Open",false)
+   local led=door:FindFirstChild("DoorHandleLed")
+   if led then led.Color=C("ffb971") end
   end
   floors[level][index]={number=number,level=level,pad=pad,cf=F(pad.Position+V(0,3.29,0)),
    panel=switch,lamp=lamp,blind=blind,rest=blind.Position,bed=bed,toggle=toggle,reset=reset}
