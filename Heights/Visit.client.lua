@@ -41,7 +41,7 @@ local signal=game.ReplicatedStorage:WaitForChild("AsterSignal")
 local waking,scope,token=true,nil,0
 local wrist=require(script.Parent:WaitForChild("Wrist"))
 local sky=light:FindFirstChildOfClass("Sky") or Instance.new("Sky",light)
-sky.CelestialBodiesShown=false sky.MoonAngularSize=0 sky.SunAngularSize=0 sky.StarCount=0
+sky.MoonAngularSize=0 sky.SunAngularSize=0 sky.StarCount=4500 sky.CelestialBodiesShown=true
 light.ClockTime=0 light.Brightness=1.65 light.Ambient=C("414557") light.OutdoorAmbient=C("65718b")
 light.EnvironmentSpecularScale=.6 light.EnvironmentDiffuseScale=.33 light.GlobalShadows=true
 local glow=Instance.new("BloomEffect",light) glow.Intensity=.18 glow.Size=19 glow.Threshold=1.42

@@ -18,7 +18,7 @@ cf.__add=function(a,b)return CFrame.new(a.Position+b)end
 cf.__index={RightVector=V(1,0,0),UpVector=V(0,1,0),ToObjectSpace=function()return {ToAxisAngle=function()return nil,0 end}end,LookVector=V(0,0,-1),Lerp=function(a,b,t)return a end}
 local returning=false
 local mission=0
-local telemetryZ=0
+local telemetryZ,telemetryY=0,0
 local velocity=0
 local gate=0
 local passed=false
@@ -61,7 +61,7 @@ function signal:FireClient(_,_,_,state)
   if state[16]>560 and gate==0 then autoClosed=true end
  end
  if mission>0 then
-  telemetryZ=state[1].Position.Z
+  telemetryZ=state[1].Position.Z telemetryY=state[1].Position.Y
   velocity=state[2].Z
   if state[13] then passed=true end
   if state[6]=="TOUCHDOWN" then landing=true end
@@ -81,6 +81,15 @@ game.RunService={Heartbeat={Wait=function()
  local remote=game.ReplicatedStorage.children[1]
  local function pulse(n)return clock>=n and clock<n+.025 end
  if clock<.45 then return .025 end
+ if mission==6 and clock>=9 then
+  -- Return through the same Z coordinate high above a closed bay, then cross back.
+  local dir=clock<16 and V(0,.99,-.1) or clock<25 and V(0,0,1) or V(0,0,-1)
+  local gas=(clock>=10 and clock<15) or (clock>=20 and clock<22) or clock>=26
+  local brake=clock<10 or (clock>=15 and clock<20) or (clock>=24 and clock<26)
+  if pulse(25) then assert(telemetryY>1650 and telemetryZ> -560 and gate==0) end
+  remote.OnServerEvent.callback(pl,dir,gas,clock>30,brake,pulse(9),0)
+  return .025
+ end
  if mission==5 and clock>=9 then
   remote.OnServerEvent.callback(pl,V(0,0,-1),false,clock>21,false,pulse(13.5),0,pulse(10))
   return .025
@@ -134,6 +143,9 @@ mission=4 clock=0 passed=false stopped=false
 test() assert(softHit and #b.blocks==4 and not landing)
 mission=5 clock=0 landing=false
 test() assert(rangeDenied and autoClosed and not landing)
+mission=6 clock=0 passed=false
+test() assert(not passed and telemetryZ< -580 and telemetryY>1650)
+print("Closed bay blocks its own opening only. Both crossings above the roof OK")
 print("O release without directional input, soft contact, range lockout, automatic closure and exterior landing refusal OK")
 print("Approach: no retro, wrong mounting, braking to rest, clearance, gate crossing, O landing, denial OK")
 print("Flight: incomplete, disconnected, launch, thrust, inertia, reward, simulated collision, cockpit loss and recovery passed")

@@ -16,7 +16,12 @@ end
 local info,keys=readout(.03),readout(.91)
 local cockpit=false
 local canopy=Instance.new("Model")
-local draw,hide=require(script.Parent:WaitForChild("FlightDeck")).new(canopy)
+local deck=require(script.Parent:WaitForChild("FlightDeck"))
+local draw,hide=deck.new(canopy)
+local navigate,mapKey=deck.navigation(gui)
+local rescue=readout(.82)
+rescue.Visible=false
+local hold=0
 canopy.WorldPivot=CFrame.new()
 local actions=game:GetService("ContextActionService")
 local requesting=false
@@ -69,12 +74,14 @@ end)
 local function control(_,state,k)
  if state==Enum.UserInputState.Begin then
   local code=k.KeyCode
-  if code==Enum.KeyCode.V then cockpit=not cockpit
+  if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+  if code==Enum.KeyCode.M or code==Enum.KeyCode.N then mapKey(code)
+  elseif code==Enum.KeyCode.V then cockpit=not cockpit
   elseif code==Enum.KeyCode.O then power()
   elseif not char:GetAttribute("Flying") then
    if code==Enum.KeyCode.X then signal:FireServer("Dock","Exit") end
   elseif code==Enum.KeyCode.L then requesting=true
-  elseif code==Enum.KeyCode.R then recall=true end
+  end
  end
  return Enum.ContextActionResult.Sink
 end
@@ -95,6 +102,15 @@ local function step(dt)
   aimX=math.clamp(aimX-delta.X*.004,-2.8,2.8)
   aimY=math.clamp(aimY-delta.Y*.004,-1.45,1.25)
  else aimX*=math.exp(-14*dt) aimY*=math.exp(-14*dt) end
+ if not ready and craft[6]~="TOUCHDOWN" and input:IsKeyDown(Enum.KeyCode.R) and not input:GetFocusedTextBox() then
+  hold+=dt
+  rescue.Text=string.format("EMERGENCY RETURN TO BAY    /    HOLD R   %d%%",math.min(100,math.floor(hold*100/1.5)))
+  if hold>=1.5 then recall=true end
+ else hold=0 end
+ local limit=math.min(12000-craft[1].Position.Magnitude,craft[1].Position.Y-100)
+ local warning=not ready and limit<800
+ if warning and hold==0 then rescue.Text=string.format("FLIGHT LIMIT    /    %d SU TO AUTOMATIC RETURN",math.max(0,math.round(limit))) end
+ rescue.Visible=hold>0 or warning
  if not ready then
   starting=0
   if not looking then yaw-=delta.X*.003 pitch=math.clamp(pitch-delta.Y*.003,-1.49,1.49) end
@@ -130,14 +146,14 @@ local function step(dt)
   cam.CFrame=CFrame.lookAt(view:PointToWorldSpace(eye),view:PointToWorldSpace(Vector3.new(0,1.45,0)))
   cam.Focus=view
  end
+ navigate(cam,view)
  draw(view*CFrame.new(0,2.5,.33),craft,looking and Vector2.zero or delta,gas,dt,cockpit,ready,starting>0)
 end
 local function start(c)
  if gui.Enabled or c~=pl.Character or not c:GetAttribute("Piloting") then return end
  char=c
- local bay=pl:GetAttribute("Bay") or 0
- local yard=workspace:FindFirstChild("Dry docks")
- frame=yard and yard:FindFirstChild(string.format("Frame %02d",bay))
+ local fleet=workspace:FindFirstChild("Ships")
+ frame=fleet and fleet:FindFirstChild("Ship "..pl.UserId)
  parts=frame and frame:GetChildren() or {}
  local seat=frame and frame:FindFirstChild("PilotSeat")
  if not seat then signal:FireServer("Dock","Exit") return end
@@ -148,14 +164,17 @@ local function start(c)
   if p:IsA("BasePart") and p~=seat and not p:GetAttribute("Stick") then
    local copy=p:Clone()
    copy.CanCollide=false copy.CanQuery=false copy.CanTouch=false copy.LocalTransparencyModifier=0
+   -- The external canopy keeps its glass. Clear the optical path to atmospheric beams.
+   if copy.Material==Enum.Material.Glass then copy.Transparency=1 end
    copy.Parent=visuals mirrors[p]={part=copy,offset=view:ToObjectSpace(p.CFrame)}
   end
  end
+ hold=0 rescue.Visible=false
  powerDown=false land=false fromPose=view interval=.05
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
  info.Text="PILOT ONLINE    /    FLIGHT READY"
  keys.Text="O  Power on    /    V  Cockpit    /    X  Exit"
- actions:BindActionAtPriority("CockpitControls",control,false,5100,Enum.KeyCode.O,Enum.KeyCode.L,Enum.KeyCode.V,Enum.KeyCode.X,Enum.KeyCode.R,Enum.KeyCode.Space)
+ actions:BindActionAtPriority("CockpitControls",control,false,5100,Enum.KeyCode.M,Enum.KeyCode.N,Enum.KeyCode.O,Enum.KeyCode.L,Enum.KeyCode.V,Enum.KeyCode.X,Enum.KeyCode.R,Enum.KeyCode.Space)
  if pendingPower>os.clock() then power() end
  pendingPower=-1
  run:BindToRenderStep("Pilot",Enum.RenderPriority.Camera.Value+25,step)
@@ -176,5 +195,5 @@ signal.OnClientEvent:Connect(function(_,key,data)
  craft=data stamp=now
  info.Text=string.format("%s   %03d SU/s    CAB %d    ENG %d    GYRO %d",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5])
  local near=data[16] and data[16]<=750
- keys.Text=(data[17] and "O Land    /    " or "")..(near and string.format("BAY %02d   %s   L Gate    /    ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z Thrust   S Brake   Q Down   E Up   R Recover"
+ keys.Text=(data[17] and "O Land    /    " or "")..(near and string.format("BAY %02d   %s   L Gate    /    ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z Thrust   S Brake   Q Down   E Up   Hold R Return"
 end)

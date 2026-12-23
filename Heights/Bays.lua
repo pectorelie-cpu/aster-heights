@@ -3,6 +3,7 @@ local M=Enum.Material
 local frame=require(script.Parent.Airframe)
 local Cockpit=require(script.Parent.Cockpit)
 local ink,steel,ivory,brass,cyan,amber="101c29","354757","bcc5bf","a5673e","84f5ed","ffb967"
+local fleet=Instance.new("Folder",workspace) fleet.Name="Ships"
 local yard=Instance.new("Model") yard.Name="Dry docks"
 local function p(x,y,z,w,h,d,c,solid,m,parent)
  local a=Instance.new("Part")
@@ -92,8 +93,7 @@ return function(signal)
   local tag=string.format("%02d",i)
   sign(x,-62,-463,14,9,tag)
   local accent=i%2==0 and cyan or amber
-  local build=Instance.new("Model",yard) build.Name="Frame "..tag
-  bays[i]={build=build,blocks={}}
+  bays[i]={blocks={}}
   p(x,-72,-520,56,8,106,steel,true)
   if i==7 then
    p(x,-27,-527,56,6,92,ink,true)
@@ -192,7 +192,19 @@ return function(signal)
  end
  local function draw(i)
   local b=bays[i] b.seat=nil b.prompt=nil
-  if b.owner then b.owner:SetAttribute("Assembled",b.assembled==true) b.owner:SetAttribute("Used",#b.blocks) for k,n in remaining(b.owner,b.blocks) do b.owner:SetAttribute("Stock"..k,n) end end b.build:ClearAllChildren()
+  if b.owner then b.owner:SetAttribute("Assembled",b.assembled==true) b.owner:SetAttribute("Used",#b.blocks) for k,n in remaining(b.owner,b.blocks) do b.owner:SetAttribute("Stock"..k,n) end end
+  if #b.blocks==0 then
+   if b.build then b.build:Destroy() b.build=nil end
+   return
+  end
+  if not b.build then
+   local ship=Instance.new("Model")
+   ship.Name="Ship "..b.owner.UserId
+   ship:SetAttribute("OwnerUserId",b.owner.UserId)
+   ship:SetAttribute("HomeBay",i)
+   ship.Parent=fleet b.build=ship
+  end
+  b.build:ClearAllChildren()
   for index,v in b.blocks do
    local x,y,z=center(i)+v[1]*3,-66.1+3*v[2],-521+3*v[3]
    local function part(dx,dy,dz,w,h,d,c,m)

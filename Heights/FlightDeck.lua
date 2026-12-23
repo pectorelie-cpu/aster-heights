@@ -75,7 +75,7 @@ function D.new(canopy)
   gateBar.Size=UDim2.fromOffset(math.max(1,342*(data[15] or 0)),4)
   local cmds=ready and {{"O","POWER"},{"V","VIEW"},{"RMB","LOOK"},{"X","EXIT"}}
    or {{"E","RISE"},{"Q","LOWER"},{"L",data[12] and "CLOSE" or "OPEN"},{"Z","THRUST"},{"S","BRAKE"}}
-  if not near then cmds={{"Z","THRUST"},{"S","BRAKE"},{"V","VIEW"},{"RMB","LOOK"},{"R","RECOVER"}}
+  if not near then cmds={{"Z","THRUST"},{"S","BRAKE"},{"V","VIEW"},{"RMB","LOOK"},{"R","RETURN"}}
   elseif data[17] then cmds[5]={"O","LAND"} end
   if data[6]=="TOUCHDOWN" then cmds={} end
   for j,row in commands do
@@ -83,7 +83,7 @@ function D.new(canopy)
    row[1].Visible=spec~=nil row[2].Visible=spec~=nil
    if spec then row[1].Text=spec[1] row[2].Text=spec[2] end
   end
-  helper.Text=ready and "START ENGINE    /    O" or (data[14]==false and "RISE   >   OPEN GATE   >   THRUST" or "V  VIEW    RMB  LOOK    R  RECOVER")
+  helper.Text=ready and "START ENGINE    /    O" or (data[14]==false and "RISE   >   OPEN GATE   >   THRUST" or "V  VIEW    RMB  LOOK    HOLD R  RETURN")
   if near and data[16] and data[16]>300 then helper.Text="GATE RANGE   /   300 SU" end
   if data[17] then helper.Text="O  LAND    /    S  BRAKE    /    RMB  LOOK" end
   if data[6]=="TOUCHDOWN" then helper.Text="AUTOMATIC LANDING" end
@@ -113,5 +113,107 @@ function D.new(canopy)
   end
  end
  return draw,function()model.Parent=nil end
+end
+-- North is world -Z. Scale includes the ship and the clear approach outside the rock.
+function D.navigation(gui)
+ local mint,gold,white,grid="81f1dc","ffc675","e1eff4","305362"
+ local function box(parent,x,y,w,h,hex,r)
+  local p=Instance.new("Frame")
+  p.AnchorPoint=Vector2.new(.5,.5) p.Position=UDim2.fromOffset(x,y)
+  p.Size=UDim2.fromOffset(w,h) p.BackgroundColor3=C(hex) p.BorderSizePixel=0
+  if r then Instance.new("UICorner",p).CornerRadius=UDim.new(0,r) end
+  p.Parent=parent return p
+ end
+ local function label(parent,x,y,w,str,color,size)
+  local l=Instance.new("TextLabel")
+  l.AnchorPoint=Vector2.new(.5,.5) l.Position=UDim2.fromOffset(x,y)
+  l.Size=UDim2.fromOffset(w,20) l.BackgroundTransparency=1
+  l.Font=Enum.Font.Code l.Text=str l.TextSize=size or 13 l.TextColor3=C(color)
+  l.TextStrokeTransparency=.55 l.Parent=parent return l
+ end
+ local function outline(p,hex,w)
+  local s=Instance.new("UIStroke",p) s.Color=C(hex) s.Thickness=w or 1
+ end
+ local map=box(gui,0,0,202,252,"081824",12)
+ map.Name="Aster navigation" map.AnchorPoint=Vector2.new(1,0) map.Position=UDim2.new(1,-16,0,18)
+ map.BackgroundTransparency=.12 outline(map,grid)
+ local scale=Instance.new("UIScale",map)
+ label(map,58,18,98,"ASTER  /  01",mint,14)
+ label(map,164,18,60,"M  MAP",white)
+ box(map,101,34,172,1,grid)
+ local chart=box(map,101,124,164,164,"081824",82)
+ for _,size in {164,110,56} do
+  local ring=box(chart,82,82,size,size,grid,size)
+  ring.BackgroundTransparency=1 outline(ring,grid)
+ end
+ for i=0,31 do
+  local a=i*math.pi/16
+  box(chart,82+79*math.sin(a),82-79*math.cos(a),1,i%4==0 and 8 or 3,i%4==0 and mint or grid).Rotation=math.deg(a)
+ end
+ box(chart,82,82,154,1,grid) box(chart,82,82,1,154,grid)
+ label(chart,82,11,16,"N",white,12)
+ local rock=box(chart,82,82,100,100,grid) rock.BackgroundTransparency=1
+ local zoom=Instance.new("UIScale",rock)
+ for _,v in {{50,50,91,67,13,-12,"41576a"},{50,47,78,78,21,24,"536c79"},{57,51,77,64,18,-34,"617c87"},{46,46,74,67,21,16,"536c79"},{36,55,18,16,10,0,"334b60"},{61,61,12,10,5,0,"3b5366"},{49,30,10,11,6,0,"334b60"}} do
+  box(rock,v[1],v[2],v[3],v[4],v[7],v[5]).Rotation=v[6]
+ end
+ local dome=box(rock,50,50,76,76,mint,38) dome.BackgroundTransparency=.93 outline(dome,mint)
+ local track={}
+ for i=1,8 do track[i]=box(chart,0,0,2,2,gold,1) end
+ local pin=box(chart,0,0,8,8,gold,1) pin.Rotation=45 outline(pin,"182535",2)
+ local ship=box(chart,0,0,16,16,white) ship.BackgroundTransparency=1
+ for _,s in {-1,1} do box(ship,8+s*3,8,3,14,mint,2).Rotation=-s*28 end
+ box(ship,8,10,3,3,white)
+ local range=label(map,101,219,196,"",white)
+ local hint=label(map,101,238,196,"",gold)
+ local guide=box(gui,0,0,14,14,gold) guide.Name="Approach waypoint" guide.BackgroundTransparency=1
+ local diamond=box(guide,7,7,11,11,gold,1) diamond.Rotation=45 diamond.BackgroundTransparency=.75 outline(diamond,gold,2)
+ local arrow=label(guide,7,7,32,">",gold,25)
+ local distance=label(guide,7,28,164,"",gold,14)
+ local visible,pinned=true,false
+ local function toggle(key)
+  if key==Enum.KeyCode.M then visible=not visible else pinned=not pinned visible=true end
+ end
+ local function update(cam,pose)
+  local size=cam.ViewportSize
+  scale.Scale=math.clamp(math.min(size.X/1280,size.Y/790),.62,1)
+  map.Visible=visible
+  local bay=pl:GetAttribute("Bay") or 1
+  local approach=V((bay-6.5)*56,1551,-930)
+  local p=pose.Position
+  local d=(approach-p).Magnitude
+  local factor=69/math.max(1120,math.sqrt(p.X*p.X+p.Z*p.Z))
+  zoom.Scale=math.max(.15,14*factor)
+  local a=Vector2.new(p.X,p.Z)*factor
+  local b=Vector2.new(approach.X,approach.Z)*factor
+  ship.Position=UDim2.fromOffset(82+a.X,82+a.Y)
+  ship.Rotation=math.deg(math.atan2(pose.LookVector.X,-pose.LookVector.Z))
+  pin.Position=UDim2.fromOffset(82+b.X,82+b.Y) pin.Visible=pinned
+  for i,t in track do
+   t.Visible=pinned
+   local q=a:Lerp(b,i/9)
+   t.Position=UDim2.fromOffset(82+q.X,82+q.Y)
+  end
+  range.Text=pinned and string.format("APP %02d   %d SU",bay,math.round(d)) or string.format("ASTER   %d SU",(p-V(0,1588,0)).Magnitude)
+  hint.Text=pinned and "N  CLEAR WAYPOINT" or "N  PIN APPROACH"
+  guide.Visible=pinned
+  if not pinned then return end
+  local rel=cam.CFrame:PointToObjectSpace(approach)
+  local delta=Vector2.new(rel.X,-rel.Y)
+  local half=size*.5
+  local projected=delta*(half.Y/math.tan(math.rad(cam.FieldOfView*.5))/math.max(.01,-rel.Z))
+  local sx,sy=math.max(1,half.X-96),math.max(1,half.Y-88)
+  local edge=rel.Z>=0 or math.abs(projected.X)>sx or math.abs(projected.Y)>sy
+  if edge then
+   if delta.Magnitude<.001 then delta=Vector2.xAxis end
+   projected=delta/math.max(math.abs(delta.X)/sx,math.abs(delta.Y)/sy)
+   arrow.Rotation=math.deg(math.atan2(delta.Y,delta.X))
+  end
+  arrow.Visible=edge diamond.Visible=not edge
+  local pos=half+projected
+  guide.Position=UDim2.fromOffset(pos.X,pos.Y)
+  distance.Text=d<40 and "APPROACH REACHED" or string.format("APP %02d  %d SU",bay,math.round(d))
+ end
+ return update,toggle
 end
 return D

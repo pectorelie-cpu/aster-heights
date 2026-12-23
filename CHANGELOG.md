@@ -21,3 +21,9 @@ GitHub privé et synchronisation Rojo vérifiés. Cible limitée à la place du 
 - O commande le décrochage puis la pose automatique une fois à l'intérieur. Les tests couvrent le démarrage sans direction, le refus de pose à l'extérieur et le retour.
 - La porte répond à 300 SU, se referme au-delà de 500 SU et disparaît des instruments au-delà de 750 SU.
 - Cockpit et instruments fixes dans le repère du vaisseau, manettes animées et regard indépendant. Interpolation entre positions du serveur, contacts sans rebond et dégâts à partir de 60 SU/s de vitesse normale.
+
+## Navigation autour d'Aster
+- Séparation des modèles de vaisseau et des docks, y compris pour la construction, le pilotage et la suppression du dernier bloc.
+- Limitation du contrôle de porte à son ouverture. Ajout du test de survol aller-retour porte fermée.
+- Verrière dégagée en vue pilote, contours du dôme renforcés et étoiles du ciel visibles loin de la station.
+- Mini-carte et point d'approche avec M et N. Retour d'urgence sur appui prolongé et avertissement de limite.

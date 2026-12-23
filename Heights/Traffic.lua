@@ -4,7 +4,6 @@ local base=V(0,1600,0)
 local black,steel,bone,red,ice,amber="172531","516377","d4cbb7","a44429","84deff","ffb468"
 local ships={} local beacons={}
 local sky=Instance.new("Folder",workspace) sky.Name="Local sky"
-local rng=Random.new(576)
 local function vessel(kind,index)
  local model=Instance.new("Model") model.Name=kind
  local function shape(x,y,z,w,h,d,c,style,ry,rz)
@@ -94,13 +93,6 @@ task.spawn(function()
   mix.voice(ship.PrimaryPart,"air",kind=="Patrol" and .26 or .155,kind=="Runner" and 1.44 or .47+i%4*.12,nil,169)
  end
 end)
-for i=1,1280 do
- local v=V(rng:NextNumber(-1,1),rng:NextNumber(-.44,1),rng:NextNumber(-1,1)).Unit
- local p=Instance.new("Part")
- local d=.4+rng:NextNumber()^6*2.25
- p.Size=V(d,d,d) p.Position=base+v*1130 p.Color=C(i%8==0 and amber or i%3==0 and ice or "cacfd8")
- p.Anchored=true p.CanCollide=false p.CanQuery=false p.CanTouch=false p.CastShadow=false p.Material=Enum.Material.Neon p.Parent=sky
-end
 local center=base+V(14,21,32)
 local rings={} local sat,satB,board
 local campus=workspace:WaitForChild("Aster Hotel")

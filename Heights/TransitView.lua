@@ -145,7 +145,7 @@ for i=0,15 do
  local dir=circle(i*math.pi/8)
  local bottom=pin(dir*radius,V(0,1,0))
  local top=pin(V(0,height,0),-dir)
- arc(bottom,top,height*.552285,radius*.552285,.68,.29,white)
+ arc(bottom,top,height*.552285,radius*.552285,1.05,.44,white)
  arc(bottom,top,height*.552285,radius*.552285,4.7,.045,blue)
  local mast=Instance.new("Part")
  mast.Size=V(4,86,4) mast.Position=field.Position+dir*radius
@@ -153,7 +153,7 @@ for i=0,15 do
  local lamp=mast:Clone() lamp.Position+=V(0,44,0) lamp.Size=V(4,2,4)
  lamp.Color=C(white) lamp.Material=Enum.Material.Neon lamp.Parent=field
 end
-for j=1,16 do
+for j=0,16 do
  local phi=j*math.pi/34
  local y,r=height*math.sin(phi),radius*math.cos(phi)
  local function point(k)
@@ -162,7 +162,10 @@ for j=1,16 do
  local a=point(0)
  for k=1,4 do
   local b=point(k)
-  if j%3==1 then arc(a,b,r*.552285,r*.552285,.72,.28,white) end
+  if j==0 then
+   arc(a,b,r*.552285,r*.552285,2.4,.74,white)
+   arc(a,b,r*.552285,r*.552285,9,.21,blue)
+  elseif j%3==1 then arc(a,b,r*.552285,r*.552285,1.05,.4,white) end
   arc(a,b,r*.552285,r*.552285,48,.078-j*.0038,blue)
   a=b
  end

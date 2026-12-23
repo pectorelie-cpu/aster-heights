@@ -77,6 +77,7 @@ return function(pl,b,x,signal,say)
  local vel=V() local cf=F(origin) local t=0 local last=-1 local impact=0
  local gate,cleared,crossed,landed=0,false,false,false
  local departed=false
+ local limitReached=false
  local releasing=true
  local controls={}
  for _,p in b.build:GetChildren() do
@@ -92,6 +93,7 @@ return function(pl,b,x,signal,say)
   while pl.Parent and char==pl.Character and root.Parent and char.Humanoid.Health>0 and not st.home do
    if hp[cockpit]>0 and not seated() then break end
    local dt=math.min(.05,run.Heartbeat:Wait()) t+=dt
+   if b.owner~=pl or not b.build then break end
    local brakes=0
    for i,v in b.blocks do
     if v[4]==5 and v[3]<c[3] and hp[i]>0 then brakes+=1 end
@@ -159,6 +161,7 @@ return function(pl,b,x,signal,say)
       local initialGate=gate
       while elapsed<3 and seated() and b.owner==pl and pl.Character==char and char.Humanoid.Health>0 do
        elapsed+=run.Heartbeat:Wait()
+       if b.owner~=pl or not b.build then break end
        local u=math.min(1,elapsed/3)
        local function smooth(v)return v*v*(3-2*v) end
        if u<.42 then
@@ -205,20 +208,24 @@ return function(pl,b,x,signal,say)
     else
      local before=cf.Position
      local after=before+travel
-     if before.Z>=-569 and after.Z< -569 then
-      if gate<.999 or not cleared then vel=V(vel.X,vel.Y,0) notify("OPEN GATE")
-      else departed=true crossed=false cf+=travel end
-     elseif before.Z< -569 and after.Z>=-569 then
+     -- The pressure field only spans this doorway. Other bays have their own solid shields.
+     local outbound=before.Z>=-569 and after.Z< -569
+     local inbound=before.Z< -569 and after.Z>=-569
+     local blocked=false
+     if outbound or inbound then
       local at=before:Lerp(after,(-569-before.Z)/travel.Z)
-      if not cleared or gate<.999 or math.abs(at.X-x)>20 or math.abs(at.Y-1551)>18 then
-       vel=V(vel.X,vel.Y,0) notify("ACCESS DENIED")
-      else crossed=true cf+=travel end
-     else
-      if after.Z< -570 then crossed=false end
-      cf+=travel
+      if math.abs(at.X-x)<=21 and math.abs(at.Y-1551)<=19 then
+       if gate<.999 or not cleared then
+        blocked=true vel=V(vel.X,vel.Y,0)
+        notify(outbound and "OPEN GATE" or "ACCESS DENIED")
+       elseif outbound then departed=true crossed=false
+       else crossed=true end
+      end
      end
+     if not blocked then cf+=travel end
+     if cf.Position.Z< -570 then crossed=false end
     end
-    if cf.Position.Magnitude>12000 or cf.Position.Y<100 then break end
+    if cf.Position.Magnitude>12000 or cf.Position.Y<100 then limitReached=true break end
    end
    b.build:PivotTo(cf)
    if hp[cockpit]==0 then root.CFrame=cf end
@@ -248,7 +255,14 @@ return function(pl,b,x,signal,say)
  if pl.Parent and b.owner==pl then
   for i=#hp,1,-1 do if hp[i]<=0 then table.remove(b.blocks,i) end end
   if landed and departed then pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+25) say(pl,"Manual landing complete   /   +25 SC")
-  elseif departed and t>6 and hp[cockpit]>0 then pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+15) say(pl,"Test sortie complete   /   +15 SC") end
+  elseif not landed and (st.home or limitReached) then
+   local msg=limitReached and "Flight limit reached. Returned to your bay." or "Emergency return to your bay."
+   if departed and t>6 and hp[cockpit]>0 then
+    pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+15)
+    msg=msg.."   /   +15 SC"
+   end
+   say(pl,msg)
+  end
  end
  if not ok then warn(err) end
 end

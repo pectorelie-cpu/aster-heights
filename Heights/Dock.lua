@@ -171,11 +171,13 @@ function D.init(signal,freeze,canResume)
   local mouse=input:GetMouseLocation()
   local pointer=cam:ViewportPointToRay(mouse.X,mouse.Y)
   cell=nil ghost.Parent=nil
-  local yard=workspace:FindFirstChild("Dry docks")
-  local frame=yard and yard:FindFirstChild(string.format("Frame %02d",pl:GetAttribute("Bay")))
-  if not frame then return end
-  local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Include params.FilterDescendantsInstances={frame}
-  local hit=workspace:Raycast(pointer.Origin,pointer.Direction*90,params)
+  local fleet=workspace:FindFirstChild("Ships")
+  local frame=fleet and fleet:FindFirstChild("Ship "..pl.UserId)
+  local hit
+  if frame then
+   local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Include params.FilterDescendantsInstances={frame}
+   hit=workspace:Raycast(pointer.Origin,pointer.Direction*90,params)
+  end
   if hit then
    local at=hit.Instance:GetAttribute("Cell")
    if not at then return end

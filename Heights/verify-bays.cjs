@@ -75,7 +75,10 @@ for n=1,12 do
  send(pl,"Example") assert(pl.attrs.Used==6 and pl.attrs.Stock5==1)
  send(pl,"Assemble") assert(pl.attrs.Assembled)
  send(pl,"Edit",0,{0,0,0,0}) assert(pl.attrs.Used==6)
- local hull=main:FindFirstChild(string.format("Frame %02d",n))
+ local fleet=workspace:FindFirstChild("Ships")
+ local hull=fleet:FindFirstChild("Ship "..pl.UserId)
+ assert(hull.Parent==fleet and hull.attrs.HomeBay==n and hull.attrs.OwnerUserId==pl.UserId)
+ assert(not main:FindFirstChild(hull.Name))
  local seat=hull:FindFirstChild("PilotSeat")
  local board=seat:FindFirstChild("ProximityPrompt")
  board.Enabled=true
@@ -86,7 +89,7 @@ for n=1,12 do
  assert(seat.Occupant==hum and pl.Character.attrs.Piloting)
  send(pl,"Exit") assert(not pl.Character.attrs.Piloting and not hum.Sit)
  r.Position=old
- send(pl,"Save") send(pl,"Clear") assert(not pl.attrs.Assembled and pl.attrs.Stock2==1)
+ send(pl,"Save") send(pl,"Clear") assert(not hull.Parent) assert(not pl.attrs.Assembled and pl.attrs.Stock2==1)
  send(pl,"Edit",0,{0,0,0,2}) send(pl,"Edit",0,{0,1,0,1}) assert(pl.attrs.Used==1)
  send(pl,"Edit",0,{0,2,0,4}) send(pl,"Edit",0,{0,0,1,3})
  send(pl,"Assemble") assert(pl.attrs.Assembled)
