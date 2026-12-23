@@ -99,6 +99,20 @@ end
 local signal=game.ReplicatedStorage:WaitForChild("AsterSignal")
 local waking,scope,token=true,nil,0
 local wrist=require(script.Parent:WaitForChild("Wrist"))
+local acoustics
+task.spawn(function()
+ local m=script.Parent:FindFirstChild("Acoustics")
+ if m then local ok,mod=pcall(require,m) if ok then acoustics=mod end end
+end)
+local equippedTool,invOpen,invFrame,digging,lastDigAt="Hands",false,nil,false,0
+local oreFlashUntil,oreFlashText=0,nil
+local closeInv,setEquippedTool,stopDigging,exitEVA,updateHotbar
+local evaActive=false
+local function fmtVal(n)
+ n=tonumber(n) or 0
+ if math.abs(n-math.floor(n+.5))<.05 then return tostring(math.floor(n+.5)) end
+ return string.format("%.1f",n)
+end
 local sky=light:FindFirstChildOfClass("Sky") or Instance.new("Sky",light)
 sky.MoonAngularSize=0 sky.SunAngularSize=0 sky.StarCount=4500 sky.CelestialBodiesShown=true
 light.ClockTime=0 light.Brightness=1.65 light.Ambient=C("414557") light.OutdoorAmbient=C("65718b")
@@ -121,14 +135,28 @@ local function freeze(key)
  context:BindActionAtPriority(key,function()return Enum.ContextActionResult.Sink end,false,4000,unpack(Enum.PlayerActions:GetEnumItems()))
 end
 local tablet=require(script.Parent:WaitForChild("Tablet"))(signal,life,freeze,function()
- return not waking and not scope and not wrist.active()
+ return not waking and not scope and not wrist.active() and not invOpen
 end)
 signal.OnClientEvent:Connect(function(txt,key,data)
  if waking then return end
  if key=="Transfer" or key=="Flight" or key=="DockStatus" then return end
- if key=="Bays" then tablet.open(key,data)
+ if key=="DigHit" then
+  local gain=(type(data)=="number" and data) or (type(data)=="table" and (data.gain or data.delta or data.amount))
+  if gain and gain>0 then
+   oreFlashText="+"..fmtVal(gain).." kg ORE"
+  else
+   oreFlashText=nil
+  end
+  oreFlashUntil=os.clock()+.9
+  if updateHotbar then updateHotbar() end
+  return
+ end
+ if key=="Bays" then
+  if invOpen and closeInv then closeInv() end
+  tablet.open(key,data)
  elseif key=="Floors" or key=="Room" then
   if not scope then
+   if invOpen and closeInv then closeInv() end
    caption.Visible=false
    tablet.open(key,data)
   end
@@ -167,7 +195,7 @@ local planetChar,planetHum,lastPlanetUpAttr=nil,nil,nil
 local planetRayParams=RaycastParams.new()
 planetRayParams.FilterType=Enum.RaycastFilterType.Exclude
 local function planetLookActive()
- return planetActive and not wrist.active() and not tablet.active() and not menu and not scope
+ return planetActive and not wrist.active() and not tablet.active() and not menu and not invOpen and not scope
 end
 local function exitPlanet(keepCam)
  if not planetActive then return end
@@ -216,6 +244,7 @@ local function setNoclip(on)
  local char=pl.Character local root=char and char.PrimaryPart
  if on and (not root or char:GetAttribute("Flying")) then return end
  if on and planetActive then exitPlanet() end
+ if on and evaActive and exitEVA then exitEVA() end
  noclip=on
  if not char or not root then return end
  if on then
@@ -252,7 +281,7 @@ run.RenderStepped:Connect(function(dt)
  end
  if not noclip then return end
  if not pl:GetAttribute("Developer") or not root or not char.Parent or char:GetAttribute("Flying") then setNoclip(false) return end
- if menu or tablet.active() or wrist.active() then return end
+ if menu or invOpen or tablet.active() or wrist.active() then return end
  local cam=workspace.CurrentCamera
  local move=V()
  if input:IsKeyDown(Enum.KeyCode.W) then move+=cam.CFrame.LookVector end
@@ -279,6 +308,8 @@ end
 local function profileMenu(dev)
  if menu then closeMenu() return end
  if dev and not pl:GetAttribute("Developer") then return end
+ if invOpen and closeInv then closeInv() end
+ if stopDigging then stopDigging() end
  local accentHex=dev and "ffb971" or "84f5ed"
  menu=Instance.new("Frame",gui) menu.Name="Outfitter" menu.Size=UDim2.fromOffset(640,560)
  menu.AnchorPoint=Vector2.new(.5,.5) menu.Position=UDim2.fromScale(.5,.5)
@@ -445,7 +476,12 @@ local function profileMenu(dev)
  prompts.Enabled=false freeze("ProfilePanel")
  pl.CameraMode=Enum.CameraMode.Classic input.MouseBehavior=Enum.MouseBehavior.Default input.MouseIconEnabled=true
 end
-pl.CharacterRemoving:Connect(function() exitPlanet(true) setNoclip(false) closeMenu() end)
+pl.CharacterRemoving:Connect(function()
+ if stopDigging then stopDigging() end
+ if closeInv then closeInv() end
+ if exitEVA then exitEVA() end
+ exitPlanet(true) setNoclip(false) closeMenu()
+end)
 pl:GetAttributeChangedSignal("SaveFailed"):Connect(function()if pl:GetAttribute("SaveFailed") then say("Profile save delayed. Check your connection.") end end)
 local target
 local idleWhite=C("e8eff6")
@@ -535,7 +571,7 @@ local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Exclude
 local function available()
  local char=pl.Character
- return char and not menu and not char:GetAttribute("Flying") and not pl:GetAttribute("Editing") and not waking and not scope and not tablet.active()
+ return char and not menu and not invOpen and not char:GetAttribute("Flying") and not pl:GetAttribute("Editing") and not waking and not scope and not tablet.active()
 end
 run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,function(dt)
  dt=math.clamp(dt,0,.1)
@@ -587,7 +623,7 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
  local localUp=rel.Magnitude>1e-3 and rel.Unit or planetUp
  planetUp=localUp
  planetFwd=projectTangent(planetFwd,localUp)
- local modalOpen=menu~=nil or tablet.active() or wrist.active() or pl:GetAttribute("CommsOpen")==true
+ local modalOpen=menu~=nil or invOpen or tablet.active() or wrist.active() or pl:GetAttribute("CommsOpen")==true
  local typing=input:GetFocusedTextBox()~=nil
  if not modalOpen then
   input.MouseBehavior=Enum.MouseBehavior.LockCenter
@@ -603,7 +639,7 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
  planetAlign.CFrame=CFrame.lookAt(V(),planetFwd,localUp)
  local right=tangentRight(planetFwd,localUp)
  local cam=workspace.CurrentCamera
- if not wrist.active() and not tablet.active() and not menu and not scope then
+ if not wrist.active() and not tablet.active() and not menu and not invOpen and not scope then
   cam.CameraType=Enum.CameraType.Scriptable
   local lookDir=CFrame.fromAxisAngle(right,planetPitch):VectorToWorldSpace(planetFwd)
   local eye=root.Position+localUp*1.55
@@ -731,6 +767,36 @@ input.InputBegan:Connect(function(k,used)
   if k.KeyCode==Enum.KeyCode.X or k.KeyCode==Enum.KeyCode.J or k.KeyCode==Enum.KeyCode.P then closeMenu() end
   return
  end
+ if invOpen then
+  if k.KeyCode==Enum.KeyCode.X or k.KeyCode==Enum.KeyCode.Tab then
+   if closeInv then closeInv() end
+   return
+  elseif k.KeyCode==Enum.KeyCode.P or k.KeyCode==Enum.KeyCode.J then
+   if closeInv then closeInv() end
+   profileMenu(k.KeyCode==Enum.KeyCode.P)
+   return
+  elseif k.KeyCode==Enum.KeyCode.K then
+   if closeInv then closeInv() end
+   if planetActive and not wrist.active() then workspace.CurrentCamera.CameraType=Enum.CameraType.Custom end
+   wrist.toggle(signal,freeze) life.sound("Chime")
+   return
+  end
+  return
+ end
+ if not used and not input:GetFocusedTextBox() then
+  local char=pl.Character
+  local onFoot=char~=nil and available() and prompts.Enabled and not wrist.active() and not char:GetAttribute("Piloting") and not pl:GetAttribute("CommsOpen")
+  if k.KeyCode==Enum.KeyCode.One and onFoot then
+   if setEquippedTool then setEquippedTool("Hands") end
+   return
+  elseif k.KeyCode==Enum.KeyCode.Two and onFoot then
+   if setEquippedTool then setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill") end
+   return
+  elseif k.UserInputType==Enum.UserInputType.MouseButton1 and equippedTool=="HandDrill" and onFoot then
+   digging=true
+   return
+  end
+ end
  if not used and k.KeyCode==Enum.KeyCode.N and pl:GetAttribute("Developer") and available() and prompts.Enabled and not wrist.active() and (workspace.CurrentCamera.CameraType==Enum.CameraType.Custom or planetLookActive()) then
   setNoclip(not noclip) return
  end
@@ -738,6 +804,7 @@ input.InputBegan:Connect(function(k,used)
   profileMenu(k.KeyCode==Enum.KeyCode.P) return
  end
  if not used and k.KeyCode==Enum.KeyCode.K and (wrist.active() or (available() and not life.drinking())) then
+  if stopDigging then stopDigging() end
   if planetActive and not wrist.active() then workspace.CurrentCamera.CameraType=Enum.CameraType.Custom end
   wrist.toggle(signal,freeze) life.sound("Chime") return
  end
@@ -755,6 +822,625 @@ input.InputBegan:Connect(function(k,used)
  end
  if tablet.active() and not used then tablet.key(k.KeyCode) end
 end)
+input.InputEnded:Connect(function(k)
+ if k.UserInputType==Enum.UserInputType.MouseButton1 then digging=false end
+end)
+
+-- Minimalist Star Citizen Hotbar + Inventory Drawer + Sculpted Hand Mining Drill + Zero-G EVA
+do
+ local invRefreshTools
+ local function isOnFootHud()
+  local char=pl.Character
+  local hum=char and char:FindFirstChildOfClass("Humanoid")
+  return char~=nil and hum~=nil and hum.Health>0
+   and not waking and not menu and not invOpen and not scope
+   and not char:GetAttribute("Piloting") and not char:GetAttribute("Flying")
+   and not pl:GetAttribute("Editing") and not tablet.active() and not wrist.active()
+ end
+ local function isDrillVisible()
+  return isOnFootHud() and equippedTool=="HandDrill" and not pl:GetAttribute("CommsOpen")
+ end
+
+ -- 1. Bottom-Center Hotbar
+ local hotbar=Instance.new("Frame",gui)
+ hotbar.Name="Hotbar"
+ hotbar.AnchorPoint=Vector2.new(.5,1)
+ hotbar.Position=UDim2.new(.5,0,1,-12)
+ hotbar.Size=UDim2.fromOffset(0,34)
+ hotbar.AutomaticSize=Enum.AutomaticSize.X
+ hotbar.BackgroundTransparency=1
+ hotbar.Visible=false
+ local hbLayout=Instance.new("UIListLayout",hotbar)
+ hbLayout.FillDirection=Enum.FillDirection.Horizontal
+ hbLayout.VerticalAlignment=Enum.VerticalAlignment.Center
+ hbLayout.SortOrder=Enum.SortOrder.LayoutOrder
+ hbLayout.Padding=UDim.new(0,6)
+
+ local function makeSlot(order,text,width,onClick)
+  local btn=Instance.new("TextButton",hotbar)
+  btn.LayoutOrder=order
+  btn.Size=UDim2.fromOffset(width,34)
+  btn.BackgroundColor3=C("060d14")
+  btn.BackgroundTransparency=.34
+  btn.BorderSizePixel=0
+  btn.AutoButtonColor=false
+  btn.Font=Enum.Font.GothamBold
+  btn.TextSize=11
+  btn.TextColor3=C("a7bccb")
+  btn.Text=text
+  corner(btn,2)
+  local st=hairline(btn,"84f5ed",.72)
+  local bar=accentBar(btn,"84f5ed",.06,"bottom")
+  bar.Name="ActiveBar"
+  bar.Visible=false
+  if onClick then btn.Activated:Connect(onClick) end
+  return btn,st,bar
+ end
+
+ local slotHands,stHands,barHands=makeSlot(1,"[1]  HANDS",104,function() setEquippedTool("Hands") end)
+ local slotDrill,stDrill,barDrill=makeSlot(2,"[2]  HAND DRILL",132,function() setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill") end)
+ local chipInv,stInv=makeSlot(3,"[TAB] INV  •  0 kg ORE",182,function()
+  if not invOpen and isOnFootHud() and prompts.Enabled then
+   -- toggled via openInv below
+   local fn=gui:GetAttribute("_InvToggleReq")
+   gui:SetAttribute("_InvToggleReq",(fn or 0)+1)
+  end
+ end)
+ chipInv.AutomaticSize=Enum.AutomaticSize.X
+ local chipPad=Instance.new("UIPadding",chipInv)
+ chipPad.PaddingLeft=UDim.new(0,12)
+ chipPad.PaddingRight=UDim.new(0,12)
+
+ local function styleSlot(btn,st,bar,active)
+  btn.BackgroundColor3=C(active and "0d1d2a" or "060d14")
+  btn.BackgroundTransparency=active and .22 or .34
+  btn.TextColor3=C(active and "f2f6fa" or "9ab0c0")
+  st.Color=C("84f5ed")
+  st.Transparency=active and .32 or .72
+  bar.Visible=active
+ end
+
+ updateHotbar=function()
+  local isHands=equippedTool=="Hands"
+  styleSlot(slotHands,stHands,barHands,isHands)
+  styleSlot(slotDrill,stDrill,barDrill,not isHands)
+  local ore=fmtVal(pl:GetAttribute("Ore") or 0)
+  local now=os.clock()
+  if now<oreFlashUntil then
+   local alpha=math.clamp((oreFlashUntil-now)/.9,0,1)
+   local flashCol=C("66e896"):Lerp(C("84f5ed"),1-alpha)
+   chipInv.Text=oreFlashText and ("[TAB] INV  •  "..oreFlashText.." ("..ore.." kg)") or ("[TAB] INV  •  "..ore.." kg ORE")
+   chipInv.TextColor3=C("e8fff2"):Lerp(C("d8e6f0"),1-alpha)
+   chipInv.BackgroundColor3=C("0a231c"):Lerp(C("060d14"),1-alpha)
+   chipInv.BackgroundTransparency=.22+.12*(1-alpha)
+   stInv.Color=flashCol
+   stInv.Transparency=.22+.50*(1-alpha)
+  else
+   oreFlashText=nil
+   chipInv.Text="[TAB] INV  •  "..ore.." kg ORE"
+   chipInv.TextColor3=C("c9dbe8")
+   chipInv.BackgroundColor3=C("060d14")
+   chipInv.BackgroundTransparency=.34
+   stInv.Color=C("84f5ed")
+   stInv.Transparency=.72
+  end
+ end
+ pl:GetAttributeChangedSignal("Ore"):Connect(updateHotbar)
+ updateHotbar()
+
+ -- 2. Hand Mining Drill Model + Beam & Spark Orb
+ local drillModel=Instance.new("Model")
+ drillModel.Name="HandMiningDrill"
+ local augerGroup={}
+ local glowCells={}
+ local function drillPart(name,size,hex,mat,shape,trans)
+  local p=Instance.new("Part")
+  p.Name=name
+  p.Size=size
+  p.Color=C(hex)
+  p.Material=mat or Enum.Material.Metal
+  p.Shape=shape or Enum.PartType.Block
+  p.Transparency=trans or 0
+  p.Anchored=true
+  p.CanCollide=false
+  p.CanQuery=false
+  p.CanTouch=false
+  p.CastShadow=false
+  p.Parent=drillModel
+  return p
+ end
+ local staticParts={}
+ local function addStatic(name,localCF,size,hex,mat,shape,trans)
+  local p=drillPart(name,size,hex,mat,shape,trans)
+  table.insert(staticParts,{part=p,cf=localCF})
+  return p
+ end
+ local function addAuger(name,localCF,size,hex,mat,shape)
+  local p=drillPart(name,size,hex,mat,shape,0)
+  table.insert(augerGroup,{part=p,cf=localCF})
+  return p
+ end
+ local A=CFrame.Angles
+ -- Ergonomic slate grip & pommel
+ addStatic("Grip",F(0,-.24,.18)*A(.28,0,0),V(.105,.34,.135),"1e2832",Enum.Material.SmoothPlastic)
+ addStatic("GripPommel",F(0,-.41,.22)*A(.28,0,0),V(.122,.05,.165),"334250",Enum.Material.Metal)
+ -- Trigger guard & amber trigger
+ addStatic("GuardBottom",F(0,-.24,-.02),V(.044,.024,.22),"283440",Enum.Material.Metal)
+ addStatic("GuardFront",F(0,-.17,-.12),V(.044,.13,.024),"283440",Enum.Material.Metal)
+ addStatic("Trigger",F(0,-.15,.03)*A(.24,0,0),V(.036,.085,.036),"d9873e",Enum.Material.Metal)
+ -- Brushed metal receiver chassis
+ addStatic("Chassis",F(0,0,0),V(.20,.21,.58),"4c5b69",Enum.Material.Metal)
+ addStatic("ChassisTop",F(0,.12,.02),V(.12,.048,.50),"6e7e8c",Enum.Material.Metal)
+ addStatic("ChassisSideL",F(-.11,-.01,.02),V(.03,.13,.46),"2b3742",Enum.Material.Metal)
+ addStatic("ChassisSideR",F(.11,-.01,.02),V(.03,.13,.46),"2b3742",Enum.Material.Metal)
+ -- 3 copper cooling ribs
+ for i,z in {-0.14,-0.22,-0.30} do
+  addStatic("CoolRib"..i,F(0,.005,z),V(.24,.195,.038),"c9743b",Enum.Material.Metal)
+ end
+ -- Glowing cyan power-cell cylinder + end caps + rear status LED
+ local pCell=addStatic("PowerCell",F(0,.11,.10)*A(0,math.pi/2,0),V(.29,.10,.10),"4cf5e8",Enum.Material.Neon,Enum.PartType.Cylinder)
+ table.insert(glowCells,pCell)
+ addStatic("CellCapRear",F(0,.11,.25)*A(0,math.pi/2,0),V(.04,.118,.118),"222d38",Enum.Material.Metal,Enum.PartType.Cylinder)
+ addStatic("CellCapFront",F(0,.11,-.05)*A(0,math.pi/2,0),V(.04,.118,.118),"222d38",Enum.Material.Metal,Enum.PartType.Cylinder)
+ local statusLed=addStatic("StatusLED",F(0,.05,.295),V(.075,.028,.018),"84f5ed",Enum.Material.Neon)
+ table.insert(glowCells,statusLed)
+ -- Forward shroud collar + side prongs
+ addStatic("Shroud",F(0,0,-.38)*A(0,math.pi/2,0),V(.16,.23,.23),"33414f",Enum.Material.Metal,Enum.PartType.Cylinder)
+ addStatic("ShroudRim",F(0,0,-.455)*A(0,math.pi/2,0),V(.036,.245,.245),"1b242e",Enum.Material.Metal,Enum.PartType.Cylinder)
+ addStatic("ProngL",F(-.115,-.03,-.50),V(.028,.03,.17),"5c6b78",Enum.Material.Metal)
+ addStatic("ProngR",F(.115,-.03,-.50),V(.028,.03,.17),"5c6b78",Enum.Material.Metal)
+ -- Rotating tapered conical auger + 3 spiral flutes + glowing emitter core
+ addAuger("AugerRing",F(0,0,-.49)*A(0,math.pi/2,0),V(.08,.18,.18),"5a6975",Enum.Material.Metal,Enum.PartType.Cylinder)
+ addAuger("AugerTaper1",F(0,0,-.57)*A(0,math.pi/2,0),V(.11,.145,.145),"768694",Enum.Material.Metal,Enum.PartType.Cylinder)
+ addAuger("AugerTaper2",F(0,0,-.67)*A(0,math.pi/2,0),V(.11,.108,.108),"8c9ca8",Enum.Material.Metal,Enum.PartType.Cylinder)
+ addAuger("AugerTaper3",F(0,0,-.77)*A(0,math.pi/2,0),V(.11,.072,.072),"a0b0bc",Enum.Material.Metal,Enum.PartType.Cylinder)
+ addAuger("AugerNose",F(0,0,-.86)*A(0,math.pi/2,0),V(.09,.044,.044),"687784",Enum.Material.Metal,Enum.PartType.Cylinder)
+ for fi=0,2 do
+  local baseAng=fi*(math.pi*2/3)
+  for si=0,2 do
+   local zPos=-.52-si*.12
+   local rOff=.072-si*.016
+   local twist=baseAng+si*.68
+   local fluteCF=F(math.cos(twist)*rOff,math.sin(twist)*rOff,zPos)*A(0,0,twist)*A(.48,0,0)
+   addAuger("Flute"..fi.."_"..si,fluteCF,V(.036,.018,.125),"d68942",Enum.Material.Metal)
+  end
+ end
+ local emitterCore=addAuger("EmitterCore",F(0,0,-.925),V(.072,.072,.072),"5ff7ee",Enum.Material.Neon,Enum.PartType.Ball)
+ table.insert(glowCells,emitterCore)
+
+ local beamPart=Instance.new("Part")
+ beamPart.Name="MiningBeam"
+ beamPart.Shape=Enum.PartType.Cylinder
+ beamPart.Material=Enum.Material.Neon
+ beamPart.Color=C("5ff7ee")
+ beamPart.Anchored=true beamPart.CanCollide=false beamPart.CanQuery=false beamPart.CanTouch=false beamPart.CastShadow=false
+
+ local sparkPart=Instance.new("Part")
+ sparkPart.Name="MiningSpark"
+ sparkPart.Shape=Enum.PartType.Ball
+ sparkPart.Material=Enum.Material.Neon
+ sparkPart.Color=C("ffb95c")
+ sparkPart.Size=V(.7,.7,.7)
+ sparkPart.Anchored=true sparkPart.CanCollide=false sparkPart.CanQuery=false sparkPart.CanTouch=false sparkPart.CastShadow=false
+ local sparkLight=Instance.new("PointLight",sparkPart)
+ sparkLight.Color=C("84f5ed") sparkLight.Range=11 sparkLight.Brightness=2.2
+
+ local digRayParams=RaycastParams.new()
+ digRayParams.FilterType=Enum.RaycastFilterType.Include
+ digRayParams.FilterDescendantsInstances={workspace.Terrain}
+
+ stopDigging=function()
+  digging=false
+  beamPart.Parent=nil
+  sparkPart.Parent=nil
+ end
+
+ setEquippedTool=function(tool)
+  tool=tool=="HandDrill" and "HandDrill" or "Hands"
+  if equippedTool==tool then return end
+  equippedTool=tool
+  if tool~="HandDrill" then stopDigging() end
+  local char=pl.Character
+  if char then char:SetAttribute("EquippedTool",tool) end
+  updateHotbar()
+  if invRefreshTools then invRefreshTools() end
+ end
+
+ -- 3. Minimalist Star Citizen Inventory Drawer (620x480)
+ local MODULES={
+  {"Hull","Stock1"},{"Cockpit","Stock2"},{"Reactor","Stock3"},
+  {"Gyro","Stock4"},{"Retro","Stock5"},{"O2 Tank","Stock6"},
+  {"Fuel Tank","Stock7"},{"Cargo Pod","Stock8"},{"Mining Drill","Stock9"},
+ }
+ closeInv=function()
+  if not invOpen then return end
+  invOpen=false
+  invRefreshTools=nil
+  if invFrame then invFrame:Destroy() invFrame=nil end
+  context:UnbindAction("InventoryPanel")
+  prompts.Enabled=not waking
+  local char=pl.Character
+  local inCraft=char and (char:GetAttribute("Piloting") or char:GetAttribute("Flying"))
+  if not menu and not tablet.active() and not wrist.active() and not scope and not inCraft then
+   pl.CameraMode=Enum.CameraMode.LockFirstPerson
+   input.MouseBehavior=Enum.MouseBehavior.LockCenter
+   input.MouseIconEnabled=false
+  end
+ end
+
+ local function openInv()
+  if invOpen then closeInv() return end
+  if menu then closeMenu() end
+  stopDigging()
+  invOpen=true
+  local hooks={}
+  local frame=Instance.new("Frame",gui)
+  frame.Name="InventoryDrawer"
+  frame.Size=UDim2.fromOffset(620,480)
+  frame.AnchorPoint=Vector2.new(.5,.5)
+  frame.Position=UDim2.fromScale(.5,.5)
+  frame.BackgroundColor3=C("060d14")
+  frame.BackgroundTransparency=.20
+  frame.BorderSizePixel=0
+  corner(frame,4)
+  hairline(frame,"84f5ed",.68)
+  accentBar(frame,"84f5ed",.1,"top")
+  local sc=Instance.new("UIScale",frame)
+  local vp=workspace.CurrentCamera.ViewportSize
+  sc.Scale=math.min(1.16,vp.X/660,vp.Y/520)
+  invFrame=frame
+  frame.Destroying:Connect(function()
+   for _,h in hooks do h:Disconnect() end
+   table.clear(hooks)
+  end)
+
+  local title=ui(frame,"ASTER   /   INVENTORY & LOADOUT",24,14,480,36)
+  title.BackgroundTransparency=1 title.TextXAlignment=Enum.TextXAlignment.Left
+  title.TextColor3=C("84f5ed") title.Font=Enum.Font.GothamBold title.TextSize=15
+  local div=Instance.new("Frame",frame)
+  div.Size=UDim2.new(1,-48,0,1) div.Position=UDim2.fromOffset(24,54)
+  div.BackgroundColor3=C("84f5ed") div.BackgroundTransparency=.78 div.BorderSizePixel=0
+  local xBtn=ui(frame,"X",560,16,36,32,closeInv)
+  xBtn.Modal=true xBtn.Font=Enum.Font.GothamBold xBtn.TextSize=13
+  xBtn.TextColor3=C("dce6ef") xBtn.BackgroundColor3=C("0f1d29") xBtn.BackgroundTransparency=.28
+  corner(xBtn,2) hairline(xBtn,"84f5ed",.7)
+
+  local function secHead(txt,x,y,w,align)
+   local l=ui(frame,txt,x,y,w,16)
+   l.BackgroundTransparency=1 l.Font=Enum.Font.GothamBold l.TextSize=10
+   l.TextColor3=C("7f9aad") l.TextXAlignment=align or Enum.TextXAlignment.Left
+   return l
+  end
+
+  -- Section 1: TOOLS
+  secHead("TOOLS",24,66,240)
+  local toolCard=Instance.new("Frame",frame)
+  toolCard.Position=UDim2.fromOffset(24,84) toolCard.Size=UDim2.fromOffset(572,64)
+  toolCard.BackgroundColor3=C("0a1520") toolCard.BackgroundTransparency=.28 toolCard.BorderSizePixel=0
+  corner(toolCard,2)
+  local tcStroke=hairline(toolCard,"84f5ed",.72)
+  local tcBar=accentBar(toolCard,"84f5ed",.15,"left")
+  local tName=ui(toolCard,"Hand Mining Drill",18,12,380,22)
+  tName.BackgroundTransparency=1 tName.Font=Enum.Font.GothamBold tName.TextSize=14
+  tName.TextColor3=C("f2f6fa") tName.TextXAlignment=Enum.TextXAlignment.Left
+  local tDesc=ui(toolCard,"18 SU range  •  5.2 SU bore  •  Works on NOVA-9 & outer Aster",18,35,410,18)
+  tDesc.BackgroundTransparency=1 tDesc.Font=Enum.Font.GothamMedium tDesc.TextSize=11
+  tDesc.TextColor3=C("8fa8b8") tDesc.TextXAlignment=Enum.TextXAlignment.Left
+  local eqBtn=ui(toolCard,"EQUIP",446,14,110,36,function()
+   setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill")
+  end)
+  eqBtn.Modal=true eqBtn.Font=Enum.Font.GothamBold eqBtn.TextSize=12
+  corner(eqBtn,2)
+  invRefreshTools=function()
+   local eq=equippedTool=="HandDrill"
+   eqBtn.Text=eq and "UNEQUIP" or "EQUIP"
+   glassBtn(eqBtn,eq,"84f5ed","f2f6fa")
+   tcStroke.Transparency=eq and .36 or .74
+   tcBar.BackgroundColor3=C(eq and "84f5ed" or "4a6170")
+   tcBar.BackgroundTransparency=eq and .06 or .45
+  end
+  invRefreshTools()
+
+  -- Section 2: RESOURCES
+  secHead("RESOURCES",24,162,240)
+  local resources={
+   {"ORE","kg","Ore","84f5ed"},
+   {"COFFEE","kg","Coffee","ffb971"},
+   {"CREDITS","SC","Credits","66e896"},
+   {"BANK","SC","Bank","9cb8ff"},
+  }
+  for i,r in resources do
+   local tile=Instance.new("Frame",frame)
+   tile.Position=UDim2.fromOffset(24+(i-1)*145,180)
+   tile.Size=UDim2.fromOffset(137,66)
+   tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.30 tile.BorderSizePixel=0
+   corner(tile,2) hairline(tile,r[4],.76) accentBar(tile,r[4],.18,"top")
+   local lbl=ui(tile,r[1].."  ("..r[2]..")",12,11,113,16)
+   lbl.BackgroundTransparency=1 lbl.Font=Enum.Font.GothamBold lbl.TextSize=10
+   lbl.TextColor3=C("8fa8b8") lbl.TextXAlignment=Enum.TextXAlignment.Left
+   local val=ui(tile,"0",12,29,113,28)
+   val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=20
+   val.TextColor3=C("f2f6fa") val.TextXAlignment=Enum.TextXAlignment.Left
+   local function sync() val.Text=fmtVal(pl:GetAttribute(r[3]) or 0) end
+   sync()
+   table.insert(hooks,pl:GetAttributeChangedSignal(r[3]):Connect(sync))
+  end
+
+  -- Section 3: SHIPYARD MODULES (3x3 Stock1..Stock9 + Companion Bots)
+  secHead("SHIPYARD MODULES",24,260,260)
+  local botReadout=secHead("COMPANION BOTS   0 / 3",356,260,240,Enum.TextXAlignment.Right)
+  botReadout.TextColor3=C("9ab8c9")
+  local function syncBots()
+   local n=tonumber(pl:GetAttribute("CompanionBots")) or 0
+   botReadout.Text=string.format("COMPANION BOTS   %d / 3",n)
+   botReadout.TextColor3=C(n>0 and "84f5ed" or "7f9aad")
+  end
+  syncBots()
+  table.insert(hooks,pl:GetAttributeChangedSignal("CompanionBots"):Connect(syncBots))
+
+  for i,mod in ipairs(MODULES) do
+   local col=(i-1)%3
+   local row=math.floor((i-1)/3)
+   local tile=Instance.new("Frame",frame)
+   tile.Position=UDim2.fromOffset(24+col*193,280+row*56)
+   tile.Size=UDim2.fromOffset(186,48)
+   tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.32 tile.BorderSizePixel=0
+   corner(tile,2)
+   local st=hairline(tile,"84f5ed",.80)
+   local mName=ui(tile,mod[1],14,0,126,48)
+   mName.BackgroundTransparency=1 mName.Font=Enum.Font.GothamMedium mName.TextSize=12
+   mName.TextColor3=C("dce6ef") mName.TextXAlignment=Enum.TextXAlignment.Left
+   local mCount=ui(tile,"0",134,0,38,48)
+   mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=15
+   mCount.TextXAlignment=Enum.TextXAlignment.Right
+   local function syncMod()
+    local n=tonumber(pl:GetAttribute(mod[2])) or 0
+    mCount.Text=tostring(n)
+    mCount.TextColor3=C(n>0 and "84f5ed" or "5c7282")
+    st.Transparency=n>0 and .62 or .84
+   end
+   syncMod()
+   table.insert(hooks,pl:GetAttributeChangedSignal(mod[2]):Connect(syncMod))
+  end
+
+  local footer=ui(frame,"TAB / X CLOSE   •   [1] HANDS   •   [2] HAND DRILL   •   LMB MINE TERRAIN",24,450,572,18)
+  footer.BackgroundTransparency=1 footer.Font=Enum.Font.GothamMedium footer.TextSize=10
+  footer.TextColor3=C("6a8394")
+
+  prompts.Enabled=false
+  freeze("InventoryPanel")
+  pl.CameraMode=Enum.CameraMode.Classic
+  input.MouseBehavior=Enum.MouseBehavior.Default
+  input.MouseIconEnabled=true
+ end
+
+ gui:GetAttributeChangedSignal("_InvToggleReq"):Connect(function()
+  if invOpen then closeInv() elseif isOnFootHud() and prompts.Enabled then openInv() end
+ end)
+
+ context:BindActionAtPriority("AsterInvTab",function(_,state)
+  if state~=Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
+  if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+  if invOpen then
+   closeInv()
+   return Enum.ContextActionResult.Sink
+  end
+  if isOnFootHud() and prompts.Enabled and not pl:GetAttribute("CommsOpen") then
+   openInv()
+   return Enum.ContextActionResult.Sink
+  end
+  return Enum.ContextActionResult.Pass
+ end,false,3000,Enum.KeyCode.Tab)
+
+ -- 4. Zero-G EVA Jetpack Controller
+ local evaHud=Instance.new("Frame",gui)
+ evaHud.Name="EVAHud"
+ evaHud.AnchorPoint=Vector2.new(.5,0)
+ evaHud.Position=UDim2.new(.5,0,0,18)
+ evaHud.Size=UDim2.fromOffset(0,30)
+ evaHud.AutomaticSize=Enum.AutomaticSize.X
+ evaHud.BackgroundColor3=C("060d14")
+ evaHud.BackgroundTransparency=.28
+ evaHud.BorderSizePixel=0
+ evaHud.Visible=false
+ corner(evaHud,2)
+ hairline(evaHud,"84f5ed",.66)
+ accentBar(evaHud,"84f5ed",.12,"left")
+ local evaLbl=Instance.new("TextLabel",evaHud)
+ evaLbl.BackgroundTransparency=1
+ evaLbl.Size=UDim2.fromOffset(0,30)
+ evaLbl.AutomaticSize=Enum.AutomaticSize.X
+ evaLbl.Font=Enum.Font.GothamBold
+ evaLbl.TextSize=11
+ evaLbl.TextColor3=C("d8f2f5")
+ evaLbl.Text="ZERO-G EVA   •   WASD + SPACE/CTRL   •   SHIFT BOOST   •   F BOARD SHIP"
+ local evaPad=Instance.new("UIPadding",evaLbl)
+ evaPad.PaddingLeft=UDim.new(0,14) evaPad.PaddingRight=UDim.new(0,14)
+
+ local evaAtt,evaForce,evaAlign,evaChar,evaHum
+ exitEVA=function()
+  if not evaActive then return end
+  evaActive=false
+  evaHud.Visible=false
+  if evaForce then evaForce:Destroy() evaForce=nil end
+  if evaAlign then evaAlign:Destroy() evaAlign=nil end
+  if evaAtt then evaAtt:Destroy() evaAtt=nil end
+  if evaHum and evaHum.Parent then
+   evaHum.PlatformStand=false
+   evaHum.AutoRotate=true
+   evaHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown,true)
+   evaHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,true)
+  end
+  evaChar=nil evaHum=nil
+  signal:FireServer("EVAState",false)
+ end
+
+ run:BindToRenderStep("AsterEVA",Enum.RenderPriority.Camera.Value-1,function(dt)
+  dt=math.clamp(dt,0,.1)
+  local char=pl.Character
+  local root=char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+  local hum=char and char:FindFirstChildOfClass("Humanoid")
+  if evaActive and char~=evaChar then exitEVA() end
+  local outAster=root~=nil and (root.Position-V(0,1600,0)).Magnitude>950
+  local outPlanet=root~=nil and (root.Position-P_CENTER).Magnitude>=P_SOI
+  local want=char~=nil and root~=nil and hum~=nil and hum.Health>0
+   and not char:GetAttribute("Flying") and not char:GetAttribute("Piloting")
+   and not noclip and not waking and not scope
+   and outAster and outPlanet
+  if not want then
+   if evaActive then exitEVA() end
+   return
+  end
+  if not evaActive then
+   if planetActive then exitPlanet(false) end
+   evaActive=true
+   evaChar=char
+   evaHum=hum
+   hum.PlatformStand=true
+   hum.AutoRotate=false
+   hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown,false)
+   hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,false)
+   evaAtt=Instance.new("Attachment")
+   evaAtt.Name="EVAGravAtt"
+   evaAtt.Parent=root
+   evaForce=Instance.new("VectorForce")
+   evaForce.Name="EVAGravForce"
+   evaForce.Attachment0=evaAtt
+   evaForce.ApplyAtCenterOfMass=true
+   evaForce.RelativeTo=Enum.ActuatorRelativeTo.World
+   evaForce.Force=V(0,math.max(1,root.AssemblyMass)*workspace.Gravity,0)
+   evaForce.Parent=root
+   evaAlign=Instance.new("AlignOrientation")
+   evaAlign.Name="EVAAlign"
+   evaAlign.Mode=Enum.OrientationAlignmentMode.OneAttachment
+   evaAlign.Attachment0=evaAtt
+   evaAlign.MaxTorque=1e6
+   evaAlign.Responsiveness=18
+   evaAlign.RigidityEnabled=false
+   evaAlign.Parent=root
+   signal:FireServer("EVAState",true)
+   evaHud.Visible=true
+  end
+  evaForce.Force=V(0,math.max(1,root.AssemblyMass)*workspace.Gravity,0)
+  local cam=workspace.CurrentCamera
+  local lookFlat=V(cam.CFrame.LookVector.X,0,cam.CFrame.LookVector.Z)
+  if lookFlat.Magnitude>1e-3 then
+   evaAlign.CFrame=CFrame.lookAt(V(),lookFlat.Unit,V(0,1,0))
+  end
+  local modalOpen=menu~=nil or invOpen or tablet.active() or wrist.active() or pl:GetAttribute("CommsOpen")==true
+  local typing=input:GetFocusedTextBox()~=nil
+  local curVel=root.AssemblyLinearVelocity
+  if not modalOpen and not typing then
+   local move=V()
+   if input:IsKeyDown(Enum.KeyCode.W) then move+=cam.CFrame.LookVector end
+   if input:IsKeyDown(Enum.KeyCode.S) then move-=cam.CFrame.LookVector end
+   if input:IsKeyDown(Enum.KeyCode.D) then move+=cam.CFrame.RightVector end
+   if input:IsKeyDown(Enum.KeyCode.A) then move-=cam.CFrame.RightVector end
+   if input:IsKeyDown(Enum.KeyCode.Space) then move+=V(0,1,0) end
+   if input:IsKeyDown(Enum.KeyCode.LeftControl) then move-=V(0,1,0) end
+   if move.Magnitude>1e-4 then
+    local maxSpd=input:IsKeyDown(Enum.KeyCode.LeftShift) and 42 or 22
+    local targetVel=move.Unit*maxSpd
+    root.AssemblyLinearVelocity=curVel:Lerp(targetVel,1-math.exp(-5.5*dt))
+   else
+    local nextVel=curVel*math.exp(-3.5*dt)
+    root.AssemblyLinearVelocity=nextVel.Magnitude<.05 and V() or nextVel
+   end
+  else
+   local nextVel=curVel*math.exp(-3.5*dt)
+   root.AssemblyLinearVelocity=nextVel.Magnitude<.05 and V() or nextVel
+  end
+  evaHud.Visible=not modalOpen and not waking and not scope
+ end)
+
+ -- 5. Hotbar + Hand Drill Render Loop
+ local augerAngle,drillKick=0,0
+ local swayT=0
+ run:BindToRenderStep("AsterHandDrill",Enum.RenderPriority.Camera.Value+18,function(dt)
+  dt=math.clamp(dt,0,.1)
+  local showHud=isOnFootHud()
+  hotbar.Visible=showHud
+  if showHud and os.clock()<oreFlashUntil+.08 then updateHotbar() end
+
+  local showDrill=isDrillVisible()
+  if not showDrill then
+   if drillModel.Parent then drillModel.Parent=nil end
+   if digging or beamPart.Parent or sparkPart.Parent then stopDigging() end
+   return
+  end
+  if digging and not input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+   digging=false
+  end
+
+  local cam=workspace.CurrentCamera
+  if drillModel.Parent~=workspace then drillModel.Parent=workspace end
+  swayT+=dt
+  local char=pl.Character
+  local root=char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+  local spd=root and math.min(root.AssemblyLinearVelocity.Magnitude/16,1.4) or 0
+  local idleX=math.sin(swayT*1.6)*.014+math.sin(swayT*7.2)*.018*spd
+  local idleY=math.cos(swayT*2.2)*.016+math.abs(math.cos(swayT*7.2))*.016*spd
+
+  local jitter=digging and V((math.random()-.5)*.024,(math.random()-.5)*.024,(math.random()-.5)*.016) or V()
+  drillKick+=((digging and .055 or 0)-drillKick)*(1-math.exp(-16*dt))
+  augerAngle+=dt*(digging and 26 or 1.4)
+
+  local baseCF=cam.CFrame*F(.62+idleX+jitter.X,-.44+idleY+jitter.Y,-1.10+drillKick+jitter.Z)*A(.02+(digging and .025 or 0),-.06,.02)
+  local spinCF=A(0,0,augerAngle)
+  for _,item in staticParts do
+   item.part.CFrame=baseCF*item.cf
+  end
+  for _,item in augerGroup do
+   item.part.CFrame=baseCF*spinCF*item.cf
+  end
+
+  local pulse=.5+.5*math.sin(swayT*(digging and 22 or 3.5))
+  local glowCol=digging and C("4cf5e8"):Lerp(C("ffb95c"),.42+.35*pulse) or C("4cf5e8"):Lerp(C("84f5ed"),pulse*.35)
+  for _,gp in glowCells do gp.Color=glowCol end
+
+  if digging then
+   local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*18,digRayParams)
+   if hit then
+    local tipPos=emitterCore.Position
+    local hitPos=hit.Position
+    local delta=hitPos-tipPos
+    local dist=delta.Magnitude
+    if dist>.05 then
+     local mid=tipPos+delta*.5
+     local thick=.085+.04*pulse
+     beamPart.Size=V(dist,thick,thick)
+     beamPart.Color=glowCol
+     beamPart.CFrame=CFrame.lookAt(mid,hitPos)*A(0,math.pi/2,0)
+     beamPart.Parent=workspace
+    else
+     beamPart.Parent=nil
+    end
+    local sSize=.58+.42*pulse
+    sparkPart.Size=V(sSize,sSize,sSize)
+    sparkPart.Color=C("ffb95c"):Lerp(C("84f5ed"),pulse*.5)
+    sparkPart.Position=hitPos
+    sparkLight.Color=sparkPart.Color
+    sparkPart.Parent=workspace
+
+    local now=os.clock()
+    if now-lastDigAt>=.28 then
+     lastDigAt=now
+     signal:FireServer("Dig",hitPos)
+     if acoustics and acoustics.voice then
+      acoustics.voice(nil,"tone",.09,1.82+math.random()*.28,.08)
+      acoustics.voice(nil,"thud",.065,1.42,.07)
+     end
+    end
+   else
+    beamPart.Parent=nil
+    sparkPart.Parent=nil
+   end
+  else
+   beamPart.Parent=nil
+   sparkPart.Parent=nil
+  end
+ end)
+end
 run:BindToRenderStep("Observatory",Enum.RenderPriority.Camera.Value+10,function()
  if scope then
   local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable cam.FieldOfView=26
@@ -771,6 +1457,26 @@ local function spawnGuest(char)
  if generation~=token or pl.Character~=char then return end
  local function valid()return generation==token and char.Parent~=nil and char==pl.Character end
  wrist.close() leaveScope() tablet.close(true) life.ready(false)
+ if stopDigging then stopDigging() end
+ if closeInv then closeInv() end
+ if exitEVA then exitEVA() end
+ equippedTool="Hands"
+ char:SetAttribute("EquippedTool","Hands")
+ if updateHotbar then updateHotbar() end
+ char:GetAttributeChangedSignal("Piloting"):Connect(function()
+  if char:GetAttribute("Piloting") then
+   if stopDigging then stopDigging() end
+   if closeInv then closeInv() end
+   if exitEVA then exitEVA() end
+  end
+ end)
+ char:GetAttributeChangedSignal("Flying"):Connect(function()
+  if char:GetAttribute("Flying") then
+   if stopDigging then stopDigging() end
+   if closeInv then closeInv() end
+   if exitEVA then exitEVA() end
+  end
+ end)
  waking=true prompts.Enabled=false caption.Visible=false
  for _,p in halves do p.Size=UDim2.fromScale(1,.51) end
  context:UnbindAction("AsterWakeInput") freeze("AsterWakeInput")

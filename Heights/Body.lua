@@ -145,6 +145,7 @@ return function(char,show,drinking,checkWatch)
    end
   end
   local reach=math.clamp((eye-root.Position):Dot(up)+root.Size.Y*.5+(humanoid.RigType==Enum.HumanoidRigType.R6 and 2 or humanoid.HipHeight)-2.54,1.58,2.52)
+  local holdingDrill=char:GetAttribute("EquippedTool")=="HandDrill"
   for s,arm in hands do
    local id=s<0 and "L" or "R"
    local swing=math.sin(phase)*s*speed
@@ -159,7 +160,7 @@ return function(char,show,drinking,checkWatch)
     foot=foot:Lerp(sFoot,sitBlend)
    end
    suit.leg(id,hip,knee,foot,forward,1)
-   if s>0 and drinking() then arm.model.Parent=nil continue end
+   if s>0 and (drinking() or holdingDrill) then arm.model.Parent=nil continue end
    arm.model.Parent=rig
    local palm=cam.CFrame*F(s*(.75+.19*down),-.93+.045*swing+breath,-1.23+.14*swing)*A(.07+.11*swing,s*.28,s*-.61)
    -- As the gaze drops, hands rest beside the legs instead of crossing the torso.

@@ -2,8 +2,10 @@ const fs=require('fs'),cp=require('child_process')
 const pre=fs.readFileSync('tools/check-flow.cjs','utf8').split("const pre=`")[1].split("`.replace")[0].replace('local V=vector.create','local function V(x,y,z)return vector.create(x or 0,y or 0,z or 0)end')
 const assert=require('assert')
 const rawSortie=fs.readFileSync('Heights/Sortie.lua','utf8').replace(/^\uFEFF/,'')
-assert(/cf\.Position\.Magnitude>16000/.test(rawSortie),'Sortie.lua flight limit must be 16000')
-assert(!/cf\.Position\.Magnitude>12000/.test(rawSortie),'Sortie.lua must not use old 12000 flight limit')
+assert(!/limitReached/.test(rawSortie),'Sortie.lua must not contain limitReached')
+assert(!/>16000/.test(rawSortie),'Sortie.lua must not contain >16000 flight limit')
+assert(!/>12000/.test(rawSortie),'Sortie.lua must not contain >12000 flight limit')
+assert(!/FLIGHT LIMIT/.test(rawSortie),'Sortie.lua must not contain FLIGHT LIMIT')
 const planetSetup=(rawSortie.match(/local function mag\([\s\S]*?\r?\nend\r?\n/)||[])[0]
 assert(planetSetup,'Could not extract NOVA-9 planet setup from Sortie.lua')
 const atmoFn=(rawSortie.match(/local function atmosphere\(p\)[\s\S]*?\r?\n end/)||[])[0]
@@ -32,6 +34,10 @@ do
  assert(p.atmo==720,"Origins.planet.atmo must be 720")
  assert(p.gravity==128,"Origins.planet.gravity must be 128")
  assert(type(p.center)=="table" and p.center[1]==0 and p.center[2]==2200 and p.center[3]==-10000,"Origins.planet.center must be {0,2200,-10000}")
+end
+do
+ local d=origins.products[8]
+ assert(type(d)=="table" and d[1]=="Mining drill" and d[2]==750 and d[3]=="MiningDrills" and d[4]==8 and d[5]==9,"Origins.products[8] must be Mining drill")
 end
 game.ReplicatedStorage.Origins=origins
 do
@@ -250,7 +256,7 @@ table.insert(b.blocks,{1,0,1,3}) table.insert(b.blocks,{1,0,2,4})
 test()
 assert(sawBay,"no closed bay recharge") assert(sawDome,"no dome recharge")
 assert(sawBins and sawLoss and sawThrust)
-print("NOVA-9: Origins.planet config, 16000 flight limit, and dist<=720 atmosphere check OK")
+print("NOVA-9: Origins.planet config, Origins.products[8] Mining drill, no auto-teleport flight limit, and dist<=720 atmosphere check OK")
 print("Closed bay and dome refill, parked and live module inventory, multi-engine flight OK")
 print("O2, fuel, coffee, burn and loss of tank capacity on impact OK")
 print("Closed bay blocks its own opening only. Both crossings above the roof OK")

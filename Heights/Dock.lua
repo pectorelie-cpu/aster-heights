@@ -82,43 +82,79 @@ end
 function D.init(signal,freeze,canResume)
  local gui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
  gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=14
- local function label(y,w,h)
+ local function styleGlass(a,strokeColor,alpha)
+  a.BackgroundColor3=C("060d14") a.BackgroundTransparency=alpha or .18 a.BorderSizePixel=0
+  local corner=Instance.new("UICorner",a) corner.CornerRadius=UDim.new(0,2)
+  local stroke=Instance.new("UIStroke",a) stroke.Thickness=1 stroke.Color=C(strokeColor or ice) stroke.Transparency=.72
+  return stroke
+ end
+ local function label(y,w,h,plain)
   local a=Instance.new("TextLabel",gui)
   a.AnchorPoint=Vector2.new(.5,.5) a.Position=UDim2.fromScale(.5,y)
-  a.Size=UDim2.fromScale(w,h) a.TextColor3=C(ice) a.BackgroundColor3=C("0d1924")
+  a.Size=UDim2.fromScale(w,h) a.TextColor3=C(ice) a.BackgroundColor3=C("060d14")
   a.Font=Enum.Font.GothamMedium a.TextScaled=true a.BorderSizePixel=0 a.Visible=false
+  if not plain then styleGlass(a,ice,.2) end
   local limit=Instance.new("UITextSizeConstraint",a) limit.MaxTextSize=18
   return a
  end
- local hud=label(.09,.74,.06)
- local hint=label(.91,.76,.06)
- local fade=label(.5,1,1) fade.Text="" fade.ZIndex=4
+ local hud=label(.09,.78,.055)
+ local hint=label(.92,.86,.055)
+ local fade=label(.5,1,1,true) fade.Text="" fade.ZIndex=4
  local ghost=Instance.new("Part")
  ghost.Anchored=true ghost.CanCollide=false ghost.CanTouch=false ghost.CanQuery=false
  ghost.Size=V(2.94,2.94,2.94) ghost.Transparency=.52 ghost.Material=Enum.Material.ForceField
- local kind,cell,angle=2,nil,0
- local modules={1,2,3,4,0,5,6,7,8}
+ local kind,cell,angle,camHeight,camDist=2,nil,0,16,20
+ local moveUp,moveDown=false,false
+ local modules={1,2,3,4,0,5,6,7,8,9}
+ local names={"Hull","Cockpit","Reactor","Gyro","Remove","Retro","O2 tank","Fuel tank","Cargo pod","Drill"}
+ local keys={"One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Zero"}
  local oldFov,oldIcon
  local tools=Instance.new("Frame",gui)
- tools.BackgroundTransparency=1 tools.Size=UDim2.fromScale(.18,.66) tools.Position=UDim2.fromScale(.022,.17) tools.Visible=false
- local choices={}
+ tools.BackgroundTransparency=1 tools.Size=UDim2.fromScale(.18,.68) tools.Position=UDim2.fromScale(.022,.16) tools.Visible=false
+ local choices,strokes={},{}
  local function refresh()
   for i,b in choices do
    local count=pl:GetAttribute("Stock"..modules[i]) or 0
-   b.Text="   "..i.."    "..({"Hull","Cockpit","Reactor","Gyro","Remove","Retro","O2 tank","Fuel tank","Cargo pod"})[i]..(i==5 and "" or "   x"..count)
-   b.BackgroundColor3=C(kind==i and "7ee5d5" or "152634")
-   b.TextColor3=C(kind==i and "10232c" or count==0 and i~=5 and "83949e" or white)
+   local tag=i==10 and "0" or tostring(i)
+   local active=kind==i
+   b.Text="   "..tag.."    "..names[i]..(i==5 and "" or "   x"..count)
+   b.BackgroundColor3=C(active and "7ee5d5" or "060d14")
+   b.BackgroundTransparency=active and .08 or .22
+   b.TextColor3=C(active and "08131a" or count==0 and i~=5 and "6f828e" or white)
+   strokes[i].Color=C(active and ice or "b8d8e6")
+   strokes[i].Transparency=active and .18 or .72
   end
  end
- for i=1,9 do
+ for i=1,10 do
   local b=Instance.new("TextButton",tools)
-  b.BorderSizePixel=0 b.TextScaled=true b.Font=Enum.Font.GothamMedium b.Modal=true
-  b.Size=UDim2.fromScale(1,.098) b.Position=UDim2.fromScale(0,(i-1)*.108)
-  Instance.new("UITextSizeConstraint",b).MaxTextSize=18
+  b.TextScaled=true b.Font=Enum.Font.GothamMedium b.Modal=true b.AutoButtonColor=false
+  b.Size=UDim2.fromScale(1,.089) b.Position=UDim2.fromScale(0,(i-1)*.099)
+  strokes[i]=styleGlass(b,"b8d8e6",.22)
+  Instance.new("UITextSizeConstraint",b).MaxTextSize=17
   b.Activated:Connect(function()kind=i refresh()end)
-  pl:GetAttributeChangedSignal("Stock"..i):Connect(refresh)
+  if modules[i]>0 then pl:GetAttributeChangedSignal("Stock"..modules[i]):Connect(refresh) end
   choices[i]=b
  end
+ local elev=Instance.new("Frame",gui)
+ elev.BackgroundTransparency=1 elev.Size=UDim2.fromScale(.075,.145) elev.Position=UDim2.fromScale(.905,.425) elev.Visible=false
+ local function elevBtn(y,txt,setFn)
+  local b=Instance.new("TextButton",elev)
+  b.Text=txt b.TextScaled=true b.Font=Enum.Font.GothamBold b.TextColor3=C(ice) b.Modal=true b.AutoButtonColor=false
+  b.Size=UDim2.fromScale(1,.44) b.Position=UDim2.fromScale(0,y)
+  local st=styleGlass(b,ice,.2)
+  Instance.new("UITextSizeConstraint",b).MaxTextSize=15
+  local function set(on)
+   setFn(on)
+   b.BackgroundColor3=C(on and "173642" or "060d14")
+   st.Transparency=on and .18 or .72
+  end
+  b.MouseButton1Down:Connect(function()set(true)end)
+  b.MouseButton1Up:Connect(function()set(false)end)
+  b.MouseLeave:Connect(function()set(false)end)
+  return set
+ end
+ local setUp=elevBtn(0,"▲ UP",function(on)moveUp=on end)
+ local setDown=elevBtn(.56,"▼ DOWN",function(on)moveDown=on end)
  local function stop()
   if edit then
    local cam=workspace.CurrentCamera
@@ -126,7 +162,8 @@ function D.init(signal,freeze,canResume)
    pl.CameraMode=Enum.CameraMode.LockFirstPerson input.MouseIconEnabled=oldIcon
    game:GetService("ContextActionService"):UnbindAction("BayEdit")
   end
-  edit=false tools.Visible=false pl:SetAttribute("Editing",nil)
+  setUp(false) setDown(false)
+  edit=false tools.Visible=false elev.Visible=false pl:SetAttribute("Editing",nil)
   ghost.Parent=nil hud.Visible=false hint.Visible=false
   prompts.Enabled=canResume()
  end
@@ -147,26 +184,35 @@ function D.init(signal,freeze,canResume)
     cam.CameraType=Enum.CameraType.Scriptable cam.FieldOfView=72
     input.MouseIconEnabled=true
     edit=true pl:SetAttribute("Editing",true) prompts.Enabled=false hud.Visible=true hint.Visible=true
-    tools.Visible=true refresh()
-    hint.Text="Click deck or module face   /   Q E Orbit   /   5 Remove   /   B Exit   /   Assemble at terminal"
-    hud.Text="Cockpit + gyro + reactor    /    6 Retro ahead of cockpit (-Z) for S braking"
+    tools.Visible=true elev.Visible=true refresh()
+    hint.Text="Click deck/face  •  A/D Orbit  •  W/S or Space/Ctrl Up/Down  •  Scroll Zoom  •  0 Drill  •  5 Remove  •  B Exit"
+    hud.Text="Cockpit + gyro + reactor  •  6 Retro ahead of cockpit (-Z) for S braking  •  0 Mining drill  •  Assemble at terminal"
    end
   elseif edit then
-   local n=table.find({"One","Two","Three","Four","Five","Six","Seven","Eight","Nine"},k.KeyCode.Name)
+   local n=table.find(keys,k.KeyCode.Name)
    if n then kind=n refresh() end
    if cell and k.UserInputType==Enum.UserInputType.MouseButton1 then
     signal:FireServer("Dock","Edit",0,{cell.X,cell.Y,cell.Z,modules[kind]})
    end
   end
  end)
+ input.InputChanged:Connect(function(k,used)
+  if not edit or used then return end
+  if k.UserInputType==Enum.UserInputType.MouseWheel then
+   camDist=math.clamp(camDist-k.Position.Z*2.2,13,34)
+  end
+ end)
  run.RenderStepped:Connect(function(dt)
   if not edit then return end
   local x=nearby()
   if not x or not canResume() then stop() return end
-  angle+=dt*1.7*((input:IsKeyDown(Enum.KeyCode.Q) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.E) and 1 or 0))
+  local hDir=((input:IsKeyDown(Enum.KeyCode.Q) or input:IsKeyDown(Enum.KeyCode.A)) and 1 or 0)-((input:IsKeyDown(Enum.KeyCode.E) or input:IsKeyDown(Enum.KeyCode.D)) and 1 or 0)
+  local vDir=((moveUp or input:IsKeyDown(Enum.KeyCode.Space) or input:IsKeyDown(Enum.KeyCode.R) or input:IsKeyDown(Enum.KeyCode.W)) and 1 or 0)-((moveDown or input:IsKeyDown(Enum.KeyCode.LeftControl) or input:IsKeyDown(Enum.KeyCode.F) or input:IsKeyDown(Enum.KeyCode.S)) and 1 or 0)
+  angle+=dt*1.7*hDir
+  camHeight=math.clamp(camHeight+dt*18*vDir,3,34)
   local cam=workspace.CurrentCamera
   local center=V(x,1533.9,-521)
-  cam.CFrame=F(center+V(18*math.sin(angle),27,18*math.cos(angle)),center+V(0,3,0))
+  cam.CFrame=F(center+V(camDist*math.sin(angle),camHeight,camDist*math.cos(angle)),center+V(0,math.clamp(camHeight*.48,2,16),0))
   cam.Focus=F(center)
   input.MouseBehavior=Enum.MouseBehavior.Default
   local mouse=input:GetMouseLocation()

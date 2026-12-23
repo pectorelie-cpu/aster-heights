@@ -10,7 +10,7 @@ if game.GameId>0 then
 end
 local profiles={}
 local api={}
-local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots"}
+local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore"}
 local function valid(n,max)
  return type(n)=="number" and n%1==0 and n>=1 and n<=max
 end
@@ -30,7 +30,7 @@ local function restore(p,r,v)
   r.f=v.f r.g=v.g r.s=valid(v.s,#catalog.suits) and v.s or 1
  end
  apply(p,r)
- for i,count in {2+p:GetAttribute("Plates"),1+p:GetAttribute("Cockpits"),1+p:GetAttribute("Reactors"),1+p:GetAttribute("Gyros"),2+p:GetAttribute("Retro"),p:GetAttribute("OxygenTanks"),p:GetAttribute("FuelTanks"),p:GetAttribute("CargoPods")} do
+ for i,count in {2+p:GetAttribute("Plates"),1+p:GetAttribute("Cockpits"),1+p:GetAttribute("Reactors"),1+p:GetAttribute("Gyros"),2+p:GetAttribute("Retro"),p:GetAttribute("OxygenTanks"),p:GetAttribute("FuelTanks"),p:GetAttribute("CargoPods"),1+p:GetAttribute("MiningDrills")} do
   p:SetAttribute("Stock"..i,count)
  end
 end

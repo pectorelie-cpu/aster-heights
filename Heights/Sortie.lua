@@ -18,11 +18,14 @@ end
 local okCockpit,cockpitMod=pcall(function()return require(script.Parent.Cockpit)end)
 if not okCockpit then cockpitMod=nil end
 local pilots={}
-remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land,disembark)
+remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land,disembark,roll,autoLand,drill)
  local st=pilots[pl]
  if not st or typeof(dir)~="Vector3" or not (dir.Magnitude>.99 and dir.Magnitude<1.01) then return end
  st.land=st.land or land==true
  st.disembark=st.disembark or disembark==true
+ st.roll=(roll==1 and 1) or (roll==-1 and -1) or 0
+ st.autoLand=st.autoLand or autoLand==true
+ st.drill=drill==true
  st.brake=braking==true st.request=st.request or request==true
  st.vertical=vertical==1 and 1 or vertical==-1 and -1 or 0
  st.dir=dir.Unit st.gas=thrust==true st.home=home==true st.updated=os.clock()
@@ -88,7 +91,7 @@ return function(pl,b,x,signal,say)
   end
   return safe
  end
- local st={dir=V(0,0,-1),updated=os.clock(),vertical=0}
+ local st={dir=V(0,0,-1),updated=os.clock(),vertical=0,roll=0}
  pilots[pl]=st
  local seat=b.seat
  local function seated()return seat and seat.Parent and seat.Occupant==char.Humanoid end
@@ -99,7 +102,11 @@ return function(pl,b,x,signal,say)
  local gate,cleared,crossed,landed=0,false,false,false
  local planetLanded=false
  local departed=false
- local limitReached=false
+ local shipParked=false
+ local autoLanding=false
+ local nextDrill=0
+ local drillHit=nil
+ local drillActiveUntil=0
  local releasing=true
  local controls={}
  for _,p in b.build:GetChildren() do
@@ -162,56 +169,110 @@ return function(pl,b,x,signal,say)
  end
  local ok,err=pcall(function()
   while pl.Parent and char==pl.Character and root.Parent and char.Humanoid.Health>0 and not st.home do
-   if hp[cockpit]>0 and not b.planetParked and not seated() then break end
+   if hp[cockpit]>0 and not shipParked and not b.planetParked and not seated() then break end
    local dt=math.min(.05,run.Heartbeat:Wait()) t+=dt
    if b.owner~=pl or not b.build then break end
-   if b.planetParked and seated() then
+   if (shipParked or b.planetParked) and seated() then
+    shipParked=false
     b.planetParked=false
     char:SetAttribute("PlanetLanded",nil)
+    char:SetAttribute("ZeroGEVA",nil)
     char:SetAttribute("Flying",true)
-    st.disembark=false st.land=false
+    st.disembark=false st.land=false st.autoLand=false
+    st.updated=os.clock()
     notify("SYSTEMS ONLINE")
    end
-   local brakes,engines=0,0
+   local brakes,engines,drills=0,0,0
    for i,v in b.blocks do
     if hp[i]<=0 then continue end
     if v[4]==5 and v[3]<c[3] then brakes+=1
     elseif v[4]==3 then
      engines+=1
      if hp[i]>hp[engine] then engine=i end
-    elseif v[4]==4 and hp[i]>hp[gyro] then gyro=i end
+    elseif v[4]==4 and hp[i]>hp[gyro] then gyro=i
+    elseif v[4]==9 then drills+=1 end
    end
    local fuel=totals(bins[2])
    local live=os.clock()-st.updated<.5 and hp[cockpit]>0
-   local braking=not planetLanded and live and fuel>0 and st.brake and brakes>0
    local distance=(cf.Position-entry).Magnitude
    local pVec=cf.Position-P_CENTER
    local pDist=mag(pVec)
    local localUp=unit(pVec)
+   if shipParked then
+    local source=atmosphere(cf.Position)
+    if source~="VACUUM" then adjust(bins[1],12*dt) end
+    vel=V()
+    st.disembark=false st.autoLand=false st.drill=false st.land=false autoLanding=false
+    continue
+   end
+   if st.disembark then
+    st.disembark=false
+    if seated() then
+     autoLanding=false st.autoLand=false st.drill=false
+     vel=V()
+     shipParked=true
+     b.planetParked=true
+     if cockpitMod and cockpitMod.exit then cockpitMod.exit(b,char) end
+     char:SetAttribute("Flying",nil)
+     if planetLanded or pDist<P_SOI then
+      char:SetAttribute("PlanetLanded",true)
+     else
+      char:SetAttribute("ZeroGEVA",true)
+     end
+     root.Anchored=false
+     root.AssemblyLinearVelocity=V()
+     root.CFrame=cf*F(5.5,3.2,0)
+     continue
+    end
+   end
+   local braking=not planetLanded and not autoLanding and live and fuel>0 and st.brake and brakes>0
+   if st.drill and live and drills>0 and not shipParked and t>=nextDrill then
+    nextDrill=t+.30
+    local hit
+    if workspace.Raycast then
+     local okR,pr=pcall(function()
+      local rp=RaycastParams.new()
+      rp.FilterType=Enum.RaycastFilterType.Include
+      rp.FilterDescendantsInstances={workspace.Terrain}
+      return rp
+     end)
+     if okR and pr then hit=workspace:Raycast(cf.Position,cf.LookVector*95,pr) end
+    end
+    if hit then
+     local hp0=hit.Position
+     local inNova=mag(hp0-P_CENTER)<=720
+     local inOuterAster=hp0.X*hp0.X+hp0.Z*hp0.Z>460*460 or hp0.Y<1515
+     if inNova or inOuterAster then
+      pcall(function() workspace.Terrain:FillBall(hp0,9,Enum.Material.Air) end)
+      local yield=3*math.min(3,drills)
+      pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
+      drillHit=hp0
+      drillActiveUntil=t+.36
+     end
+    end
+   end
    if planetLanded then
     local source=atmosphere(cf.Position)
     adjust(bins[1],(source=="VACUUM" and -1 or 12)*dt)
     vel=V()
     st.inside=false
-    if not b.planetParked then
-     if st.disembark and seated() then
-      st.disembark=false
-      if cockpitMod and cockpitMod.exit then cockpitMod.exit(b,char) end
-      char:SetAttribute("Flying",nil)
-      char:SetAttribute("PlanetLanded",true)
-      b.planetParked=true
-      root.Anchored=false
-      root.AssemblyLinearVelocity=V()
-      root.CFrame=cf*F(5.5,3.2,0)
-     elseif st.land or (st.gas and live and fuel>0) then
-      planetLanded=false st.land=false st.disembark=false
-      vel=localUp*22
-      cf+=localUp*2.5
-      notify("LIFTOFF")
-     end
+    st.autoLand=false
+    if st.land or st.gas then
+     planetLanded=false st.land=false st.disembark=false autoLanding=false
+     vel=localUp*24
+     cf+=localUp*2.5
+     notify("LIFTOFF")
     end
    else
-    st.disembark=false
+    if st.autoLand then
+     st.autoLand=false
+     if pDist<2200 and live and hp[gyro]>0 then
+      autoLanding=not autoLanding
+      notify(autoLanding and "AUTO-LAND ENGAGED" or "AUTO-LAND CANCELLED")
+     elseif pDist>=2200 then
+      notify("APPROACH NOVA-9 FIRST")
+     end
+    end
     local inDoor=math.abs(cf.Position.Z+569)<radius+1 and math.abs(cf.Position.X-x)<22+radius and math.abs(cf.Position.Y-1551)<19+radius
     if st.request then
      st.request=false
@@ -229,37 +290,82 @@ return function(pl,b,x,signal,say)
     local oxygen=totals(bins[1])
     if oxygen<=0 and hp[cockpit]>0 then depleted=true break end
     local approach=distance<125
-    if live and hp[gyro]>0 and not releasing then
-     local target=CFrame.lookAt(cf.Position,cf.Position+st.dir)
-     cf=rotate(cf,cf:Lerp(target,1-math.exp(-4.4*dt)))
+    if autoLanding and (st.gas or st.land or hp[gyro]<=0 or not live) then
+     autoLanding=false
+     if st.gas or st.land then st.land=false notify("AUTO-LAND CANCELLED") end
     end
-    if braking then
-     adjust(bins[2],-1.6*dt)
-     local lift=approach and V(0,vel.Y,0) or V()
-     vel-=lift
-     local speed=vel.Magnitude
-     if speed>0 then vel*=math.max(0,1-(52*brakes*dt)/speed) end
-     vel+=lift
-    elseif live and fuel>0 and hp[engine]>0 and st.gas then
-     local active=math.min(4,engines)
-     adjust(bins[2],-3*active*dt)
-     vel+=cf.LookVector*47*active*dt
-     if vel.Magnitude>210 then vel=vel.Unit*210 end
-    end
-    if pDist<P_SOI then
-     local gPull=14*math.clamp(1-(pDist-P_RAD)/(P_SOI-P_RAD),0,1)^1.5
-     vel-=localUp*gPull*dt
-     if pDist<760 and hp[gyro]>0 and live then
-      vel+=localUp*(st.vertical*18*dt)
+    if autoLanding then
+     local hit
+     if workspace.Raycast then
+      local okR,pr=pcall(function()
+       local rp=RaycastParams.new()
+       rp.FilterType=Enum.RaycastFilterType.Include
+       rp.FilterDescendantsInstances={workspace.Terrain}
+       return rp
+      end)
+      if okR and pr then hit=workspace:Raycast(cf.Position,-localUp*1600,pr) end
      end
+     local fwd=cf.LookVector-localUp*vdot(cf.LookVector,localUp)
+     if mag(fwd)<.01 then
+      fwd=cf.RightVector-localUp*vdot(cf.RightVector,localUp)
+      if mag(fwd)<.01 then fwd=V(0,0,-1)-localUp*vdot(V(0,0,-1),localUp) end
+     end
+     local levelTarget=CFrame.lookAt(cf.Position,cf.Position+unit(fwd),localUp)
+     cf=rotate(cf,cf:Lerp(levelTarget,1-math.exp(-4.0*dt)))
+     local radSpeed=vdot(vel,localUp)
+     local lateral=vel-localUp*radSpeed
+     lateral*=math.exp(-3.2*dt)
+     if hit and hit.Distance<=5.6 then
+      local park=hit.Position+localUp*4.2
+      cf=CFrame.lookAt(park,park+unit(fwd),localUp)
+      vel=V() planetLanded=true autoLanding=false departed=true notify("PLANET LANDED")
+     else
+      local alt=hit and hit.Distance or math.max(0,pDist-P_RAD)
+      local targetDown=math.clamp((alt-4.2)*.65,6,65)
+      local nextRad=radSpeed+math.clamp(-targetDown-radSpeed,-42*dt,42*dt)
+      vel=lateral+localUp*nextRad
+     end
+    else
+     if live and hp[gyro]>0 and not releasing then
+      if st.roll and st.roll~=0 then
+       cf=rotate(cf,cf*CFrame.Angles(0,0,-st.roll*1.65*dt))
+      end
+      local upRef=cf.UpVector-st.dir*vdot(cf.UpVector,st.dir)
+      if mag(upRef)<.05 then
+       upRef=V(0,1,0)-st.dir*vdot(V(0,1,0),st.dir)
+       if mag(upRef)<.05 then upRef=V(1,0,0)-st.dir*vdot(V(1,0,0),st.dir) end
+      end
+      local target=CFrame.lookAt(cf.Position,cf.Position+st.dir,unit(upRef))
+      cf=rotate(cf,cf:Lerp(target,1-math.exp(-4.4*dt)))
+     end
+     if braking then
+      adjust(bins[2],-1.6*dt)
+      local lift=approach and V(0,vel.Y,0) or V()
+      vel-=lift
+      local speed=vel.Magnitude
+      if speed>0 then vel*=math.max(0,1-(52*brakes*dt)/speed) end
+      vel+=lift
+     elseif live and fuel>0 and hp[engine]>0 and st.gas then
+      local active=math.min(4,engines)
+      adjust(bins[2],-3*active*dt)
+      vel+=cf.LookVector*47*active*dt
+      if vel.Magnitude>210 then vel=vel.Unit*210 end
+     end
+     if pDist<P_SOI then
+      local gPull=14*math.clamp(1-(pDist-P_RAD)/(P_SOI-P_RAD),0,1)^1.5
+      vel-=localUp*gPull*dt
+      if pDist<760 and hp[gyro]>0 and live then
+       vel+=localUp*(st.vertical*18*dt)
+      end
+     end
+     if releasing and (t>=.68 or st.vertical~=0 or hp[cockpit]<=0) then releasing=false end
+     if releasing or (approach and hp[gyro]>0) then
+      local lift=releasing and 5 or live and fuel>0 and st.vertical*6 or 0
+      if lift~=0 then adjust(bins[2],-.6*dt) end
+      vel+=V(0,math.clamp(lift-vel.Y,-32*dt,32*dt),0)
+     end
+     if live and st.brake and brakes==0 then notify("NO RETRO") end
     end
-    if releasing and (t>=.68 or st.vertical~=0 or hp[cockpit]<=0) then releasing=false end
-    if releasing or (approach and hp[gyro]>0) then
-     local lift=releasing and 5 or live and fuel>0 and st.vertical*6 or 0
-     if lift~=0 then adjust(bins[2],-.6*dt) end
-     vel+=V(0,math.clamp(lift-vel.Y,-32*dt,32*dt),0)
-    end
-    if live and st.brake and brakes==0 then notify("NO RETRO") end
     local inside=not releasing and hp[cockpit]>0 and cf.Position.Z> -569 and cf.Position.Z< -473
     if inside then
      for i,box in boxes do
@@ -317,60 +423,61 @@ return function(pl,b,x,signal,say)
        else cf=approachPose:Lerp(F(origin),smooth((u-.72)/.28)) end
        b.build:PivotTo(cf)
        shutter(initialGate*(1-smooth(u)))
-       signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],"TOUCHDOWN",100,brakes,false,nil,"LANDING",false,false,departed,gate,distance,false,telemetry()})
+       signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],"TOUCHDOWN",100,brakes,false,nil,"LANDING",false,false,departed,gate,distance,false,telemetry(),nil,drills})
       end
       landed=elapsed>=3
       break
      end
     end
-    local travel=vel*dt
-    local struck
-    if travel.Magnitude>.0001 then
-     for i,v in b.blocks do
-      if hp[i]<=0 then continue end
-      local box=cf*boxes[i].offset
-      local size=boxes[i].size
-      local hit=workspace:Blockcast(box,size,travel,filter)
-      if hit and (not struck or hit.Distance<struck.Distance) then struck=hit impact=i end
-     end
-    end
-    if struck then
-     local closing=math.min(0,vel:Dot(struck.Normal))
-     local speed=-closing
-     if speed>=60 then hp[impact]=math.max(0,hp[impact]-math.floor(speed*.87)) end
-     if hp[impact]==0 then nextManifest=0 end
-     for _,a in pieces[impact] do
-      if hp[impact]==100 then continue end
-      if hp[impact]==0 then if a==seat then root.Anchored=true end a:Destroy() else a.Color=Color3.fromHex("b14730") end
-     end
-     vel-=closing*struck.Normal
-     if vel.Magnitude<.05 then vel=V() end
-     if struck.Distance>.05 then cf+=travel.Unit*(struck.Distance-.05) end
-    else
-     local before=cf.Position
-     local after=before+travel
-     -- The pressure field only spans this doorway. Other bays have their own solid shields.
-     local outbound=before.Z>=-569 and after.Z< -569
-     local inbound=before.Z< -569 and after.Z>=-569
-     local blocked=false
-     if outbound or inbound then
-      local at=before:Lerp(after,(-569-before.Z)/travel.Z)
-      if math.abs(at.X-x)<=21 and math.abs(at.Y-1551)<=19 then
-       if gate<.999 or not cleared then
-        blocked=true vel=V(vel.X,vel.Y,0)
-        notify(outbound and "OPEN GATE" or "ACCESS DENIED")
-       elseif outbound then departed=true crossed=false
-       else crossed=true end
+    if not planetLanded then
+     local travel=vel*dt
+     local struck
+     if travel.Magnitude>.0001 then
+      for i,v in b.blocks do
+       if hp[i]<=0 then continue end
+       local box=cf*boxes[i].offset
+       local size=boxes[i].size
+       local hit=workspace:Blockcast(box,size,travel,filter)
+       if hit and (not struck or hit.Distance<struck.Distance) then struck=hit impact=i end
       end
      end
-     if not blocked then cf+=travel end
-     if cf.Position.Z< -570 then crossed=false end
+     if struck then
+      local closing=math.min(0,vel:Dot(struck.Normal))
+      local speed=-closing
+      if speed>=60 then hp[impact]=math.max(0,hp[impact]-math.floor(speed*.87)) end
+      if hp[impact]==0 then nextManifest=0 end
+      for _,a in pieces[impact] do
+       if hp[impact]==100 then continue end
+       if hp[impact]==0 then if a==seat then root.Anchored=true end a:Destroy() else a.Color=Color3.fromHex("b14730") end
+      end
+      vel-=closing*struck.Normal
+      if vel.Magnitude<.05 then vel=V() end
+      if struck.Distance>.05 then cf+=travel.Unit*(struck.Distance-.05) end
+     else
+      local before=cf.Position
+      local after=before+travel
+      -- The pressure field only spans this doorway. Other bays have their own solid shields.
+      local outbound=before.Z>=-569 and after.Z< -569
+      local inbound=before.Z< -569 and after.Z>=-569
+      local blocked=false
+      if outbound or inbound then
+       local at=before:Lerp(after,(-569-before.Z)/travel.Z)
+       if math.abs(at.X-x)<=21 and math.abs(at.Y-1551)<=19 then
+        if gate<.999 or not cleared then
+         blocked=true vel=V(vel.X,vel.Y,0)
+         notify(outbound and "OPEN GATE" or "ACCESS DENIED")
+        elseif outbound then departed=true crossed=false
+        else crossed=true end
+       end
+      end
+      if not blocked then cf+=travel end
+      if cf.Position.Z< -570 then crossed=false end
+     end
     end
-    if cf.Position.Magnitude>16000 or cf.Position.Y<100 then limitReached=true break end
    end
    b.build:PivotTo(cf)
    if hp[cockpit]==0 then root.CFrame=cf end
-   if not b.planetParked and t-last>.05 then
+   if not shipParked and t-last>.05 then
     for _,p in controls do
      if p.Parent then
       local side=p:GetAttribute("Stick")
@@ -381,29 +488,31 @@ return function(pl,b,x,signal,say)
      end
     end
     last=t
-    local state=planetLanded and "PLANET LANDED" or hp[cockpit]<=0 and "STRANDED" or not departed and "POWER ON" or "INERTIAL"
-    local nav=planetLanded and "O LIFTOFF / X EXIT" or (cleared and (gate<.999 and "OPENING" or "GATE OPEN") or (gate>0 and "CLOSING" or distance>300 and "OUT OF RANGE" or "GATE CLOSED"))
+    local state=planetLanded and "PLANET LANDED" or autoLanding and "AUTO-LANDING" or hp[cockpit]<=0 and "STRANDED" or not departed and "POWER ON" or "INERTIAL"
+    local nav=planetLanded and "O LIFTOFF / X EXIT" or autoLanding and "AUTO-LANDING / W CANCEL" or (cleared and (gate<.999 and "OPENING" or "GATE OPEN") or (gate>0 and "CLOSING" or distance>300 and "OUT OF RANGE" or "GATE CLOSED"))
     if releasing then nav="RELEASING"
     end
     if t<untilTime then nav=notice end
     local supplies=telemetry()
     if not planetLanded and supplies[2]<=0 then nav="NO FUEL / HOLD R" end
     if supplies[1]<20 then nav="LOW OXYGEN" end
-    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside,supplies})
+    local drillBeam=t<drillActiveUntil and drillHit or nil
+    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside,supplies,drillBeam,drills})
    end
   end
  end)
  pilots[pl]=nil
  b.planetParked=nil
  char:SetAttribute("PlanetLanded",nil)
+ char:SetAttribute("ZeroGEVA",nil)
  char:SetAttribute("Flying",nil)
  if root.Parent then root.Anchored=false end
  if pl.Parent and b.owner==pl then
   for i=#hp,1,-1 do if hp[i]<=0 then table.remove(b.blocks,i) end end
   if depleted then say(pl,"Oxygen depleted. Emergency return to bay.")
   elseif landed and departed then pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+25) say(pl,"Manual landing complete   /   +25 SC")
-  elseif not landed and (st.home or limitReached) then
-   local msg=limitReached and "Flight limit reached. Returned to your bay." or "Emergency return to your bay."
+  elseif not landed and st.home then
+   local msg="Emergency return to your bay."
    if departed and t>6 and hp[cockpit]>0 then
     pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+15)
     msg=msg.."   /   +15 SC"

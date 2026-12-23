@@ -22,6 +22,8 @@ function D.parked(parts,coffee)
    local limit=({120,80,25})[category]
    limits[category]+=limit
    table.insert(bins[category],{i,category==3 and 0 or limit,limit})
+  elseif kind==9 then
+   -- Drill rigs are tracked separately from consumables/cargo bins.
   end
  end
  local remaining=coffee
@@ -33,6 +35,12 @@ function D.parked(parts,coffee)
 end
 
 function D.manifest(gui)
+ local function stroke(node,hex,trans)
+  local s=Instance.new("UIStroke")
+  s.Color=C(hex) s.Thickness=1 s.Transparency=trans
+  s.Parent=node
+  return s
+ end
  local function box(parent,x,y,w,h,color,text)
   local node=Instance.new(text and "TextLabel" or "Frame")
   node.Position=UDim2.fromScale(x,y) node.Size=UDim2.fromScale(w,h)
@@ -40,35 +48,43 @@ function D.manifest(gui)
   if text then
    node.BackgroundTransparency=1 node.Font=Enum.Font.Code node.TextScaled=true
    node.Text=text node.TextColor3=C(color)
+   node.TextStrokeColor3=C("060d14") node.TextStrokeTransparency=.78
    Instance.new("UITextSizeConstraint",node).MaxTextSize=19
   end
   node.Parent=parent
   return node
  end
- local panel=box(gui,.195,.21,.61,.58,"06121e")
+ local panel=box(gui,.195,.21,.61,.58,"060d14")
  panel.Name="Ship manifest" panel.Visible=false
- box(panel,0,0,1,.007,"8ffff0")
- box(panel,.02,.031,.32,.053,"eafaff","VEHICLE  /  STORES")
- local source=box(panel,.35,.031,.4,.053,"8ffff0","")
- box(panel,.8,.031,.17,.053,"ffbc62","I   CLOSE")
- local footer=box(panel,.04,.925,.92,.05,"acbecf","")
+ panel.BackgroundTransparency=.14
+ stroke(panel,"7ef2eb",.58)
+ box(panel,0,0,1,.004,"7ef2eb")
+ box(panel,.02,.031,.32,.053,"e6f0f5","VEHICLE  /  STORES")
+ local source=box(panel,.35,.031,.4,.053,"7ef2eb","")
+ box(panel,.8,.031,.17,.053,"f5b864","I   CLOSE")
+ local footer=box(panel,.04,.925,.92,.05,"6f8d9c","")
  local cols={}
- local colors={"8ffff0","ffbc62","fab698"}
+ local colors={"7ef2eb","f5b864","f0b394"}
  local units={"s","u","kg"}
  local page,pages=1,1
  for i,title in {"OXYGEN","FUEL","COFFEE"} do
   local x=.02+(i-1)*.323
   local col={rows={}}
   cols[i]=col
-  box(panel,x,.112,.313,.13,"102437")
+  local header=box(panel,x,.112,.313,.13,"0a1622")
+  header.BackgroundTransparency=.42
+  stroke(header,colors[i],.66)
   box(panel,x+.01,.12,.293,.051,colors[i],title)
-  col.total=box(panel,x+.01,.18,.293,.05,"eefaff","")
+  col.total=box(panel,x+.01,.18,.293,.05,"e6f0f5","")
   for j=1,7 do
    local y=.26+(j-1)*.093
-   local card=box(panel,x,y,.313,.082,"0d1d2c")
-   local name=box(card,.04,.14,.29,.58,"a6bece","")
-   local qty=box(card,.36,.14,.60,.58,"eefaff","")
-   local track=box(card,.04,.83,.92,.075,"253c51")
+   local card=box(panel,x,y,.313,.082,"08131d")
+   card.BackgroundTransparency=.48
+   stroke(card,"6f8d9c",.72)
+   local name=box(card,.04,.14,.29,.58,"6f8d9c","")
+   local qty=box(card,.36,.14,.60,.58,"e6f0f5","")
+   local track=box(card,.04,.83,.92,.055,"192c3b")
+   track.BackgroundTransparency=.35
    col.rows[j]={card,name,qty,box(track,0,0,1,1,colors[i])}
   end
  end
@@ -78,7 +94,7 @@ function D.manifest(gui)
   page=(page-1+(step or 0))%pages+1
   local fill=summary[7]~="VACUUM"
   source.Text=fill and (summary[7].."  /  "..(summary[1]<summary[6] and "REFILLING O2" or "O2 FULL")) or "VACUUM  /  ON RESERVE"
-  source.TextColor3=C(fill and "8ffff0" or "ffbc62")
+  source.TextColor3=C(fill and "7ef2eb" or "f5b864")
   footer.Text=pages>1 and string.format("<   %d / %d   >    ARROW KEYS TO PAGE",page,pages) or "CAB   Cockpit     /     #   Module number"
   for i,col in cols do
    local total,limit=0,0
@@ -94,7 +110,7 @@ function D.manifest(gui)
      local q,max=entry[2],entry[3]
      row[2].Text=n==1 and "CAB" or string.format("#%02d",entry[1])
      row[3].Text=q<0 and "LOST" or string.format("%d / %d %s",math.ceil(q),max,units[i])
-     row[3].TextColor3=C(q<0 and "ff7453" or "eefaff")
+     row[3].TextColor3=C(q<0 and "ff6b52" or "e6f0f5")
      row[4].Size=UDim2.fromScale(math.max(q,0)/max,1)
     end
    end
@@ -113,6 +129,10 @@ function D.new(canopy)
    P_RAD=p.radius P_SOI=p.soi P_ATMO=p.atmo P_NAME=p.name
   end
  end
+ local CYAN,AMBER,WHITE,SLATE,CORAL,GLASS="7ef2eb","f5b864","e6f0f5","6f8d9c","ff6b52","060d14"
+ local cCyan,cAmber,cWhite,cSlate,cCoral=C(CYAN),C(AMBER),C(WHITE),C(SLATE),C(CORAL)
+ local cGlass=C(GLASS)
+
  local model=Instance.new("Model")
  local kit=require(script.Parent:WaitForChild("Awakening")).suit(model)
  local screen=Instance.new("Part")
@@ -121,122 +141,338 @@ function D.new(canopy)
  screen.Transparency=1 screen.CFrame=F(0,0,-1.62) screen.Parent=canopy
  local g=Instance.new("SurfaceGui",screen)
  g.Face=Enum.NormalId.Back g.CanvasSize=Vector2.new(1200,650) g.LightInfluence=0 g.AlwaysOnTop=true
- local mint,gold,white="8ffff0","ffbc62","eafaff"
- local function tile(x,y,w,h,color,txt,size)
-  local p=Instance.new(txt and "TextLabel" or "Frame",g)
-  p.Size=UDim2.fromOffset(w,h) p.Position=UDim2.fromOffset(x,y)
-  p.BackgroundColor3=C(txt and "081925" or color) p.BackgroundTransparency=txt and .27 or .08 p.BorderSizePixel=0
-  if txt then p.Text=txt p.Font=Enum.Font.Code p.TextColor3=C(color) p.TextSize=size or 22 end
-  return p
+
+ local function line(x,y,w,h,col,trans)
+  local f=Instance.new("Frame",g)
+  f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+  f.BorderSizePixel=0 f.BackgroundColor3=col f.BackgroundTransparency=trans or 0
+  return f
  end
- local mode=tile(429,22,342,36,mint,"PREFLIGHT")
- local speed=tile(258,267,157,49,white,"000",30)
- local label=tile(258,320,157,28,mint,"SU / SEC",18)
- local throttle=tile(790,267,152,42,gold,"IDLE")
- local values={}
- for i,name in {"CAB","ENG","GYR"} do
-  local x=394+(i-1)*142
-  values[i]={tile(x,473,128,30,white,name,19),tile(x,507,128,5,mint),name}
+ local function label(x,y,w,h,col,txt,size,font,align,trans)
+  local t=Instance.new("TextLabel",g)
+  t.Position=UDim2.fromOffset(x,y) t.Size=UDim2.fromOffset(w,h)
+  t.BackgroundTransparency=1 t.BorderSizePixel=0
+  t.Font=font or Enum.Font.GothamMedium t.TextSize=size or 12
+  t.TextColor3=col t.TextTransparency=trans or 0
+  t.TextStrokeColor3=cGlass t.TextStrokeTransparency=.78
+  t.TextXAlignment=align or Enum.TextXAlignment.Center
+  t.TextYAlignment=Enum.TextYAlignment.Center
+  t.Text=txt or ""
+  return t
  end
- for j=-5,5 do
-  tile(599+j*31,72,2,j%5==0 and 17 or 7,mint)
-  tile(424,323+j*14,j%5==0 and 16 or 7,2,mint)
+ local function fmtDist(d)
+  if d>=1000 then return string.format("%.1fk SU",d/1000) end
+  return string.format("%d SU",math.round(d))
  end
+ local function fmtBar(y,name,fillCol)
+  local l=label(910,y,52,14,cSlate,name,10,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,.08)
+  local v=label(962,y,88,14,cWhite,"--",11,Enum.Font.Code,Enum.TextXAlignment.Right,.04)
+  local track=line(910,y+17,140,3,cGlass,.62)
+  local fill=Instance.new("Frame",track)
+  fill.BorderSizePixel=0 fill.BackgroundColor3=fillCol fill.BackgroundTransparency=.08
+  fill.Size=UDim2.fromOffset(140,3)
+  return {label=l,val=v,track=track,fill=fill}
+ end
+
+ -- 1) Top Hairline Status Strip
+ local statusText=label(340,26,520,22,cCyan,"BAY 01  •  STANDBY",13,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,.06)
+ local statusRule=line(440,52,320,1,cCyan,.54)
+ pcall(function()
+  local grad=Instance.new("UIGradient",statusRule)
+  grad.Transparency=NumberSequence.new({
+   NumberSequenceKeypoint.new(0,1),
+   NumberSequenceKeypoint.new(.22,.15),
+   NumberSequenceKeypoint.new(.78,.15),
+   NumberSequenceKeypoint.new(1,1)
+  })
+ end)
+
+ -- 2) Ultra-Minimal Center Canopy Reticle & Flanking Pitch Ladder Ticks
+ local retL=line(586,324,12,1,cCyan,.32)
+ local retR=line(602,324,12,1,cCyan,.32)
+ local retPip=line(599,324,2,1,cWhite,.45)
+ local drillTag=label(520,336,160,14,cAmber,"",10,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,.1)
+ drillTag.Visible=false
+
+ -- 2 delicate flanking pitch-ladder hairline ticks on either side (36px wide, 1px thick, Transparency 0.62)
  for _,s in {-1,1} do
-  tile(566+s*73,324,68,2,mint)
-  tile(599+s*38,317,2,16,mint)
+  local lx=s==-1 and 442 or 722
+  local endX=s==-1 and 478 or 722
+  line(lx,278,36,1,cCyan,.62)
+  line(endX,278,1,5,cCyan,.62)
+  line(lx,372,36,1,cCyan,.62)
+  line(endX,368,1,5,cCyan,.62)
  end
- local commands={}
- for j=1,5 do
-  local x=180+(j-1)*170
-  commands[j]={tile(x,555,46,41,gold,"",21),tile(x+46,555,118,41,white,"",17)}
-  tile(x,596,45,2,mint)
+
+ -- Single floating holographic Nav Diamond + single compact tag underneath
+ local navIcon=label(586,311,28,28,cCyan,"◇",20,Enum.Font.GothamBold,Enum.TextXAlignment.Center,.06)
+ local navTag=label(510,337,180,16,cWhite,"",11,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,.12)
+ navIcon.Visible=false navTag.Visible=false
+
+ -- 3) Clean Left Wing: Velocity Bar, Tabular Speed, State, Gate
+ local velTrack=line(148,262,3,118,cGlass,.62)
+ for _,frac in {0,.25,.5,.75,1} do
+  line(141,262+math.round(118*(1-frac)),5,1,cSlate,frac%0.5==0 and .42 or .68)
  end
- local gateBar=tile(430,60,1,4,mint)
- local helper=tile(370,160,460,28,mint,"",18)
- local vector=tile(340,115,520,33,mint,"",20)
- local marker=tile(586,311,28,28,gold,"+",26)
- local retro=tile(790,316,152,30,mint,"",17)
- local stores=tile(291,418,618,30,mint,"",18)
- local pitch,roll,lever=0,0,0
+ local velFill=Instance.new("Frame",g)
+ velFill.BorderSizePixel=0 velFill.BackgroundColor3=cCyan velFill.BackgroundTransparency=.06
+ velFill.AnchorPoint=Vector2.new(0,1)
+ velFill.Position=UDim2.fromOffset(148,380) velFill.Size=UDim2.fromOffset(3,0)
+ local velPip=line(146,379,7,2,cWhite,.1)
+ velPip.Visible=false
+
+ local speedNum=label(162,268,128,44,cWhite,"000",38,Enum.Font.GothamBold,Enum.TextXAlignment.Left,.02)
+ label(164,312,80,14,cSlate,"SU/S",11,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,.18)
+ local stateTag=label(164,335,140,16,cCyan,"READY",12,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,.06)
+
+ local gateLbl=label(164,358,48,12,cSlate,"GATE",10,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,.18)
+ local gatePct=label(216,358,52,12,cCyan,"0%",10,Enum.Font.Code,Enum.TextXAlignment.Right,.1)
+ local gateTrack=line(164,373,104,2,cGlass,.62)
+ local gateFill=Instance.new("Frame",gateTrack)
+ gateFill.BorderSizePixel=0 gateFill.BackgroundColor3=cCyan gateFill.BackgroundTransparency=.08
+ gateFill.Size=UDim2.fromOffset(0,2)
+
+ -- 4) Clean Right Wing: ALT Badge, O2 / FUEL / CARGO, CAB / ENG / GYR, Loadout
+ local altLbl=label(910,232,48,14,cSlate,"ALT",10,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,.15)
+ local altVal=label(962,232,88,14,cCyan,"",11,Enum.Font.Code,Enum.TextXAlignment.Right,.05)
+ altLbl.Visible=false altVal.Visible=false
+
+ local o2Bar=fmtBar(258,"O2",cCyan)
+ local fuelBar=fmtBar(290,"FUEL",cAmber)
+ local cargoBar=fmtBar(322,"CARGO",cCyan)
+
+ local hpRows={}
+ for i,name in {"CAB","ENG","GYR"} do
+  local x=910+(i-1)*51
+  label(x,357,38,12,cSlate,name,10,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,.18)
+  local track=line(x,372,38,3,cGlass,.62)
+  local fill=Instance.new("Frame",track)
+  fill.BorderSizePixel=0 fill.BackgroundColor3=cCyan fill.BackgroundTransparency=.08
+  fill.Size=UDim2.fromOffset(38,3)
+  hpRows[i]=fill
+ end
+
+ local loadout=label(870,387,180,16,cSlate,"",10,Enum.Font.GothamMedium,Enum.TextXAlignment.Right,.1)
+ loadout.RichText=true
+
+ -- 5) Bottom Ghost Keybind Line
+ local keybinds=label(100,588,1000,22,cWhite,"",13,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,.28)
+
+ local pitch,roll,lever,smoothSpeed=0,0,0,0
+ local uis
+ do
+  local ok,svc=pcall(function()return game:GetService("UserInputService")end)
+  if ok then uis=svc end
+ end
+
  local function draw(cam,data,delta,gas,dt,visible,ready,starting)
   if not visible then model.Parent=nil return end
   if not model.Parent then kit.style() model.Parent=workspace end
-  local tanks=data[18]
-  stores.Text=tanks and string.format("I  STORES   O2 %ds%s   FUEL %d/%d   COFFEE %d/%d kg",math.ceil(tanks[1]),tanks[7]~="VACUUM" and "+" or "",math.ceil(tanks[2]),tanks[3],tanks[4],tanks[5]) or "LIFE SUPPORT    /    STANDBY"
-  stores.TextColor3=C(tanks and (tanks[1]<30 or tanks[2]<15) and gold or mint)
-  local near=ready or (data[16] or math.huge)<=750
+
   local bay=pl:GetAttribute("Bay") or 0
-  mode.Text=string.format("BAY %02d  /  %s",bay,ready and (starting and "STARTING" or "POWER OFF") or data[11] or data[6])
-  gateBar.Visible=near
-  if not near then mode.Text=data[6] end
-  local target=near and not ready and data[10]
+  local state=data[6] or "READY"
+  local vel=data[2] or V()
+  local rawSpeed=vel.Magnitude
+  local near=ready or (data[16] or math.huge)<=750
   local pDist=not near and (data[1].Position-P_CENTER).Magnitude or math.huge
-  marker.Visible=(target~=nil and target~=false) or not near
-  vector.Visible=marker.Visible
-  retro.Visible=not ready
-  retro.Text=string.format("RETRO  x%d",data[8] or 0)
-  if target then
-   local d=target-data[1].Position
-   local p=data[1]:VectorToObjectSpace(d)
-   local z=math.max(.5,-p.Z)
-   marker.Position=UDim2.fromOffset(586+math.clamp(590*p.X/z,-325,325),311-math.clamp(590*p.Y/z,-144,119))
-   marker.Text=p.Z>0 and (p.X>=0 and ">" or "<") or "+"
-   marker.TextColor3=C(data[12] and mint or gold)
-   local stop=data[8]>0 and math.ceil(data[2].Magnitude^2/(104*data[8])).." SU" or "--"
-   vector.Text=string.format("%s   %d SU   /   BRAKE DIST  %s",p.Z>0 and "TURN BACK" or "ENTRY",math.round(d.Magnitude),stop)
-  elseif not near then
-   local d=P_CENTER-data[1].Position
-   local p=data[1]:VectorToObjectSpace(d)
-   local z=math.max(.5,-p.Z)
-   marker.Position=UDim2.fromOffset(586+math.clamp(590*p.X/z,-325,325),311-math.clamp(590*p.Y/z,-144,119))
-   marker.Text=p.Z>0 and (p.X>=0 and ">" or "<") or "+"
-   marker.TextColor3=C(pDist<=P_ATMO and mint or gold)
-   if pDist>P_SOI then
-    vector.Text=string.format("%s   %d SU   /   ORBIT",P_NAME,math.round(pDist))
-   else
-    vector.Text=string.format("%s   ALT %d SU   /   %s",P_NAME,math.max(0,math.round(pDist-P_RAD)),pDist<=P_ATMO and "ATMOSPHERE" or "APPROACH")
-   end
-  end
-  speed.Text=string.format("%03d",math.round(data[2].Magnitude))
-  throttle.Text=data[9] and "BRAKE" or gas and "THRUST" or "IDLE"
-  gateBar.Size=UDim2.fromOffset(math.max(1,342*(data[15] or 0)),4)
-  local cmds=ready and {{"O","POWER"},{"V","VIEW"},{"RMB","LOOK"},{"X","EXIT"}}
-   or {{"E","RISE"},{"Q","LOWER"},{"L",data[12] and "CLOSE" or "OPEN"},{"Z","THRUST"},{"S","BRAKE"}}
-  if not near then
-   if data[6]=="PLANET LANDED" then
-    cmds={{"O","LIFTOFF"},{"X","EXIT"},{"V","VIEW"},{"RMB","LOOK"},{"R","BAY RET"}}
-   else
-    cmds={{"Z","THRUST"},{"S","BRAKE"},{"V","VIEW"},{"RMB","LOOK"},{"R","RETURN"}}
-    if pDist<=760 then cmds[5]={"O","LAND"} end
-   end
-  elseif data[17] then cmds[5]={"O","LAND"} end
-  if data[6]=="TOUCHDOWN" then cmds={} end
-  for j,row in commands do
-   local spec=cmds[j]
-   row[1].Visible=spec~=nil row[2].Visible=spec~=nil
-   if spec then row[1].Text=spec[1] row[2].Text=spec[2] end
-  end
-  helper.Text=ready and "START ENGINE    /    O" or (data[14]==false and "RISE   >   OPEN GATE   >   THRUST" or "V  VIEW    RMB  LOOK    HOLD R  RETURN")
-  if near and data[16] and data[16]>300 then helper.Text="GATE RANGE   /   300 SU" end
-  if near and data[17] then helper.Text="O  LAND    /    S  BRAKE    /    RMB  LOOK" end
-  if not near then
-   if data[6]=="PLANET LANDED" then
-    helper.Text="O  LIFTOFF    /    X  EXIT SHIP    /    HOLD R  RETURN BAY"
-   elseif pDist<=760 then
-    helper.Text="O  LAND ON "..P_NAME.."   (<45 SU/s, <42 ALT)    /    E/Q  TRIM"
-   end
-  end
-  if data[6]=="TOUCHDOWN" then helper.Text="AUTOMATIC LANDING" end
-  for i,t in values do
-   local hp=data[i+2]
-   t[1].Text=t[3].."  "..hp t[2].Size=UDim2.fromOffset(1.28*hp,5)
-   t[2].BackgroundColor3=C(hp<45 and "ff7453" or mint)
-  end
+  local inSOI=not near and pDist<=P_SOI
+  local inAtmo=not near and pDist<=P_ATMO
+  local brakes=data[8] or 0
+  local braking=data[9]==true
+  local navNotice=data[11]
+  local gateOpen=data[12]==true
+  local gateU=math.clamp(data[15] or 0,0,1)
+  local canLand=data[17]==true
+  local tanks=data[18]
+  local drillHit=data[19]
+  local drills=tonumber(data[20]) or 0
+
+  -- Smooth velocity bar animation
   local k=1-math.exp(-15*dt)
+  smoothSpeed+=(rawSpeed-smoothSpeed)*k
+  local speedFrac=math.clamp(smoothSpeed/210,0,1)
+  local barH=math.round(118*speedFrac)
+  velFill.Size=UDim2.fromOffset(3,barH)
+  local vCol=state=="STRANDED" and cCoral or (braking or rawSpeed>175) and cAmber or cCyan
+  velFill.BackgroundColor3=vCol
+  velPip.Visible=barH>2
+  velPip.Position=UDim2.fromOffset(146,380-barH)
+  speedNum.Text=string.format("%03d",math.round(rawSpeed))
+
+  -- Flight mode tag
+  local modeLabel,modeCol
+  if ready then
+   modeLabel=starting and "IGNITION" or "READY"
+   modeCol=starting and cAmber or cSlate
+  elseif state=="STRANDED" then
+   modeLabel="STRANDED" modeCol=cCoral
+  elseif state=="TOUCHDOWN" then
+   modeLabel="AUTO-LAND" modeCol=cAmber
+  elseif state=="PLANET LANDED" then
+   modeLabel="LANDED" modeCol=cCyan
+  elseif braking then
+   modeLabel="BRAKE" modeCol=cAmber
+  elseif gas then
+   modeLabel="THRUST" modeCol=cAmber
+  elseif rawSpeed>.5 then
+   modeLabel="DRIFT" modeCol=cCyan
+  else
+   modeLabel="HOLD" modeCol=cSlate
+  end
+  stateTag.Text=modeLabel
+  stateTag.TextColor3=modeCol
+
+  -- Gate hairline bar (only when near bay)
+  gateLbl.Visible=near gatePct.Visible=near gateTrack.Visible=near
+  if near then
+   gateFill.Size=UDim2.fromOffset(math.round(104*gateU),2)
+   gateFill.BackgroundColor3=(gateU>0 and gateU<1) and cAmber or cCyan
+   gatePct.Text=string.format("%d%%",math.round(gateU*100))
+   gatePct.TextColor3=gateU>=.999 and cCyan or (gateU>0 and cAmber or cSlate)
+  end
+
+  -- Top status strip
+  local topText,topCol=nil,cCyan
+  if ready then
+   topText=string.format("BAY %02d  •  %s",bay,starting and "STARTING" or "STANDBY")
+   topCol=starting and cAmber or cWhite
+  elseif state=="TOUCHDOWN" then
+   topText="AUTO-LAND ENGAGED" topCol=cAmber
+  elseif state=="PLANET LANDED" then
+   topText=P_NAME.."  •  PLANET LANDED" topCol=cCyan
+  elseif state=="STRANDED" then
+   topText="HULL CRITICAL  •  STRANDED" topCol=cCoral
+  elseif tanks and tanks[1]<20 then
+   topText="LOW OXYGEN" topCol=cCoral
+  elseif tanks and tanks[2]<=0 then
+   topText="NO FUEL  •  HOLD R" topCol=cAmber
+  elseif navNotice and navNotice~="" then
+   local urgent=navNotice=="NO RETRO" or navNotice=="RANGE 300 SU" or navNotice=="GATE BLOCKED" or navNotice=="OPEN GATE" or navNotice=="ACCESS DENIED" or navNotice=="LINK LOST" or navNotice=="LOW OXYGEN"
+   topCol=navNotice=="LOW OXYGEN" and cCoral or (urgent and cAmber or cCyan)
+   if near then
+    topText=string.format("BAY %02d  •  %s",bay,navNotice)
+   elseif inAtmo then
+    topText=urgent and navNotice or (P_NAME.."  •  ATMOSPHERE")
+   else
+    topText=navNotice
+   end
+  elseif near then
+   topText=string.format("BAY %02d  •  %s",bay,canLand and "LANDING CLEAR" or (gateOpen and "GATE OPEN" or "APPROACH"))
+  elseif inAtmo then
+   topText=P_NAME.."  •  ATMOSPHERE"
+  elseif inSOI then
+   topText=P_NAME.."  •  APPROACH"
+  else
+   topText="DEEP SPACE  •  INERTIAL" topCol=cSlate
+  end
+  statusText.Text=topText
+  statusText.TextColor3=topCol
+  statusRule.BackgroundColor3=topCol
+
+  -- Floating Nav Diamond (Bay Entry <= 750 SU, NOVA-9 > 750 SU)
+  local target=near and not ready and data[10]
+  local showNav=state~="TOUCHDOWN" and ((target~=nil and target~=false) or not near)
+  navIcon.Visible=showNav navTag.Visible=showNav
+  if showNav then
+   local goal=target or P_CENTER
+   local d=goal-data[1].Position
+   local p=data[1]:VectorToObjectSpace(d)
+   local z=math.max(.5,-p.Z)
+   local nx=600+math.clamp(590*p.X/z,-300,300)
+   local ny=325-math.clamp(590*p.Y/z,-185,155)
+   local behind=p.Z>0
+   navIcon.Position=UDim2.fromOffset(nx-14,ny-14)
+   navIcon.Text=behind and (p.X>=0 and "▸" or "◂") or "◇"
+   local nCol=behind and cAmber or (target and (gateOpen and cCyan or cAmber) or (inAtmo and cCyan or cAmber))
+   navIcon.TextColor3=nCol
+   navTag.Position=UDim2.fromOffset(nx-90,ny+14)
+   if target then
+    navTag.Text=string.format("%s  •  %s",behind and "TURN BACK" or string.format("BAY %02d",bay),fmtDist(d.Magnitude))
+   elseif inSOI then
+    navTag.Text=string.format("%s  •  ALT %d SU",P_NAME,math.max(0,math.round(pDist-P_RAD)))
+   else
+    navTag.Text=string.format("%s  •  %s",P_NAME,fmtDist(pDist))
+   end
+   navTag.TextColor3=behind and cAmber or cWhite
+  end
+
+  -- Drill hit micro-feedback (optional data[19])
+  local hasDrillHit=drillHit~=nil and drillHit~=false and drillHit~=0 and drillHit~=""
+  local retCol=hasDrillHit and cAmber or cCyan
+  retL.BackgroundColor3=retCol retR.BackgroundColor3=retCol retPip.BackgroundColor3=hasDrillHit and cAmber or cWhite
+  drillTag.Visible=hasDrillHit
+  if hasDrillHit then
+   drillTag.Text=type(drillHit)=="string" and string.upper(drillHit) or "DRILL CONTACT"
+  end
+
+  -- ALT badge inside NOVA-9 SOI
+  altLbl.Visible=inSOI altVal.Visible=inSOI
+  if inSOI then
+   altVal.Text=string.format("%d SU",math.max(0,math.round(pDist-P_RAD)))
+   altVal.TextColor3=inAtmo and cCyan or cAmber
+  end
+
+  -- Right wing resource bars (O2, FUEL, CARGO)
+  if tanks then
+   local air,fuel,fuelMax,cargo,cargoMax,airMax,src=tanks[1] or 0,tanks[2] or 0,math.max(1,tanks[3] or 100),tanks[4] or 0,math.max(1,tanks[5] or 5),math.max(1,tanks[6] or 180),tanks[7]
+   local o2Frac=math.clamp(air/airMax,0,1)
+   local o2Col=air<20 and cCoral or (air<45 and cAmber or cCyan)
+   o2Bar.fill.Size=UDim2.fromOffset(math.round(140*o2Frac),3)
+   o2Bar.fill.BackgroundColor3=o2Col
+   o2Bar.val.Text=string.format("%ds%s",math.ceil(air),src~="VACUUM" and "+" or "")
+   o2Bar.val.TextColor3=o2Col
+
+   local fFrac=math.clamp(fuel/fuelMax,0,1)
+   local fCol=fFrac<.18 and cCoral or cAmber
+   fuelBar.fill.Size=UDim2.fromOffset(math.round(140*fFrac),3)
+   fuelBar.fill.BackgroundColor3=fCol
+   fuelBar.val.Text=string.format("%d/%d",math.ceil(fuel),fuelMax)
+   fuelBar.val.TextColor3=fFrac<.18 and cCoral or cWhite
+
+   local cFrac=math.clamp(cargo/cargoMax,0,1)
+   cargoBar.fill.Size=UDim2.fromOffset(math.round(140*cFrac),3)
+   cargoBar.fill.BackgroundColor3=cFrac>=1 and cAmber or cCyan
+   cargoBar.val.Text=string.format("%d/%d kg",math.ceil(cargo),cargoMax)
+  else
+   o2Bar.val.Text="--" fuelBar.val.Text="--" cargoBar.val.Text="--"
+  end
+
+  -- Compact inline health bars: CAB / ENG / GYR
+  for i,fill in hpRows do
+   local hp=math.clamp(data[i+2] or 100,0,100)
+   fill.Size=UDim2.fromOffset(math.round(.38*hp),3)
+   fill.BackgroundColor3=hp<40 and cCoral or (hp<70 and cAmber or cCyan)
+  end
+
+  -- Compact single-line loadout badge: RETRO xN  •  DRILL xM
+  local rHex=brakes>0 and CYAN or SLATE
+  local dHex=drills>0 and CYAN or SLATE
+  loadout.Text=string.format('<font color="#%s">RETRO x%d</font>  <font color="#%s">•</font>  <font color="#%s">DRILL x%d</font>',rHex,brakes,SLATE,dHex,drills)
+
+  -- Bottom whisper-clean ghost keybind line
+  if ready then
+   keybinds.Text="O LAUNCH   •   V VIEW   •   I STORES   •   X EXIT"
+  elseif state=="TOUCHDOWN" then
+   keybinds.Text="AUTO-LANDING SEQUENCE"
+  elseif state=="PLANET LANDED" then
+   keybinds.Text="O LIFTOFF   •   X EXIT SHIP   •   V VIEW   •   HOLD R BAY"
+  elseif near then
+   keybinds.Text="O LAND   •   L GATE   •   Z/S THRUST/BRAKE   •   A/E ROLL   •   X EVA   •   V VIEW"
+  else
+   keybinds.Text="O LAND   •   A/E ROLL   •   SPACE/CTRL TRIM   •   G AUTO-LAND   •   LMB DRILL   •   X EVA   •   HOLD R BAY"
+  end
+
+  -- Animated cockpit hands & twin joysticks (with smooth roll response)
+  local rollKey=0
+  if uis and not ready and not uis:GetFocusedTextBox() then
+   local okR,val=pcall(function()
+    return (uis:IsKeyDown(Enum.KeyCode.A) and -1 or 0)+(uis:IsKeyDown(Enum.KeyCode.E) and 1 or 0)
+   end)
+   if okR then rollKey=val end
+  end
   pitch+=(math.clamp(delta.Y*.018,-.34,.34)-pitch)*k
-  roll+=(math.clamp(delta.X*.017,-.29,.29)-roll)*k
-  lever+=((data[9] and -.6 or gas and 1 or 0)-lever)*k
+  roll+=(math.clamp(delta.X*.017+rollKey*.22,-.34,.34)-roll)*k
+  lever+=((braking and -.6 or gas and 1 or 0)-lever)*k
   for _,s in {-1,1} do
    local id=s==1 and "R" or "L"
    local base=cam*F(s*.81,-1.03,-1.38)
@@ -245,7 +481,7 @@ function D.new(canopy)
    kit.draw(id.."shoulder",cam*F(s*.68,-.58,.29),V(.5,.46,.54),"b6c1bd",true)
    kit.draw(id.."joint",base*F(0,.13,0),V(.29,.26,.29),"b27a4d",true)
    kit.draw(id.."stick",grip,V(.144,.56,.154),"172633")
-   kit.draw(id.."button",grip*F(0,.31,0),V(.135,.076,.135),s==1 and gold or mint)
+   kit.draw(id.."button",grip*F(0,.31,0),V(.135,.076,.135),s==1 and AMBER or CYAN)
    local palm=grip*F(s*.127,0,.088)*A(0,s*.49,-s*1.57)
    kit.hand(id,palm,{open=0,curl=.94,thumb=.32})
    local cuff=palm*F(0,0,.37)

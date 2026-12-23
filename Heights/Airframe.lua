@@ -4,7 +4,7 @@ function A.distance(a,b)
  return math.abs(a[1]-b[1])+math.abs(a[3]-b[3])+math.max(0,a[2]-A.top(b),b[2]-A.top(a))
 end
 function A.validate(blocks)
- local count={0,0,0,0,0,0,0,0}
+ local count={0,0,0,0,0,0,0,0,0}
  local pilot
  for i,v in blocks do
   count[v[4]]+=1

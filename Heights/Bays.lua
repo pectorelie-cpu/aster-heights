@@ -219,7 +219,7 @@ return function(signal)
  task.spawn(function()require(script.Parent.LocalLift)(yard,p,lit,sign)end)
  task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
  local function remaining(pl,blocks)
-  local left={2+(pl:GetAttribute("Plates") or 0),1+(pl:GetAttribute("Cockpits") or 0),1+(pl:GetAttribute("Reactors") or 0),1+(pl:GetAttribute("Gyros") or 0),2+(pl:GetAttribute("Retro") or 0),pl:GetAttribute("OxygenTanks") or 0,pl:GetAttribute("FuelTanks") or 0,pl:GetAttribute("CargoPods") or 0}
+  local left={2+(pl:GetAttribute("Plates") or 0),1+(pl:GetAttribute("Cockpits") or 0),1+(pl:GetAttribute("Reactors") or 0),1+(pl:GetAttribute("Gyros") or 0),2+(pl:GetAttribute("Retro") or 0),pl:GetAttribute("OxygenTanks") or 0,pl:GetAttribute("FuelTanks") or 0,pl:GetAttribute("CargoPods") or 0,1+(pl:GetAttribute("MiningDrills") or 0)}
   for _,v in blocks do left[v[4]]-=1 end
   return left
  end
@@ -251,6 +251,28 @@ return function(signal)
     part(0,-.8,0,2.99,.23,2.99,brass)
    elseif kind==2 then
     Cockpit.fit(b,index,v,part,signal)
+   elseif kind==9 then
+    -- Sculpted industrial ship mining drill pointing forward (-Z)
+    part(0,0,1.22,2.72,2.72,.38,steel)
+    part(0,0,1.02,2.1,2.1,.28,ink)
+    part(0,0,.45,2.24,1.94,1.28,ink)
+    part(0,1.02,.38,1.22,.28,1.18,steel)
+    part(0,1.12,.38,.52,.1,1.02,brass)
+    for _,s in {-1,1} do
+     part(0,s*.86,-.36,.52,.22,1.16,steel)
+     part(s*1.26,0,.38,.36,1.18,1.38,steel)
+     part(s*1.44,0,.46,.14,1.88,1.05,ink)
+     part(s*1.46,.62,.46,.1,.14,.84,brass)
+     part(s*1.26,.48,-.32,.18,.12,.08,cyan,M.Neon)
+    end
+    local copper="c0743f"
+    for _,r in {{-.18,.42,1.92,steel},{-.46,.18,1.72,copper},{-.68,.32,1.48,ink},{-.90,.16,1.32,copper},{-1.10,.30,1.06,steel},{-1.28,.12,.92,copper},{-1.48,.34,.66,ink}} do
+     local a=part(0,0,r[1],r[2],r[3],r[3],r[4])
+     a.Shape=Enum.PartType.Cylinder a.Orientation=V(0,90,0)
+    end
+    local tip=part(0,0,-1.74,.28,.44,.44,cyan,M.Neon)
+    tip.Shape=Enum.PartType.Cylinder tip.Orientation=V(0,90,0)
+    tip:SetAttribute("DrillTip",true)
    elseif kind>=6 then
     local stripe=({[6]=cyan,[7]=amber,[8]="b47455"})[kind]
     if kind==8 then
@@ -376,7 +398,7 @@ return function(signal)
   if action=="Edit" then
    local d=root.Position-V(x,1532,-521)
    if math.abs(d.X)>24 or math.abs(d.Z)>38 or math.abs(d.Y)>28 or type(v)~="table" then return end
-   for j,k in {4,8,5,8} do local a=v[j] if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end end
+   for j,k in {4,8,5,9} do local a=v[j] if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end end
    for j,a in b.blocks do
     if frame.distance(a,v)==0 then
      if v[4]==0 then table.remove(b.blocks,j) draw(i) end
@@ -407,7 +429,7 @@ return function(signal)
    if not plan then say(pl,"No blueprint available.") return end
    for _,block in plan do
     if type(block)~="table" or #block~=4 then return end
-    for j,max in {4,8,5,8} do
+    for j,max in {4,8,5,9} do
      local a=block[j]
      if type(a)~="number" or a%1~=0 or math.abs(a)>max or (j==2 and a<0) or (j==4 and a<=0) then return end
     end

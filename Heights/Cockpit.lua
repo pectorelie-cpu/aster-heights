@@ -71,7 +71,8 @@ function module.fit(b,index,v,part,signal)
    b.jump=h:GetStateEnabled(Enum.HumanoidStateType.Jumping)
    h:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
    b.pilot=char h.AutoRotate=false
-   if b.planetParked then char:SetAttribute("PlanetLanded",nil) end
+   char:SetAttribute("PlanetLanded",nil)
+   char:SetAttribute("ZeroGEVA",nil)
    char:SetAttribute("Piloting",true)
   end)
  end)
