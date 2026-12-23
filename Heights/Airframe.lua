@@ -13,7 +13,7 @@ function A.validate(blocks)
    if A.distance(v,blocks[j])==0 then return nil,"Overlapping parts. Leave two cells for the cockpit." end
   end
  end
- if not pilot or count[2]~=1 or count[3]~=1 or count[4]~=1 then return nil,"Fit one cockpit, gyroscope and reactor." end
+ if not pilot or count[2]~=1 or count[3]<1 or count[4]<1 then return nil,"Fit exactly one cockpit and at least one gyroscope and reactor." end
  local reached={[pilot]=true}
  local queue={pilot}
  local head=1

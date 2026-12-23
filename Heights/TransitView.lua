@@ -1,4 +1,4 @@
-local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
+local V,F,C=Vector3.new,CFrame.new,Color3.fromHex
 local run=game:GetService("RunService")
 local players=game:GetService("Players")
 local line=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster T1")
@@ -28,7 +28,8 @@ local legacy=count==1
 local stationCount=legacy and 2 or #T.stations
 local boards={}
 for i=1,stationCount do
- local board=line:WaitForChild("Route"..i)
+ local board=line:WaitForChild("Route"..i,3)
+ if not board then continue end
  local g=Instance.new("SurfaceGui",board) g.Face=Enum.NormalId.Right g.LightInfluence=.1
  g.CanvasSize=Vector2.new(1140,174) g.MaxDistance=170
  rect(g,14,19,122,136,ice,20)
@@ -48,72 +49,12 @@ local function piece(size,color,m)
  p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Material=m or Enum.Material.Metal
  p.Parent=line return p
 end
-local trains={}
-local gates={}
-for i=1,stationCount do
- gates[i]={}
- for _,side in {-1,1} do
-  local pane=piece(V(.16,4.2,4.96),"355869",Enum.Material.Glass)
-  pane.Transparency=.46
-  gates[i][side]={pane,piece(V(.18,.12,4.96),amber,Enum.Material.Neon)}
- end
-end
--- Standing commuters use the aisle. They never reserve passenger seats or collide with players.
-local colors={"cb8d50","6499aa","e5daca","a05770","608075"}
-local function passenger(side)
- local a={side=side,parts={}}
- local function add(x,y,z,w,h,d,c,lit)
-  local p=piece(V(w,h,d),c,lit and Enum.Material.Neon)
-  table.insert(a.parts,{p,F(x,y,z)})
-  return p
- end
- a.coat=add(0,2.52,0,1.52,1.83,.91,white)
- add(0,2.3,.57,1.1,1.41,.4,"283346")
- add(0,3.98,0,1.42,1.24,1.31,"354754").Shape=Enum.PartType.Ball
- add(0,4,-.54,1.18,.38,.32,ink)
- add(0,4,-.71,.83,.09,.04,ice,true)
- a.limbs={}
- for _,k in {-1,1} do
-  a.limbs[k]={piece(V(.46,1.64,.52),"32495b"),piece(V(.38,1.47,.44),"5a6671")}
- end
- return a
-end
-local function pose(a,cf,moving,phase,index)
- if a.index~=index then
-  a.index=index
-  a.coat.Color=C(colors[1+(index+a.side)%#colors])
- end
- local stride=math.sin(phase*9+a.side)*moving
- cf=cf*F(0,.1*math.abs(stride),0)
- for _,r in a.parts do r[1].CFrame=cf*r[2] end
- for k,p in a.limbs do
-  p[1].CFrame=cf*F(k*.37,1.66,0)*A(k*stride*.48,0,0)*F(0,-.8,0)
-  p[2].CFrame=cf*F(k*.92,3.14,0)*A(-k*stride*.37,0,k*.08)*F(0,-.7,0)
- end
-end
-local function commute(a,platform,progress,inbound,t,index)
- local sign=a.side
- local u=math.clamp(progress,0,1)
- local angle=inbound and 1.57-math.pi*math.clamp((t%T.period-22)/2,0,1) or -1.57
- local x=1.95+17*u
- local z=sign*(2+(inbound and 4 or 8)*math.max(0,(u-.6)/.4))
- local motion=math.clamp(math.min(u,1-u)*12,0,1)
- pose(a,platform*F(x,0,z)*A(0,angle,0),motion,t,index)
-end
-for j,b in boards do
- b.platform=T.frame(j-1)
- b.guests={passenger(-1),passenger(1)}
-end
-for id=1,count do
- local doors={}
- local body=id==1 and car or line:WaitForChild("Meridian "..id)
- while not body.PrimaryPart do task.wait() end
+local pose=T.bind(line,count,false)
+local trains=pose(workspace:GetServerTimeNow()-epoch)
+for id,train in trains do
  local placards={}
- trains[id]={body=body,doors=doors,ramp=piece(V(3.1,.16,9.78),"586573",Enum.Material.DiamondPlate),guests={passenger(-1),passenger(1)},placards=placards}
+ train.placards=placards
  for _,side in {-1,1} do
-  local glass=piece(V(.16,7.23,4.96),"436575",Enum.Material.Glass)
-  glass.Transparency=.46
-  doors[side]={glass, piece(V(.24,7.23,.14),amber,Enum.Material.Neon),piece(V(3.1,.04,.14),ice,Enum.Material.Neon)}
   local panel=piece(V(9.4,1.42,.15),ink)
   local gui=Instance.new("SurfaceGui",panel)
   gui.Face=side<0 and Enum.NormalId.Back or Enum.NormalId.Front
@@ -141,16 +82,12 @@ end)
 local wasSeat
 run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
  local t=workspace:GetServerTimeNow()-epoch
- local i,s,_,open,progress=T.travel(t,1,legacy)
  local stop=T.dwell-1.1
- local step=math.floor(t/T.period)
- local boarding=s>=1.1 and s<stop
  local camera=workspace.CurrentCamera
+ pose(t)
  for id,train in trains do
-  local j,_,u=T.travel(t,id,legacy)
-  local cf=T.trainFrame(u)
-  train.cf=cf
-  train.body:PivotTo(cf*F(0,-.47,0))
+  local j,s=T.travel(t,id,legacy)
+  local cf=train.cf
   local at=s<stop and j or j%stationCount+1
   for side,sign in train.placards do
    sign.panel.CFrame=cf*F(0,7.18,side*18.7)
@@ -160,39 +97,16 @@ run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
    end
   end
   train.stop=at train.arrived=s<stop
-  local hinge=cf*F(5.43,.09,0)*A(0,0,(1-open)*math.pi*.5)*F(1.55,0,0)
-  train.ramp.CFrame=hinge
-  for side,row in train.doors do
-   row[1].CFrame=cf*F(5.58,3.8,side*(2.5+5*open))
-   row[2].CFrame=cf*F(5.45,3.8,side*(.08+5*open))
-   row[3].CFrame=hinge*F(0,.1,side*4.74)
-  end
-  -- Arriving passengers leave first, then the pair waiting on the platform boards.
-  local ridingOut=s<5.5
-  for _,a in train.guests do
-   local delay=a.side*.24
-   local walk=ridingOut and (s-1.4-delay)/3.3 or 1-(s-6.1-delay)/3.3
-   commute(a,cf,walk,not ridingOut,t,step-2*j+(ridingOut and 0 or 1))
-  end
  end
  for j,b in boards do
-  local here=not legacy or i==j
-  for side,parts in gates[j] do
-   local z=side*(2.5+(here and open or 0)*5.5)
-   parts[1].CFrame=b.platform*F(8.54,2.1,z)
-   parts[2].CFrame=b.platform*F(8.54,4.25,z)
-  end
-  for _,a in b.guests do
-   local wait=here and s<5.5
-   local walk=wait and 1 or math.clamp((s-12)/5,0,1)
-   local angle=wait and 1.57 or -1.57+math.pi*math.clamp((s-8)/4,0,1)
-   local position=b.platform*F(18.95,0,a.side*(10-4*walk))*A(0,angle,0)
-   pose(a,position,math.clamp(math.min(walk,1-walk)*8,0,1),t,step-2*j+(wait and 1 or 0))
-  end
-  local transit=here and s<T.dwell
+  local s,_,interval=T.arrival(t,j,legacy)
+  local transit=s<T.dwell
+  local boarding=s>=1.1 and s<stop
+  local fraction=math.clamp(1-(interval-s)/(T.period-T.dwell),0,1)
+  local progress=.5-.5*math.cos(fraction*math.pi)
   b.train.Position=UDim2.fromOffset(190+math.floor(492*(transit and 1 or progress)),83)
-  b.state.Text=boarding and here and "BOARD NOW" or transit and (s<1.1 and "OPENING" or "CLOSING") or "NEXT TRAIN"
-  local eta=transit and (boarding and stop-s or s<1.1 and 1.1-s or T.dwell-s) or T.period-s
+  b.state.Text=boarding and "BOARD NOW" or transit and (s<1.1 and "OPENING" or "CLOSING") or "NEXT TRAIN"
+  local eta=transit and (boarding and stop-s or s<1.1 and 1.1-s or T.dwell-s) or interval-s
   b.eta.Text=string.format("00:%02d",math.ceil(eta))
  end
  for _,pl in players:GetPlayers() do
@@ -220,7 +134,8 @@ run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
    local d=(v-T.seat(n).Position).Magnitude
    if d<distance then nearest=n distance=d end
   end
-  local at=T.travel(t,id,legacy)
+  local at,s=T.travel(t,id,legacy)
+  local boarding=s>=1.1 and s<stop
   nearest=seated or nearest nearestId=id
   key.Visible=true
   key.Text=seated and "F     /     Stand up" or nearest and "F     /     Sit by the window" or boarding and "T1     /     Exit at "..T.stations[at] or "T1     /     Next   "..T.stations[at%stationCount+1]

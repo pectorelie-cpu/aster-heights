@@ -1,6 +1,108 @@
 local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local pl=game.Players.LocalPlayer
 local D={}
+-- Readout is available before ignition, without depending on flight telemetry.
+function D.parked(parts,coffee)
+ local bins={{{0,180,180}},{{0,100,100}},{{0,0,5}}}
+ local kinds={}
+ for _,part in parts do
+  local index,kind=part:GetAttribute("Module"),part:GetAttribute("ModuleKind")
+  if index and kind then kinds[index]=kind end
+ end
+ local modules={}
+ for i in kinds do table.insert(modules,i) end
+ table.sort(modules)
+ local limits={180,100,5}
+ for _,i in modules do
+  local kind=kinds[i]
+  if kind==2 then
+   for _,bank in bins do bank[1][1]=i end
+  elseif kind>=6 and kind<=8 then
+   local category=kind-5
+   local limit=({120,80,25})[category]
+   limits[category]+=limit
+   table.insert(bins[category],{i,category==3 and 0 or limit,limit})
+  end
+ end
+ local remaining=coffee
+ for _,row in bins[3] do
+  row[2]=math.min(row[3],remaining)
+  remaining-=row[2]
+ end
+ return {limits[1],limits[2],limits[2],coffee-remaining,limits[3],limits[1],"BAY",bins}
+end
+
+function D.manifest(gui)
+ local function box(parent,x,y,w,h,color,text)
+  local node=Instance.new(text and "TextLabel" or "Frame")
+  node.Position=UDim2.fromScale(x,y) node.Size=UDim2.fromScale(w,h)
+  node.BorderSizePixel=0 node.BackgroundColor3=C(color)
+  if text then
+   node.BackgroundTransparency=1 node.Font=Enum.Font.Code node.TextScaled=true
+   node.Text=text node.TextColor3=C(color)
+   Instance.new("UITextSizeConstraint",node).MaxTextSize=19
+  end
+  node.Parent=parent
+  return node
+ end
+ local panel=box(gui,.195,.21,.61,.58,"06121e")
+ panel.Name="Ship manifest" panel.Visible=false
+ box(panel,0,0,1,.007,"8ffff0")
+ box(panel,.02,.031,.32,.053,"eafaff","VEHICLE  /  STORES")
+ local source=box(panel,.35,.031,.4,.053,"8ffff0","")
+ box(panel,.8,.031,.17,.053,"ffbc62","I   CLOSE")
+ local footer=box(panel,.04,.925,.92,.05,"acbecf","")
+ local cols={}
+ local colors={"8ffff0","ffbc62","fab698"}
+ local units={"s","u","kg"}
+ local page,pages=1,1
+ for i,title in {"OXYGEN","FUEL","COFFEE"} do
+  local x=.02+(i-1)*.323
+  local col={rows={}}
+  cols[i]=col
+  box(panel,x,.112,.313,.13,"102437")
+  box(panel,x+.01,.12,.293,.051,colors[i],title)
+  col.total=box(panel,x+.01,.18,.293,.05,"eefaff","")
+  for j=1,7 do
+   local y=.26+(j-1)*.093
+   local card=box(panel,x,y,.313,.082,"0d1d2c")
+   local name=box(card,.04,.14,.29,.58,"a6bece","")
+   local qty=box(card,.36,.14,.60,.58,"eefaff","")
+   local track=box(card,.04,.83,.92,.075,"253c51")
+   col.rows[j]={card,name,qty,box(track,0,0,1,1,colors[i])}
+  end
+ end
+ local function update(summary,bins,step)
+  if not panel.Visible or not summary or not bins then return end
+  pages=math.ceil(math.max(#bins[1],#bins[2],#bins[3])/7)
+  page=(page-1+(step or 0))%pages+1
+  local fill=summary[7]~="VACUUM"
+  source.Text=fill and (summary[7].."  /  "..(summary[1]<summary[6] and "REFILLING O2" or "O2 FULL")) or "VACUUM  /  ON RESERVE"
+  source.TextColor3=C(fill and "8ffff0" or "ffbc62")
+  footer.Text=pages>1 and string.format("<   %d / %d   >    ARROW KEYS TO PAGE",page,pages) or "CAB   Cockpit     /     #   Module number"
+  for i,col in cols do
+   local total,limit=0,0
+   for _,entry in bins[i] do
+    if entry[2]>=0 then total+=entry[2] limit+=entry[3] end
+   end
+   col.total.Text=string.format("%d / %d %s",math.ceil(total),limit,units[i])
+   for j,row in col.rows do
+    local n=(page-1)*7+j
+    local entry=bins[i][n]
+    row[1].Visible=entry~=nil
+    if entry then
+     local q,max=entry[2],entry[3]
+     row[2].Text=n==1 and "CAB" or string.format("#%02d",entry[1])
+     row[3].Text=q<0 and "LOST" or string.format("%d / %d %s",math.ceil(q),max,units[i])
+     row[3].TextColor3=C(q<0 and "ff7453" or "eefaff")
+     row[4].Size=UDim2.fromScale(math.max(q,0)/max,1)
+    end
+   end
+  end
+ end
+ return panel,update
+end
+
 function D.new(canopy)
  local model=Instance.new("Model")
  local kit=require(script.Parent:WaitForChild("Awakening")).suit(model)
@@ -46,13 +148,13 @@ function D.new(canopy)
  local vector=tile(340,115,520,33,mint,"",20)
  local marker=tile(586,311,28,28,gold,"+",26)
  local retro=tile(790,316,152,30,mint,"",17)
- local stores=tile(338,418,524,30,mint,"",18)
+ local stores=tile(291,418,618,30,mint,"",18)
  local pitch,roll,lever=0,0,0
  local function draw(cam,data,delta,gas,dt,visible,ready,starting)
   if not visible then model.Parent=nil return end
   if not model.Parent then kit.style() model.Parent=workspace end
   local tanks=data[18]
-  stores.Text=tanks and string.format("O2 %ds   FUEL %d/%d   COFFEE %d/%d kg",math.ceil(tanks[1]),math.ceil(tanks[2]),tanks[3],tanks[4],tanks[5]) or "LIFE SUPPORT    /    STANDBY"
+  stores.Text=tanks and string.format("I  STORES   O2 %ds%s   FUEL %d/%d   COFFEE %d/%d kg",math.ceil(tanks[1]),tanks[7]~="VACUUM" and "+" or "",math.ceil(tanks[2]),tanks[3],tanks[4],tanks[5]) or "LIFE SUPPORT    /    STANDBY"
   stores.TextColor3=C(tanks and (tanks[1]<30 or tanks[2]<15) and gold or mint)
   local near=ready or (data[16] or math.huge)<=750
   local bay=pl:GetAttribute("Bay") or 0

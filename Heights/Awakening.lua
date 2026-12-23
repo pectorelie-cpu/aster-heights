@@ -10,7 +10,8 @@ local steel,dark,white,brass="434f57","141e29","c6c7bb","c57c3d"
 local origin=game.ReplicatedStorage:WaitForChild("Origins")
 local catalog=origin and require(origin)
 -- One part cache per viewmodel. Both the cinematic and walking camera use the same cuts.
-local function suit(rig,owner,coarse)
+local function suit(rig,owner,coarse,root)
+ local joints,frames={},{}
  local pl=owner or pl
  local parts,colors={},{}
  local glove,trim,kind,paint,metal
@@ -29,15 +30,36 @@ local function suit(rig,owner,coarse)
   if c==white or c=="b6c1bd" then c=paint elseif c==steel then c=metal end
   local p=parts[id]
   if not p then
-   p=Instance.new("Part") p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+   p=Instance.new("Part") p.Anchored=root==nil p.CanCollide=false p.CanTouch=false p.CanQuery=false
    p.Name=id p.CastShadow=false
    p.Material=(c==dark or c==glove) and Enum.Material.Fabric or Enum.Material.Metal
    if ball then p.Shape=Enum.PartType.Ball end
+   if root then
+    p.Massless=true p.RootPriority=-127
+    local joint=Instance.new("Weld")
+    joint.Name="EVAJoint" joint.Part0=root joint.Part1=p
+    joint.Parent=p joints[id]=joint
+   end
    p.Parent=rig parts[id]=p
   end
   if p.Size~=size then p.Size=size end
   if colors[id]~=c then p.Color=C(c) colors[id]=c end
-  p.CFrame=cf
+  if root then
+   -- Keep joints in avatar space. Finger transforms are relative to the palm,
+   -- so walking and turning never resend every knuckle on the network.
+   local joint=joints[id]
+   local palm=id:sub(1,1)
+   if id~=palm and parts[palm] and id:match("^[LR]%l") then
+    local suffix=id:sub(2)
+    if suffix=="plate" or suffix=="badge" or suffix=="thumb" or suffix:match("^[fk]%d$") or suffix:match("^tip%d$") then
+     if joint.Part0~=parts[palm] then joint.Part0=parts[palm] end
+     cf=frames[palm]:ToObjectSpace(cf)
+    end
+   end
+   if not frames[id] or not frames[id]:FuzzyEq(cf,.0001) then
+    joint.C0=cf frames[id]=cf
+   end
+  else p.CFrame=cf end
   return p
  end
  local function link(id,a,b,w,h,c,up)
@@ -144,7 +166,7 @@ local function suit(rig,owner,coarse)
   end
  end
  -- Waist origin and forward direction are shared by the preview and world poses.
- local function outside(waist,phase,speed,seated,pilot,gesture,controls)
+ local function outside(waist,phase,speed,seated,pilot,gesture,controls,cuff,sip)
   local forward=waist.LookVector
   local chest=torso(waist*A(-.045*speed,0,.026*speed*math.sin(phase)))
   helmet(waist)
@@ -162,17 +184,38 @@ local function suit(rig,owner,coarse)
    leg(id,hip,knee,foot,forward,1)
    local palm=waist*F(s*1.025,.01,-.21+.53*swing)*A(-1.22+.25*swing,0,-s*.72)
    if controls and controls[s].Parent then
-    palm=controls[s].CFrame*F(s*.127,.188,.088)*A(0,s*.49,-s*1.57)
+    local grip=controls[s].CFrame
+    if root then grip=root.CFrame:ToObjectSpace(grip) end
+    palm=grip*F(s*.127,.188,.088)*A(0,s*.49,-s*1.57)
    elseif seated then
     palm=waist*F(s*(pilot and .81 or .58),pilot and 1.1 or .18,-1.14)*A(0,0,-s*1.57)
    end
    local pose
-   if gesture then palm,pose=gesture(pl,s,palm,waist*F(0,2.18,0)) end
+   if sip and s>0 then
+    local h=math.sin(math.pi*sip/2.65)
+    local cup=waist*F(.63-.52*h,.69+1.12*h,-1.13+.22*h)*A(.79*h,0,0)
+    palm=cup*F(.41,-.09,.1)*A(0,.35,-1.45)
+    pose={curl=.75,open=0}
+    for _,item in {{"Cup",0,.75,.63,"eee3cd"},{"Roast",.378,.025,.55,"462b20"},{"Rim",.26,.065,.64,"c8884e"}} do
+     local piece=draw(item[1],cup*F(0,item[2],0)*A(0,0,math.pi/2),V(item[3],item[4],item[4]),item[5])
+     piece.Shape=Enum.PartType.Cylinder piece.Transparency=0
+    end
+   elseif cuff and s<0 then
+    palm=waist*F(.39,1.52,-1.07)*A(0,-math.pi/2,0)
+   elseif gesture then palm,pose=gesture(pl,s,palm,waist*F(0,2.18,0)) end
+   if s>0 and not sip and parts.Cup then
+    parts.Cup.Transparency=1 parts.Roast.Transparency=1 parts.Rim.Transparency=1
+   end
    local shoulder=(chest*F(s*.87,0,0)).Position
    local wrist=(palm*F(0,0,.26)).Position
    local elbow=(shoulder+wrist)*.5+waist.RightVector*s*.31-waist.UpVector*.36+forward*.04
    link(id.."arm",shoulder,elbow,.46,.49,steel,forward)
-   link(id.."sleeve",elbow,wrist,.41,.42,white,forward)
+   local sleeve=link(id.."sleeve",elbow,wrist,.41,.42,white,forward)
+   if root and s<0 then
+    local face=cuff and waist*F(-.2,1.55,-1.01)*A(.99,0,0) or sleeve*F(0,.24,0)*A(1.57,0,0)
+    draw("CuffLink",face,V(.54,.31,.06),brass)
+    draw("CuffDisplay",face*F(0,0,-.04),V(.5,.27,.03),cuff and "69deef" or dark)
+   end
    draw(id.."seal",palm*F(0,0,.29),V(.44,.45,.16),dark)
    draw(id.."cuff",palm*F(0,0,.37),V(.45,.46,.05),brass)
    hand(id,palm,pose or {curl=pilot and 1 or .36,open=0})

@@ -1,5 +1,5 @@
 -- Meridian trains share one loop and one station clock. Integer u marks a stop.
-local T={period=26,dwell=11,origin=-155,finish=-393}
+local T={period=18,dwell=9,fleet=4,origin=-155,finish=-393}
 T.stations={"ASTER HOTEL","DRY DOCKS","BANK","REALTY","SHIP PARTS"}
 local V,F=Vector3.new,CFrame.new
 -- Hermite knots with tangent vectors. Flat ends keep the train on each platform.
@@ -46,14 +46,19 @@ for index,nodes in curves do
  end
  paths[index]=path
 end
+-- Parameterise the hotel bend by travelled distance as well.
+paths[0]={{0,V(-9,1600,-155)}}
+for k=1,160 do
+ local u=k/160
+ local a=math.clamp((u-.155)/.69,0,1)
+ local bow=math.sin(math.pi*a)^2
+ local p=V(-9-40*bow,1600+14*bow,-155-238*u)
+ local last=paths[0][k]
+ paths[0][k+1]={last[1]+(p-last[2]).Magnitude,p}
+end
 function T.point(u)
  u=u%5
  local section=math.floor(u)
- if section==0 then
-  local a=math.clamp((u-.155)/.69,0,1)
-  local bow=math.sin(math.pi*a)^2
-  return V(-9-40*bow,1600+14*bow,-155-238*u)
- end
  if section==2 or section==3 then return V(-340,1700,-256+196*(u-2)) end
  local path=paths[section]
  local lo,hi=1,#path
@@ -80,8 +85,11 @@ function T.trainFrame(u)
  local w=math.clamp(math.min((u-1.025)/.017,(1.2-u)/.06),0,1)
  return rail:Lerp(F(center,center+(front-back)),w*w*(3-2*w))
 end
+T.headway=T.period*#T.stations/T.fleet
+-- Quintuple stop loop. Only the two-station map generator uses shuttle mode.
 function T.travel(elapsed,train,legacy)
- local step=math.floor(elapsed/T.period)+(train or 1)-1
+ elapsed+=legacy and 0 or ((train or 1)-1)*T.headway
+ local step=math.floor(elapsed/T.period)
  local s=elapsed%T.period
  local i=step%(legacy and 2 or 5)
  local progress=.5-.5*math.cos(math.clamp((s-T.dwell)/(T.period-T.dwell),0,1)*math.pi)
@@ -89,9 +97,146 @@ function T.travel(elapsed,train,legacy)
  local open=math.clamp(math.min(s,T.dwell-s)/1.1,0,1)
  return i+1,s,u,open*open*(3-2*open),progress
 end
+function T.arrival(t,j,legacy)
+ local interval=legacy and 2*T.period or T.headway
+ local s=(t-(j-1)*T.period)%interval
+ local open=math.clamp(math.min(s,T.dwell-s)/1.1,0,1)
+ return s,open*open*(3-2*open),interval
+end
 function T.seat(n)
  local side=n<=4 and -1 or 1
  local z=({-15,-9,9,15})[(n-1)%4+1]
  return F(side*3.82,4.1,z)*CFrame.Angles(0,side*math.pi/2,0)
+end
+
+-- At every stop two travellers step out and the waiting pair takes their place.
+-- Keep the permutation for each arrival, including on clients that join mid-trip.
+local swaps={}
+local tickLength=T.period/T.fleet
+local initial=table.create(T.fleet+#T.stations)
+for i=1,T.fleet+#T.stations do initial[i]=i end
+local slots=initial
+repeat
+ for n=0,#T.stations*T.fleet-1 do
+  local id=(-n)%T.fleet+1
+  local station=T.travel(n*tickLength,id)
+  local j=station+T.fleet
+  slots=table.clone(slots)
+  slots[id],slots[j]=slots[j],slots[id]
+  table.insert(swaps,slots)
+ end
+until table.concat(slots,",")==table.concat(initial,",")
+local C,A=Color3.fromHex,CFrame.Angles
+local amber,ice,ink="ffbb72","90efed","10202d"
+local colors={"cb8d50","6499aa","e5daca","a05770","608075"}
+local function pose(a,cf,moving,phase)
+ local stride=math.sin(phase*9+a.side)*moving
+ cf=cf*F(0,.1*math.abs(stride),0)
+ for _,r in a.parts do r[1].CFrame=cf*r[2] end
+ for k,p in a.limbs do
+  p[1].CFrame=cf*F(k*.37,1.66,0)*A(k*stride*.48,0,0)*F(0,-.8,0)
+  p[2].CFrame=cf*F(k*.92,3.14,0)*A(-k*stride*.37,0,k*.08)*F(0,-.7,0)
+ end
+end
+
+-- One server-created set of parts. Clients only smooth the replicated poses.
+function T.bind(line,count,server)
+ local legacy=count==1
+ local nstops=legacy and 2 or #T.stations
+ local function object(class,name,parent)
+  if not server then return parent:WaitForChild(name) end
+  local a=Instance.new(class) a.Name=name a.Parent=parent return a
+ end
+ local ensemble=object("Model","T1 moving parts",line)
+ if server then ensemble.ModelStreamingMode=Enum.ModelStreamingMode.Persistent end
+ local serial=0
+ local function piece(size,color,m,parent)
+  serial+=1
+  local p=object("Part","Detail "..serial,parent or ensemble)
+  if server then
+   p.Size=size p.Color=C(color) p.Anchored=true
+   p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Material=m or Enum.Material.Metal
+   if m==Enum.Material.Glass then p.Transparency=.46 end
+  end
+  return p
+ end
+ local function passenger(side,id)
+  local actor=object("Model","Commuter "..id.." "..side,ensemble)
+  local a={side=side,parts={}}
+  local function add(x,y,z,w,h,d,c,lit)
+   local p=piece(V(w,h,d),c,lit and Enum.Material.Neon,actor)
+   table.insert(a.parts,{p,F(x,y,z)})
+   return p
+  end
+  a.coat=add(0,2.52,0,1.52,1.83,.91,colors[1+(id+side)%#colors])
+  add(0,2.3,.57,1.1,1.41,.4,"283346")
+  local head=add(0,3.98,0,1.42,1.24,1.31,"354754")
+  if server then head.Shape=Enum.PartType.Ball end
+  add(0,4,-.54,1.18,.38,.32,ink)
+  add(0,4,-.71,.83,.09,.04,ice,true)
+  a.limbs={}
+  for _,k in {-1,1} do
+   a.limbs[k]={piece(V(.46,1.64,.52),"32495b",nil,actor),piece(V(.38,1.47,.44),"5a6671",nil,actor)}
+  end
+  return a
+ end
+
+ local guests,platforms,cars={},{},{}
+ for i=1,count+nstops do guests[i]={passenger(-1,i),passenger(1,i)} end
+ for i=1,nstops do
+  local b={platform=T.frame(i-1),gates={}}
+  for _,side in {-1,1} do
+   b.gates[side]={piece(V(.16,4.2,4.96),"355869",Enum.Material.Glass),piece(V(.18,.12,4.96),amber,Enum.Material.Neon)}
+  end
+  platforms[i]=b
+ end
+ for id=1,count do
+  local body=line:WaitForChild(id==1 and "Meridian" or "Meridian "..id)
+  while not body.PrimaryPart do task.wait() end
+  local train={body=body,doors={},ramp=piece(V(3.1,.16,9.78),"586573",Enum.Material.DiamondPlate)}
+  for _,side in {-1,1} do
+   train.doors[side]={piece(V(.16,7.23,4.96),"436575",Enum.Material.Glass),piece(V(.24,7.23,.14),amber,Enum.Material.Neon),piece(V(3.1,.04,.14),ice,Enum.Material.Neon)}
+  end
+  cars[id]=train
+ end
+ return function(t)
+  local assignment=legacy and initial or swaps[math.floor((t-T.dwell/2)/tickLength)%#swaps+1]
+  for id,train in cars do
+   local _,s,u,open=T.travel(t,id,legacy)
+   local cf=T.trainFrame(u)
+   train.cf=cf
+   train.body:PivotTo(cf*F(0,-.47,0))
+   local hinge=cf*F(5.43,.09,0)*A(0,0,(1-open)*math.pi*.5)*F(1.55,0,0)
+   train.ramp.CFrame=hinge
+   for side,row in train.doors do
+    row[1].CFrame=cf*F(5.58,3.8,side*(2.5+5*open))
+    row[2].CFrame=cf*F(5.45,3.8,side*(.08+5*open))
+    row[3].CFrame=hinge*F(0,.1,side*4.74)
+   end
+
+   local leaving=s<T.dwell/2
+   for _,a in guests[assignment[id]] do
+    local walk=math.clamp(((leaving and s or T.dwell-s)-1.4-.18*a.side)/2.75,0,1)
+    local turn=leaving and 0 or math.clamp((s-T.dwell)/3,0,1)
+    local angle=leaving and -1.57 or 1.57-math.pi*turn
+    local z=a.side*(2+(leaving and 8 or 4)*math.max(0,(walk-.6)/.4))
+    pose(a,cf*F(1.95+17*walk,0,z)*A(0,angle,0),math.clamp(math.min(walk,1-walk)*12,0,1),t)
+   end
+  end
+  for j,b in platforms do
+   local s,open=T.arrival(t,j,legacy)
+   for side,parts in b.gates do
+    local z=side*(2.5+open*5.5)
+    parts[1].CFrame=b.platform*F(8.54,2.1,z)
+    parts[2].CFrame=b.platform*F(8.54,4.25,z)
+   end
+   local walk=s<T.dwell/2 and 1 or math.clamp((s-10)/5,0,1)
+   for _,a in guests[assignment[count+j]] do
+    local angle=-1.57+math.pi*walk
+    pose(a,b.platform*F(18.95,0,a.side*(10-4*walk))*A(0,angle,0),math.clamp(math.min(walk,1-walk)*8,0,1),t)
+   end
+  end
+  return cars
+ end
 end
 return T

@@ -11,6 +11,7 @@ function W.active() return session~=nil end
 function W.close()
  if not session then return end
  local s=session session=nil
+ signal:FireServer("Cuff",false)
  run:UnbindFromRenderStep("AsterCuff")
  game:GetService("ContextActionService"):UnbindAction("CuffControls")
  local cam=workspace.CurrentCamera
@@ -28,6 +29,7 @@ function W.toggle(remote,freeze)
  local s={start=cam.CFrame,kind=cam.CameraType,fov=cam.FieldOfView,mode=pl.CameraMode,enabled=prompts.Enabled,
   icon=input.MouseIconEnabled,behavior=input.MouseBehavior,root=root.Position,t=0}
  session=s
+ signal:FireServer("Cuff",true)
  freeze("CuffControls")
  prompts.Enabled=false cam.CameraType=Enum.CameraType.Scriptable pl.CameraMode=Enum.CameraMode.Classic
  local heading=cam.CFrame.LookVector*Vector3.new(1,0,1)

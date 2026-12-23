@@ -1,5 +1,8 @@
 # Journal
 
+## Station multijoueur
+Quatre rames T1, réparation de la barrière absente des hangars, voyageurs, robots, personnel et trafic partagés. Scaphandres et mains articulés sur le serveur. Supports de lumière invisibles, inventaire par module et recharge d’oxygène en zone pressurisée. Tous les blocs accessibles au menu développeur.
+
 ## Quartier ouest et profils
 Cinq rames T1 avec voyageurs, viaduc, banque, agence immobilière, magasin de pièces, publicités et trafic aérien. Profils persistants, outils de développement, quatre tenues et gestes visibles à distance. Réserves du cockpit, modules de stockage et traversée du dôme. Retrait de la carte et du point de navigation.
 

@@ -4,18 +4,35 @@ local base=V(0,1600,0)
 local deck=12+(workspace:GetAttribute("SuiteLevels") or 5)*14
 local ink,bone,copper,ice,rose="10212c","d2d3bb","a26b41","78eee6","ff598d"
 local actors,windows,meters={},{},{}
-local street=Instance.new("Folder",workspace) street.Name="Night shift"
+local server=run:IsServer()
+local street=server and Instance.new("Folder") or workspace:WaitForChild("Night shift")
+if server then street.Name="Night shift" street:SetAttribute("Epoch",workspace:GetServerTimeNow()) end
+local function clock()return workspace:GetServerTimeNow()-street:GetAttribute("Epoch") end
 local function make(size,c,glow,ball)
  local p=Instance.new("Part")
  p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
  p.Size=size p.Color=C(c) p.Material=glow and Enum.Material.Neon or Enum.Material.Metal
  if ball then p.Shape=Enum.PartType.Ball end
- p.Parent=street return p
+ return p
 end
 local function actor(role,x,y,z,dx,dz,paint,phase)
  local a={role=role,origin=base+V(x,y,z),delta=V(dx,0,dz),phase=phase,parts={},arms={},feet={},water={}}
+ local id=role..(#actors+1)
+ local m=server and Instance.new("Model") or street:WaitForChild(id)
+ if server then
+  m.Name=id m.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
+  a.root=make(V(.1,.1,.1),ink) a.root.Name="Origin" a.root.Transparency=1
+  a.root.Parent=m m.PrimaryPart=a.root m.Parent=street
+ else a.root=m:WaitForChild("Origin") end
+ local function joint(name,size,c,lit,orb,offset)
+  if not server then return m:WaitForChild(name):WaitForChild("Pose") end
+  local p=make(size,c,lit,orb) p.Name=name p.Parent=m
+  p.Anchored=false p.Massless=true
+  local j=Instance.new("Weld") j.Name="Pose" j.C0=offset or F() j.Part0=a.root j.Part1=p j.Parent=p
+  return j
+ end
  local function piece(x0,y0,z0,w,h,d,c,lit,orb)
-  table.insert(a.parts,{make(V(w,h,d),c,lit,orb),F(x0,y0,z0)})
+  table.insert(a.parts,joint("Shell"..(#a.parts+1),V(w,h,d),c,lit,orb,F(x0,y0,z0)))
  end
  piece(0,2.44,0,1.4,1.62,.92,ink)
  piece(0,2.76,-.07,1.66,1.07,1,paint)
@@ -26,19 +43,19 @@ local function actor(role,x,y,z,dx,dz,paint,phase)
  for _,s in {-1,1} do
   piece(.34*s,4.29,-.95,.18,.33,.13,ice,true,true)
   piece(.94*s,4.17,0,.21,.6,.62,copper)
-  a.arms[s]=make(V(.45,1.58,.51),paint)
-  a.feet[s]=make(V(.53,1.63,.69),ink)
+  a.arms[s]=joint("Arm"..s,V(.45,1.58,.51),paint)
+  local servo=s==1 and (role=="walk" or role=="sweep" or role=="garden")
+  a.feet[s]=joint(servo and "Servo_"..role or "Foot"..s,V(.53,1.63,.69),ink)
  end
- if role=="walk" or role=="sweep" or role=="garden" then a.feet[1].Name="Servo_"..role end
  if role=="walk" and phase%2==0 then
   piece(0,2.77,.6,1.28,1.28,.47,copper)
   piece(0,3.1,.88,.84,.16,.11,ice,true)
   piece(0,4.76,-.07,1.56,.22,1.59,paint)
  end
- if role=="sweep" then a.mop=make(V(.12,3,.12),copper) a.pad=make(V(1.7,.26,.56),bone)
+ if role=="sweep" then a.mop=joint("Mop",V(.12,3,.12),copper) a.pad=joint("Pad",V(1.7,.26,.56),bone)
  elseif role=="garden" then
   piece(0,2.11,-.86,.99,.73,1.37,copper)
-  for i=1,7 do a.water[i]=make(V(.1,.18,.1),ice,true,true) end
+  for i=1,7 do a.water[i]=joint("Drop"..i,V(.1,.18,.1),ice,true,true) end
  end
  table.insert(actors,a)
 end
@@ -81,27 +98,49 @@ local function animate(a,t)
   end
   cf=F(pos+V(0,.1*math.abs(step),0),pos+direction)
  end
- for _,p in a.parts do p[1].CFrame=cf*p[2] end
+ a.root.CFrame=cf
+ a.placed=true
  for s,p in a.arms do
   local swing=dance and 1.99+step*s*.9 or gardener and 1.12 or step*s*.55
   if s==1 and a.mop then swing=.7 end
-  p.CFrame=cf*F(s*.97,3.11,0)*A(swing,0,s*.22)*F(0,-.74,0)
-  a.feet[s].CFrame=cf*F(s*.42,1.69,0)*A(gardener and 0 or -step*s*.37,0,0)*F(0,-.82,0)
+  p.C0=F(s*.97,3.11,0)*A(swing,0,s*.22)*F(0,-.74,0)
+  a.feet[s].C0=F(s*.42,1.69,0)*A(gardener and 0 or -step*s*.37,0,0)*F(0,-.82,0)
  end
  if a.mop then
-  a.mop.CFrame=cf*F(1.13,1.45,-1.7)*A(.36,0,step*.3)
-  a.pad.CFrame=a.mop.CFrame*F(0,-1.35,0)*A(0,0,-step*.3)
+  a.mop.C0=F(1.13,1.45,-1.7)*A(.36,0,step*.3)
+  a.pad.C0=a.mop.C0*F(0,-1.35,0)*A(0,0,-step*.3)
  elseif gardener then
   for i,p in a.water do
    local u=(t*1.7+i/7)%1
-   p.CFrame=cf*F(0,2.24+7*u-6*u*u,-1.47-u*6)
+   p.C0=F(0,2.24+7*u-6*u*u,-1.47-u*6)
   end
  end
 end
-for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster Valley"):GetDescendants() do if a.Name=="Office" then table.insert(windows,a) end end
+if server then
+ for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster Valley"):GetDescendants() do if a.Name=="Office" then table.insert(windows,a) end end
+ local function update()
+  local t=clock()
+  local beat=math.floor(t*8)
+  if #windows>0 then
+   local pane=windows[1+(beat*109)%#windows]
+   pane.Transparency=pane.Transparency==0 and .91 or 0
+  end
+  for _,a in actors do animate(a,t) end
+ end
+ update()
+ street.Parent=workspace
+ local budget=0
+ run.Heartbeat:Connect(function(dt)
+  budget+=dt
+  if budget<.125 then return end
+  budget=0 update()
+ end)
+ return true
+end
 for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster night market"):GetDescendants() do if a.Name=="Meter" then table.insert(meters,a) end end
 -- Spatial, procedural 120 BPM instrumental. Reuse pooled local sounds.
 local dj=make(V(.1,.1,.1),ink)
+dj.Parent=workspace
 dj.Position=base+V(0,deck+5,82) dj.Transparency=1
 local function sound(id)
  local a=Instance.new("Sound",dj)
@@ -120,15 +159,11 @@ local roots={0,-4,3,-2}
 local last,tick0=-1,0
 run.Heartbeat:Connect(function(dt)
  tick0+=dt if tick0<1/32 then return end tick0=0
- local t=workspace:GetServerTimeNow()%100000
+ local t=clock()
  local eye=workspace.CurrentCamera.CFrame.Position
  local beat=math.floor(t*8)
  if beat~=last then
   last=beat
-  if #windows>0 then
-   local pane=windows[1+(beat*109)%#windows]
-   pane.Transparency=pane.Transparency==0 and .91 or 0
-  end
   if (eye-dj.Position).Magnitude<48 then
    local key=roots[math.floor(beat/16)%4+1]
    if beat%4==0 then note(kick,.67,.24) end
@@ -141,7 +176,7 @@ run.Heartbeat:Connect(function(dt)
   a.Size=V(.61,h,.65) a.Position=V(a.Position.X,1600+deck+.8+h*.5,82)
  end
  for _,a in actors do
-  if not a.placed or (a.origin-eye).Magnitude<350 then animate(a,t) a.placed=true end
+  if not a.placed or (a.origin-eye).Magnitude<350 then animate(a,t) end
  end
 end)
 return true

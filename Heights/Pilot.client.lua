@@ -18,6 +18,8 @@ local cockpit=false
 local canopy=Instance.new("Model")
 local deck=require(script.Parent:WaitForChild("FlightDeck"))
 local draw,hide=deck.new(canopy)
+local manifest,refresh=deck.manifest(gui)
+local bins
 local rescue=readout(.82)
 rescue.Visible=false
 local hold=0
@@ -45,6 +47,7 @@ local function finish()
  visuals.Parent=nil visuals:ClearAllChildren() mirrors={}
  visibleHull(true) hide() canopy.Parent=nil
  gui.Enabled=false prompts.Enabled=true
+ manifest.Visible=false bins=nil
  pl:SetAttribute("ExternalPilot",nil)
  local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=oldFov or 70
  run:UnbindFromRenderStep("Pilot")
@@ -74,7 +77,13 @@ local function control(_,state,k)
  if state==Enum.UserInputState.Begin then
   local code=k.KeyCode
   if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
-  if code==Enum.KeyCode.V then cockpit=not cockpit
+  if code==Enum.KeyCode.I then
+   manifest.Visible=not manifest.Visible
+   refresh(craft[18],bins)
+  elseif code==Enum.KeyCode.Left or code==Enum.KeyCode.Right then
+   if not manifest.Visible then return Enum.ContextActionResult.Pass end
+   refresh(craft[18],bins,code==Enum.KeyCode.Right and 1 or -1)
+  elseif code==Enum.KeyCode.V then cockpit=not cockpit
   elseif code==Enum.KeyCode.O then power()
   elseif not char:GetAttribute("Flying") then
    if code==Enum.KeyCode.X then signal:FireServer("Dock","Exit") end
@@ -169,9 +178,11 @@ local function start(c)
  hold=0 rescue.Visible=false
  powerDown=false land=false fromPose=view interval=.05
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
+ craft[18]=deck.parked(parts,pl:GetAttribute("Coffee") or 0)
+ bins=craft[18][8]
  info.Text="PILOT ONLINE    /    FLIGHT READY"
- keys.Text="O  Power on    /    V  Cockpit    /    X  Exit"
- actions:BindActionAtPriority("CockpitControls",control,false,5100,Enum.KeyCode.O,Enum.KeyCode.L,Enum.KeyCode.V,Enum.KeyCode.X,Enum.KeyCode.R,Enum.KeyCode.Space)
+ keys.Text="O  Power on    /    V  Cockpit    /    I  Stores    /    X  Exit"
+ actions:BindActionAtPriority("CockpitControls",control,false,5100,Enum.KeyCode.I,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.O,Enum.KeyCode.L,Enum.KeyCode.V,Enum.KeyCode.X,Enum.KeyCode.R,Enum.KeyCode.Space)
  if pendingPower>os.clock() then power() end
  pendingPower=-1
  run:BindToRenderStep("Pilot",Enum.RenderPriority.Camera.Value+25,step)
@@ -190,7 +201,11 @@ signal.OnClientEvent:Connect(function(_,key,data)
  local now=os.clock()
  fromPose=craft[1] interval=math.clamp(now-stamp,.015,.1)
  craft=data stamp=now
+ if data[18] and data[18][8] then
+  bins=data[18][8]
+  refresh(data[18],bins)
+ end
  info.Text=string.format("%s   %03d SU/s    CAB %d    ENG %d    GYRO %d",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5])
  local near=data[16] and data[16]<=750
- keys.Text=(data[17] and "O Land    /    " or "")..(near and string.format("BAY %02d   %s   L Gate    /    ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z Thrust   S Brake   Q Down   E Up   Hold R Return"
+ keys.Text=(data[17] and "O Land    /    " or "")..(near and string.format("BAY %02d   %s   L Gate    /    ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z Thrust   S Brake   Q Down   E Up   I Stores   Hold R Return"
 end)

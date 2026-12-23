@@ -14,13 +14,16 @@ local function sample(file,level,speed,loop)
  if not loop then s:Play() Debris:AddItem(s,6) end
  return s
 end
-local hum=sample("action_falling.ogg",.065,.36,true)
-local vent=sample("action_falling.ogg",.032,.78,true)
+local server=run:IsServer()
+local hum=not server and sample("action_falling.ogg",.065,.36,true)
+local vent=not server and sample("action_falling.ogg",.032,.78,true)
 local function tone(speed,vol)
  local s=sample("volume_slider.ogg",vol,speed)
  tween:Create(s,TweenInfo.new(.68),{Volume=0}):Play()
 end
-function life.sound(key)
+local sayVoice
+function life.sound(key,data)
+ if key=="Greeting" then sayVoice(data) return end
  if key=="Door" or key=="Cloth" then
   local s=sample("action_falling.ogg",.013,key=="Brew" and 1.65 or .95,true)
   local duration=key=="Brew" and 1.84 or .39
@@ -35,7 +38,7 @@ function life.sound(key)
 end
 local speech,output
 local nextVoice=0
-local function sayVoice(line)
+function sayVoice(line)
  if os.clock()<nextVoice then return end
  nextVoice=os.clock()+11
  task.spawn(function()
@@ -87,50 +90,84 @@ local function sip()
  end)
 end
 local mix
-task.spawn(function()mix=require(script.Parent:WaitForChild("Acoustics"))end)
+if not server then task.spawn(function()mix=require(script.Parent:WaitForChild("Acoustics"))end) end
 local residents={}
+local staff=server and Instance.new("Folder")
+if server then staff.Name="Hotel staff" staff:SetAttribute("Epoch",workspace:GetServerTimeNow()) end
+local function clock()return workspace:GetServerTimeNow()-staff:GetAttribute("Epoch") end
+local greetings=setmetatable({},{__mode="k"})
 local function agent(name,role,x,z,dx,dz,coat,lines)
- local m=Instance.new("Model") m.Name=name
+ local m=server and Instance.new("Model") or staff:WaitForChild(name)
+ local index=0
+ local function rig(_,sz,col,ball,neon)
+  index+=1
+  local id="Link"..index
+  if not server then return m:WaitForChild(id) end
+  local p=piece(m,sz,col,ball,neon) p.Name=id
+  return p
+ end
+ if server then m.Name=name m.ModelStreamingMode=Enum.ModelStreamingMode.Persistent end
  local dark="182332"
- local body=piece(m,V(1.58,1.77,.91),coat)
- local belt=piece(m,V(1.56,.31,.94),dark)
- local chest=piece(m,V(1.24,.54,.17),"b8c5c6")
- local badge=piece(m,V(.42,.12,.08),"ffb36c",false,true)
- local collar=piece(m,V(1.28,.25,1.14),dark,true)
- local head=piece(m,V(1.32,1.4,1.38),coat,true)
- local visor=piece(m,V(1.27,.83,.94),"112330",true)
- local eyes=piece(m,V(.72,.074,.06),"8ce3ed",false,true)
- local pack=piece(m,V(1.29,1.44,.48),"465060")
+ local body=rig(m,V(1.58,1.77,.91),coat)
+ local belt=rig(m,V(1.56,.31,.94),dark)
+ local chest=rig(m,V(1.24,.54,.17),"b8c5c6")
+ local badge=rig(m,V(.42,.12,.08),"ffb36c",false,true)
+ local collar=rig(m,V(1.28,.25,1.14),dark,true)
+ local head=rig(m,V(1.32,1.4,1.38),coat,true)
+ local visor=rig(m,V(1.27,.83,.94),"112330",true)
+ local eyes=rig(m,V(.72,.074,.06),"8ce3ed",false,true)
+ local pack=rig(m,V(1.29,1.44,.48),"465060")
  local limbs={}
  for j=1,2 do
-  limbs[j]={piece(m,V(.57,1.02,.64),dark),piece(m,V(.52,.96,.53),coat),piece(m,V(.59,.36,.91),dark),piece(m,V(.53,1.04,.59),coat),piece(m,V(.46,.93,.48),dark),piece(m,V(.48,.49,.5),dark,true)}
+  limbs[j]={rig(m,V(.57,1.02,.64),dark),rig(m,V(.52,.96,.53),coat),rig(m,V(.59,.36,.91),dark),rig(m,V(.53,1.04,.59),coat),rig(m,V(.46,.93,.48),dark),rig(m,V(.48,.49,.5),dark,true)}
  end
- local q=Instance.new("ProximityPrompt",body) q.MaxActivationDistance=7 q.HoldDuration=.16 q.RequiresLineOfSight=false
- q.ObjectText=name.."  /  "..role q.ActionText="Talk"
  local foot=-1
- local n=0 local untilTime=0 local last=-90 local phase=0
- local function talk(line)
-  untilTime=os.clock()+4 last=os.clock()
-  life.caption(name.."   •   "..line)
-  sayVoice(line)
+ local n=0
+ local last=setmetatable({},{__mode="k"})
+ local function talk(player,line,root,now,phase)
+  last[player]=now greetings[player]=now+14
+  m:SetAttribute("Phase",phase) m:SetAttribute("Resume",now+4)
+  m:SetAttribute("Focus",root.Position)
+  game.ReplicatedStorage.AsterSignal:FireClient(player,name.."   •   "..line,"Greeting",line)
  end
- q.Triggered:Connect(function()
-  if not ready or not hotel then return end
-  n=n%#lines+1 talk(lines[n])
- end)
- table.insert(residents,function(dt,root)
-  if not hotel then m.Parent=nil return end
-  m.Parent=workspace
-  local now=os.clock()
-  if now>untilTime then phase+=dt end
+ local function phaseAt(now)
+  local resume=m:GetAttribute("Resume") or 0
+  return (m:GetAttribute("Phase") or 0)+math.max(0,now-resume),resume
+ end
+ if server then
+  m.PrimaryPart=body m.Parent=staff
+  local q=Instance.new("ProximityPrompt",body) q.MaxActivationDistance=7 q.HoldDuration=.16 q.RequiresLineOfSight=false
+  q.ObjectText=name.."  /  "..role q.ActionText="Talk"
+  q.Triggered:Connect(function(player)
+   local root=player.Character and player.Character.PrimaryPart
+   local now=clock()
+   if not root or (root.Position-body.Position).Magnitude>8 or now-(last[player] or -90)<1 then return end
+   n=n%#lines+1 talk(player,lines[n],root,now,phaseAt(now))
+  end)
+ end
+ local joints={}
+ table.insert(residents,function(root)
+  local now=clock()
+  local phase,untilTime=phaseAt(now)
   local amount=math.sin(phase*.32)
   local v=base+V(x+dx*amount,12,z+dz*amount)
-  local dist=(root.Position-v).Magnitude
-  if ready and dist<6.4 and now-last>36 and now>life.nextHello then
-   life.nextHello=now+14 talk("Hello! "..lines[1])
+  local dist=0
+  if server and now>=untilTime then
+   for _,player in game.Players:GetPlayers() do
+    local c=player.Character
+    local p=c and c.PrimaryPart
+    if p and c:GetAttribute("CheckedIn") and (p.Position-v).Magnitude<6.4 and now-(last[player] or -90)>36 and now>(greetings[player] or 0) then
+     talk(player,"Hello! "..lines[1],p,now,phase)
+     untilTime=now+4 break
+    end
+   end
+  elseif not server then
+   dist=(root.Position-v).Magnitude
+   if dist>180 then return end
   end
   local dir=V(dx,0,dz)*math.cos(phase*.32)
-  if dist<9 then dir=(root.Position-v)*V(1,0,1) end
+  local focus=m:GetAttribute("Focus")
+  if focus and now<untilTime then dir=(focus-v)*V(1,0,1) end
   if dir.Magnitude<.01 then dir=V(1,0,0) end
   local stride=(dx==0 and dz==0 or now<untilTime) and 0 or math.sin(phase*5.7)*math.abs(math.cos(phase*.32))*.54
   local beat=math.floor(phase*5.7/math.pi)
@@ -140,31 +177,60 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
   foot=beat
   local cf=CFrame.lookAt(v,v+dir)
   local frame=cf*F(0,3.01+.12*math.abs(stride)+.018*math.sin(phase*2),0)
-  body.CFrame=frame belt.CFrame=frame*F(0,-.8,0) chest.CFrame=frame*F(0,.35,-.48)
-  badge.CFrame=frame*F(.26,.41,-.59) pack.CFrame=frame*F(0,0,.62)
-  collar.CFrame=frame*F(0,.92,0)
-  head.CFrame=frame*F(0,1.56,0)*A(now<untilTime and .08*math.sin(now*6) or 0,0,0)
-  visor.CFrame=head.CFrame*F(0,.03,-.33) eyes.CFrame=head.CFrame*F(0,.04,-.81)
+  body.CFrame=frame
+  local function pose(p,offset)
+   local joint=joints[p]
+   if not joint then
+    if server then
+     p.Anchored=false p.Massless=true
+     joint=Instance.new("Weld") joint.Name="Pose" joint.Part0=body joint.Part1=p joint.Parent=p
+    else joint=p:WaitForChild("Pose") end
+    joints[p]=joint
+   end
+   joint.C0=offset
+  end
+  pose(belt,F(0,-.8,0)) pose(chest,F(0,.35,-.48))
+  pose(badge,F(.26,.41,-.59)) pose(pack,F(0,0,.62))
+  pose(collar,F(0,.92,0))
+  local headPose=F(0,1.56,0)*A(now<untilTime and .08*math.sin(now*6) or 0,0,0)
+  pose(head,headPose) pose(visor,headPose*F(0,.03,-.33)) pose(eyes,headPose*F(0,.04,-.81))
   for j,parts in limbs do
    local side=2*j-3 local angle=stride*side
-   local hip=frame*F(side*.396,-.82,0)*A(angle,0,0)
-   parts[1].CFrame=hip*F(0,-.48,0)
+   local hip=F(side*.396,-.82,0)*A(angle,0,0)
+   pose(parts[1],hip*F(0,-.48,0))
    local knee=hip*F(0,-.96,0)*A(-math.max(0,angle)*.77,0,0)
-   parts[2].CFrame=knee*F(0,-.45,0) parts[3].CFrame=knee*F(0,-.9,-.15)
+   pose(parts[2],knee*F(0,-.45,0)) pose(parts[3],knee*F(0,-.9,-.15))
    local wave=now<untilTime and j==2
-   local shoulder=frame*F(side*1,.62,0)*A(-angle,0,side*(wave and 1 or .12))
-   parts[4].CFrame=shoulder*F(0,-.46,0)
+   local shoulder=F(side*1,.62,0)*A(-angle,0,side*(wave and 1 or .12))
+   pose(parts[4],shoulder*F(0,-.46,0))
    local elbow=shoulder*F(0,-.93,0)*A(.21,0,wave and 1.93+.26*math.sin(now*8) or 0)
-   parts[5].CFrame=elbow*F(0,-.4,0) parts[6].CFrame=elbow*F(0,-.94,0)
+   pose(parts[5],elbow*F(0,-.4,0)) pose(parts[6],elbow*F(0,-.94,0))
   end
  end)
 end
-life.nextHello=0
-agent("Nell","Concierge",-11,32,0,0,"bc875e",{"Welcome to Aster Hotel.","Your room stays reserved until you leave.","The glass elevator is at the east end of the corridor."})
-agent("Sol","Barista",-33,31,0,7,"e8d9bd",{"Fresh coffee, right this way.","The machines are by the windows. Help yourself!","My favorite? Alba, no sugar."})
-agent("Ivo","Maintenance",6,45,0,8,"c97941",{"Good to see you.","Take the elevator to the roof garden for a view of the skyline."})
-agent("Mina","Astronomer",41,23,9,0,"648592",{"Looking for the freighters?","Try the telescope beside the traffic board."})
-agent("Elio","Housekeeping",0,63,18,0,"5c9593",{"The lobby is on level one.","Follow the signs for the elevator."})
+local function bindStaff()
+ if not server then staff=workspace:WaitForChild("Hotel staff") end
+ agent("Nell","Concierge",-11,32,0,0,"bc875e",{"Welcome to Aster Hotel.","Your room stays reserved until you leave.","The glass elevator is at the east end of the corridor."})
+ agent("Sol","Barista",-33,31,0,7,"e8d9bd",{"Fresh coffee, right this way.","The machines are by the windows. Help yourself!","My favorite? Alba, no sugar."})
+ agent("Ivo","Maintenance",6,45,0,8,"c97941",{"Good to see you.","Take the elevator to the roof garden for a view of the skyline."})
+ agent("Mina","Astronomer",41,23,9,0,"648592",{"Looking for the freighters?","Try the telescope beside the traffic board."})
+ agent("Elio","Housekeeping",0,63,18,0,"5c9593",{"The lobby is on level one.","Follow the signs for the elevator."})
+end
+if server then
+ bindStaff()
+ local function update()for _,step in residents do step() end end
+ update()
+ staff.Parent=workspace
+ local budget=0
+ run.Heartbeat:Connect(function(dt)
+  budget+=dt
+  if budget<.125 then return end
+  budget=0 update()
+ end)
+ return life
+end
+-- A slow character stream must never block the wake sequence.
+task.spawn(bindStaff)
 function life.active(on)
  if on==hotel then return end
  hotel=on
@@ -176,7 +242,7 @@ function life.init(caption)
  run.Heartbeat:Connect(function(dt)
   local root=pl.Character and pl.Character.PrimaryPart
   if not root then return end
-  for _,step in residents do step(math.min(dt,.07),root) end
+  for _,step in residents do step(root) end
   if not hotel or not ready then return end
   local p=root.Position-base
   vent.Volume=.023+.067*math.clamp(1-math.abs(p.Z-10)/35,0,1)

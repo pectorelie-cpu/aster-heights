@@ -1,7 +1,7 @@
 const fs=require("fs"),cp=require("child_process")
 const read=p=>fs.readFileSync(p,"utf8").replace(/^\uFEFF/,"").replaceAll("\r","")
 let pre=read("tools/check-flow.cjs").split("const pre=`")[1].split("`.replace")[0].replace('local V=vector.create','local function V(x,y,z)return vector.create(x or 0,y or 0,z or 0)end')
-const translate=n=>read('Heights/'+n+'.lua').replace('require(game.ReplicatedStorage:WaitForChild("LineT1"))','route').replaceAll('(a-b).Magnitude','vector.magnitude(a-b)').replace('(localPos-seat.Position).Magnitude','vector.magnitude(localPos-seat.Position)').replace('(v-T.seat(n).Position).Magnitude','vector.magnitude(v-T.seat(n).Position)').replace('axis.Unit','vector.normalize(axis)').replace('(p-last[2]).Magnitude','vector.magnitude(p-last[2])').replace('platform.Rotation:ToObjectSpace(root.CFrame.Rotation)','CFrame.new()')
+const translate=n=>read('Heights/'+n+'.lua').replace('require(game.ReplicatedStorage:WaitForChild("LineT1"))','route').replaceAll('(a-b).Magnitude','vector.magnitude(a-b)').replace('(localPos-seat.Position).Magnitude','vector.magnitude(localPos-seat.Position)').replace('(v-T.seat(n).Position).Magnitude','vector.magnitude(v-T.seat(n).Position)').replace('axis.Unit','vector.normalize(axis)').replaceAll('(p-last[2]).Magnitude','vector.magnitude(p-last[2])').replace('platform.Rotation:ToObjectSpace(root.CFrame.Rotation)','CFrame.new()')
 const server=translate('Transit'),view=translate('TransitView')
 const file='Heights/check-transit.tmp.luau'
 const program=pre+`
@@ -35,7 +35,7 @@ network.Name="Aster T1"
 local originCar=Instance.new("Model",network)
 originCar.Name="Meridian" originCar.PrimaryPart=Instance.new("Part",originCar)
 for i=1,5 do
- Instance.new("Part",network).Name="Platform gate "..i
+ if i~=2 then Instance.new("Part",network).Name="Platform gate "..i end
  Instance.new("Part",network).Name="Route"..i
 end
 local line=(function()
@@ -54,9 +54,15 @@ for i=1,10 do
 end
 game.Players.LocalPlayer=people[1]
 workspace.CurrentCamera={}
+assert(line.attrs.Trains==4 and line:FindFirstChild("Meridian 4"))
+assert(line:FindFirstChild("Platform gate 2"))
+local moving=line:FindFirstChild("T1 moving parts")
+assert(moving:FindFirstChild("Commuter 9 1"))
+local count=#moving.children
 local ok=(function()
 ${view}
 end)()
+assert(#moving.children==count)
 local function step(t)
  time=t
  game.RunService.Heartbeat.callback()
@@ -80,27 +86,26 @@ seats.OnServerEvent.callback(free,1,1)
 assert(not free.h.Sit)
 free.root.Position=V(-9,1603,-155)
 local remote=people[10]
-remote.root.Position=route.point(2)+route.seat(1).Position
+remote.root.Position=route.point(1)+route.seat(1).Position
 seats.OnServerEvent.callback(remote,1,4)
 assert(not remote.h.Sit)
-seats.OnServerEvent.callback(remote,1,3)
+seats.OnServerEvent.callback(remote,1,2)
 assert(remote.h.Sit and remote.root.Anchored)
-assert(remote.Character.attrs.TransitTrain==3)
-assert(line.attrs.Trains==5 and line:FindFirstChild("Meridian 5"))
-for n=21,185 do step(n/10) end
+assert(remote.Character.attrs.TransitTrain==2)
+for n=21,135 do step(n/10) end
 assert(free.root.Anchored and not free.h.Sit)
 assert(math.abs(free.root.Position.X+49)<.05)
-assert(math.abs(remote.root.Position.Z+173)<.1)
+assert(math.abs(remote.root.Position.Z+271)<.1)
 seats.OnServerEvent.callback(people[1],1,1)
 assert(not people[1].h.Sit and people[1].root.Anchored)
-for n=186,270 do step(n/10) end
+for n=136,190 do step(n/10) end
 assert(not free.root.Anchored and math.abs(free.root.Position.Z+393)<.1)
 assert(people[2].h.Sit)
 free.root.Position=V(2,1603,-393)
-for n=271,1310 do
+for n=191,910 do
  step(n/10)
- if n%260==0 then
-  local index=(n/260)%5
+ if n%180==0 then
+  local index=(n/180)%5
   assert(vector.magnitude(people[2].root.Position-route.point(index)-route.seat(2).Position)<.1)
  end
 end
@@ -108,16 +113,35 @@ assert(people[2].h.Sit and math.abs(people[2].root.Position.Z+164)<.1)
 assert(free.root.Position.Z==-393)
 seats.OnServerEvent.callback(people[2],2,1)
 assert(not people[2].h.Sit and not people[2].root.Anchored)
-for i=0,1300 do
+for i=0,900 do
  local positions={}
- for train=1,5 do
+ for train=1,4 do
   local _,_,u=route.travel(i/10,train)
   local p=route.point(u)
   for _,q in positions do assert(vector.magnitude(p-q)>45,"trains too close") end
   table.insert(positions,p)
  end
 end
-print("T1: 5 trains, 5 stops, 130s circuit, 40 independent seats, standing, manual exit, NPCs and spacing OK")
+for i=0,1800 do
+ local t=i/10
+ local seen={}
+ for train=1,4 do
+  local j,s,u=route.travel(t,train)
+  if s<route.dwell then
+   assert(not seen[j])
+   seen[j]=true
+   assert(math.abs(route.arrival(t,j)-s)<.001)
+  end
+ end
+end
+time=95
+game.RunService.Heartbeat.callback()
+for i=1,4 do
+ local _,_,u=route.travel(time,i)
+ local body=line:FindFirstChild(i==1 and "Meridian" or "Meridian "..i)
+ assert(vector.magnitude(body.PrimaryPart.Position-route.trainFrame(u).Position-V(0,-.47,0))<.001)
+end
+print("T1: 4 server trains, 5 stops, 90s circuit, 32 independent seats, manual exit, replicated NPCs, gate repair and spacing OK")
 `
 fs.writeFileSync(file,program)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:"inherit"})}finally{fs.unlinkSync(file)}

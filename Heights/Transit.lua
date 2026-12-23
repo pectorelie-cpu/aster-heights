@@ -37,7 +37,11 @@ if map then
  car=line:FindFirstChild("Meridian")
  for i=1,#T.stations do
   local gate=line:FindFirstChild("Platform gate "..i,true)
-  if not gate or not line:FindFirstChild("Route"..i) then break end
+  if not gate then
+   gate=p(0,0,0,.3,12,10,navy,nil,true)
+   gate.Name="Platform gate "..i gate.Transparency=1 gate.CastShadow=false
+   gate.CFrame=T.frame(i-1)*F(8,6,0)
+  end
   stops[i]={gate=gate}
  end
 else
@@ -200,8 +204,9 @@ lamp(lit(-9,8,from,1,.1,8,gold),gold,19)
 car.Parent=line
 end
 -- Each train owns its seats. A second train can carry another passenger in seat 1.
-local legacy=#stops~=#T.stations
-local count=legacy and 1 or #T.stations
+local legacy=not map
+local count=legacy and 1 or T.fleet
+car.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
 local riders,occupied,frames={},{},{}
 for id=1,count do
  occupied[id]={}
@@ -213,7 +218,9 @@ for id=1,count do
  end
 end
 local event=Instance.new("RemoteEvent",line) event.Name="CabinSeat"
+local pose=T.bind(line,count,true)
 local epoch=workspace:GetServerTimeNow()
+pose(0)
 line:SetAttribute("Trains",count)
 line:SetAttribute("Epoch",epoch)
 if not map then line.Parent=workspace end
@@ -290,20 +297,23 @@ local function collect(id,platform)
   end
  end
 end
-local last
+local last={}
+local nextPose=0
 game:GetService("RunService").Heartbeat:Connect(function()
  local t=workspace:GetServerTimeNow()-epoch
- local i,s=T.travel(t,1,legacy)
- local state=i*10+(s<1.1 and 0 or s<closing and 1 or 2)
- if last~=state then
-  last=state
-  if s>=closing then
-   for id=1,count do
-    local at=T.travel(t,id,legacy)
-    collect(id,T.frame(at-1))
-   end
+ -- Low-rate server snapshots, interpolated from the same clock before rendering.
+ if t>=nextPose then pose(t) nextPose=t+.125 end
+ for id=1,count do
+  local station,s=T.travel(t,id,legacy)
+  local phase=station*2+(s>=closing and 1 or 0)
+  if last[id]~=phase then
+   last[id]=phase
+   if s>=closing and s<T.dwell then collect(id,T.frame(station-1)) end
   end
-  for j,stop in stops do stop.gate.CanCollide=not ((not legacy or i==j) and s>=1.1 and s<closing) end
+ end
+ for j,stop in stops do
+  local s=T.arrival(t,j,legacy)
+  stop.gate.CanCollide=not (s>=1.1 and s<closing)
  end
  table.clear(frames)
  for pl,r in riders do
@@ -314,6 +324,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
     frames[r.id]=T.trainFrame(u)
    end
    r.root.CFrame=frames[r.id]*r.offset
+   local _,s=T.travel(t,r.id,legacy)
    if not r.seat and s<closing then release(pl)
    elseif r.seat and not r.h.Sit then r.h.Sit=true end
   end

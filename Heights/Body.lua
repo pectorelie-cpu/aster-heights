@@ -1,4 +1,4 @@
--- Local-only pressure suit. Roblox's character still handles physics and replication.
+-- Camera view of the same EVA rig built on the server by CrewSignals.
 local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local run=game:GetService("RunService")
 local player=game.Players.LocalPlayer
@@ -48,9 +48,13 @@ return function(char,show,drinking,checkWatch)
  run:UnbindFromRenderStep("SuitMotion")
  run:BindToRenderStep("SuitMotion",Enum.RenderPriority.Camera.Value+16,function(dt)
   -- Run after Roblox's transparency controller, including on jump and during cutscenes.
+  local external=player:GetAttribute("ExternalPilot")
   for p in skin do
    if not p.Parent then skin[p]=nil
-   elseif p.LocalTransparencyModifier~=1 then p.LocalTransparencyModifier=1 end
+   else
+    local alpha=external and p.Parent.Name=="EVA" and 0 or 1
+    if p.LocalTransparencyModifier~=alpha then p.LocalTransparencyModifier=alpha end
+   end
   end
   local cam=workspace.CurrentCamera
   if not show() or humanoid.Health<=0 or not root.Parent or not cam or (cam.CameraType==Enum.CameraType.Scriptable and not checkWatch()) then

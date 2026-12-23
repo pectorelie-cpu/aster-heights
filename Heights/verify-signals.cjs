@@ -11,6 +11,8 @@ const lua=pre+`
 local time=100
 function workspace:GetServerTimeNow()return time end
 cf.__index={Lerp=function(a,b,t)return CFrame.new(vector.lerp(a.Position,b.Position,t))end}
+cf.__index.FuzzyEq=function(a,b,t)return vector.magnitude(a.Position-b.Position)<t end
+cf.__index.ToObjectSpace=function(a,b)return CFrame.new(b.Position-a.Position) end
 cf.__index.LookVector=V(0,0,-1)
 cf.__index.RightVector=V(1,0,0)
 cf.__index.UpVector=V(0,1,0)
@@ -65,24 +67,29 @@ game.Players.GetPlayers=function()return {observer,peer}end
 peer:SetAttribute("GloveColor","257c82") peer:SetAttribute("Faction",2)
 for i,name in {"Lamp1","Brow1","Cylinder1","Fin1"} do
  peer:SetAttribute("Suit",i)
- time+=1 S.update()
- local avatar=workspace.children[#workspace.children]
- assert(avatar.Name=="EVA / Crew" and avatar:FindFirstChild(name))
+ time+=1 S.update(true)
+ local avatar=char.children[#char.children]
+ assert(avatar.Name=="EVA" and avatar:FindFirstChild(name))
  assert(avatar:FindFirstChild("Jacket") and avatar:FindFirstChild("Helmet").Color==shared.module.suits[i][2])
  assert(avatar:FindFirstChild("R").Color=="257c82" and avatar:FindFirstChild("Rbadge").Color==shared.module.houses[2][3])
- assert(root.LocalTransparencyModifier==1)
- local right=avatar:FindFirstChild("Rthumb")
- local left=avatar:FindFirstChild("Lthumb")
- local rest=right.CFrame.Position.Z
+ assert(root.Transparency==1 and avatar.Parent==char)
+ local thumb=avatar:FindFirstChild("Rthumb")
+ local right=thumb:FindFirstChild("EVAJoint")
+ local left=avatar:FindFirstChild("Lthumb"):FindFirstChild("EVAJoint")
+ assert(right.Part0==avatar:FindFirstChild("R") and right.Part1==thumb and thumb.Massless and not thumb.Anchored)
+ local rest=right.C0.Position.Z
  S.play(peer,1,time)
- time+=1 S.update()
- assert(right.CFrame.Position.Z<rest-.5 and math.abs(left.CFrame.Position.Z-rest)<.05)
- time+=2 S.update()
- assert(not S.active[peer] and avatar.Parent==workspace and right.CFrame.Position.Z==rest)
+ time+=1 S.update(true)
+ assert(right.C0.Position.Z>rest+.09 and math.abs(left.C0.Position.Z-rest)<.05)
+ time+=2 S.update(true)
+ assert(not S.active[peer] and avatar.Parent==char and math.abs(right.C0.Position.Z-rest)<.001)
 end
-peer.Character=nil S.update()
-assert(root.LocalTransparencyModifier==0)
-print("Four crew helmets, suit and glove palettes, faction patch, independent thumb animation and respawn cleanup passed")
+peer.Character=nil S.update(true)
+assert(not char.children[#char.children].Parent)
+print("Server-welded EVA, four helmets, palette, independent thumb animation and respawn cleanup passed")
+local run={Heartbeat=event()}
+local starter={StarterPlayerScripts={WaitForChild=function()return {module=S}end}}
+function game:GetService(k)return k=="RunService" and run or starter end
 local group={}
 for i,x in {0,20,120} do
  local c=Instance.new("Model")
@@ -94,7 +101,7 @@ game.Players.GetPlayers=function()return group end
 ${server}
 local send=remote.OnServerEvent.callback
 send(group[1],0) assert(not group[1].last)
-send(group[1],1) assert(group[2].last==group[1] and not group[3].last)
+send(group[1],1) assert(S.active[group[1]].id==1) assert(group[2].last==group[1] and not group[3].last)
 group[2].last=nil
 send(group[1],12) assert(not group[2].last)
 time+=3

@@ -89,17 +89,53 @@ return function(pl,b,x,signal,say)
  for _,p in b.build:GetChildren() do
   if p:GetAttribute("Stick") then table.insert(controls,p) end
  end
- local function capacity()
-  local air,fuel,hold=180,100,5
-  for i,v in b.blocks do
-   if hp[i]>0 then
-    if v[4]==6 then air+=120 elseif v[4]==7 then fuel+=80 elseif v[4]==8 then hold+=25 end
-   end
+ -- Each row is a physical module index, quantity and limit. Keep the cockpit
+ -- reserves for last, so losing a full external tank actually costs its contents.
+ local bins={{{cockpit,180,180}},{{cockpit,100,100}},{{cockpit,0,5}}}
+ for i,v in b.blocks do
+  local kind=v[4]-5
+  if kind>=1 and kind<=3 then
+   local limit=({120,80,25})[kind]
+   table.insert(bins[kind],{i,kind==3 and 0 or limit,limit})
   end
-  return air,fuel,hold
  end
- local oxygen,fuel,hold=capacity()
- local cargo=math.min(hold,pl:GetAttribute("Coffee") or 0)
+ local function adjust(bank,delta)
+  local fill=delta>0
+  for i=fill and 1 or #bank,fill and #bank or 1,fill and 1 or -1 do
+   local row=bank[i]
+   if hp[row[1]]<=0 then continue end
+   local nextAmount=math.clamp(row[2]+delta,0,row[3])
+   delta-=nextAmount-row[2]
+   row[2]=nextAmount
+   if math.abs(delta)<.000001 then break end
+  end
+ end
+ adjust(bins[3],pl:GetAttribute("Coffee") or 0)
+ local function totals(bank)
+  local amount,limit=0,0
+  for _,row in bank do
+   if hp[row[1]]<=0 then row[2]=-1 continue end
+   amount+=row[2] limit+=row[3]
+  end
+  return amount,limit
+ end
+ local function atmosphere(p)
+  if p.Y>=1588 and (p.X*p.X+p.Z*p.Z)/540^2+((p.Y-1588)/379)^2<=1 then return "DOME" end
+  if gate==0 and not cleared and math.abs(p.X-x)<=22 and math.abs(p.Y-1551)<=19 and math.abs(p.Z+521)<=48 then return "BAY" end
+  return "VACUUM"
+ end
+ local nextManifest=0
+ local function telemetry()
+  local air,airMax=totals(bins[1])
+  local fuel,fuelMax=totals(bins[2])
+  local cargo,cargoMax=totals(bins[3])
+  local summary={air,fuel,fuelMax,cargo,cargoMax,airMax,atmosphere(cf.Position)}
+  if t>=nextManifest then
+   summary[8]=bins
+   nextManifest=t+.25
+  end
+  return summary
+ end
  local depleted=false
  local notice,untilTime="",0
  local function notify(msg)notice=msg untilTime=t+2.4 end
@@ -112,15 +148,16 @@ return function(pl,b,x,signal,say)
    if hp[cockpit]>0 and not seated() then break end
    local dt=math.min(.05,run.Heartbeat:Wait()) t+=dt
    if b.owner~=pl or not b.build then break end
-   local brakes=0
+   local brakes,engines=0,0
    for i,v in b.blocks do
-    if v[4]==5 and v[3]<c[3] and hp[i]>0 then brakes+=1 end
+    if hp[i]<=0 then continue end
+    if v[4]==5 and v[3]<c[3] then brakes+=1
+    elseif v[4]==3 then
+     engines+=1
+     if hp[i]>hp[engine] then engine=i end
+    elseif v[4]==4 and hp[i]>hp[gyro] then gyro=i end
    end
-   local airMax,fuelMax,cargoMax=capacity()
-   oxygen=math.min(airMax,oxygen)-dt
-   fuel=math.min(fuel,fuelMax)
-   cargo=math.min(cargo,cargoMax)
-   if oxygen<=0 then depleted=true break end
+   local fuel=totals(bins[2])
    local live=os.clock()-st.updated<.5 and hp[cockpit]>0
    local braking=live and fuel>0 and st.brake and brakes>0
    local distance=(cf.Position-entry).Magnitude
@@ -137,27 +174,32 @@ return function(pl,b,x,signal,say)
     end
     if distance>500 and not inDoor then cleared=false end
     shutter(gate+(cleared and 1 or -1)*dt/.95)
+    local source=atmosphere(cf.Position)
+    adjust(bins[1],(source=="VACUUM" and -1 or 12)*dt)
+    local oxygen=totals(bins[1])
+    if oxygen<=0 and hp[cockpit]>0 then depleted=true break end
     local approach=distance<125
     if live and hp[gyro]>0 and not releasing then
      local target=CFrame.lookAt(cf.Position,cf.Position+st.dir)
      cf=rotate(cf,cf:Lerp(target,1-math.exp(-4.4*dt)))
     end
     if braking then
-     fuel=math.max(0,fuel-1.6*dt)
+     adjust(bins[2],-1.6*dt)
      local lift=approach and V(0,vel.Y,0) or V()
      vel-=lift
      local speed=vel.Magnitude
      if speed>0 then vel*=math.max(0,1-(52*brakes*dt)/speed) end
      vel+=lift
     elseif live and fuel>0 and hp[engine]>0 and st.gas then
-     fuel=math.max(0,fuel-3*dt)
-     vel+=cf.LookVector*47*dt
+     local active=math.min(4,engines)
+     adjust(bins[2],-3*active*dt)
+     vel+=cf.LookVector*47*active*dt
      if vel.Magnitude>210 then vel=vel.Unit*210 end
     end
     if releasing and (t>=.68 or st.vertical~=0 or hp[cockpit]<=0) then releasing=false end
     if releasing or (approach and hp[gyro]>0) then
      local lift=releasing and 5 or live and fuel>0 and st.vertical*6 or 0
-     if lift~=0 then fuel=math.max(0,fuel-.6*dt) end
+     if lift~=0 then adjust(bins[2],-.6*dt) end
      vel+=V(0,math.clamp(lift-vel.Y,-32*dt,32*dt),0)
     end
     if live and st.brake and brakes==0 then notify("NO RETRO") end
@@ -197,7 +239,7 @@ return function(pl,b,x,signal,say)
        else cf=approachPose:Lerp(F(origin),smooth((u-.72)/.28)) end
        b.build:PivotTo(cf)
        shutter(initialGate*(1-smooth(u)))
-       signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],"TOUCHDOWN",100,brakes,false,nil,"LANDING",false,false,departed,gate,distance})
+       signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],"TOUCHDOWN",100,brakes,false,nil,"LANDING",false,false,departed,gate,distance,false,telemetry()})
       end
       landed=elapsed>=3
       break
@@ -218,6 +260,7 @@ return function(pl,b,x,signal,say)
      local closing=math.min(0,vel:Dot(struck.Normal))
      local speed=-closing
      if speed>=60 then hp[impact]=math.max(0,hp[impact]-math.floor(speed*.87)) end
+     if hp[impact]==0 then nextManifest=0 end
      for _,a in pieces[impact] do
       if hp[impact]==100 then continue end
       if hp[impact]==0 then if a==seat then root.Anchored=true end a:Destroy() else a.Color=Color3.fromHex("b14730") end
@@ -265,9 +308,10 @@ return function(pl,b,x,signal,say)
     if releasing then nav="RELEASING"
     end
     if t<untilTime then nav=notice end
-    if fuel<=0 then nav="NO FUEL / HOLD R" end
-    if oxygen<20 then nav="LOW OXYGEN" end
-    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside,{oxygen,fuel,fuelMax,cargo,cargoMax}})
+    local supplies=telemetry()
+    if supplies[2]<=0 then nav="NO FUEL / HOLD R" end
+    if supplies[1]<20 then nav="LOW OXYGEN" end
+    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside,supplies})
    end
   end
  end)

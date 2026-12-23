@@ -3,9 +3,24 @@ local run=game:GetService("RunService")
 local base=V(0,1600,0)
 local black,steel,bone,red,ice,amber="172531","516377","d4cbb7","a44429","84deff","ffb468"
 local ships={} local beacons={}
-local sky=Instance.new("Folder",workspace) sky.Name="Local sky"
+local server=run:IsServer()
+local sky=server and Instance.new("Folder") or workspace:WaitForChild("Air traffic")
+local serial=0
+local function clock()return workspace:GetServerTimeNow()-sky:GetAttribute("Epoch") end
+if server then
+ sky.Name="Air traffic" sky:SetAttribute("Epoch",workspace:GetServerTimeNow())
+end
 local function vessel(kind,index)
- local model=Instance.new("Model") model.Name=kind
+ serial+=1
+ if not server then
+  local m=sky:WaitForChild("AX"..serial)
+  if kind=="Patrol" then for _,s in {-1,1} do beacons[s]=m:WaitForChild("Beacon"..s) end end
+  while not m.PrimaryPart do task.wait() end
+  return m
+ end
+ local model=Instance.new("Model") model.Name="AX"..serial
+ model:SetAttribute("Type",kind)
+ model.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
  local function shape(x,y,z,w,h,d,c,style,ry,rz)
   local p=Instance.new(style=="fin" and "WedgePart" or "Part")
   p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
@@ -43,6 +58,7 @@ local function vessel(kind,index)
    engine(s*1.65,0,3.45,1.63)
    if patrol then
     beacons[s]=shape(s*.71,2.07,.38,1.3,.54,.85,s<0 and "ff2e45" or "278aff","light")
+    beacons[s].Name="Beacon"..s
    end
   end
  elseif kind=="Freighter" then
@@ -92,6 +108,14 @@ local function vessel(kind,index)
   end
  end
  model:ScaleTo(kind=="Interceptor" and 1.22 or kind=="Courier" and .67 or 1)
+ -- Only the root moves over the network, even on the large freighters.
+ for _,p in model:GetChildren() do
+  if p~=model.PrimaryPart then
+   local joint=Instance.new("WeldConstraint")
+   joint.Part0=model.PrimaryPart joint.Part1=p joint.Parent=p
+   p.Anchored=false p.Massless=true
+  end
+ end
  model.Parent=sky
  return model
 end
@@ -102,17 +126,18 @@ local routes={
  {"Freighter",-281,201,12,175},{"Interceptor",-88,162,46,-114},{"Tug",-109,187,-14,12},
  {"Interceptor",-88,162,46,-194},{"Freighter",339,263,-9,-140},{"Tug",157,28,10,233}}
 for i,r in ipairs(routes) do ships[i]=vessel(r[1],i) end
-task.spawn(function()
+if not server then task.spawn(function()
  local mix=require(script.Parent:WaitForChild("Acoustics"))
  for i,ship in ships do
   local kind=routes[i][1]
   mix.voice(ship.PrimaryPart,"air",kind=="Patrol" and .26 or .155,kind=="Runner" and 1.44 or .47+i%4*.12,nil,169)
  end
-end)
+end) end
 -- Locate the highest wide slab of each editable tower; avoid the central aerial.
 local map=workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace
-local skyline=map:WaitForChild("Aster Valley")
 local roofs={}
+if server then
+local skyline=map:WaitForChild("Aster Valley")
 for _,tower in skyline:GetChildren() do
  local id=tonumber(tower.Name:match("^Tower (%d+)$"))
  if not id then continue end
@@ -125,6 +150,17 @@ for _,tower in skyline:GetChildren() do
   roofs[id]={center=surface,size=roof.Size,
    pad=surface+V(.23*roof.Size.X,.72,-.2*roof.Size.Z),
    landing=surface+V(-.16*roof.Size.X,1.33,-.21*roof.Size.Z)}
+  sky:SetAttribute("Roof"..id,surface)
+  sky:SetAttribute("Extent"..id,roof.Size)
+ end
+end
+else
+ for id=1,15 do
+  local surface=sky:GetAttribute("Roof"..id)
+  local size=sky:GetAttribute("Extent"..id)
+  if surface and size then
+   roofs[id]={center=surface,size=size,pad=surface+V(.23*size.X,.72,-.2*size.Z),landing=surface+V(-.16*size.X,1.33,-.21*size.Z)}
+  end
  end
 end
 local deliveries={}
@@ -229,16 +265,20 @@ local function path(r,t)
  local pos=position(t)
  return F(pos,position(t+.05))*A(0,0,-.12*math.sign(speed))
 end
-run.RenderStepped:Connect(function(dt)
- local t=workspace:GetServerTimeNow()%100000
+local function place(model,pose)
+ -- Before the fleet enters Workspace, constraints are inactive. Move the entire hull once.
+ if server and not sky.Parent then model:PivotTo(pose) else model.PrimaryPart.CFrame=pose end
+end
+local function render(dt)
+ local t=clock()
  for k,a in beacons do a.Transparency=math.sin(t*23)*k>0 and 0 or .76 end
- local eye=workspace.CurrentCamera.CFrame.Position
+ local eye=server and base or workspace.CurrentCamera.CFrame.Position
  elapsed+=dt
- for _,r in deliveries do r.model:PivotTo(deliveryPose(r,t)) end
+ for _,r in deliveries do place(r.model,deliveryPose(r,t)) end
  for i,d in drones do
-  if not d.nextTick or elapsed>=d.nextTick then
+  if server or not d.nextTick or elapsed>=d.nextTick then
    local pose=dronePose(d,i,t)
-   d.model:PivotTo(pose)
+   place(d.model,pose)
    local dist=(pose.Position-eye).Magnitude
    d.nextTick=elapsed+(dist>800 and .18 or dist>320 and .05 or 0)
   end
@@ -246,10 +286,11 @@ run.RenderStepped:Connect(function(dt)
  local nearest,dist=1,1e9
  for i,r in ipairs(routes) do
   local cf=path(r,t)
-  ships[i]:PivotTo(cf)
+  place(ships[i],cf)
   local d=(cf.Position-(base+V(45,16,13))).Magnitude
   if cf.Z<0 and d<dist then nearest=i dist=d end
  end
+ if server then return end
  if board and t>nextBoard then
   nextBoard=t+.6
   board.Text=string.upper(routes[nearest][1]).."   /   AX-"..(400+nearest).."    •    "..math.round(dist).." STUDS"
@@ -264,9 +305,22 @@ run.RenderStepped:Connect(function(dt)
   if sat then sat.CFrame=cf*A(0,t*.14635,0)*A(.31,0,.38)*A(0,t*.49,0)*F(0,0,5) end
   if satB then satB.CFrame=cf*A(0,t*.0605,0)*A(-.7,0,.46)*A(0,-t*.31,0)*F(0,0,6.4) end
  end
-end)
+end
+if server then
+ render(0)
+ sky.Parent=workspace
+ local budget=0
+ run.Heartbeat:Connect(function(dt)
+  budget+=dt
+  if budget<.125 then return end
+  render(budget) budget=0
+ end)
+ return true
+end
+-- Smooth the server-owned anchored roots to the shared route clock between snapshots.
+run.RenderStepped:Connect(render)
 return function()
- local t=workspace:GetServerTimeNow()%100000
+ local t=clock()
  local best,dist
  for i,r in ipairs(routes) do
   local cf=path(r,t)

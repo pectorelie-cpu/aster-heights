@@ -1,5 +1,6 @@
 return {
  suits={{"Survey","c6c7bb","434f57"},{"Salvage","d78242","394852"},{"Abyss","246e7d","192c44"},{"Eclipse","474357","9985c7"}},
+ devParts={{"Cockpit",0,"Cockpits",4,2},{"Reactor",0,"Reactors",3,3},{"Gyroscope",0,"Gyros",3,4}},
  products={{"Hull plate",150,"Plates",90,1},{"Retro thruster",450,"Retro",12,5},{"O2 tank",680,"OxygenTanks",12,6},{"Fuel tank",850,"FuelTanks",12,7},{"Cargo pod",1100,"CargoPods",12,8},{"Coffee / 1 kg",12,"Coffee",250}},
  houses={
   {"SOL MERIDIAN","Aster Heights","f3b86e","The first survey crews carved a refuge into this rock. Their children still light the hotel windows for ships returning from the dark."},

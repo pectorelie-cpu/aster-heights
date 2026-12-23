@@ -47,69 +47,46 @@ end
 function S.play(player,id,start)
  S.active[player]={id=id,start=start,char=player.Character}
 end
--- Each observer draws the shared rig from replicated poses and attributes.
--- No client can write another player's character or send a custom transform.
+-- Only the server constructs third-person suits. The ordinary character is
+-- retained as an invisible locomotion / seating skeleton.
 local visible={}
-local tailor
-local function remove(player,e)
+local function detach(player,e)
  e.added:Disconnect()
  e.model:Destroy()
- for part,v in e.hidden do
-  if part.Parent then part.LocalTransparencyModifier=v end
- end
  visible[player]=nil
 end
-local function attach(player,c,coarse)
- tailor=tailor or require(script.Parent.Awakening).suit
+local function attach(player,c,root)
  local model=Instance.new("Model")
- model.Name="EVA / "..player.Name
- local e={char=c,model=model,kit=tailor(model,player,coarse),hidden={},phase=0,next=0,coarse=coarse}
+ model.Name="EVA"
  local function hide(p)
   if p:IsA("BasePart") or p:IsA("Decal") then
-   e.hidden[p]=p.LocalTransparencyModifier
-   p.LocalTransparencyModifier=1
+   if p.Parent~=model then p.Transparency=1 end
   end
  end
  for _,p in c:GetDescendants() do hide(p) end
- e.added=c.DescendantAdded:Connect(hide)
+ local e={char=c,model=model,kit=require(script.Parent.Awakening).suit(model,player,false,root),
+  phase=0,suit=player:GetAttribute("Suit"),added=c.DescendantAdded:Connect(hide)}
  visible[player]=e
  return e
 end
-function S.update()
+function S.update(server)
  local now=workspace:GetServerTimeNow()
- local localPlayer=game.Players.LocalPlayer
  for player,e in S.active do
   local c=e.char
   if not c or c~=player.Character or not c.PrimaryPart or now-e.start>2.35 or c:GetAttribute("Flying") then S.cleanup(player) end
  end
+ if not server then return end
  for player,e in visible do
-  if not player.Parent or player.Character~=e.char or not e.char.Parent then remove(player,e) end
+  if not player.Parent or player.Character~=e.char or not e.char.Parent or player:GetAttribute("Suit")~=e.suit then detach(player,e) end
  end
- local camera=workspace.CurrentCamera
- if not camera then return end
  for _,player in game.Players:GetPlayers() do
   local c=player.Character
   local root=c and c.PrimaryPart
   local h=root and c:FindFirstChildOfClass("Humanoid")
-  local e=visible[player]
-  if not h or h.Health<=0 or not c.Parent or not c:GetAttribute("CheckedIn") or
-   (player==localPlayer and not player:GetAttribute("ExternalPilot")) then
-   if e then remove(player,e) end
-   continue
-  end
-  local range=(root.Position-camera.CFrame.Position).Magnitude
-  local coarse=range>(e and e.coarse and 105 or 125)
-  if e and (e.coarse~=coarse or e.suit~=player:GetAttribute("Suit")) then
-   remove(player,e) e=nil
-  end
-  if not e then e=attach(player,c,coarse) e.suit=player:GetAttribute("Suit") end
-  if now<e.next then continue end
+  if not h or h.Health<=0 or not c.Parent or not c:GetAttribute("CheckedIn") then continue end
+  local e=visible[player] or attach(player,c,root)
   local elapsed=math.clamp(now-(e.last or now),0,.12)
   e.last=now
-  e.next=now+(coarse and .12 or range>48 and .032 or 0)
-  if range>600 then e.model.Parent=nil continue end
-  e.model.Parent=workspace
-  e.kit.style()
   local pilot=c:GetAttribute("Piloting")
   if pilot and not e.controls then
    local fleet=workspace:FindFirstChild("Ships")
@@ -129,8 +106,19 @@ function S.update()
   e.phase+=elapsed*(2+speed*8)
   local lift=(h.RigType==Enum.HumanoidRigType.R6 and 2 or h.HipHeight)+root.Size.Y*.5
   local y=seated and -.53 or 2.56-lift
-  local waist=root.CFrame*F(0,y+.016*math.sin(2.2*now),0)
-  e.kit.outside(waist,e.phase,speed,seated,pilot,S.active[player] and S.pose,e.controls)
+  local active=S.active[player]
+  local sipping=now-(c:GetAttribute("CoffeeAt") or -10)
+  local cuff=c:GetAttribute("ReadingCuff") and not pilot
+  local drink=sipping>=0 and sipping<2.65 and not pilot
+  local busy=active or cuff or drink
+  local style=tostring(player:GetAttribute("GloveColor")).."/"..tostring(player:GetAttribute("Faction"))
+  if speed==0 and not busy and not pilot and e.idle and e.seated==seated and e.y==y and e.style==style then continue end
+  e.idle=speed==0 and not busy and not pilot
+  e.seated=seated e.y=y e.style=style
+  e.kit.style()
+  local waist=F(0,y,0)
+  e.kit.outside(waist,e.phase,speed,seated,pilot,active and S.pose,e.controls,cuff,drink and sipping)
+  if not e.model.Parent then e.model.Parent=c end
  end
 end
 return S

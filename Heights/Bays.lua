@@ -150,6 +150,7 @@ return function(signal)
     lit(x+14*s,-30.8,z,1.1,.46,13,ivory)
     if j%2==0 then
      local l=Instance.new("PointLight",lit(x+15*s,-37,z,1,1,1,amber))
+     l.Parent.Transparency=1
      l.Color=C("ffe3bc") l.Brightness=1.5 l.Range=45
     end
    end
@@ -218,7 +219,7 @@ return function(signal)
  task.spawn(function()require(script.Parent.LocalLift)(yard,p,lit,sign)end)
  task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
  local function remaining(pl,blocks)
-  local left={2+(pl:GetAttribute("Plates") or 0),1,1,1,2+(pl:GetAttribute("Retro") or 0),pl:GetAttribute("OxygenTanks") or 0,pl:GetAttribute("FuelTanks") or 0,pl:GetAttribute("CargoPods") or 0}
+  local left={2+(pl:GetAttribute("Plates") or 0),1+(pl:GetAttribute("Cockpits") or 0),1+(pl:GetAttribute("Reactors") or 0),1+(pl:GetAttribute("Gyros") or 0),2+(pl:GetAttribute("Retro") or 0),pl:GetAttribute("OxygenTanks") or 0,pl:GetAttribute("FuelTanks") or 0,pl:GetAttribute("CargoPods") or 0}
   for _,v in blocks do left[v[4]]-=1 end
   return left
  end
@@ -241,7 +242,7 @@ return function(signal)
    local x,y,z=center(i)+v[1]*3,-66.1+3*v[2],-521+3*v[3]
    local function part(dx,dy,dz,w,h,d,c,m)
     local a=p(x+dx,y+dy,z+dz,w,h,d,c,false,m,b.build)
-    a.CanQuery=true a:SetAttribute("Cell",V(v[1],v[2],v[3])) a:SetAttribute("Module",index) return a
+    a.CanQuery=true a:SetAttribute("Cell",V(v[1],v[2],v[3])) a:SetAttribute("Module",index) a:SetAttribute("ModuleKind",v[4]) return a
    end
    local kind=v[4]
    if kind==1 then

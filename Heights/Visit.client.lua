@@ -78,7 +78,7 @@ signal.OnClientEvent:Connect(function(txt,key,data)
   say(kind.."   /   Press E or Space to exit")
  else
   if key=="Door" then tablet.close(true) end
-  say(txt) life.sound(key) if key=="Cup" then life.cup() end
+  say(txt) life.sound(key,data) if key=="Cup" then life.cup() end
  end
 end)
 local account=game.ReplicatedStorage:WaitForChild("RegisterCitizen")
@@ -113,9 +113,19 @@ local function profileMenu(dev)
   for i,n in {100,1000,10000} do
    ui(menu,"+ "..n.." SC",24+(i-1)*188,84,180,60,function()account:FireServer("Credit",n)end)
   end
-  for i,v in catalog.products do
-   ui(menu,"+ "..v[1],24+(i-1)%2*282,162+math.floor((i-1)/2)*68,274,58,function()account:FireServer("Grant",i)end)
+  local order={}
+  for i,v in catalog.products do order[v[5] or 9]=i end
+  for i,v in catalog.devParts do order[v[5]]=#catalog.products+i end
+  local hooks={}
+  for slot,index in order do
+   local item=catalog.products[index] or catalog.devParts[index-#catalog.products]
+   local b=ui(menu,"",24+(slot-1)%3*188,158+math.floor((slot-1)/3)*72,180,62,function()account:FireServer("Grant",index)end)
+   local attr=item[5] and "Stock"..slot or "Coffee"
+   local function stock() b.Text="+ "..item[1].."\n"..(pl:GetAttribute(attr) or 0).." available" end
+   stock()
+   table.insert(hooks,pl:GetAttributeChangedSignal(attr):Connect(stock))
   end
+  menu.Destroying:Connect(function()for _,hook in hooks do hook:Disconnect() end end)
   local reset=ui(menu,"RESET MY DATA   /   double confirmation",24,385,556,55,function()account:FireServer("Reset")end)
   reset.BackgroundColor3=C("743b40")
  else

@@ -11,6 +11,37 @@ local script={Parent={Airframe=(function()
 ${fs.readFileSync('Heights/Airframe.lua','utf8').replace(/^\uFEFF/,'')}
 end)()}}
 local function require(m)return m end
+local deck=(function()
+local C=Color3.fromHex local D={}
+${fs.readFileSync('Heights/FlightDeck.lua','utf8').split("function D.new")[0].split("local D={}")[1]}
+return D
+end)()
+local parts={}
+for i,kind in {2,3,4,6,7,8,8,6} do
+ for _=1,3 do
+  local p=Instance.new("Part")
+  p:SetAttribute("Module",i) p:SetAttribute("ModuleKind",kind) table.insert(parts,p)
+ end
+end
+local preview=deck.parked(parts,32)
+assert(preview[1]==420 and preview[2]==180 and preview[4]==32 and preview[5]==55)
+assert(preview[8][3][1][2]==5 and preview[8][3][2][2]==25 and preview[8][3][3][2]==2)
+
+local panel,update=deck.manifest(Instance.new("ScreenGui"))
+local function hasLabel(text)
+ for _,card in panel.children do
+  if card.Text==text then return true end
+  if card.Visible then for _,node in card.children do if node.Text==text then return true end end end
+ end
+ return false
+end
+panel.Visible=true update(preview,preview[8])
+assert(hasLabel("32 / 55 kg") and hasLabel("2 / 25 kg"))
+for j=1,5 do table.insert(preview[8][3],{10+j,0,25}) end
+update(preview,preview[8],1)
+assert(hasLabel("#15") and not hasLabel("CAB"))
+update(preview,preview[8],-1)
+assert(hasLabel("CAB"))
 local OverlapParams={new=function()return {}end}
 function workspace:GetPartBoundsInBox()return {}end
 local RaycastParams={new=function()return {}end}
@@ -43,15 +74,33 @@ char.PrimaryPart=root root.Position=V(0,1534,-521)
 local b={owner=pl,seat={Parent=true,Occupant=char.Humanoid},build=Instance.new("Model",workspace),shield={}}
 b.moveGate=function(u)gate=u end
 local signal=Instance.new("RemoteEvent")
+local sawBay,sawDome,sawBins,sawLoss,sawThrust=false,false,false,false,false
+local prevOxygen=0
 local crash=false local previous=0 local coast=false local damaged=false
 function signal:FireClient(_,_,_,state)
  if state[6]~="TOUCHDOWN" then assert(type(state[16])=="number" and state[16]>=0) end
+ local summary=state[18]
+ if summary[7]=="BAY" and summary[1]>prevOxygen and clock>1 then sawBay=true end
+ if mission==6 and summary[7]=="DOME" and summary[1]>prevOxygen then sawDome=true end
+ if mission==9 and clock>6 and clock<7 then assert(state[2].Z< -79) sawThrust=true end
+ prevOxygen=summary[1]
  if mission==7 then
   local info=state[18]
   assert(info[1]>280 and info[3]==180 and info[4]==19 and info[5]==30)
-  if clock>7.2 then assert(info[2]<180) end
+  if clock>7.2 then
+   assert(info[2]<180 and info[7]=="VACUUM")
+   if info[8] then
+    local air,fuel,coffee=unpack(info[8])
+    assert(air[1][2]==180 and air[2][2]<120 and fuel[1][2]==100 and fuel[2][2]<80)
+    assert(coffee[1][2]==5 and coffee[2][2]==14)
+    sawBins=true
+   end
+  end
  end
- if mission==8 and clock>7.3 then assert(state[18][3]==100) end
+ if mission==8 and clock>7.3 then
+  assert(summary[3]==100)
+  if summary[8] then update(summary,summary[8]) assert(summary[8][2][2][2]==-1 and hasLabel("LOST")) sawLoss=true end
+ end
  if clock<.4 then assert(state[1].Position.Z==-521 and state[2].Z==0 and gate==0) end
  if clock>2.65 and clock<2.95 then assert(gate==0) end
  if clock>4.1 and clock<4.4 then assert(gate==1 and state[1].Position.Y>1541) end
@@ -94,7 +143,7 @@ game.RunService={Heartbeat={Wait=function()
  if mission==6 and clock>=9 then
   -- Return through the same Z coordinate high above a closed bay, then cross back.
   local dir=clock<16 and V(0,.99,-.1) or clock<25 and V(0,0,1) or V(0,0,-1)
-  local gas=(clock>=10 and clock<15) or (clock>=20 and clock<22) or clock>=26
+  local gas=(clock>=10 and clock<10.8) or (clock>=20 and clock<22) or clock>=26
   local brake=clock<10 or (clock>=15 and clock<20) or (clock>=24 and clock<26)
   if pulse(25) then assert(telemetryY>1650 and telemetryZ> -560 and gate==0) end
   remote.OnServerEvent.callback(pl,dir,gas,clock>30,brake,pulse(9),0)
@@ -161,6 +210,12 @@ table.insert(b.blocks,{-1,0,0,6}) table.insert(b.blocks,{1,0,0,7}) table.insert(
 test()
 mission=8 clock=0 crash=true test()
 assert(#b.blocks==6)
+mission=9 crash=false clock=0
+table.insert(b.blocks,{1,0,1,3}) table.insert(b.blocks,{1,0,2,4})
+test()
+assert(sawBay,"no closed bay recharge") assert(sawDome,"no dome recharge")
+assert(sawBins and sawLoss and sawThrust)
+print("Closed bay and dome refill, parked and live module inventory, multi-engine flight OK")
 print("O2, fuel, coffee, burn and loss of tank capacity on impact OK")
 print("Closed bay blocks its own opening only. Both crossings above the roof OK")
 print("O release without directional input, soft contact, range lockout, automatic closure and exterior landing refusal OK")

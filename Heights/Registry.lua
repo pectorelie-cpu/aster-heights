@@ -10,7 +10,7 @@ if game.GameId>0 then
 end
 local profiles={}
 local api={}
-local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee"}
+local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros"}
 local function valid(n,max)
  return type(n)=="number" and n%1==0 and n>=1 and n<=max
 end
@@ -30,7 +30,7 @@ local function restore(p,r,v)
   r.f=v.f r.g=v.g r.s=valid(v.s,#catalog.suits) and v.s or 1
  end
  apply(p,r)
- for i,count in {2+p:GetAttribute("Plates"),1,1,1,2+p:GetAttribute("Retro"),p:GetAttribute("OxygenTanks"),p:GetAttribute("FuelTanks"),p:GetAttribute("CargoPods")} do
+ for i,count in {2+p:GetAttribute("Plates"),1+p:GetAttribute("Cockpits"),1+p:GetAttribute("Reactors"),1+p:GetAttribute("Gyros"),2+p:GetAttribute("Retro"),p:GetAttribute("OxygenTanks"),p:GetAttribute("FuelTanks"),p:GetAttribute("CargoPods")} do
   p:SetAttribute("Stock"..i,count)
  end
 end
@@ -140,10 +140,10 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   p:SetAttribute("Credits",cash-delta) p:SetAttribute("Bank",bank+delta)
   tell(p,action.." complete   /   "..n.." SC")
  elseif action=="Buy" or action=="Grant" then
-  if not valid(n,#catalog.products) then return end
+  if not valid(n,#catalog.products+(action=="Grant" and #catalog.devParts or 0)) then return end
   if action=="Grant" then if not r.dev then return end
   elseif not near(p,"PartsTerminal") then return end
-  local item=catalog.products[n]
+  local item=catalog.products[n] or catalog.devParts[n-#catalog.products]
   local price=action=="Buy" and item[2] or 0
   local qty=p:GetAttribute(item[3])
   if cash<price then tell(p,"Insufficient credits") return end

@@ -7,15 +7,30 @@ local signal=Instance.new("RemoteEvent",game.ReplicatedStorage)
 signal.Name="AsterSignal"
 local Hotel=require(script.Parent.Suites)
 function Hotel.message(pl,...)
- if pl.Parent then signal:FireClient(pl,...) end
+ if pl.Parent then
+  if select(2,...)=="Cup" and pl.Character then pl.Character:SetAttribute("CoffeeAt",workspace:GetServerTimeNow()) end
+  signal:FireClient(pl,...)
+ end
 end
 signal.OnServerEvent:Connect(Hotel.controlSuite)
+signal.OnServerEvent:Connect(function(pl,key,on)
+ if key~="Cuff" or type(on)~="boolean" then return end
+ local c=pl.Character
+ if not c or not c:GetAttribute("CheckedIn") then return end
+ if on and (c:GetAttribute("Piloting") or not c.PrimaryPart or c.PrimaryPart.Anchored) then return end
+ c:SetAttribute("ReadingCuff",on)
+end)
 if not map then
  require(script.Parent.District)
  task.spawn(function()require(script.Parent.City)end)
  task.spawn(require(script.Parent.Asteroid))
 end
 task.spawn(function()require(script.Parent.Transit)end)
+-- The same mapped modules run on the server for ownership and on clients for presentation.
+local packages=game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts")
+for _,name in {"HotelLife","Traffic","CityView"} do
+ task.spawn(function() require(packages:WaitForChild(name)) end)
+end
 require(script.Parent.Lift)(signal)
 local register=require(script.Parent.Registry)
 local active={}

@@ -29,8 +29,8 @@ task.spawn(function()
  local function track(a)
   if a.Name:sub(1,6)=="Servo_" then walkers[a]={y=0,rising=false,last=0} end
  end
- street.ChildAdded:Connect(function(a)task.defer(track,a)end)
- for _,p in street:GetChildren() do track(p)end
+ street.DescendantAdded:Connect(function(a)task.defer(track,a)end)
+ for _,p in street:GetDescendants() do track(p)end
  while task.wait(.052) do
   local ear=workspace.CurrentCamera.CFrame.Position
   local now=os.clock()
@@ -57,7 +57,7 @@ task.spawn(function()
  local car=line:WaitForChild("Meridian")
  while not car.PrimaryPart or not line:GetAttribute("Epoch") do task.wait() end
  local T=require(game.ReplicatedStorage:WaitForChild("LineT1"))
- local function sounds(body)
+ local function sounds(body,id)
  while not body.PrimaryPart do task.wait() end
  local p=body.PrimaryPart
  local motor=play(p,"air",0,.44,nil,112)
@@ -72,7 +72,7 @@ task.spawn(function()
   jet.Acceleration=Vector3.new(2,3,0) table.insert(vents,jet)
  end
  while task.wait(.06) do
-  local t=(workspace:GetServerTimeNow()-line:GetAttribute("Epoch"))%T.period
+  local _,t=T.travel(workspace:GetServerTimeNow()-line:GetAttribute("Epoch"),id,line:GetAttribute("Trains")==1)
   local speed=math.max(0,math.sin(math.pi*(t-T.dwell)/(T.period-T.dwell)))
   motor.Volume=.024+.18*speed motor.PlaybackSpeed=.38+speed*.79
   if last then
@@ -90,7 +90,7 @@ task.spawn(function()
  end
  end
  for id=1,line:GetAttribute("Trains") or 1 do
-  task.spawn(sounds,id==1 and car or line:WaitForChild("Meridian "..id))
+  task.spawn(sounds,id==1 and car or line:WaitForChild("Meridian "..id),id)
  end
 end)
 local drive=play(nil,"air",0,.37,nil)

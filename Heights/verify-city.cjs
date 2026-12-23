@@ -6,6 +6,11 @@ const traffic=src("Traffic")
  .replace('(pose.Position-eye).Magnitude','vector.magnitude(pose.Position-eye)')
  .replace('(cf.Position-(base+V(45,16,13))).Magnitude','vector.magnitude(cf.Position-(base+V(45,16,13)))')
  .replace('(eye-center).Magnitude','vector.magnitude(eye-center)')
+const staff=src("HotelLife")
+ .replace('(root.Position-v).Magnitude','vector.magnitude(root.Position-v)')
+ .replace('(root.Position-body.Position).Magnitude','vector.magnitude(root.Position-body.Position)')
+ .replace('(p.Position-v).Magnitude','vector.magnitude(p.Position-v)')
+ .replace('dir.Magnitude','vector.magnitude(dir)')
 const code=pre+`
 function methods:GetDescendants()
  local out={}
@@ -19,7 +24,9 @@ local UDim={new=V}
 Color3.fromHex=function(c)assert(#c==6 and c:match("^%x+$"),c)return c end
 local notes=0
 function methods:Play()notes+=1 end
-game.RunService={Heartbeat=event()}
+local server=true
+game.RunService={Heartbeat=event(),IsServer=function()return server end}
+CFrame.lookAt=CFrame.new
 workspace.CurrentCamera={CFrame=CFrame.new(0,1685,78)}
 local t=0
 function workspace:GetServerTimeNow()return t end
@@ -29,9 +36,16 @@ end)()
 local city=(function()
 ${src("City")}
 end)()
-local view=(function()
+local function cityView()
 ${src("CityView")}
-end)()
+end
+cityView()
+local stepStreet=game.RunService.Heartbeat.callback
+local street=workspace:FindFirstChild("Night shift")
+assert(#street:GetChildren()==34)
+server=false
+cityView()
+assert(#street:GetChildren()==34)
 local seats=0
 for _,a in city:GetChildren() do if a.ClassName=="Seat" then seats+=1 end end
 for i=1,300 do t=i/30 game.RunService.Heartbeat.callback(1/30) end
@@ -41,12 +55,12 @@ for i,z in {-256,-60,136} do
  local function visitors()
   local n=0
   for _,o in workspace:FindFirstChild("Night shift"):GetChildren() do
-   local p=o.CFrame.Position
-   if o.Name=="Servo_walk" and p.X>=-412 and p.X<=-381 and math.abs(p.Z-z-6)<3 then n+=1 end
+   local p=o.PrimaryPart.CFrame.Position
+   if o:FindFirstChild("Servo_walk") and p.X>=-412 and p.X<=-381 and math.abs(p.Z-z-6)<3 then n+=1 end
   end
   return n
  end
- t+=1 game.RunService.Heartbeat.callback(1/30)
+ t+=1 stepStreet(1) game.RunService.Heartbeat.callback(1/30)
  assert(visitors()==2)
 end
 -- Minimal Studio tower folders, preserving each roof's real center and extent.
@@ -66,22 +80,33 @@ function methods:IsA(name)return self.ClassName==name or name=="BasePart" and se
 cf.__index=function(self,k)if k=="Z" or k=="X" then return self.Position[k] end end
 local script={Parent=Instance.new("Folder")}
 local function require(_)return {voice=function()end} end
-local traffic=(function()
+local function air()
 ${traffic}
-end)()
-local fleet=workspace:FindFirstChild("Local sky")
+end
+server=true
+t=0
+air()
+local stepAir=game.RunService.Heartbeat.callback
+local fleet=workspace:FindFirstChild("Air traffic")
+assert(#fleet:GetChildren()==47)
+server=false
+local traffic=air()
+assert(#fleet:GetChildren()==47)
 local counts,visited,previous={},{},{}
-for _,v in fleet:GetChildren() do counts[v.Name]=(counts[v.Name] or 0)+1 end
+for _,v in fleet:GetChildren() do local kind=v:GetAttribute("Type") counts[kind]=(counts[kind] or 0)+1 end
 assert(counts.Drone==30 and counts.Courier==3)
 for i=0,640 do
  t=i*.25
+ stepAir(.25)
+ local expected=fleet:GetChildren()[1].PrimaryPart.CFrame.Position
  game.RunService.RenderStepped.callback(.25)
+ assert(expected==fleet:GetChildren()[1].PrimaryPart.CFrame.Position)
  for _,v in fleet:GetChildren() do
-  local p=v:GetPivot().Position
+  local p=v.PrimaryPart.CFrame.Position
   assert(p.X==p.X and p.Y>1600)
   if previous[v] then assert(vector.magnitude(p-previous[v])<65) end
   previous[v]=p
-  if v.Name=="Courier" and p.Y<1800 and p==v.last then visited[p]=true end
+  if v:GetAttribute("Type")=="Courier" and p.Y<1800 and p==v.last then visited[p]=true end
   v.last=p
  end
 end
@@ -89,6 +114,35 @@ local stops=0
 for _ in visited do stops+=1 end
 assert(stops==15)
 assert(traffic())
+local function hotelLife()
+${staff}
+end
+server=true
+game.ReplicatedStorage.AsterSignal=Instance.new("RemoteEvent")
+hotelLife()
+local stepStaff=game.RunService.Heartbeat.callback
+local team=workspace:FindFirstChild("Hotel staff")
+assert(#team:GetChildren()==5)
+local sol=team:FindFirstChild("Sol")
+local root=Instance.new("Part")
+local player={Character={PrimaryPart=root}}
+local talk=sol.PrimaryPart:FindFirstChild("ProximityPrompt").Triggered.callback
+sol.PrimaryPart.Position=sol.PrimaryPart.CFrame.Position
+talk(player)
+assert(not player.last)
+root.Position=sol.PrimaryPart.Position
+talk(player)
+assert(player.last:find("Fresh coffee"))
+local location=sol.PrimaryPart.CFrame.Position
+t+=2 stepStaff(2) assert(location==sol.PrimaryPart.CFrame.Position)
+t+=3 stepStaff(3) assert(location~=sol.PrimaryPart.CFrame.Position)
+server=false
+game.Players.LocalPlayer=player
+local life=hotelLife()
+life.init(function()end)
+game.RunService.Heartbeat.callback(.03)
+assert(#team:GetChildren()==5)
+print("Shared city: 34 street robots, 5 hotel staff, range-checked conversations and synchronized airframes OK")
 print("City: 48 seats, 6 district visitors, 30 drones, 15 courier stops, steady sky routes and party audio OK")
 `
 let tmp="Heights/check-city.tmp.luau"
