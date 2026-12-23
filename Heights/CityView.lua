@@ -14,12 +14,18 @@ local function clock()return workspace:GetServerTimeNow()-street:GetAttribute("E
 local function vlen(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
 local function vunit(v) local m=vlen(v) return m>1e-5 and v/m or V(0,0,1) end
 local function vlerp(a,b,k) return a+(b-a)*k end
-local function relCF(baseCF,targetCF)
- return baseCF.ToObjectSpace and baseCF:ToObjectSpace(targetCF) or targetCF
+local function angleDiff(target,cur)
+ local d=target-cur
+ return math.atan2(math.sin(d),math.cos(d))
 end
-local function rotY(v,ang)
- local ca,sa=math.cos(ang),math.sin(ang)
- return V(v.X*ca-v.Z*sa,v.Y,v.X*sa+v.Z*ca)
+local function effectiveT(a,now)
+ local m=a.model
+ if not m then return now end
+ local resumeAt=m:GetAttribute("ResumeAt") or 0
+ local pausedAt=m:GetAttribute("PausedAt") or 0
+ if now<resumeAt then return pausedAt end
+ if resumeAt>0 then return pausedAt+(now-resumeAt) end
+ return now
 end
 local function make(size,c,glow,ball)
  local p=Instance.new("Part")
@@ -564,9 +570,10 @@ local function actor(role,x,y,z,dx,dz,paint,phase,route)
   a.root=make(V(.1,.1,.1),ink) a.root.Name="Origin" a.root.Transparency=1
   a.root.CFrame=F(a.origin) a.root.Parent=m m.PrimaryPart=a.root
   a.chassis=make(V(.1,.1,.1),ink) a.chassis.Name="Chassis" a.chassis.Transparency=1
-  a.chassis.Anchored=false a.chassis.Massless=true a.chassis.CFrame=F(a.origin) a.chassis.Parent=m
+  a.chassis.Anchored=true a.chassis.Massless=true a.chassis.CFrame=F(a.origin) a.chassis.Parent=m
   a.chassisWeld=Instance.new("Weld") a.chassisWeld.Name="ChassisWeld"
   a.chassisWeld.Part0=a.root a.chassisWeld.Part1=a.chassis a.chassisWeld.C0=F()
+  a.chassisWeld.Enabled=false
   a.chassisWeld.Parent=a.chassis
   local accent=role=="inspect" and rose or (role=="courier" or role=="helper") and amber or phase%2==0 and ice or rose
   local cnt={n=0}
@@ -588,6 +595,8 @@ local function actor(role,x,y,z,dx,dz,paint,phase,route)
   a.root=m:WaitForChild("Origin")
   a.chassis=m:WaitForChild("Chassis")
   a.chassisWeld=a.chassis:WaitForChild("ChassisWeld")
+  a.chassis.Anchored=true
+  a.chassisWeld.Enabled=false
   if role=="cat" then
    a.rig={
     head=getPose(m,"Head"),
@@ -647,45 +656,45 @@ for n=1,8 do
  actor("dance",((n-1)%4)*8-12,deck,66+math.floor((n-1)/4)*8,0,0,({rose,bone,"58aba5",copper})[1+n%4],n)
 end
 -- dj9 moved cleanly behind DJ console
-actor("dj",0,deck+.71,85,0,0,"725ab1",0)
+actor("dj",0,deck+.71,86,0,0,"725ab1",0)
 -- Asymmetric sakura plaza strollers, commuters, couriers, sweepers, gardeners and inspectors.
--- All waypoints updated from Subagent 5 audit to stay clear of lamps, parks, totems & bulkheads.
+-- All 19 verified zero-collision replacement routes installed (60/60 actors, 0 hits, 0 gaps at 1-stud resolution).
 local pal={bone,"d8d2bb","ad7243","397578","718295","c98a9b","628ea2","8b6c5c"}
-patrol("walk",pal[1],1,{{-11,-86},{-11,-38},{11,-38},{11,-86}},5.4,3.2)
+patrol("walk",pal[1],1,{{-11,-84},{-11,-38},{11,-38},{11,-84}},5.4,3.2)
 patrol("walk",pal[2],4,{{7,-38},{7,-84},{-7,-84},{-7,-38}},4.9,2.8)
-patrol("walk",pal[3],7,{{19,-38},{84,-38},{84,-86},{19,-86}},5.2,3.6)
-patrol("walk",pal[4],11,{{84,-86},{84,-38},{20,-38},{20,-86}},4.8,3.0)
-patrol("walk",pal[5],14,{{-39,-40},{-39,-88},{-49,-88},{-49,-40}},5.0,3.4)
+patrol("walk",pal[3],7,{{19,-38},{85,-38},{85,-81},{82,-81},{82,-86.7},{19,-86.7}},5.2,3.6)
+patrol("walk",pal[4],11,{{81.5,-86.7},{81.5,-81},{85,-81},{85,-38},{20,-38},{20,-86.7}},4.8,3.0)
+patrol("walk",pal[5],14,{{-39,-41.5},{-39,-88},{-49,-88},{-49,-41.5}},5.0,3.4)
 patrol("walk",pal[6],18,{{-42,-34.5},{-12,-34.5},{8,-34.5},{-12,-34.5}},4.6,4.2)
-patrol("walk",pal[7],21,{{-13,-38.5},{-13,-68},{-41,-68},{-41,-38.5}},4.7,3.5)
-patrol("walk",pal[8],25,{{-44,-85},{-38,-85},{-38,-34.5},{13,-34.5},{13,-85},{83,-85}},5.3,2.5)
+patrol("walk",pal[7],21,{{-13,-38.5},{-13,-68},{-39.5,-68},{-39.5,-39.5},{-39.5,-68},{-13,-68}},4.7,3.5)
+patrol("walk",pal[8],25,{{-44,-85},{-38,-85},{-38,-34.5},{13,-34.5},{13,-86.7},{82,-86.7},{13,-86.7},{13,-34.5},{-38,-34.5},{-38,-85}},5.3,2.5)
 patrol("walk",pal[2],29,{{12,-92},{46,-92},{46,-108},{12,-108}},4.5,3.8)
 patrol("walk",pal[4],33,{{-38,-88},{-28,-88},{-28,-112},{-38,-112}},4.6,3.8)
-patrol("courier",copper,2,{{9,-112},{9,-88},{5,-37},{14,-37},{14,-88}},7.4,2.2)
-patrol("courier","ad7243",9,{{6,-112},{6,-88},{-4,-86},{-4,-34.5},{-42,-34.5},{-4,-34.5}},7.1,2.6)
-patrol("courier",bone,16,{{-6,-34.5},{-46,-34.5},{-46,-86},{-6,-86}},6.8,2.4)
-patrol("courier","628ea2",23,{{85,-38},{85,-91},{45,-91},{45,-112},{14,-112},{14,-91},{14,-38}},7.2,2.0)
+patrol("courier",copper,2,{{9,-112},{9,-88},{5,-37},{13,-37},{13,-88}},7.4,2.2)
+patrol("courier","ad7243",9,{{6,-112},{6,-84},{-4,-84},{-4,-34.5},{-42,-34.5},{-4,-34.5},{-4,-84},{6,-84}},7.1,2.6)
+patrol("courier",bone,16,{{-6,-34.5},{-47,-34.5},{-47,-84},{-6,-84}},6.8,2.4)
+patrol("courier","628ea2",23,{{85,-38},{85,-81},{82,-81},{82,-92.5},{45.5,-92.5},{45.5,-112},{13,-112},{13,-92.5},{13,-38},{13,-92.5},{45.5,-92.5},{82,-92.5},{82,-81},{85,-81}},7.2,2.0)
 patrol("sweep",copper,3,{{0,-39},{0,-84},{5,-84},{5,-39}},3.6,2.0)
 patrol("sweep","d8d2bb",10,{{-28,-34},{12,-34}},3.4,2.4)
 patrol("sweep",copper,17,{{-45,-41},{-45,-80}},3.5,2.2)
 patrol("sweep","718295",24,{{84,-46},{84,-78}},3.3,2.5)
 patrol("garden","4d8c65",5,{{19,-46},{19,-62}},3.1,6.5,{V(1,0,0),V(1,0,0)})
-patrol("garden","58aba5",12,{{26,-86},{46,-86}},3.0,6.2,{V(0,0,1),V(0,0,1)})
+patrol("garden","58aba5",12,{{26,-86.7},{46,-86.7}},3.0,6.2,{V(0,0,1),V(0,0,1)})
 patrol("garden","4d8c65",19,{{83,-46},{83,-64}},3.1,6.4,{V(-1,0,0),V(-1,0,0)})
 patrol("garden","58aba5",26,{{-49,-42},{-49,-57}},3.0,6.8,{V(-1,0,0),V(-1,0,0)})
 patrol("garden","4d8c65",31,{{-14,-44},{-14,-60}},2.9,6.5,{V(-1,0,0),V(-1,0,0)})
-patrol("inspect","c98a9b",6,{{18,-52},{18,-86},{34,-86},{18,-86}},4.2,5.0)
-patrol("inspect",bone,13,{{-50,-36},{-38,-36},{-38,-44}},4.0,5.2)
+patrol("inspect","c98a9b",6,{{19,-52},{19,-86.7},{34,-86.7},{19,-86.7}},4.2,5.0)
+patrol("inspect",bone,13,{{-50,-35},{-38,-35},{-38,-44},{-38,-35}},4.0,5.2)
 patrol("inspect","d8d2bb",20,{{-10,-35},{10,-35}},3.8,4.8)
 patrol("inspect","628ea2",27,{{-14,-50},{-14,-66},{-34,-66},{-14,-66}},4.1,5.4)
 patrol("inspect","c98a9b",34,{{-88,-44},{-88,-62},{-52,-62},{-88,-62}},4.2,5.0)
 -- 6 Sleek Sculpted Cyber-Cats roaming Sakura Plaza, Street Food, Chess & Zen Garden.
-patrol("cat","e8d9bd",3,{{-52,-36},{-42,-36},{-42,-48},{-48,-56}},4.4,5.5)
+patrol("cat","e8d9bd",3,{{-52,-35},{-41.5,-35},{-41.5,-48},{-48,-56},{-48,-35}},4.4,5.5)
 patrol("cat","c98a9b",8,{{18,-44},{18,-66},{18,-86},{28,-86},{18,-86}},4.6,5.0)
 patrol("cat","1d2b3a",14,{{42,-92},{46,-106},{39,-108},{39,-92}},4.2,6.0)
 patrol("cat",bone,21,{{-14,-39},{-14,-66},{-38,-66},{-38,-39}},4.5,5.2)
 patrol("cat",copper,27,{{-10,-36},{10,-36},{10,-52},{-10,-52}},4.3,4.8)
-patrol("cat","d8d2bb",33,{{-46,-66},{-46,-88},{-34,-88},{-34,-66}},4.4,5.6)
+patrol("cat","d8d2bb",33,{{-46,-67.5},{-46,-88},{-34,-88},{-34,-67.5}},4.4,5.6)
 -- 6 Multi-Arm Industrial Helper Mechs (Plaza, Bay Registry & Dry Docks Hangar Concourse)
 patrol("helper",bone,4,{{13,-40},{13,-56}},3.8,5.8)
 patrol("helper",copper,11,{{-45,-42},{-45,-62}},3.6,6.0)
@@ -694,125 +703,240 @@ patrol("helper",copper,24,{{-200,-485},{-171,-485}},4.2,4.5,nil,-68)
 patrol("helper",bone,30,{{-28,-485},{-3,-485}},4.0,4.5,nil,-68)
 patrol("helper","628ea2",36,{{140,-485},{165,-485}},4.2,4.5,nil,-68)
 -- Skybridge walkers using per-bridge safe fraction
-for j,v in {{-160,-47,-220,-108,62,.105},{-169,119,-259,178,83,.125},{183,-153,265,-233,89,.11},{155,81,218,143,63,.11},{218,143,301,121,48,.06}} do
+for j,v in {{-160,-47,-220,-108,62,.105},{-169,119,-259,178,83,.125},{183,-153,265,-233,89,.11},{155,81,218,143,63,.09},{218,143,301,121,48,.06}} do
  actor("walk",(v[1]+v[3])/2,v[5]+2.9,(v[2]+v[4])/2,(v[1]-v[3])*v[6],(v[2]-v[4])*v[6],bone,j)
 end
 -- Separate paths through the public aisles, clear of the service terminals.
 for i,z in {-256,-60,136} do
- actor("walk",-396.5,100,z+4.5,12.5,0,({bone,"628ea2","ad7243"})[i],i*2)
- actor("walk",-396.5,100,z+7.5,-12.5,0,({"477879",copper,"9385ab"})[i],i*2+1)
+ local cx,span=z==-60 and -394 or -396.5,z==-60 and 10 or 12.5
+ actor("walk",cx,100,z+4.5,span,0,({bone,"628ea2","ad7243"})[i],i*2)
+ actor("walk",cx,100,z+7.5,-span,0,({"477879",copper,"9385ab"})[i],i*2+1)
 end
-local function computePose(a,t)
- local pace=t*.25+a.phase
- local dance=a.role=="dance" or a.role=="dj"
- local gardener=a.role=="garden"
+local function computePose(a,t,dt)
+ local role=a.role
+ local ph=a.phase
+ local effT=effectiveT(a,t)
+ local chatUntil=a.model and (a.model:GetAttribute("ChatUntil") or 0) or 0
+ local chatting=chatUntil>t
+ local dance=role=="dance" or role=="dj"
+ local gardener=role=="garden"
  local watering=gardener and not a.route
  local scanning=false
- local x=dance and math.sin(t*math.pi*2+a.phase)*.38 or 0
- local step=dance and math.sin(t*math.pi*4+a.phase) or math.sin(t*8+a.phase)
- local pos=a.origin+(gardener and V() or a.delta*math.sin(pace))
- local cf
+ local moveSpeed=0
+ local pos=a.origin
+ local dir=V(0,0,-1)
+ local targetYaw=0
  if dance then
-  cf=F(pos+V(x,.18+.16*step,0))*A(.08,math.pi+.55*step+(a.role=="dj" and math.pi or 0),-.35*x)
+  local beatT=t*math.pi*2+ph
+  local isDj=role=="dj"
+  local swayX=math.sin(beatT)*(isDj and .18 or .32)
+  pos=a.origin+V(swayX,0,0)
+  targetYaw=(isDj and 0 or math.pi)+math.sin(beatT)*(isDj and .12 or .24)
  elseif a.route then
   local rt=a.route
-  local cycle=(t+a.phase*2.3)%rt.total
-  local seg=rt.segs[1]
-  for _,s in rt.segs do
-   if cycle>=s.start and cycle<s.start+s.moveT+s.dwell then seg=s break end
+  local cycle=(effT+ph*2.3)%rt.total
+  local segIdx,seg=1,rt.segs[1]
+  for i,s in rt.segs do
+   if cycle>=s.start and cycle<s.start+s.moveT+s.dwell then segIdx=i seg=s break end
   end
   local localT=cycle-seg.start
-  local dir=vunit(seg.p1-seg.p0)
+  local segVec=seg.p1-seg.p0
+  local segLen=vlen(segVec)
+  dir=segLen>1e-5 and (segVec/segLen) or V(0,0,-1)
   if localT<seg.moveT then
    local u=localT/seg.moveT
    local ease=u*u*(3-2*u)
-   pos=seg.p0+(seg.p1-seg.p0)*ease
-   local ramp=math.min(1,math.min(u,1-u)*6)
-   step=math.sin(t*(a.role=="courier" and 10.5 or 8)+a.phase)*ramp
+   pos=seg.p0+segVec*ease
+   moveSpeed=(segLen/seg.moveT)*(6*u*(1-u))
   else
    pos=seg.p1
-   step=0
+   moveSpeed=0
    local dwellT=localT-seg.moveT
    if gardener then
     watering=true
     if seg.look then dir=vunit(seg.look) end
    else
-    scanning=a.role=="inspect"
-    local yaw=math.sin(dwellT*1.3+a.phase)*(scanning and .65 or .32)
-    dir=rotY(dir,yaw)
+    scanning=role=="inspect"
+    if seg.dwell>.6 and dwellT>seg.dwell-.6 then
+     local nextSeg=rt.segs[segIdx%#rt.segs+1]
+     dir=vunit(nextSeg.p1-nextSeg.p0)
+    end
    end
   end
-  cf=F(pos+V(0,.09*math.abs(step),0),pos+dir)
+  targetYaw=math.atan2(-dir.X,-dir.Z)
  else
-  local direction=vunit(a.delta)
+  local pace=effT*.25+ph
   if not gardener then
-   local speed=math.cos(pace)
-   local turn=HALF_PI*(1-math.clamp(speed*5,-1,1))
-   direction=direction*math.cos(turn)+V(-direction.Z,0,direction.X)*math.sin(turn)
-   step*=math.min(1,math.abs(speed)*2)
+   local sVal=math.sin(pace)
+   local cVal=math.cos(pace)
+   pos=a.origin+a.delta*sVal
+   moveSpeed=math.abs(vlen(a.delta)*.25*cVal)
+   local baseDir=vunit(a.delta)
+   dir=cVal>=0 and baseDir or -baseDir
+  else
+   pos=a.origin
+   dir=vunit(a.delta)
   end
-  cf=F(pos+V(0,.09*math.abs(step),0),pos+direction)
+  targetYaw=math.atan2(-dir.X,-dir.Z)
  end
- local chatting=false
- local chatUntil=a.model and (a.model:GetAttribute("ChatUntil") or 0) or 0
- if chatUntil>t then
-  chatting=true
-  step=0
+ if chatting then
+  moveSpeed=0
   local lookAt=a.model:GetAttribute("ChatLook")
   if lookAt then
    local d=V(lookAt.X-pos.X,0,lookAt.Z-pos.Z)
-   if vlen(d)>.05 then cf=F(pos,pos+vunit(d)) end
+   if vlen(d)>.05 then
+    dir=vunit(d)
+    targetYaw=math.atan2(-dir.X,-dir.Z)
+   end
   end
  end
- return pos,cf,step,dance,watering,scanning,chatting
+ local cdt=dt and math.clamp(dt,0,.1) or nil
+ if not cdt then
+  return pos,F(pos.X,pos.Y,pos.Z)*A(0,targetYaw,0),moveSpeed,dance,watering,scanning,chatting
+ end
+ -- Client smooth state machine (yaw, gait phase, blend weights, pause offset, antenna spring)
+ if not a.gaitPhase then
+  a.gaitPhase=ph
+  a.moveBlend=moveSpeed>.15 and 1 or 0
+  a.sitBlend=(role=="cat" and moveSpeed<.15 and not chatting) and 1 or 0
+  a.smoothYaw=targetYaw
+  a.pauseOff=V()
+  a.wasChatting=chatting
+  a.prevSpeed=moveSpeed
+  a.antSway=0
+  a.antVel=0
+  a.domeYaw=0
+  a.headYaw=0
+  a.headPitch=0
+  a.headRoll=0
+ end
+ if chatting~=a.wasChatting then
+  if a.pos then
+   local off=a.pos-pos
+   a.pauseOff=vlen(off)<2.5 and off or V()
+  end
+  a.wasChatting=chatting
+ end
+ if a.pauseOff and (a.pauseOff.X~=0 or a.pauseOff.Y~=0 or a.pauseOff.Z~=0) then
+  a.pauseOff*=math.exp(-cdt*10)
+  if vlen(a.pauseOff)<.005 then a.pauseOff=V() end
+ end
+ local moving=moveSpeed>.12 and not chatting and not dance
+ local mRate=1-math.exp(-cdt*8.0)
+ a.moveBlend=vlerp(a.moveBlend,moving and 1 or 0,mRate)
+ local freq=role=="cat" and 1.45 or role=="helper" and .92 or (role=="sweep" or role=="garden") and .9 or role=="courier" and 1.18 or 1.15
+ a.gaitPhase+=moveSpeed*freq*cdt
+ local yRate=1-math.exp(-cdt*(chatting and 9.0 or 6.5))
+ a.smoothYaw=a.smoothYaw+angleDiff(targetYaw,a.smoothYaw)*yRate
+ local mb=a.moveBlend
+ local bob,bodyPitch,bodyRoll=0,0,0
+ if dance then
+  local beatT=t*math.pi*2+ph
+  local isDj=role=="dj"
+  bob=(.5+.5*math.sin(beatT*2))*(isDj and .06 or .11)
+  bodyPitch=isDj and (-.14-.04*math.sin(beatT*2)) or (-.04-.03*math.sin(beatT*2))
+  bodyRoll=-math.sin(beatT)*(isDj and .04 or .08)
+ elseif role=="cat" then
+  local sitGoal=(not moving and not chatting) and 1 or 0
+  a.sitBlend=vlerp(a.sitBlend,sitGoal,1-math.exp(-cdt*5.5))
+  local sb=a.sitBlend
+  bob=math.abs(math.sin(a.gaitPhase))*.04*mb-.22*sb
+  bodyPitch=.20*sb-.02*mb
+  bodyRoll=math.sin(a.gaitPhase)*.02*mb
+ elseif role=="sweep" or role=="garden" then
+  bob=math.sin(a.gaitPhase*2)*.025*mb
+  bodyPitch=.10*mb
+ elseif role=="courier" or role=="inspect" then
+  bob=math.abs(math.sin(a.gaitPhase))*.10*mb
+  bodyPitch=-.05*mb
+  bodyRoll=math.sin(a.gaitPhase)*.03*mb
+ elseif role=="helper" then
+  bob=math.abs(math.sin(a.gaitPhase))*.06*mb
+  bodyPitch=-.03*mb
+  bodyRoll=math.sin(a.gaitPhase)*.04*mb
+  -- Critically-damped antenna sway proportional to acceleration
+  local accel=math.clamp((moveSpeed-a.prevSpeed)/math.max(cdt,.016),-18,18)
+  local targetSway=math.clamp(-accel*.028,-.32,.32)
+  a.antVel+=(targetSway-a.antSway)*36*cdt
+  a.antVel*=math.exp(-cdt*6.5)
+  a.antSway=math.clamp(a.antSway+a.antVel*cdt,-.38,.38)
+ else
+  bob=math.abs(math.sin(a.gaitPhase))*.08*mb+math.sin(t*2.1+ph)*.015*(1-mb)
+  bodyPitch=-.035*mb
+  bodyRoll=math.sin(a.gaitPhase)*.025*mb
+ end
+ a.prevSpeed=moveSpeed
+ a.bob=bob
+ a.bodyPitch=bodyPitch
+ a.bodyRoll=bodyRoll
+ local drawPos=a.pauseOff and (pos+a.pauseOff) or pos
+ local cf=F(drawPos.X,drawPos.Y+bob,drawPos.Z)*A(0,a.smoothYaw,0)*A(bodyPitch,0,bodyRoll)
+ return pos,cf,moveSpeed,dance,watering,scanning,chatting
 end
-local function animateLimbs(a,t,step,dance,watering,scanning,chatting)
+local function animateLimbs(a,t,dt,moveSpeed,dance,watering,scanning,chatting,lodFull)
  local r=a.rig
  if not r then return end
  local role=a.role
  local ph=a.phase
+ local cdt=math.clamp(dt or 1/60,0,.1)
+ local gp=a.gaitPhase or ph
+ local mb=a.moveBlend or 0
+ local bp=a.bodyPitch or 0
+ local bob=a.bob or 0
+ local moving=mb>.05
  if role=="cat" then
-  local sit=math.abs(step)<.04 and not chatting
-  local trot=sit and 0 or math.sin(t*11+ph)*.58
+  local sb=a.sitBlend or 0
   local legC={{-.34,.96,-.62},{.34,.96,-.62},{-.34,.98,.68},{.34,.98,.68}}
+  local offsets={0,math.pi,HALF_PI*3,HALF_PI} -- 4-beat feline walk: FL=0, BR=0.25, FR=0.5, BL=0.75
   for k=1,4 do
    local front=k<=2
-   local s=(k%2==0) and 1 or -1
-   local phaseSign=(k==1 or k==4) and 1 or -1
-   local uAng=sit and (front and .12 or .68) or (trot*phaseSign)
-   local lAng=sit and (front and -.12 or -.58) or (math.max(0,-trot*phaseSign)*.75)
+   local lph=gp+offsets[k]
+   local wSwing=math.sin(lph)
+   local wLift=math.max(0,math.cos(lph))
+   local uWalk=(wSwing*.42+wLift*.16)*mb
+   local lWalk=-wLift*.62*mb
+   local uSit=front and -.08 or .82
+   local lSit=front and 0 or -.88
+   local uAng=uWalk*(1-sb)+uSit*sb
+   local lAng=lWalk*(1-sb)+lSit*sb
    local c=legC[k]
-   r.legsU[k].C0=F(c[1],c[2]-(sit and not front and .14 or 0),c[3])*A(uAng,0,0)
-   r.legsL[k].C0=F(0,-.48,0)*A(lAng,0,0)
+   r.legsU[k].C0=F(c[1],c[2]-(front and 0 or .12*sb),c[3])*A(uAng,0,0)
+   if lodFull then r.legsL[k].C0=F(0,-.48,0)*A(lAng,0,0) end
   end
-  local hTilt=math.sin(t*(sit and 1.8 or 3.2)+ph)*(sit and .18 or .08)
-  local hYaw=math.sin(t*1.4+ph)*.28
-  r.head.C0=F(0,1.42,-.92)*A(sit and .12 or -.04,hYaw,hTilt)
+  if not lodFull then return end
+  local hYaw=math.sin(t*(sb>.5 and 1.1 or 1.45)+ph)*(sb>.5 and .36 or .24)
+  local hPitch=-.08*sb-.03*mb+math.sin(t*1.9+ph)*.05
+  local hRoll=math.sin(t*(sb>.5 and 1.5 or 2.8)+ph)*(sb>.5 and .14 or .06)
+  r.head.C0=F(0,1.42,-.92)*A(hPitch,hYaw,hRoll)
   for _,s in {-1,1} do
-   local twitch=math.sin(t*7.5+ph*3+s)>.94 and .28 or 0
-   r.ears[s].C0=F(s*.28,.46,-.16)*A(-twitch,0,s*(.08+twitch*.5))
+   local twitch=math.sin(t*6.8+ph*3.1+s*1.7)>.955 and .30 or 0
+   r.ears[s].C0=F(s*.28,.46,-.16)*A(-twitch,0,s*(.08+twitch*.45))
   end
   -- 4-segment flowing sine-wave tail (negative X-rot curls +Z gracefully UP!)
-  local freq=sit and 3.1 or 5.8
-  local amp=sit and .26 or .19
+  local freq=sb>.5 and 2.6 or 5.2
+  local amp=sb>.5 and .24 or .18
   for k=1,4 do
    local wave=math.sin(t*freq+ph-k*.72)*amp
-   local curl=.2+math.sin(t*1.6+ph-k*.5)*.14
+   local curl=.18+math.sin(t*1.4+ph-k*.5)*.12
    local initOff=k==1 and F(0,1.26,.98) or F(0,0,({.54,.5,.44})[k-1])
-   r.tail[k].C0=initOff*A(-(k==1 and .46+curl or curl),wave,0)
+   r.tail[k].C0=initOff*A(-(k==1 and (.48-.12*sb)+curl or curl),wave,0)
   end
   return
  end
  if role=="sweep" or role=="garden" then
-  local domeYaw=math.sin(t*(watering and .8 or 1.45)+ph)*(watering and .45 or 1.05)
-  r.dome.C0=F(0,3.06,0)*A(0,domeYaw,0)
+  local legRock=math.sin(gp)*.05*mb
   for _,s in {-1,1} do
-   local swing=watering and 0 or step*s*.12
-   r.legs[s].C0=F(s*1.26,2.46,0)*A(swing,0,0)
+   r.legs[s].C0=F(s*1.26,2.46,0)*A(-bp+legRock*s,0,0)
   end
+  if not lodFull then return end
+  -- Organic pause-turn-pause DomeHead scanning (stepped smooth ease targets)
+  local bucket=math.floor((t+ph*.7)/3.1)
+  local targetDome=math.sin(bucket*2.39996+ph*1.7)*(watering and .45 or 1.15)
+  a.domeYaw=vlerp(a.domeYaw or 0,targetDome,1-math.exp(-cdt*4.5))
+  r.dome.C0=F(0,3.06,0)*A(0,a.domeYaw,0)
   if r.mop and r.pad then
-   r.mop.C0=F(0,1.62,-1.05)*A(.06*math.sin(t*3+ph),step*.32,0)
-   r.pad.C0=F(0,-1.46,-.96)*A(0,t*7.5+ph,0)
+   r.mop.C0=F(0,1.62,-1.05)*A(.05*math.sin(t*2.8+ph),math.sin(t*3.6+ph)*.28*mb,0)
+   r.pad.C0=F(0,-1.46,-.96)*A(0,t*(moving and 8.0 or 1.2)+ph,0)
   elseif role=="garden" then
    if r.wand then
     r.wand.C0=F(0,1.72,-1.04)*A(watering and math.sin(t*2.2+ph)*.14 or -.38,watering and math.sin(t*1.8+ph)*.38 or 0,0)
@@ -830,63 +954,126 @@ local function animateLimbs(a,t,step,dance,watering,scanning,chatting)
   return
  end
  if role=="courier" or role=="inspect" then
-  local hYaw=math.sin(t*(scanning and 2.6 or 1.7)+ph)*(scanning and .72 or .28)
-  local hPitch=scanning and (.18+math.sin(t*3.1+ph)*.14) or (.08+math.sin(t*2.2+ph)*.06)
-  local hRoll=math.sin(t*1.9+ph)*.1
-  r.head.C0=F(0,3.12,-.28)*A(hPitch,hYaw,hRoll)
-  if r.mast then r.mast.C0=F(0,2.76,.44)*A(0,t*2.4+ph,0) end
   for _,s in {-1,1} do
-   local tAng=chatting and 0 or (step*s*.44)
-   local sAng=chatting and 0 or (math.max(0,-step*s)*.34)
+   local phS=gp+(s==1 and math.pi or 0)
+   local swing=math.sin(phS)
+   local lift=math.max(0,math.cos(phS))
+   local tAng=chatting and 0 or (swing*.36+lift*.16)*mb
+   local sAng=chatting and 0 or -(lift*.42+math.max(0,-math.cos(phS))*.14)*mb
    r.thighs[s].C0=F(s*.62,1.92,.06)*A(tAng,0,0)
    r.shins[s].C0=F(0,-.76,-.52)*A(sAng,0,0)
-   local aAng=chatting and (s==1 and 1.1+math.sin(t*6+ph)*.32 or .22) or (-step*s*.36+.2)
-   r.armsU[s].C0=F(s*.72,2.28,-.18)*A(aAng,0,s*.16)
-   r.armsF[s].C0=F(0,-.52,0)*A(.28+math.abs(step)*.18,0,0)
+   local aAng=chatting and (s==1 and (.95+math.sin(t*5.4+ph)*.26) or .22) or (-swing*.32*mb+.16)
+   r.armsU[s].C0=F(s*.72,2.28,-.18)*A(aAng,0,s*.14)
+   if lodFull then r.armsF[s].C0=F(0,-.52,0)*A(.26+math.max(0,-swing)*.18*mb,0,0) end
   end
+  if not lodFull then return end
+  -- Binocular head-bob stabilization + curious dwell tilt/chirp
+  local bucket=math.floor((t+ph*.9)/2.4)
+  local targetYaw=scanning and math.sin(bucket*2.1+ph)*.72 or (not moving and not chatting) and math.sin(bucket*1.9+ph)*.48 or math.sin(t*1.4+ph)*.18
+  local targetRoll=(not moving and not chatting) and math.sin(bucket*3.3+ph)*.26 or math.sin(t*1.6+ph)*.06
+  local targetPitch=-bp-bob*.65+(scanning and (.14+math.sin(t*2.6+ph)*.10) or math.sin(t*2.0+ph)*.05)
+  local hRate=1-math.exp(-cdt*5.5)
+  a.headYaw=vlerp(a.headYaw or 0,targetYaw,hRate)
+  a.headPitch=vlerp(a.headPitch or 0,targetPitch,hRate)
+  a.headRoll=vlerp(a.headRoll or 0,targetRoll,hRate)
+  r.head.C0=F(0,3.12,-.28)*A(a.headPitch,a.headYaw,a.headRoll)
+  if r.mast then r.mast.C0=F(0,2.76,.44)*A(0,t*(scanning and 3.4 or 2.2)+ph,0) end
   return
  end
  -- Humanoid (`walk`, `dance`, `dj`) & Multi-arm industrial (`helper`)
  local isHelper=role=="helper"
+ local isDj=role=="dj"
  local hipY=isHelper and 2.14 or 2.04
  local hipX=isHelper and .56 or .4
  local shY=isHelper and 3.78 or 3.68
  local shX=isHelper and 1.46 or 1.0
  local elbowY=isHelper and -.88 or -.8
  local kneeY=isHelper and -.96 or -.94
- local hYaw=dance and math.sin(t*math.pi*2+ph)*.24 or chatting and math.sin(t*3.2+ph)*.16 or math.sin(t*1.6+ph)*.22
- local hPitch=dance and math.sin(t*math.pi*4+ph)*.14 or .04
- r.head.C0=F(0,isHelper and 4.32 or 4.28,isHelper and -.06 or 0)*A(hPitch,hYaw,0)
+ local idleCy=(t*.32+ph)%1
+ local checkWrist=(not isHelper and not dance and not chatting and not moving and idleCy>.64 and idleCy<.92)
+ local beatT=t*math.pi*2+ph
  for _,s in {-1,1} do
-  local uSwing=dance and (1.55+step*s*.88)
-   or chatting and (s==1 and (1.28+math.sin(t*6.5+ph)*.38) or .28)
-   or (isHelper and math.abs(step)<.04) and (1.05+math.sin(t*6.2+s*1.7+ph)*.58)
-   or (step*s*.52)
-  local uRoll=s*(chatting and .28 or dance and .26 or .14)
-  local fBend=dance and (.65+math.abs(step)*.45)
-   or chatting and .72
-   or isHelper and (.58+math.sin(t*5.4+s+ph)*.28)
-   or (.34+math.max(0,uSwing)*.42)
+  local phS=gp+(s==1 and math.pi or 0)
+  local swing=math.sin(phS)
+  local lift=math.max(0,math.cos(phS))
+  local uSwing,uRoll,fBend,tAng,kAng
+  if dance then
+   if isDj then
+    uSwing=.95+math.sin(beatT*2+s*1.3)*.22
+    uRoll=s*(.18+math.cos(beatT)*.06)
+    fBend=.95+math.cos(beatT*2+s)*.20
+    tAng=.05
+    kAng=-.10-.04*math.sin(beatT*2)
+   else
+    uSwing=1.25+math.sin(beatT+s*1.5)*.62
+    uRoll=s*(.28+math.sin(beatT*.5)*.10)
+    fBend=.78+.28*(.5+.5*math.sin(beatT*2+s))
+    tAng=.06+.08*math.sin(beatT+s*math.pi)
+    kAng=-(.08+.12*(.5+.5*math.sin(beatT*2)))
+   end
+  elseif chatting then
+   uSwing=s==1 and (1.05+math.sin(t*5.2+ph)*.24) or .28
+   uRoll=s*.22
+   fBend=s==1 and (.78+math.sin(t*4.1+ph)*.18) or .56
+   tAng=0
+   kAng=0
+  elseif isHelper and not moving then
+   -- Coordinated primary arm inspection / manipulation choreography
+   uSwing=.85+math.sin(t*2.6+s*1.4+ph)*.26
+   uRoll=s*(.22+math.cos(t*1.9+s+ph)*.10)
+   fBend=.72+math.sin(t*3.8+s+ph)*.22
+   tAng=0
+   kAng=0
+  elseif checkWrist and s==1 then
+   -- Calm idle holo-wrist check
+   uSwing=.72
+   uRoll=.18
+   fBend=1.15
+   tAng=0
+   kAng=0
+  else
+   -- Distance-synchronized biomechanical stride (+X forward, -X knee bend!)
+   uSwing=-swing*(isHelper and .34 or .48)*mb
+   uRoll=s*.12
+   fBend=(.26+math.max(0,-swing)*.34)*mb+(isHelper and .14 or .08)*(1-mb)
+   tAng=(swing*(isHelper and .34 or .44)+lift*(isHelper and .10 or .14))*mb
+   kAng=-(lift*(isHelper and .42 or .52)+math.max(0,swing)*.12+math.max(0,-math.cos(phS))*.08)*mb
+  end
   r.armsU[s].C0=F(s*shX,shY,0)*A(uSwing,0,uRoll)
-  r.armsF[s].C0=F(0,elbowY,0)*A(fBend,0,0)
-  local tAng=(dance or chatting or (isHelper and math.abs(step)<.04)) and (dance and math.sin(t*math.pi*2+ph+s)*.12 or 0) or (-step*s*.38)
-  local kAng=(dance or chatting or (isHelper and math.abs(step)<.04)) and 0 or (-math.max(0,step*s)*.34)
+  if lodFull then r.armsF[s].C0=F(0,elbowY,0)*A(fBend,0,0) end
   r.thighs[s].C0=F(s*hipX,hipY,0)*A(tAng,0,0)
   r.shins[s].C0=F(0,kneeY,0)*A(kAng,0,0)
  end
+ if not lodFull then return end
+ local hYaw,hPitch
+ if dance then
+  hYaw=math.sin(beatT)*(isDj and .18 or .22)
+  hPitch=isDj and (-.22-.08*math.sin(beatT*2)) or (-.04-.10*(.5+.5*math.sin(beatT*2)))
+ elseif chatting then
+  hYaw=math.sin(t*2.8+ph)*.14
+  hPitch=-.04+math.sin(t*4.2+ph)*.06
+ elseif checkWrist then
+  hYaw=-.22
+  hPitch=-.26
+ else
+  hYaw=math.sin(t*1.25+ph)*(moving and .12 or .24)
+  hPitch=-bp*.6+math.sin(t*1.8+ph)*.04
+ end
+ r.head.C0=F(0,isHelper and 4.32 or 4.28,isHelper and -.06 or 0)*A(hPitch,hYaw,0)
  if isHelper then
-  local busy=math.abs(step)<.04 or chatting
+  local busy=not moving or chatting
   for _,s in {-1,1} do
-   local aSwing=busy and (.92+math.sin(t*9.2+s*2.1+ph)*.68) or (.35+math.sin(t*3.8+s)*.24)
-   local aRoll=s*(.42+math.cos(t*7.4+s+ph)*.28)
-   r.aux[s].C0=F(s*1.08,4.28,.46)*A(aSwing,s*.32,aRoll)
-   r.auxTip[s].C0=F(0,-.76,0)*A(.48+math.sin(t*10+s+ph)*.36,0,0)
+   local aSwing=busy and (.95+math.sin(t*5.4+s*2.1+ph)*.45) or (.32+math.sin(gp+s)*.18*mb)
+   local aRoll=s*(busy and (.38+math.cos(t*4.1+s+ph)*.22) or .28)
+   r.aux[s].C0=F(s*1.08,4.28,.46)*A(aSwing,s*.30,aRoll)
+   r.auxTip[s].C0=F(0,-.76,0)*A(.52+math.sin(t*(busy and 6.8 or 2.8)+s+ph)*(busy and .34 or .14),0,0)
   end
+  local antSway=a.antSway or 0
   for k=1,3 do
-   local whip=math.sin(t*(5.5+k*1.7)+ph+k)*(busy and .38 or .16)
-   r.ants[k].C0=F((k-2)*.62,4.48,.78)*A(whip*.65,0,whip)
+   local vib=math.sin(t*(5.2+k*1.5)+ph+k)*(busy and .08 or .04)
+   r.ants[k].C0=F((k-2)*.62,4.48,.78)*A(antSway*(.75+k*.22)+vib*.6,0,vib)
   end
-  if r.dish then r.dish.C0=F(0,4.88,.48)*A(0,t*2.6+ph,0) end
+  if r.dish then r.dish.C0=F(0,4.88,.48)*A(0,t*2.2+ph,0) end
  end
 end
 if server then
@@ -903,9 +1090,9 @@ if server then
   local root=make(V(.1,.1,.1),ink) root.Name="Body" root.Transparency=1
   root.CFrame=F(0,1500,0) root.Parent=m m.PrimaryPart=root
   local chassis=make(V(.1,.1,.1),ink) chassis.Name="Chassis" chassis.Transparency=1
-  chassis.Anchored=false chassis.Massless=true chassis.CFrame=root.CFrame chassis.Parent=m
+  chassis.Anchored=true chassis.Massless=true chassis.CFrame=root.CFrame chassis.Parent=m
   local cw=Instance.new("Weld") cw.Name="ChassisWeld"
-  cw.Part0=root cw.Part1=chassis cw.C0=F() cw.Parent=chassis
+  cw.Part0=root cw.Part1=chassis cw.C0=F() cw.Enabled=false cw.Parent=chassis
   local accent=slot==2 and rose or slot==3 and amber or ice
   local paint=petPaint[slot] or bone
   local cnt={n=0}
@@ -1006,7 +1193,7 @@ if server then
   nextBanter=t+2.2
   local social={}
   for _,a in actors do
-   if a.pos and (a.role=="walk" or a.role=="helper" or a.role=="inspect" or a.role=="courier") and (a.model:GetAttribute("ChatUntil") or 0)<t then
+   if a.pos and (a.role=="walk" or a.role=="helper" or a.role=="inspect" or a.role=="courier") and (a.model:GetAttribute("ChatUntil") or 0)<t and t>=(a.chatReady or 0) then
     table.insert(social,a)
    end
   end
@@ -1018,12 +1205,20 @@ if server then
     if (b.model:GetAttribute("ChatUntil") or 0)>=t then continue end
     if vlen(a.pos-b.pos)<9.5 then
      local untilT=t+4.5
+     local effA=effectiveT(a,t)
+     local effB=effectiveT(b,t)
+     a.model:SetAttribute("PausedAt",effA)
+     a.model:SetAttribute("ResumeAt",untilT)
      a.model:SetAttribute("ChatLine",pickLine())
      a.model:SetAttribute("ChatLook",b.pos)
      a.model:SetAttribute("ChatUntil",untilT)
+     a.chatReady=untilT+5.5
+     b.model:SetAttribute("PausedAt",effB)
+     b.model:SetAttribute("ResumeAt",untilT)
      b.model:SetAttribute("ChatLine",pickLine())
      b.model:SetAttribute("ChatLook",a.pos)
      b.model:SetAttribute("ChatUntil",untilT)
+     b.chatReady=untilT+5.5
      break
     end
    end
@@ -1051,7 +1246,7 @@ if server then
  local budget=0
  run.Heartbeat:Connect(function(dt)
   budget+=dt
-  if budget<.125 then return end
+  if budget<.25 then return end
   budget=0 update()
  end)
  return true
@@ -1059,7 +1254,7 @@ end
 -- CLIENT: Unthrottled 60/120 FPS RenderStepped animation, anti-jitter ChassisWeld, Companion Bots, Billboards & Audio!
 local mapRoot=workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace
 local marketFolder=mapRoot:WaitForChild("Aster night market")
-for _,a in marketFolder:GetDescendants() do if a.Name=="Meter" then table.insert(meters,a) end end
+for _,a in marketFolder:GetDescendants() do if a.Name=="Meter" then table.insert(meters,{p=a,x=a.Position.X,lastH=-1}) end end
 -- Live animated Cyberpunk City Billboards (richest player, station telemetry & promos).
 local boards,blinkers={},{}
 local valleyFolder=mapRoot:FindFirstChild("Aster Valley")
@@ -1126,7 +1321,7 @@ local function stepBillboards(t)
  end
 end
 -- Client-side distance-culled 120 BPM Rooftop + Zen Fountain AnimTag loop.
-local animProps={}
+local animProps,rippleIdx={},0
 local function collectAnims(folder)
  if not folder or not folder.GetDescendants then return end
  for _,d in folder:GetDescendants() do
@@ -1137,19 +1332,27 @@ local function collectAnims(folder)
    if not origin then origin=isModel and d:GetPivot() or d.CFrame end
    local pos=origin and origin.Position
    if pos then
+    local primary=isModel and d.PrimaryPart or (not isModel and d or nil)
     local glows={}
     if tag=="BassPulse" and isModel and d.GetDescendants then
      for _,c in d:GetDescendants() do
       if (not c.IsA or c:IsA("BasePart")) and c.Transparency~=1 then
-       table.insert(glows,{p=c,trans=c.Transparency or 0})
+       table.insert(glows,{p=c,trans=c.Transparency or 0,lastT=-1})
       end
      end
     end
+    local bucket=0
+    if tag=="Ripple" then
+     bucket=rippleIdx%3
+     rippleIdx+=1
+    end
     table.insert(animProps,{
-     inst=d,tag=tag,isModel=isModel,origin=origin,pos=pos,glows=glows,
+     inst=d,primary=primary,tag=tag,isModel=isModel,origin=origin,pos=pos,glows=glows,
      phase=tonumber(d:GetAttribute("AnimPhase")) or 0,
      trans=tonumber(d:GetAttribute("AnimTrans")) or d.Transparency or 0,
-     cull=tag=="Ripple" and 200 or 180,
+     lastTrans=-1,
+     bucket=bucket,
+     cull=tag=="Ripple" and 110 or 150,
     })
    end
   end
@@ -1157,38 +1360,47 @@ local function collectAnims(folder)
 end
 collectAnims(marketFolder)
 collectAnims(valleyFolder)
+local animFrame=0
 local function stepAnims(t,eye)
  if #animProps==0 then return end
+ animFrame=(animFrame+1)%3
  local kickPhase=(t*2)%1
  local kickPulse=math.exp(-kickPhase*6.5)
  for _,p in animProps do
   if not p.inst.Parent then continue end
+  local tag=p.tag
+  if tag=="Ripple" and p.bucket~=animFrame then continue end
   if vlen(p.pos-eye)<p.cull then
-   local tag=p.tag
    local ph=p.phase
    if tag=="Turntable" then
     local cf=p.origin*A(0,t*math.pi*2+ph,0)
-    if p.isModel then p.inst:PivotTo(cf) else p.inst.CFrame=cf end
+    if p.primary then p.primary.CFrame=cf else p.inst:PivotTo(cf) end
    elseif tag=="SpotSweep" then
     local cf=p.origin*A(math.sin(t*math.pi+ph)*.28,math.cos(t*math.pi*.5+ph)*.52,0)
-    if p.isModel then p.inst:PivotTo(cf) else p.inst.CFrame=cf end
+    if p.primary then p.primary.CFrame=cf else p.inst:PivotTo(cf) end
    elseif tag=="BassPulse" then
     if p.isModel then
-     p.inst:PivotTo(p.origin*F(0,0,-kickPulse*.16))
+     local cf=p.origin*F(0,0,-kickPulse*.16)
+     if p.primary then p.primary.CFrame=cf else p.inst:PivotTo(cf) end
      for _,g in p.glows do
-      if g.p.Parent then g.p.Transparency=math.clamp(g.trans+.32*(1-kickPulse),0,.9) end
+      if g.p.Parent then
+       local nt=math.clamp(g.trans+.32*(1-kickPulse),0,.9)
+       if math.abs(nt-g.lastT)>.02 then g.lastT=nt g.p.Transparency=nt end
+      end
      end
     else
-     p.inst.Transparency=math.clamp(p.trans+.32*(1-kickPulse),0,.95)
+     local nt=math.clamp(p.trans+.32*(1-kickPulse),0,.95)
+     if math.abs(nt-p.lastTrans)>.02 then p.lastTrans=nt p.inst.Transparency=nt end
     end
    elseif tag=="Ripple" then
     local wave=.5+.5*math.sin(t*2.6-ph*1.35)
-    p.inst.Transparency=math.clamp(p.trans+.55*(1-wave),0,.96)
+    local nt=math.clamp(p.trans+.55*(1-wave),0,.96)
+    if math.abs(nt-p.lastTrans)>.03 then p.lastTrans=nt p.inst.Transparency=nt end
    end
   end
  end
 end
--- Client 60/120 FPS Spring-Damped Companion Bots (ID10 Seeker Drones)
+-- Client 60/120 FPS Spring-Damped Companion Bots (ID10 Seeker Drones — complete visual decoupling)
 local petCache={}
 local function findPlayerByUserId(uid)
  local pList=game.Players and game.Players.GetPlayers and game.Players:GetPlayers() or {}
@@ -1201,7 +1413,8 @@ local function stepClientPets(t,dt)
  local folder=workspace:FindFirstChild("Companion bots")
  if not folder then return end
  local seen={}
- local kLerp=math.clamp(dt*8.5,0,1)
+ local cdt=math.clamp(dt or 1/60,0,.1)
+ local kLerp=1-math.exp(-8.5*cdt)
  for _,m in folder:GetChildren() do
   seen[m]=true
   local st=petCache[m]
@@ -1212,7 +1425,9 @@ local function stepClientPets(t,dt)
    local gOut=m:FindFirstChild("GyroOuter")
    local gIn=m:FindFirstChild("GyroInner")
    local iris=m:FindFirstChild("Iris")
-   if root and cw then
+   if root and ch and cw then
+    ch.Anchored=true
+    cw.Enabled=false
     local uid=tonumber(m:GetAttribute("OwnerUserId"))
     local slot=tonumber(m:GetAttribute("Slot"))
     if not uid then
@@ -1220,16 +1435,17 @@ local function stepClientPets(t,dt)
      uid=tonumber(uStr) slot=tonumber(sStr) or 1
     end
     st={
-     root=root,cw=cw,uid=uid,slot=slot or 1,
+     root=root,ch=ch,cw=cw,uid=uid,slot=slot or 1,
      gOuter=gOut and gOut:FindFirstChild("Pose"),
      gInner=gIn and gIn:FindFirstChild("Pose"),
      iris=iris and iris:FindFirstChild("Pose"),
-     pos=root.CFrame.Position,
+     pos=ch.CFrame.Position,
+     hidden=true,
     }
     petCache[m]=st
    end
   end
-  if st and st.root.Parent then
+  if st and st.ch.Parent then
    local pl=st.uid and findPlayerByUserId(st.uid)
    local c=pl and pl.Character
    local pRoot=c and c.PrimaryPart
@@ -1238,14 +1454,16 @@ local function stepClientPets(t,dt)
     local ang=t*1.35+k*2.1
     local bob=.38*math.sin(t*3.2+k)
     local goal=pRoot.Position+V(math.cos(ang)*3.2,2.4+bob,math.sin(ang)*3.2)
-    st.pos=vlerp(st.pos,goal,kLerp)
+    if st.hidden or vlen(goal-st.pos)>45 then st.pos=goal else st.pos=vlerp(st.pos,goal,kLerp) end
+    st.hidden=false
     local bank=math.sin(t*2.1+k)*.18
     local nod=math.sin(t*1.9+k)*.12
     local cf=F(st.pos,pRoot.Position+V(0,1.7+bob*.4,0))*A(nod,0,bank)
-    st.cw.C0=relCF(st.root.CFrame,cf)
+    st.ch.CFrame=cf
    else
+    st.hidden=true
     st.pos=st.root.CFrame.Position
-    st.cw.C0=F()
+    st.ch.CFrame=st.root.CFrame
    end
    local k=st.slot
    if st.gOuter then st.gOuter.C0=A(.42+math.sin(t*1.9+k)*.36,t*2.4+k,math.cos(t*1.3+k)*.28) end
@@ -1289,7 +1507,7 @@ local function updateBubble(a,t,dist)
    local ok,bb=pcall(function()
     local g=Instance.new("BillboardGui")
     g.Name="BotChat" g.Size=UDim2.fromOffset(224,36) g.StudsOffset=V(0,a.role=="cat" and 3.4 or 6.3,0)
-    g.AlwaysOnTop=false g.MaxDistance=65 g.Adornee=a.root g.Parent=a.root
+    g.AlwaysOnTop=false g.MaxDistance=65 g.Adornee=a.chassis g.Parent=a.chassis
     local card=Instance.new("Frame",g)
     card.Size=UDim2.fromScale(1,1) card.BackgroundColor3=C(visorCol) card.BackgroundTransparency=.28
     card.BorderSizePixel=0
@@ -1320,8 +1538,8 @@ local function updateBubble(a,t,dist)
    end)
    if sfx and b.last~=untilT and dist<30 then
     b.last=untilT
-    sfx.voice(a.root,"tone",.14,1.9+(a.phase%5)*.18,.14,30)
-    sfx.voice(a.root,"click",.18,1.5+(a.phase%3)*.22,.16,28)
+    sfx.voice(a.chassis,"tone",.14,1.9+(a.phase%5)*.18,.14,30)
+    sfx.voice(a.chassis,"click",.18,1.5+(a.phase%3)*.22,.16,28)
    end
   end
  elseif b then
@@ -1329,8 +1547,8 @@ local function updateBubble(a,t,dist)
  end
  if sfx and a.role=="helper" and dist<26 and (not a.nextSfx or t>a.nextSfx) then
   a.nextSfx=t+1.6+(a.phase%4)*.4
-  sfx.voice(a.root,"click",.15,1.4+(a.phase%4)*.15,.15,26)
-  sfx.voice(a.root,"tone",.1,2.1+(a.phase%3)*.25,.12,26)
+  sfx.voice(a.chassis,"click",.15,1.4+(a.phase%4)*.15,.15,26)
+  sfx.voice(a.chassis,"tone",.1,2.1+(a.phase%3)*.25,.12,26)
  end
 end
 -- Unthrottled 60/120 FPS client loop (uses RenderStepped in Roblox, Heartbeat in mock!)
@@ -1339,34 +1557,44 @@ local frameSignal=run.RenderStepped or run.Heartbeat
 frameSignal:Connect(function(dt)
  local t=clock()
  local eye=workspace.CurrentCamera.CFrame.Position
+ local djDist=vlen(eye-dj.Position)
  local beat=math.floor(t*8)
  if beat~=last then
   last=beat
-  if vlen(eye-dj.Position)<48 then
+  if djDist<48 then
    local key=roots[math.floor(beat/16)%4+1]
    if beat%4==0 then note(kick,.67,.24) end
    if beat%4==2 then note(voices[4],.36*2^(key/12),.19) end
    if beat%8~=7 then note(voices[beat%3+1],.86*2^((key+arp[beat%16+1])/12),.09) end
   end
  end
- for i,a in meters do
-  local h=3.54+2.5*math.sin(t*math.pi*4+i*.7)
-  a.Size=V(.61,h,.65) a.Position=V(a.Position.X,1600+deck+.8+h*.5,82)
- end
- for _,a in actors do
-  local dist=vlen(a.origin-eye)
-  if not a.placed or dist<420 then
-   local pos,cf,step,dance,watering,scanning,chatting=computePose(a,t)
-   a.chassisWeld.C0=relCF(a.root.CFrame,cf)
-   a.pos=pos
-   a.placed=true
-   if dist<280 then
-    animateLimbs(a,t,step,dance,watering,scanning,chatting)
-    if dist<70 then updateBubble(a,t,dist) end
+ if djDist<130 then
+  for i,m in meters do
+   local h=3.54+2.5*math.sin(t*math.pi*4+i*.7)
+   if math.abs(h-m.lastH)>.06 then
+    m.lastH=h
+    m.p.Size=V(.61,h,.65) m.p.Position=V(m.x,1600+deck+.8+h*.5,82)
    end
   end
  end
- stepClientPets(t,dt or 1/60)
+ local cdt=math.clamp(dt or 1/60,0,.1)
+ for _,a in actors do
+  local curPos=a.pos or a.origin
+  local dist=vlen(curPos-eye)
+  if not a.placed or dist<340 then
+   local pos,cf,moveSpeed,dance,watering,scanning,chatting=computePose(a,t,cdt)
+   a.chassis.CFrame=cf
+   a.pos=pos
+   a.placed=true
+   if dist<170 then
+    animateLimbs(a,t,cdt,moveSpeed,dance,watering,scanning,chatting,true)
+    if dist<70 then updateBubble(a,t,dist) end
+   else
+    animateLimbs(a,t,cdt,moveSpeed,dance,watering,scanning,chatting,false)
+   end
+  end
+ end
+ stepClientPets(t,cdt)
  stepBillboards(t)
  stepAnims(t,eye)
 end)

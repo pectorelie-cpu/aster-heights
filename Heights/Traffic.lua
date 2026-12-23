@@ -2,17 +2,18 @@ local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local run=game:GetService("RunService")
 local base=V(0,1600,0)
 local black,steel,bone,red,ice,amber="172531","516377","d4cbb7","a44429","84deff","ffb468"
-local ships={} local beacons={} local roverRigs={} local engineGlows={} local navStrobes={} local chassisWelds={}
-local function relCF(baseCF,targetCF)
- return baseCF.ToObjectSpace and baseCF:ToObjectSpace(targetCF) or targetCF
-end
-local function getChassisWeld(model)
- local cw=chassisWelds[model]
- if cw and cw.Parent then return cw end
- local ch=model:FindFirstChild("Chassis")
- cw=ch and ch:FindFirstChild("ChassisWeld")
- if cw then chassisWelds[model]=cw end
- return cw
+local ships={} local beacons={} local beaconState={} local roverRigs={} local engineGlows={} local navStrobes={} local chassisWelds={} local chassisMap={}
+local function getChassis(model)
+ local ch=chassisMap[model]
+ if ch and ch.Parent then return ch end
+ ch=model:FindFirstChild("Chassis")
+ if ch then
+  ch.Anchored=true
+  chassisMap[model]=ch
+  local cw=ch:FindFirstChild("ChassisWeld")
+  if cw then cw.Enabled=false chassisWelds[model]=cw end
+ end
+ return ch
 end
 local server=run:IsServer()
 local sky=server and Instance.new("Folder") or workspace:WaitForChild("Air traffic")
@@ -27,6 +28,7 @@ local function vessel(kind,index)
   local m=sky:WaitForChild("AX"..serial)
   if kind=="Patrol" then for _,s in {-1,1} do beacons[s]=m:WaitForChild("Beacon"..s) end end
   while not m.PrimaryPart do task.wait() end
+  getChassis(m)
   if kind=="Rover" then
    local wheels={}
    for w=1,6 do
@@ -59,11 +61,12 @@ local function vessel(kind,index)
  model.PrimaryPart=root
  local chassis=Instance.new("Part")
  chassis.Name="Chassis" chassis.Size=V(1,1,1) chassis.CFrame=F(0,0,0)
- chassis.Transparency=1 chassis.Anchored=false chassis.Massless=true
+ chassis.Transparency=1 chassis.Anchored=true chassis.Massless=true
  chassis.CanCollide=false chassis.CanTouch=false chassis.CanQuery=false chassis.CastShadow=false
  chassis.Parent=model
+ chassisMap[model]=chassis
  local cw=Instance.new("Weld")
- cw.Name="ChassisWeld" cw.Part0=root cw.Part1=chassis cw.C0=F() cw.C1=F()
+ cw.Name="ChassisWeld" cw.Part0=root cw.Part1=chassis cw.C0=F() cw.C1=F() cw.Enabled=false
  cw.Parent=chassis
  chassisWelds[model]=cw
  local articulated={}
@@ -221,7 +224,7 @@ local function vessel(kind,index)
   end
  end
  model:ScaleTo(kind=="Interceptor" and 1.22 or kind=="Courier" and .67 or 1)
- -- Only the root moves over the network; hull & articulated welds follow Chassis for smooth 60/120 FPS client rendering.
+ -- Server updates only PrimaryPart at 4 Hz; client drives anchored Chassis directly at 60/120 FPS (ChassisWeld disabled).
  for _,p in model:GetChildren() do
   if p~=model.PrimaryPart and p~=chassis and not articulated[p] then
    local joint=Instance.new("WeldConstraint")
@@ -243,7 +246,7 @@ if not server then
  for i,m in ipairs(ships) do
   for _,p in m:GetChildren() do
    if p.Name=="EngineGlow" then
-    table.insert(engineGlows,{p=p,size=p.Size,trans=p.Transparency or 0,phase=i*1.37})
+    table.insert(engineGlows,{p=p,trans=p.Transparency or 0,phase=i*1.37})
    elseif p.Name=="NavStrobe" then
     table.insert(navStrobes,{p=p,side=(p.GetAttribute and p:GetAttribute("StrobeSide")) or 1,trans=p.Transparency or 0,phase=i*1.9})
    end
@@ -470,15 +473,18 @@ if not server then
   holoR2=valley:FindFirstChild("HoloRing2",true)
  end
 end
+local animCull={DisplaySpin=140*140,Turbine=450*450,Dish=500*500,TugDrone=850*850,Strobe=700*700,Pulse=150*150}
 local animItems={}
 if not server and map and map.GetDescendants then
  local ok,list=pcall(function()return map:GetDescendants()end)
  if ok and type(list)=="table" then
   for _,inst in list do
    local tag=inst.GetAttribute and inst:GetAttribute("AnimTag")
-   if tag and (tag=="TugDrone" or tag=="Turbine" or tag=="Dish" or tag=="DisplaySpin" or tag=="Pulse" or tag=="Strobe") then
+   local cullSq=tag and animCull[tag]
+   if cullSq then
     local isModel=inst.IsA and inst:IsA("Model")
     local isPart=inst.IsA and inst:IsA("BasePart")
+    local primary=isModel and inst.PrimaryPart or nil
     local origin=inst:GetAttribute("AnimOrigin")
     if not origin then
      origin=isModel and inst:GetPivot() or inst.CFrame
@@ -486,9 +492,9 @@ if not server and map and map.GetDescendants then
     local pos=origin and origin.Position
     if pos then
      table.insert(animItems,{
-      inst=inst,tag=tag,isModel=isModel,isPart=isPart,
+      inst=inst,tag=tag,isModel=isModel,isPart=isPart,primary=primary,cullSq=cullSq,
       origin=origin,pos=pos,
-      trans=inst.Transparency or 0,
+      trans=isPart and (inst.Transparency or 0) or 0,
       speed=tonumber(inst:GetAttribute("AnimSpeed")) or 1,
       phase=tonumber(inst:GetAttribute("AnimPhase")) or (#animItems*.73),
       amp=tonumber(inst:GetAttribute("AnimAmp")) or 1,
@@ -504,10 +510,15 @@ local function axisAngle(axis,ang)
  return A(0,ang,0)
 end
 local function setAnimCF(it,cf)
- if it.isModel then it.inst:PivotTo(cf) else it.inst.CFrame=cf end
+ if it.isModel then
+  if it.primary then it.primary.CFrame=cf else it.inst:PivotTo(cf) end
+ else
+  it.inst.CFrame=cf
+ end
 end
 local nextBoard=0
 local elapsed=0
+local frameNum=0
 local function path(r,t)
  -- The inner traffic lanes curve around the hotel in the clear gap between towers.
  local speed=r[4]
@@ -536,16 +547,20 @@ local function place(model,pose)
   -- Before the fleet enters Workspace, constraints are inactive. Move the entire hull once.
   if not sky.Parent then model:PivotTo(pose) else model.PrimaryPart.CFrame=pose end
  else
-  -- Keep server-owned PrimaryPart untouched on client; drive ChassisWeld.C0 for zero-jitter 60/120 FPS motion.
-  local cw=getChassisWeld(model)
-  if cw and model.PrimaryPart then
-   cw.C0=relCF(model.PrimaryPart.CFrame,pose)
-  end
+  -- Keep server-owned PrimaryPart untouched on client; drive anchored Chassis directly for zero-jitter 60/120 FPS motion.
+  local ch=getChassis(model)
+  if ch then ch.CFrame=pose end
  end
 end
 local function render(dt)
  local t=clock()
- for k,a in beacons do a.Transparency=math.sin(t*23)*k>0 and 0 or .76 end
+ for k,a in beacons do
+  local on=math.sin(t*23)*k>0
+  if on~=beaconState[k] then
+   beaconState[k]=on
+   a.Transparency=on and 0 or .76
+  end
+ end
  local eye=server and base or workspace.CurrentCamera.CFrame.Position
  elapsed+=dt
  for _,r in deliveries do place(r.model,deliveryPose(r,t)) end
@@ -560,7 +575,13 @@ local function render(dt)
     if rig.antWeld then
      rig.antWeld.C0=rig.antC0*A((.06+.16*speedFrac)*math.sin(t*4.6+rv.phase),0,(.05+.11*speedFrac)*math.cos(t*3.7+rv.phase*1.3))
     end
-    if rig.beacon then rig.beacon.Transparency=math.sin(t*5.5+rv.phase)>.15 and 0 or .78 end
+    if rig.beacon then
+     local on=math.sin(t*5.5+rv.phase)>.15
+     if on~=rig.beaconOn then
+      rig.beaconOn=on
+      rig.beacon.Transparency=on and 0 or .78
+     end
+    end
    end
   end
  end
@@ -569,7 +590,7 @@ local function render(dt)
    local pose=dronePose(d,i,t)
    place(d.model,pose)
    local dist=(pose.Position-eye).Magnitude
-   d.nextTick=elapsed+(dist>900 and .12 or 0)
+   d.nextTick=elapsed+(dist>750 and .10 or 0)
   end
  end
  local nearest,dist=1,1e9
@@ -580,17 +601,31 @@ local function render(dt)
   if cf.Z<0 and d<dist then nearest=i dist=d end
  end
  if server then return end
+ frameNum+=1
  for _,g in engineGlows do
   if g.p.Parent then
+   local gp=g.p.Position
+   local dx,dy,dz=gp.X-eye.X,gp.Y-eye.Y,gp.Z-eye.Z
+   if dx*dx+dy*dy+dz*dz>=450*450 then continue end
    local b=.5+.5*math.sin(t*7.5+g.phase)
-   g.p.Transparency=math.clamp(g.trans+.24*(1-b),0,.95)
-   if g.size then g.p.Size=V(g.size.X*(.94+.1*b),g.size.Y*(.94+.1*b),g.size.Z*(.9+1.1*b)) end
+   local tr=math.clamp(g.trans+.24*(1-b),0,.95)
+   if math.abs(tr-(g.lastTr or -1))>.03 then
+    g.lastTr=tr
+    g.p.Transparency=tr
+   end
   end
  end
  for _,st in navStrobes do
   if st.p.Parent then
+   local sp=st.p.Position
+   local dx,dy,dz=sp.X-eye.X,sp.Y-eye.Y,sp.Z-eye.Z
+   if dx*dx+dy*dy+dz*dz>=650*650 then continue end
    local cyc=(t*1.6+st.phase+(st.side<0 and 0 or .5))%1
-   st.p.Transparency=(cyc<.08 or (cyc>.16 and cyc<.23)) and 0 or .86
+   local on=(cyc<.08 or (cyc>.16 and cyc<.23))
+   if on~=st.lastOn then
+    st.lastOn=on
+    st.p.Transparency=on and 0 or .86
+   end
   end
  end
  if board and t>nextBoard then
@@ -612,12 +647,13 @@ local function render(dt)
   if holoR1 and holoR1.Parent then holoR1.CFrame=F(o+bob*.5)*A(.32+math.sin(t*.4)*.15,t*.65,.22) end
   if holoR2 and holoR2.Parent then holoR2.CFrame=F(o+bob*.5)*A(-.28,-t*.52,-.34+math.cos(t*.38)*.15) end
  end
- for _,it in animItems do
+ for idx,it in ipairs(animItems) do
   if not it.inst.Parent then continue end
   local dx,dy,dz=it.pos.X-eye.X,it.pos.Y-eye.Y,it.pos.Z-eye.Z
-  if dx*dx+dy*dy+dz*dz>1100*1100 then continue end
-  local u=t*it.speed+it.phase
+  if dx*dx+dy*dy+dz*dz>=it.cullSq then continue end
   local tag=it.tag
+  if tag=="Pulse" and (idx+frameNum)%4~=0 then continue end
+  local u=t*it.speed+it.phase
   if tag=="TugDrone" then
    local sway=F(math.sin(u*.45)*2.6*it.amp,math.sin(u*.95)*.75*it.amp,math.cos(u*.45)*1.6*it.amp)
    setAnimCF(it,it.origin*sway*A(math.sin(u*.7)*.05,math.sin(u*.45)*.22,math.cos(u*.55)*.06))
@@ -630,12 +666,20 @@ local function render(dt)
   elseif tag=="Pulse" then
    if it.isPart and it.trans<.99 then
     local b=.5+.5*math.sin(u*2.8)
-    it.inst.Transparency=math.clamp(it.trans+.32*(1-b)*it.amp,0,.95)
+    local tr=math.clamp(it.trans+.32*(1-b)*it.amp,0,.95)
+    if math.abs(tr-(it.lastTr or -1))>.03 then
+     it.lastTr=tr
+     it.inst.Transparency=tr
+    end
    end
   elseif tag=="Strobe" then
    if it.isPart then
     local cyc=(u*.9)%1
-    it.inst.Transparency=(cyc<.08 or (cyc>.16 and cyc<.23)) and it.trans or math.min(.92,it.trans+.78)
+    local on=(cyc<.08 or (cyc>.16 and cyc<.23))
+    if on~=it.lastOn then
+     it.lastOn=on
+     it.inst.Transparency=on and it.trans or math.min(.92,it.trans+.78)
+    end
    end
   end
  end
@@ -646,12 +690,12 @@ if server then
  local budget=0
  run.Heartbeat:Connect(function(dt)
   budget+=dt
-  if budget<.125 then return end
+  if budget<.25 then return end
   render(budget) budget=0
  end)
  return true
 end
--- Smooth the server-owned anchored roots to the shared route clock between snapshots.
+-- Drive client-side anchored Chassis directly on RenderStepped for smooth motion decoupled from server snapshots.
 run.RenderStepped:Connect(render)
 return function()
  local t=clock()

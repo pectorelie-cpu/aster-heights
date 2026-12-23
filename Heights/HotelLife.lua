@@ -7,9 +7,6 @@ local base=V(0,1600,0)
 local life={}
 local hotel=false
 local ready=false
-local function relCF(baseCF,targetCF)
- return baseCF.ToObjectSpace and baseCF:ToObjectSpace(targetCF) or targetCF
-end
 local function sample(file,level,speed,loop)
  local s=Instance.new("Sound")
  s.SoundId="rbxasset://sounds/"..file s.Volume=level s.PlaybackSpeed=speed s.Looped=loop or false
@@ -145,15 +142,17 @@ local function buildDroidRig(m,name,coat,initFrame)
  local glass=Enum.Material.Glass
  local trim,brass,obs,glow=pal.trim,pal.metal,pal.obs,pal.glow
 
- -- Server/prompt invisible anchor + welded visual root (eliminates 8 Hz server-client fighting).
+ -- Server/prompt invisible anchor + decoupled anchored visual root (eliminates ALL 8 Hz snaps).
  local body=buildPart(m,"Body",V(1.5,1.8,1.0),obs,porcelain,nil,1)
  body.Anchored=true
  body.Massless=false
  body.CFrame=initFrame
 
  local chassis=buildPart(m,"Chassis",V(1.36,1.56,.88),obs,porcelain,nil,1)
+ chassis.Anchored=true
  chassis.CFrame=initFrame
- makeWeld("ChassisWeld",body,chassis,F(),body)
+ local chassisWeld=makeWeld("ChassisWeld",body,chassis,F(),body)
+ chassisWeld.Enabled=false
 
  local segCF={[chassis]=initFrame}
  local function seg(segName,parentSeg,c0,sz,col,mat,shape)
@@ -283,7 +282,8 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
  local startV=base+V(x,12,z)
  local startDir=(dx~=0 or dz~=0) and V(dx,0,dz) or V(1,0,0)
  local startFrame=CFrame.lookAt(startV,startV+startDir)*F(0,3.04,0)
- local body
+ local pal=PALETTES[name] or PALETTES.Nell
+ local body,chassis
  local chassisWeld,wHead,wAntL,wAntR,wThighL,wThighR,wShinL,wShinR,wArmL,wArmR,wForeL,wForeR,wAux
  if server then
   m.Name=name
@@ -335,16 +335,18 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
    if focus and now<untilTime then dir=(focus-v)*V(1,0,1) end
    if dir.Magnitude<.01 then dir=V(1,0,0) end
    local cf=CFrame.lookAt(v,v+dir)
-   local stride=(dx==0 and dz==0 or now<untilTime) and 0 or math.sin(phase*5.7)*math.abs(math.cos(phase*.32))*.54
-   -- Server ONLY updates body.CFrame (for ProximityPrompt & range checks); limb welds stay untouched!
-   body.CFrame=cf*F(0,3.04+.11*math.abs(stride)+.02*math.sin(phase*2),0)
+   -- Server ONLY updates invisible body.CFrame (ProximityPrompt carrier) at 4 Hz; zero welded sub-parts move!
+   body.CFrame=cf*F(0,3.04,0)
   end)
   return
  end
 
- -- Client: resolve ChassisWeld and animated limb welds once, then drive smoothly at 60/120 FPS.
+ -- Client: decouple chassis from server body and drive all joints smoothly at 60/120 FPS.
  body=m:WaitForChild("Body")
+ chassis=m:WaitForChild("Chassis")
  chassisWeld=body:WaitForChild("ChassisWeld")
+ chassis.Anchored=true
+ chassisWeld.Enabled=false
  local function getWeld(segName)
   local s=m:WaitForChild(segName)
   return s and s:WaitForChild("Pose")
@@ -366,8 +368,12 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
  local talkBeat=-1
  local seed=x*.17+z*.23
  local smoothYaw=math.atan2(-startDir.X,-startDir.Z)
+ local smoothYawVel=0
  local talkMix=0
  local walkAmp=0
+ local gaitPhase=seed
+ local patrolAmp=math.sqrt(dx*dx+dz*dz)
+ local isPatrol=patrolAmp>.001
 
  table.insert(residents,function(root,dt)
   dt=math.min(dt or (1/60),.1)
@@ -378,7 +384,7 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
   local amount=math.sin(phase*.32)
   local v=base+V(x+dx*amount,12,z+dz*amount)
   local dist=(root.Position-v).Magnitude
-  if dist>220 then return end
+  if dist>=190 then return end
 
   local talking=now<untilTime
   local targetTalk=talking and 1 or 0
@@ -390,15 +396,26 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
   if dir.Magnitude<.01 then dir=V(1,0,0) end
   local targetYaw=math.atan2(-dir.X,-dir.Z)
   local yawDiff=math.atan2(math.sin(targetYaw-smoothYaw),math.cos(targetYaw-smoothYaw))
-  smoothYaw+=yawDiff*(1-math.exp(-dt*(talking and 7 or 5.5)))
+  local yawStep=yawDiff*(1-math.exp(-dt*(talking and 7 or 5.5)))
+  smoothYaw+=yawStep
+  local rawYawVel=dt>0 and math.clamp(yawStep/dt,-4,4) or 0
+  smoothYawVel+=(rawYawVel-smoothYawVel)*(1-math.exp(-dt*9))
 
-  local isPatrol=(dx~=0 or dz~=0)
-  local moving=(isPatrol and not talking) and math.abs(math.cos(phase*.32)) or 0
-  walkAmp+=(moving-walkAmp)*(1-math.exp(-dt*8))
-  local stride=math.sin(phase*5.7)*walkAmp*.54
+  -- Distance-synchronized gait phase (eliminates foot-skating across all patrol speeds).
+  local horizSpeed=(isPatrol and not talking) and (patrolAmp*.32*math.abs(math.cos(phase*.32))) or 0
+  local targetWalk=math.clamp(horizSpeed/.95,0,1)*(1-talkMix)
+  walkAmp+=(targetWalk-walkAmp)*(1-math.exp(-dt*8.5))
+  local swingAmp=math.clamp(.24+.048*horizSpeed,.24,.52)*walkAmp
+  if horizSpeed>.05 and not talking then
+   local effSwing=math.max(swingAmp,.28)
+   gaitPhase+=(horizSpeed/(1.85*effSwing))*dt
+  end
+  local sL=math.sin(gaitPhase)
+  local sR=-sL
+  local swingVelL=math.cos(gaitPhase)
 
-  local beat=math.floor(phase*5.7/math.pi)
-  if beat~=foot and mix and ready and dist<22 and not talking and isPatrol then
+  local beat=math.floor(gaitPhase/math.pi)
+  if beat~=foot and mix and ready and dist<22 and not talking and isPatrol and horizSpeed>.35 then
    mix.voice(body,"step",.082,1.22+.16*(beat%2),.16,22)
   end
   foot=beat
@@ -413,40 +430,77 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
    talkBeat=-1
   end
 
-  local frame=F(v.X,v.Y,v.Z)*A(0,smoothYaw,0)*F(0,3.04+.11*math.abs(stride)+.024*math.sin(now*2.1+seed),0)*A(-.045*walkAmp,0,.02*math.sin(now*1.9+seed)*talkMix)
-  -- Cancel out 8 Hz server body.CFrame snaps so the droid glides at full 60/120 FPS!
-  if chassisWeld then chassisWeld.C0=relCF(body.CFrame,frame) end
+  -- Natural inverted-pendulum hip bob, torso breathing, counter-twist & gentle sway.
+  local walkBob=(.062*math.cos(2*gaitPhase)-.022)*walkAmp
+  local breathBob=.022*math.sin(now*2.0+seed)
+  local torsoPitch=-.055*walkAmp+.012*math.sin(now*2.0+seed)*(1-walkAmp)
+  local torsoTwist=-sL*.065*walkAmp
+  local torsoRoll=-swingVelL*.026*walkAmp+.02*math.sin(now*1.85+seed)*talkMix
+  local frame=F(v.X,v.Y,v.Z)*A(0,smoothYaw,0)*F(0,3.04+walkBob+breathBob,0)*A(torsoPitch,torsoTwist,torsoRoll)
+  -- Direct write to anchored visual chassis every RenderStepped (zero ToObjectSpace, zero snap-back).
+  chassis.CFrame=frame
 
-  -- Smooth head scan/nod & opposing antenna oscillation.
-  local headPitch=(.07*math.sin(now*5.2+seed))*talkMix+(.025*math.sin(now*1.4+seed))*(1-talkMix)
-  local headYaw=(.08*math.sin(now*1.1+seed))*(1-talkMix)+(.11*math.sin(now*2.6+seed))*talkMix
-  local headRoll=.05*math.sin(now*2.2+seed)*talkMix
+  -- Calm concierge head scan/nod (stabilized against torso lean & twist) + opposing antenna spring sway.
+  local headPitch=(.065*math.sin(now*4.4+seed)+.02)*talkMix+(.022*math.sin(now*1.3+seed)+.045*walkAmp)*(1-talkMix)
+  local headYaw=(.095*math.sin(now*1.05+seed)+.04*math.sin(now*.43+seed))*(1-talkMix)+(.09*math.sin(now*2.2+seed))*talkMix-torsoTwist*.7
+  local headRoll=.045*math.sin(now*1.9+seed)*talkMix+.018*math.sin(now*.85+seed)*(1-talkMix)
   if wHead then wHead.C0=F(0,1.62,0)*A(headPitch,headYaw,headRoll) end
 
-  local talkBoost=1+1.3*talkMix
-  local wL=math.sin(now*5.2+seed)*.24*talkBoost
-  local wR=math.cos(now*6.4+seed)*.28*talkBoost
-  if wAntL then wAntL.C0=F(-.42,.54,.08)*A(wL*.55,0,.2+wL) end
-  if wAntR then wAntR.C0=F(.42,.51,.08)*A(wR*.55,0,-.2+wR) end
+  local swayAmp=.14+.12*walkAmp+.24*talkMix
+  local antSwayL=math.sin(now*4.6+seed)*swayAmp
+  local antSwayR=-math.sin(now*5.3+seed+.7)*swayAmp
+  local turnLag=math.clamp(smoothYawVel*.08,-.22,.22)
+  local walkDrag=.18*walkAmp
+  if wAntL then wAntL.C0=F(-.42,.54,.08)*A(antSwayL*.45+walkDrag,0,.2+antSwayL+turnLag) end
+  if wAntR then wAntR.C0=F(.42,.51,.08)*A(antSwayR*.45+walkDrag,0,-.2+antSwayR+turnLag) end
 
-  -- 2-segment articulated legs.
-  local aL=stride*-1
-  local aR=stride*1
+  -- Biomechanical legs (Roblox -Z forward): forward thigh = +X, natural backward knee bend = -X.
+  local aL=sL*swingAmp
+  local aR=sR*swingAmp
+  local kneeL=-(math.max(0,swingVelL)*.72*walkAmp+(.06+.08*math.max(0,-sL))*walkAmp+.02*(1-walkAmp))
+  local kneeR=-(math.max(0,-swingVelL)*.72*walkAmp+(.06+.08*math.max(0,-sR))*walkAmp+.02*(1-walkAmp))
   if wThighL then wThighL.C0=F(-.36,-.82,0)*A(aL,0,0) end
-  if wShinL then wShinL.C0=F(0,-1.02,0)*A(-math.max(0,aL)*.82-.04*walkAmp,0,0) end
+  if wShinL then wShinL.C0=F(0,-1.02,0)*A(kneeL,0,0) end
   if wThighR then wThighR.C0=F(.36,-.82,0)*A(aR,0,0) end
-  if wShinR then wShinR.C0=F(0,-1.02,0)*A(-math.max(0,aR)*.82-.04*walkAmp,0,0) end
+  if wShinR then wShinR.C0=F(0,-1.02,0)*A(kneeR,0,0) end
 
-  -- 2-segment articulated arms with graceful eased welcoming wave on right arm.
-  if wArmL then wArmL.C0=F(-.96,.62,0)*A(-aL*.9+.06*talkMix,0,-.13-.04*math.sin(now*1.8+seed)) end
-  if wForeL then wForeL.C0=F(0,-.92,0)*A(.24+.14*talkMix+.08*math.max(0,-aL),0,0) end
-  if wArmR then wArmR.C0=F(.96,.62,0)*A(-aR*.9*(1-talkMix)+.2*talkMix,0,.13+.92*talkMix) end
-  if wForeR then wForeR.C0=F(0,-.92,0)*A(.24+.1*talkMix,0,(1.68+.28*math.sin(now*7.4))*talkMix) end
+  -- Articulated arms with counter-swing, elbow flex & welcoming right-arm wave.
+  local armLPitch=(-aL*.85)*(1-talkMix)+(.12+.04*math.sin(now*1.8+seed))*talkMix
+  local armLRoll=-.13-.03*math.sin(now*1.7+seed)
+  local foreLPitch=(.22+.22*math.max(0,-aL)*walkAmp)*(1-talkMix)+(.34+.05*math.sin(now*2.2+seed))*talkMix
+  local armRPitch=(-aR*.85)*(1-talkMix)+(.28+.06*math.sin(now*2.4+seed))*talkMix
+  local armRRoll=.13+.025*math.sin(now*1.9+seed)*(1-talkMix)+(.86+.08*math.sin(now*2.1+seed))*talkMix
+  local foreRPitch=(.22+.22*math.max(0,-aR)*walkAmp)*(1-talkMix)+(.32+.06*math.sin(now*3.1+seed))*talkMix
+  local foreRRoll=(1.42+.24*math.sin(now*6.8+seed))*talkMix
+  if wArmL then wArmL.C0=F(-.96,.62,0)*A(armLPitch,0,armLRoll) end
+  if wForeL then wForeL.C0=F(0,-.92,0)*A(foreLPitch,0,0) end
+  if wArmR then wArmR.C0=F(.96,.62,0)*A(armRPitch,0,armRRoll) end
+  if wForeR then wForeR.C0=F(0,-.92,0)*A(foreRPitch,0,foreRRoll) end
 
-  -- Role-distinct articulated accessory arm (presents holo-tray / cup / scanner / astrolabe when talking).
-  local auxPitch=.48+.12*math.sin(now*2.8+seed)+(.56+.18*math.sin(now*4.5+seed))*talkMix
-  local auxYaw=.32+.28*talkMix+.08*math.cos(now*2.1+seed)
-  local auxRoll=.46-.18*talkMix+.06*math.sin(now*3.1+seed)
+  -- Role-distinct articulated accessory arm presentation.
+  local auxPitch,auxYaw,auxRoll
+  local auxType=pal.aux
+  if auxType=="espresso" then
+   -- Level, steady espresso service presentation.
+   auxPitch=.44+.03*math.sin(now*1.8+seed)+(.48+.04*math.sin(now*2.3+seed))*talkMix
+   auxYaw=.30+.24*talkMix+.03*math.cos(now*1.6+seed)
+   auxRoll=.46-.14*talkMix+.02*math.sin(now*2.1+seed)
+  elseif auxType=="scanner" then
+   -- Smooth diagnostic sweep arc.
+   auxPitch=.52+.16*math.sin(now*2.2+seed)+.42*talkMix
+   auxYaw=.28+.24*math.sin(now*1.5+seed)+.22*talkMix
+   auxRoll=.44-.16*talkMix+.06*math.sin(now*2.8+seed)
+  elseif auxType=="astrolabe" then
+   -- Serene celestial pan & elevation.
+   auxPitch=.58+.14*math.sin(now*1.1+seed)+.48*talkMix
+   auxYaw=.36+.22*math.cos(now*.85+seed)+.18*talkMix
+   auxRoll=.48-.16*talkMix+.05*math.sin(now*1.4+seed)
+  else
+   -- Poised concierge holo-tray / tablet presentation.
+   auxPitch=.48+.06*math.sin(now*2.1+seed)+(.52+.08*math.sin(now*3.0+seed))*talkMix
+   auxYaw=.30+.28*talkMix+.05*math.cos(now*1.7+seed)
+   auxRoll=.46-.18*talkMix+.03*math.sin(now*2.6+seed)
+  end
   if wAux then wAux.C0=F(.74,.62,.42)*A(auxPitch,auxYaw,auxRoll) end
  end)
 end
@@ -456,7 +510,7 @@ local function bindStaff()
  agent("Nell","Concierge",-11,32,0,0,"bc875e",{"Welcome to Aster Hotel.","Your room stays reserved until you leave.","The glass elevator is at the east end of the corridor."})
  agent("Sol","Barista",-33,31,0,7,"e8d9bd",{"Fresh coffee, right this way.","The machines are by the windows. Help yourself!","My favorite? Alba, no sugar."})
  agent("Ivo","Maintenance",6,45,0,8,"c97941",{"Good to see you.","Take the elevator to the roof garden for a view of the skyline."})
- agent("Mina","Astronomer",41,22,9,0,"648592",{"Looking for the freighters?","Try the telescope beside the traffic board."})
+ agent("Mina","Astronomer",31,22,7,0,"648592",{"Looking for the freighters?","Try the telescope beside the traffic board."})
  agent("Elio","Housekeeping",0,63,18,0,"5c9593",{"The lobby is on level one.","Follow the signs for the elevator."})
 end
 
@@ -468,7 +522,7 @@ if server then
  local budget=0
  run.Heartbeat:Connect(function(dt)
   budget+=dt
-  if budget<.125 then return end
+  if budget<.25 then return end
   budget=0 update()
  end)
  return life

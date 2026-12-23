@@ -1,6 +1,7 @@
 local pl=game.Players.LocalPlayer
 local run=game:GetService("RunService")
 local input=game:GetService("UserInputService")
+input.MouseIconEnabled=false
 local context=game:GetService("ContextActionService")
 local prompts=game:GetService("ProximityPromptService")
 local light=game.Lighting
@@ -113,6 +114,7 @@ local function leaveScope()
  if scope then
   scope=nil workspace.CurrentCamera.CameraType=Enum.CameraType.Custom workspace.CurrentCamera.FieldOfView=73
   context:UnbindAction("AsterScope") prompts.Enabled=true caption.Visible=false
+  input.MouseIconEnabled=false
  end
 end
 local function freeze(key)
@@ -221,7 +223,7 @@ local function closeMenu()
  menu:Destroy() menu=nil
  context:UnbindAction("ProfilePanel")
  prompts.Enabled=not waking
- pl.CameraMode=Enum.CameraMode.LockFirstPerson input.MouseIconEnabled=false
+ pl.CameraMode=Enum.CameraMode.LockFirstPerson input.MouseBehavior=Enum.MouseBehavior.LockCenter input.MouseIconEnabled=false
 end
 local function profileMenu(dev)
  if menu then closeMenu() return end
@@ -486,6 +488,9 @@ end
 run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function(dt)
  local cam=workspace.CurrentCamera
  local canGaze=available() and prompts.Enabled and not wrist.active() and cam.CameraType~=Enum.CameraType.Scriptable
+ if canGaze and not pl:GetAttribute("CommsOpen") then
+  if input.MouseIconEnabled then input.MouseIconEnabled=false end
+ end
  target=nil
  local action,sub,accentHex
  if canGaze then
@@ -622,7 +627,7 @@ local function spawnGuest(char)
   if broken then broken:Destroy() end
  end
  if not valid() then return end
- pl.CameraMode=Enum.CameraMode.LockFirstPerson
+ pl.CameraMode=Enum.CameraMode.LockFirstPerson input.MouseIconEnabled=false input.MouseBehavior=Enum.MouseBehavior.LockCenter
  gui:SetAttribute("Started",true)
  local complete=false
  local function finish()
@@ -632,6 +637,7 @@ local function spawnGuest(char)
   context:UnbindAction("AsterWakeInput")
   workspace.CurrentCamera.CameraType=Enum.CameraType.Custom
   prompts.Enabled=true life.ready(true)
+  input.MouseIconEnabled=false input.MouseBehavior=Enum.MouseBehavior.LockCenter
   say("SUITE "..(pl:GetAttribute("Suite") or "").."    /    Look at the door and press F. Lift to the right. K for wrist link.")
  end
  task.delay(14,finish)

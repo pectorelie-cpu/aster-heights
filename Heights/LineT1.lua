@@ -131,7 +131,7 @@ local amber,ice,ink="ffbb72","90efed","10202d"
 local colors={"cb8d50","6499aa","e5daca","a05770","608075"}
 local function pose(a,cf,moving,phase)
  local stride=math.sin(phase*9+a.side)*moving
- cf=cf*F(0,.1*math.abs(stride),0)
+ cf=cf*F(0,.1*stride*stride,0)
  for _,r in a.parts do r[1].CFrame=cf*r[2] end
  for k,p in a.limbs do
   p[1].CFrame=cf*F(k*.37,1.66,0)*A(k*stride*.48,0,0)*F(0,-.8,0)
@@ -140,7 +140,7 @@ local function pose(a,cf,moving,phase)
 end
 
 -- One server-created set of parts. Clients only smooth the replicated poses.
-function T.bind(line,count,server)
+function T.bind(line,count,server,visuals)
  local legacy=count==1
  local nstops=legacy and 2 or #T.stations
  local function object(class,name,parent)
@@ -193,19 +193,29 @@ function T.bind(line,count,server)
  for id=1,count do
   local body=line:WaitForChild(id==1 and "Meridian" or "Meridian "..id)
   while not body.PrimaryPart do task.wait() end
-  local train={body=body,doors={},ramp=piece(V(3.1,.16,9.78),"586573",Enum.Material.DiamondPlate)}
+  local train={body=body,visual=visuals and visuals[id] or body,doors={},ramp=piece(V(3.1,.16,9.78),"586573",Enum.Material.DiamondPlate)}
   for _,side in {-1,1} do
    train.doors[side]={piece(V(.16,7.23,4.96),"436575",Enum.Material.Glass),piece(V(.24,7.23,.14),amber,Enum.Material.Neon),piece(V(3.1,.04,.14),ice,Enum.Material.Neon)}
   end
   cars[id]=train
  end
- return function(t)
+ return function(t,serverTick)
+  if serverTick then
+   for id,train in cars do
+    local _,_,u=T.travel(t,id,legacy)
+    local cf=T.trainFrame(u)
+    train.cf=cf
+    train.body.PrimaryPart.CFrame=cf*F(0,-.47,0)
+   end
+   return cars
+  end
   local assignment=legacy and initial or swaps[math.floor((t-T.dwell/2)/tickLength)%#swaps+1]
   for id,train in cars do
    local _,s,u,open=T.travel(t,id,legacy)
    local cf=T.trainFrame(u)
    train.cf=cf
-   train.body:PivotTo(cf*F(0,-.47,0))
+   local visual=train.visual or train.body
+   visual:PivotTo(cf*F(0,-.47,0))
    local hinge=cf*F(5.43,.09,0)*A(0,0,(1-open)*math.pi*.5)*F(1.55,0,0)
    train.ramp.CFrame=hinge
    for side,row in train.doors do
@@ -216,11 +226,14 @@ function T.bind(line,count,server)
 
    local leaving=s<T.dwell/2
    for _,a in guests[assignment[id]] do
-    local walk=math.clamp(((leaving and s or T.dwell-s)-1.4-.18*a.side)/2.75,0,1)
-    local turn=leaving and 0 or math.clamp((s-T.dwell)/3,0,1)
+    local raw=math.clamp(((leaving and s or T.dwell-s)-1.4-.18*a.side)/2.75,0,1)
+    local walk=raw*raw*(3-2*raw)
+    local tr=leaving and 0 or math.clamp((s-T.dwell)/3,0,1)
+    local turn=tr*tr*(3-2*tr)
     local angle=leaving and -1.57 or 1.57-math.pi*turn
-    local z=a.side*(2+(leaving and 8 or 4)*math.max(0,(walk-.6)/.4))
-    pose(a,cf*F(1.95+17*walk,0,z)*A(0,angle,0),math.clamp(math.min(walk,1-walk)*12,0,1),t)
+    local sideStep=math.clamp((walk-.55)/.45,0,1)
+    local z=a.side*(2+(leaving and 8 or 4)*(sideStep*sideStep*(3-2*sideStep)))
+    pose(a,cf*F(1.95+17*walk,0,z)*A(0,angle,0),math.sin(math.pi*raw),t)
    end
   end
   for j,b in platforms do
@@ -230,10 +243,11 @@ function T.bind(line,count,server)
     parts[1].CFrame=b.platform*F(8.54,2.1,z)
     parts[2].CFrame=b.platform*F(8.54,4.25,z)
    end
-   local walk=s<T.dwell/2 and 1 or math.clamp((s-10)/5,0,1)
+   local raw=s<T.dwell/2 and 1 or math.clamp((s-10)/5,0,1)
+   local walk=raw*raw*(3-2*raw)
    for _,a in guests[assignment[count+j]] do
     local angle=-1.57+math.pi*walk
-    pose(a,b.platform*F(18.95,0,a.side*(10-4*walk))*A(0,angle,0),math.clamp(math.min(walk,1-walk)*8,0,1),t)
+    pose(a,b.platform*F(18.95,0,a.side*(10-4*walk))*A(0,angle,0),math.sin(math.pi*raw),t)
    end
   end
   return cars

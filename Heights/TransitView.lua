@@ -58,7 +58,36 @@ local function piece(size,color,m)
  p.CanCollide=false p.CanTouch=false p.CanQuery=false p.Material=m or Enum.Material.Metal
  p.Parent=line return p
 end
-local pose=T.bind(line,count,false)
+local localTrains,visuals
+for id=1,count do
+ local body=line:WaitForChild(id==1 and "Meridian" or "Meridian "..id)
+ while not body.PrimaryPart do task.wait() end
+ if #body:GetChildren()>1 then
+  if not localTrains then
+   localTrains=Instance.new("Folder")
+   localTrains.Name="T1 local trains"
+   localTrains.Parent=workspace
+   visuals={}
+  end
+  local copy=body:Clone()
+  copy.Name=body.Name
+  for _,p in copy:GetDescendants() do
+   if p:IsA("BasePart") then
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false
+   end
+  end
+  copy.Parent=localTrains
+  for _,p in body:GetDescendants() do
+   if p:IsA("BasePart") then
+    p.LocalTransparencyModifier=1
+   elseif p:IsA("Light") or p:IsA("SurfaceGui") or p:IsA("BillboardGui") then
+    p.Enabled=false
+   end
+  end
+  visuals[id]=copy
+ end
+end
+local pose=T.bind(line,count,false,visuals)
 local trains=pose(workspace:GetServerTimeNow()-epoch)
 for id,train in trains do
  local placards={}

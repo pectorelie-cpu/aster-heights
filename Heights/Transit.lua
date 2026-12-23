@@ -301,8 +301,8 @@ local last={}
 local nextPose=0
 game:GetService("RunService").Heartbeat:Connect(function()
  local t=workspace:GetServerTimeNow()-epoch
- -- Low-rate server snapshots, interpolated from the same clock before rendering.
- if t>=nextPose then pose(t) nextPose=t+.125 end
+ -- Low-rate server proxy updates for late joiners/checks; clients animate locally.
+ if t>=nextPose then pose(t,true) nextPose=t+.25 end
  for id=1,count do
   local station,s=T.travel(t,id,legacy)
   local phase=station*2+(s>=closing and 1 or 0)

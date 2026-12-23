@@ -134,14 +134,25 @@ for i=0,1800 do
   end
  end
 end
-time=95
-game.RunService.Heartbeat.callback()
-for i=1,4 do
- local _,_,u=route.travel(time,i)
- local body=line:FindFirstChild(i==1 and "Meridian" or "Meridian "..i)
- assert(vector.magnitude(body.PrimaryPart.Position-route.trainFrame(u).Position-V(0,-.47,0))<.001)
+local movingSnap={}
+for _,p in moving:GetChildren() do movingSnap[p]=p.CFrame.Position end
+local function checkServerTick(tickTime)
+ time=tickTime
+ game.RunService.Heartbeat.callback()
+ for i=1,4 do
+  local _,_,u=route.travel(time,i)
+  local body=line:FindFirstChild(i==1 and "Meridian" or "Meridian "..i)
+  assert(vector.magnitude(body.PrimaryPart.CFrame.Position-route.trainFrame(u).Position-V(0,-.47,0))<.001,"server train "..i.." PrimaryPart.CFrame mismatch at t="..tickTime)
+ end
+ for p,pos in movingSnap do
+  assert(p.CFrame.Position==pos,"serverTick moved T1 moving part at t="..tickTime..": "..tostring(p.Name))
+ end
 end
-print("T1: 4 server trains, 5 stops, 90s circuit, 32 independent seats, manual exit, replicated NPCs, gate repair and spacing OK")
+checkServerTick(95)
+local beforeTrain1=line:FindFirstChild("Meridian").PrimaryPart.CFrame.Position
+checkServerTick(103)
+assert(vector.magnitude(line:FindFirstChild("Meridian").PrimaryPart.CFrame.Position-beforeTrain1)>.1,"server train 1 did not advance between t=95 and t=103")
+print("T1: 4 server trains, 5 stops, 90s circuit, 32 independent seats, manual exit, replicated NPCs, serverTick proxy-only, gate repair and spacing OK")
 `
 fs.writeFileSync(file,program)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:"inherit"})}finally{fs.unlinkSync(file)}

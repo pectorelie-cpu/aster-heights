@@ -93,4 +93,5 @@ return function(valid)
   game:GetService("RunService").RenderStepped:Wait()
  end
  gui:Destroy()
+ mouse.MouseIconEnabled=false
 end

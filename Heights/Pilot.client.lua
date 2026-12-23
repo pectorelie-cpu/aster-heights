@@ -95,7 +95,7 @@ end
 local function step(dt)
  if not char or char~=pl.Character or not char:GetAttribute("Piloting") then finish() return end
  local cam=workspace.CurrentCamera
- cam.CameraType=Enum.CameraType.Scriptable input.MouseBehavior=Enum.MouseBehavior.LockCenter
+ cam.CameraType=Enum.CameraType.Scriptable input.MouseBehavior=Enum.MouseBehavior.LockCenter input.MouseIconEnabled=false
  local ready=not char:GetAttribute("Flying")
  if input:IsKeyDown(Enum.KeyCode.O) then power() else powerDown=false end
  local delta=input:GetMouseDelta()
@@ -164,6 +164,7 @@ local function start(c)
  local seat=frame and frame:FindFirstChild("PilotSeat")
  if not seat then signal:FireServer("Dock","Exit") return end
  oldFov=workspace.CurrentCamera.FieldOfView
+ input.MouseBehavior=Enum.MouseBehavior.LockCenter input.MouseIconEnabled=false
  starting=0 aimX=0 aimY=0 requesting=false cockpit=true gui.Enabled=true prompts.Enabled=false yaw=0 pitch=0 nextSend=0 recall=false
  view=seat.CFrame*CFrame.new(0,.46,-.28)
  for _,p in parts do
