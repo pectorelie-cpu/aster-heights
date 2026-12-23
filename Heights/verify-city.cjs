@@ -42,13 +42,31 @@ end
 cityView()
 local stepStreet=game.RunService.Heartbeat.callback
 local street=workspace:FindFirstChild("Night shift")
-assert(#street:GetChildren()==34)
+assert(#street:GetChildren()==48)
 server=false
 cityView()
-assert(#street:GetChildren()==34)
+assert(#street:GetChildren()==48)
+local roles={walk=0,courier=0,sweep=0,garden=0,inspect=0}
+for _,o in street:GetChildren() do
+ for r in roles do if o:FindFirstChild("Servo_"..r) then roles[r]+=1 end end
+end
+assert(roles.walk==21 and roles.courier==4 and roles.sweep==4 and roles.garden==5 and roles.inspect==5)
 local seats=0
 for _,a in city:GetChildren() do if a.ClassName=="Seat" then seats+=1 end end
-for i=1,300 do t=i/30 game.RunService.Heartbeat.callback(1/30) end
+local moved=0
+local startPos={}
+for _,o in street:GetChildren() do startPos[o]=o.PrimaryPart.CFrame.Position end
+for i=1,300 do
+ t=i/30
+ if i%4==0 then stepStreet(4/30) end
+ game.RunService.Heartbeat.callback(1/30)
+end
+for _,o in street:GetChildren() do
+ local p=o.PrimaryPart.CFrame.Position
+ assert(p.X==p.X and p.Y==p.Y and p.Z==p.Z)
+ if startPos[o] and vector.magnitude(p-startPos[o])>2 then moved+=1 end
+end
+assert(moved>=26)
 assert(seats==48 and notes>64)
 for i,z in {-256,-60,136} do
  workspace.CurrentCamera.CFrame=CFrame.new(-392,1704,z)
@@ -142,7 +160,7 @@ local life=hotelLife()
 life.init(function()end)
 game.RunService.Heartbeat.callback(.03)
 assert(#team:GetChildren()==5)
-print("Shared city: 34 street robots, 5 hotel staff, range-checked conversations and synchronized airframes OK")
+print("Shared city: 48 street robots (patrols, couriers, sweepers, gardeners, inspectors), 5 hotel staff, range-checked conversations and synchronized airframes OK")
 print("City: 48 seats, 6 district visitors, 30 drones, 15 courier stops, steady sky routes and party audio OK")
 `
 let tmp="Heights/check-city.tmp.luau"

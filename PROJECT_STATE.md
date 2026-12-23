@@ -24,7 +24,8 @@ La version 7 précède la migration. Les sources Git ne contiennent pas le déco
 
 - Modifier les pièces hors Play dans Workspace > Map. Le sol de l'astéroïde est dans Workspace > Terrain. Le centre de la station est près de (0, 1600, 0).
 - Aster Hotel contient Lobby et Floor 01 à Floor 12, avec cinq dossiers Suite par étage. Pour le réveil, déplacer Mattress avec le reste du lit et SpawnLocation avec la zone de sortie. Garder les attributs SuiteId et RoomKey et les noms fonctionnels. Une suite privée de ses équipements essentiels sera ignorée.
-- Aster Valley contient les tours, passerelles, parc et façade. Aster night market contient notamment le toit et la guilde. Oxygen Dome contient les faisceaux et leurs supports.
+- Aster Valley contient les tours, passerelles, parc et façade. La cour devant Aster Hotel (`Park and promenade`) a été réaménagée dans Studio sur le thème clair du hangar (`Pavement #e2dcbc`, lampes ambre chaud `#ffb971`, bordures crème/cuivre) avec des parcs asymétriques, un jardin zen et trois grands cerisiers sakura sculptés (non sphériques). Aster night market contient notamment le toit et la guilde. Oxygen Dome contient les faisceaux et leurs supports.
+- La place compte désormais 48 robots répliqués dans `CityView.lua` (dont 28 sur le parvis sakura avec routines multi-étapes : promeneurs, coursiers, agents de nettoyage, jardiniers mobiles avec arrosage aux pauses et inspecteurs).
 - Dry docks contient les pièces des douze baies, Aster T1 le métro et East elevator les treize arrêts. Conserver les panneaux, repères, attributs et noms. Déplacer un quai, une grille de construction, le dôme ou un ascenseur nécessite aussi d'adapter les coordonnées de navigation ou de collision dans le code.
 - Les objets mobiles et leurs animations restent pilotés par script. Les vaisseaux des joueurs, le trafic et les personnages d'ambiance restent dynamiques. Conserver le nom Map, ses sous-dossiers et l'attribut AsterMap de Workspace.
 

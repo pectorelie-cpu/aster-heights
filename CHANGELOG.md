@@ -1,5 +1,9 @@
 # Journal
 
+## Parvis sakura et routines de robots
+- Réaménagement dans Studio de la cour devant Aster Hotel (`Workspace.Map["Aster Valley"]["Park and promenade"]`) sur le thème clair du hangar (`Pavement #e2dcbc`, lampadaires et bornes ambre chaud `#ffb971`), avec parcs asymétriques, jardin zen, pétales au sol et trois grands arbres sakura sculptés sans feuillage sphérique.
+- Extension de `Heights/CityView.lua` à 48 robots répliqués (+14 sur le parvis) avec routines déterministes multi-étapes (promeneurs, coursiers, agents de nettoyage, jardiniers patrouillant autour des parcs sakura et inspecteurs) et mise à jour des tests dans `Heights/verify-city.cjs`.
+
 ## Station multijoueur
 Quatre rames T1, réparation de la barrière absente des hangars, voyageurs, robots, personnel et trafic partagés. Scaphandres et mains articulés sur le serveur. Supports de lumière invisibles, inventaire par module et recharge d’oxygène en zone pressurisée. Tous les blocs accessibles au menu développeur.
 

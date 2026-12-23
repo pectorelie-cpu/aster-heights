@@ -15,8 +15,25 @@ local function make(size,c,glow,ball)
  if ball then p.Shape=Enum.PartType.Ball end
  return p
 end
-local function actor(role,x,y,z,dx,dz,paint,phase)
+local function vlen(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
+local function vunit(v) local m=vlen(v) return m>1e-5 and v/m or V(0,0,1) end
+local function actor(role,x,y,z,dx,dz,paint,phase,route)
  local a={role=role,origin=base+V(x,y,z),delta=V(dx,0,dz),phase=phase,parts={},arms={},feet={},water={}}
+ if route then
+  local pts={}
+  for _,p in route.points do table.insert(pts,base+V(p[1],y,p[2])) end
+  local segs,total={},0
+  local speed=route.speed or 5.5
+  local dwell=route.dwell or 3.5
+  for i=1,#pts do
+   local p0,p1=pts[i],pts[i%#pts+1]
+   local moveT=math.max(.5,vlen(p1-p0)/speed)
+   table.insert(segs,{p0=p0,p1=p1,moveT=moveT,dwell=dwell,start=total,look=route.look and route.look[i]})
+   total+=moveT+dwell
+  end
+  a.route={segs=segs,total=total}
+  a.origin=pts[1]
+ end
  local id=role..(#actors+1)
  local m=server and Instance.new("Model") or street:WaitForChild(id)
  if server then
@@ -41,16 +58,20 @@ local function actor(role,x,y,z,dx,dz,paint,phase)
  piece(0,4.24,0,1.92,1.48,1.65,paint,false,true)
  piece(0,4.24,-.56,1.78,1.12,.8,ink,false,true)
  for _,s in {-1,1} do
-  piece(.34*s,4.29,-.95,.18,.33,.13,ice,true,true)
+  piece(.34*s,4.29,-.95,.18,.33,.13,role=="inspect" and rose or ice,true,true)
   piece(.94*s,4.17,0,.21,.6,.62,copper)
   a.arms[s]=joint("Arm"..s,V(.45,1.58,.51),paint)
-  local servo=s==1 and (role=="walk" or role=="sweep" or role=="garden")
+  local servo=s==1 and (role=="walk" or role=="sweep" or role=="garden" or role=="courier" or role=="inspect")
   a.feet[s]=joint(servo and "Servo_"..role or "Foot"..s,V(.53,1.63,.69),ink)
  end
- if role=="walk" and phase%2==0 then
+ if role=="courier" or (role=="walk" and phase%2==0) then
   piece(0,2.77,.6,1.28,1.28,.47,copper)
-  piece(0,3.1,.88,.84,.16,.11,ice,true)
+  piece(0,3.1,.88,.84,.16,.11,role=="courier" and "ffb971" or ice,true)
   piece(0,4.76,-.07,1.56,.22,1.59,paint)
+ end
+ if role=="inspect" then
+  piece(0,4.96,0,.18,.42,.18,copper)
+  piece(0,5.22,0,.26,.26,.26,rose,true,true)
  end
  if role=="sweep" then a.mop=joint("Mop",V(.12,3,.12),copper) a.pad=joint("Pad",V(1.7,.26,.56),bone)
  elseif role=="garden" then
@@ -59,16 +80,43 @@ local function actor(role,x,y,z,dx,dz,paint,phase)
  end
  table.insert(actors,a)
 end
+local function patrol(role,paint,phase,points,speed,dwell,look)
+ actor(role,points[1][1],0,points[1][2],0,1,paint,phase,{points=points,speed=speed,dwell=dwell,look=look})
+end
 for n=1,8 do
  actor("dance",((n-1)%4)*8-12,deck,66+math.floor((n-1)/4)*8,0,0,({rose,bone,"58aba5",copper})[1+n%4],n)
 end
 actor("dj",0,deck+.71,84,0,0,"725ab1",0)
-for _,s in {-1,1} do
- for i=1,4 do actor("walk",s*(29+14*i),0,-62,0,23,({bone,"ad7243","397578","718295"})[i],i+s) end
- actor("sweep",s*20,0,-55,0,24,copper,3+s)
- actor("garden",s*29,0,-64,s*6,0,"4d8c65",2+s)
- actor("walk",s*47,0,-107,31,0,bone,s)
-end
+-- Asymmetric sakura plaza strollers, commuters, couriers, sweepers, gardeners and inspectors.
+local pal={bone,"d8d2bb","ad7243","397578","718295","c98a9b","628ea2","8b6c5c"}
+patrol("walk",pal[1],1,{{-11,-86},{-11,-36},{11,-36},{11,-86}},5.4,3.2)
+patrol("walk",pal[2],4,{{8,-36},{8,-84},{-8,-84},{-8,-36}},4.9,2.8)
+patrol("walk",pal[3],7,{{18,-36},{85,-36},{85,-88},{18,-88}},5.2,3.6)
+patrol("walk",pal[4],11,{{84,-86},{84,-37},{20,-37},{20,-86}},4.8,3.0)
+patrol("walk",pal[5],14,{{-39,-36},{-39,-84},{-87,-84},{-87,-36}},5.0,3.4)
+patrol("walk",pal[6],18,{{-43,-35},{-12,-35},{6,-35},{-12,-36}},4.6,4.2)
+patrol("walk",pal[7],21,{{-14,-37},{-14,-68},{-42,-68},{-42,-37}},4.7,3.5)
+patrol("walk",pal[8],25,{{-86,-89},{-38,-89},{-38,-35},{14,-35},{14,-89},{84,-89}},5.3,2.5)
+patrol("walk",pal[2],29,{{12,-90},{84,-90},{84,-103},{12,-103}},4.5,3.8)
+patrol("walk",pal[4],33,{{-86,-90},{-30,-90},{-30,-104},{-86,-104}},4.6,3.8)
+patrol("courier",copper,2,{{8,-112},{8,-88},{4,-35},{18,-35},{18,-88}},7.4,2.2)
+patrol("courier","ad7243",9,{{4,-112},{-4,-88},{-4,-36},{-44,-35},{-4,-36}},7.1,2.6)
+patrol("courier",bone,16,{{-6,-35},{-44,-35},{-44,-86},{-6,-86}},6.8,2.4)
+patrol("courier","628ea2",23,{{86,-37},{86,-105},{16,-105},{16,-37}},7.2,2.0)
+patrol("sweep",copper,3,{{0,-38},{0,-84},{6,-84},{6,-38}},3.6,2.0)
+patrol("sweep","d8d2bb",10,{{-30,-35},{24,-35}},3.4,2.4)
+patrol("sweep",copper,17,{{-45,-38},{-45,-80}},3.5,2.2)
+patrol("sweep","718295",24,{{84,-42},{84,-82}},3.3,2.5)
+patrol("garden","4d8c65",5,{{19,-44},{19,-62}},3.1,6.5,{V(1,0,0),V(1,0,0)})
+patrol("garden","58aba5",12,{{26,-86},{46,-86}},3.0,6.2,{V(0,0,1),V(0,0,1)})
+patrol("garden","4d8c65",19,{{82,-46},{82,-64}},3.1,6.4,{V(-1,0,0),V(-1,0,0)})
+patrol("garden","58aba5",26,{{-49,-42},{-49,-57}},3.0,6.8,{V(-1,0,0),V(-1,0,0)})
+patrol("garden","4d8c65",31,{{-15,-44},{-15,-60}},2.9,6.5,{V(-1,0,0),V(-1,0,0)})
+patrol("inspect","c98a9b",6,{{17,-52},{17,-74},{34,-86}},4.2,5.0)
+patrol("inspect",bone,13,{{-50,-35},{-36,-35},{-36,-44}},4.0,5.2)
+patrol("inspect","d8d2bb",20,{{-11,-34},{11,-34}},3.8,4.8)
+patrol("inspect","628ea2",27,{{-15,-50},{-15,-66},{-34,-66}},4.1,5.4)
+patrol("inspect","c98a9b",34,{{-86,-42},{-86,-62},{-56,-62}},4.2,5.0)
 for j,v in {{-160,-47,-220,-108,62},{-169,119,-259,178,83},{183,-153,265,-233,89},{155,81,218,143,63},{218,143,301,121,48}} do
  actor("walk",(v[1]+v[3])/2,v[5]+2.9,(v[2]+v[4])/2,(v[1]-v[3])*.21,(v[2]-v[4])*.21,bone,j)
 end
@@ -81,12 +129,43 @@ local function animate(a,t)
  local pace=t*.25+a.phase
  local dance=a.role=="dance" or a.role=="dj"
  local gardener=a.role=="garden"
+ local watering=gardener and not a.route
+ local scanning=false
  local x=dance and math.sin(t*math.pi*2+a.phase)*.38 or 0
  local step=dance and math.sin(t*math.pi*4+a.phase) or math.sin(t*8+a.phase)
  local pos=a.origin+(gardener and V() or a.delta*math.sin(pace))
  local cf
  if dance then
   cf=F(pos+V(x,.21+.2*step,0))*A(.1,math.pi+.55*step+(a.role=="dj" and math.pi or 0),-.4*x)
+ elseif a.route then
+  local rt=a.route
+  local cycle=(t+a.phase*2.3)%rt.total
+  local seg=rt.segs[1]
+  for _,s in rt.segs do
+   if cycle>=s.start and cycle<s.start+s.moveT+s.dwell then seg=s break end
+  end
+  local localT=cycle-seg.start
+  local dir=vunit(seg.p1-seg.p0)
+  if localT<seg.moveT then
+   local u=localT/seg.moveT
+   local ease=u*u*(3-2*u)
+   pos=seg.p0+(seg.p1-seg.p0)*ease
+   local ramp=math.min(1,math.min(u,1-u)*6)
+   step=math.sin(t*(a.role=="courier" and 10.5 or 8)+a.phase)*ramp
+  else
+   pos=seg.p1
+   step=0
+   local dwellT=localT-seg.moveT
+   if gardener then
+    watering=true
+    if seg.look then dir=vunit(seg.look) end
+   else
+    scanning=a.role=="inspect"
+    local yaw=math.sin(dwellT*1.3+a.phase)*(scanning and .65 or .32)
+    dir=V(dir.X*math.cos(yaw)-dir.Z*math.sin(yaw),0,dir.X*math.sin(yaw)+dir.Z*math.cos(yaw))
+   end
+  end
+  cf=F(pos+V(0,.1*math.abs(step),0),pos+dir)
  else
   local direction=a.delta.Unit
   if not gardener then
@@ -101,18 +180,22 @@ local function animate(a,t)
  a.root.CFrame=cf
  a.placed=true
  for s,p in a.arms do
-  local swing=dance and 1.99+step*s*.9 or gardener and 1.12 or step*s*.55
+  local swing=dance and 1.99+step*s*.9 or watering and 1.12 or scanning and .45+math.sin(t*3+s)*.18 or step*s*.55
   if s==1 and a.mop then swing=.7 end
   p.C0=F(s*.97,3.11,0)*A(swing,0,s*.22)*F(0,-.74,0)
-  a.feet[s].C0=F(s*.42,1.69,0)*A(gardener and 0 or -step*s*.37,0,0)*F(0,-.82,0)
+  a.feet[s].C0=F(s*.42,1.69,0)*A((watering or scanning) and 0 or -step*s*.37,0,0)*F(0,-.82,0)
  end
  if a.mop then
   a.mop.C0=F(1.13,1.45,-1.7)*A(.36,0,step*.3)
   a.pad.C0=a.mop.C0*F(0,-1.35,0)*A(0,0,-step*.3)
  elseif gardener then
   for i,p in a.water do
-   local u=(t*1.7+i/7)%1
-   p.C0=F(0,2.24+7*u-6*u*u,-1.47-u*6)
+   if watering then
+    local u=(t*1.7+i/7)%1
+    p.C0=F(0,2.24+7*u-6*u*u,-1.47-u*6)
+   else
+    p.C0=F(0,2.11,-.86)
+   end
   end
  end
 end
