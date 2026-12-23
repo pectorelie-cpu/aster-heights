@@ -115,7 +115,14 @@ char.PrimaryPart=root root.Position=V(0,1534,-521)
 local b={owner=pl,seat={Parent=true,Occupant=char.Humanoid},build=Instance.new("Model",workspace),shield={}}
 b.moveGate=function(u)gate=u end
 local signal=Instance.new("RemoteEvent")
+local explosions={}
+function signal:FireAllClients(_,key,data)
+ if key=="ShipExplosion" then
+  table.insert(explosions,{pos=data[1],intensity=data[2],catastrophic=data[3],blocksBroken=data[4]})
+ end
+end
 local sawBay,sawDome,sawBins,sawLoss,sawThrust=false,false,false,false,false
+local moderateHp,moderateFx=nil,nil
 local prevOxygen=0
 local crash=false local previous=0 local coast=false local damaged=false
 function signal:FireClient(_,_,_,state)
@@ -124,6 +131,10 @@ function signal:FireClient(_,_,_,state)
  if summary[7]=="BAY" and summary[1]>prevOxygen and clock>1 then sawBay=true end
  if mission==6 and summary[7]=="DOME" and summary[1]>prevOxygen then sawDome=true end
  if mission==9 and clock>6 and clock<7 then assert(state[2].Z< -79) sawThrust=true end
+ if mission==10 and clock>7.1 and clock<8 then
+  assert(state[3]>0 and state[3]<100 and state[2].Z==0)
+  moderateHp=state[3]
+ end
  prevOxygen=summary[1]
  if mission==7 then
   local info=state[18]
@@ -177,6 +188,16 @@ game.RunService={Heartbeat={Wait=function()
  local remote=game.ReplicatedStorage.children[1]
  local function pulse(n)return clock>=n and clock<n+.025 end
  if clock<.45 then return .025 end
+ if mission==10 then
+  remote.OnServerEvent.callback(pl,V(0,0,-1),clock>=4 and clock<5.65,clock>8.3,false,pulse(.5) or pulse(1.6) or pulse(3),clock>.5 and clock<2.4 and 1 or 0)
+  assert(clock<9)
+  return .025
+ end
+ if mission==11 then
+  remote.OnServerEvent.callback(pl,V(0,0,-1),clock>=4 and clock<10.5,clock>11,false,pulse(.5) or pulse(1.6) or pulse(3),clock>.5 and clock<2.4 and 1 or 0)
+  assert(clock<12)
+  return .025
+ end
  if mission>=7 and clock>=9 then
   remote.OnServerEvent.callback(pl,V(0,0,-1),false,true,false,false,0)
   return .025
@@ -214,8 +235,11 @@ game.RunService={Heartbeat={Wait=function()
  return .025
 end}}
 function workspace:Blockcast(cf,size,travel,filter)
+ if mission==11 and clock>=7 and clock<7.2 and cf.Position.X>2.9 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
+ if mission==11 and clock>=10.2 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
+ if mission==10 and clock>7 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
  if mission==8 and clock>7 and cf.Position.X>2.9 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
- if mission~=8 and (crash or mission==4) and clock>7 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
+ if mission~=8 and mission<10 and (crash or mission==4) and clock>7 and travel.Z<0 then return {Distance=.2,Normal=V(0,0,1)} end
 end
 local fly=(function()
 ${src}
@@ -225,8 +249,11 @@ b.blocks={{0,0,0,2}} test() assert(pl.last:find('gyro'))
 b.blocks={{0,0,0,2},{0,0,3,3},{0,0,1,4}} test() assert(pl.last:find('Connect'))
 b.blocks[2][3]=2 test()
 assert(pl.attrs.Credits==15 and coast and not root.Anchored and not char.attrs.Flying)
-clock=0 previous=0 crash=true test()
+clock=0 previous=0 crash=true explosions={} test()
 assert(damaged and #b.blocks==2 and pl.attrs.Credits==15 and not root.Anchored)
+assert(#explosions>=1 and explosions[1].intensity>0.5,"mission 0 expected ShipExplosion with intensity > 0.5")
+local m0Removed=3-#b.blocks
+local m0Intensity=explosions[1].intensity
 clock=0 crash=false mission=1
 b.blocks={{0,0,0,2},{0,0,1,3},{0,0,2,4}}
 test() assert(rejection and not stopped and velocity< -39)
@@ -240,8 +267,8 @@ assert(stopped and passed and landing and gate==0)
 mission=3 clock=0 passed=false landing=false stopped=false
 test()
 assert(not passed and not landing)
-mission=4 clock=0 passed=false stopped=false
-test() assert(softHit and #b.blocks==4 and not landing)
+mission=4 clock=0 passed=false stopped=false explosions={}
+test() assert(softHit and #b.blocks==4 and not landing and #explosions==0)
 mission=5 clock=0 landing=false
 test() assert(rangeDenied and autoClosed and not landing)
 mission=6 clock=0 passed=false
@@ -249,13 +276,36 @@ test() assert(not passed and telemetryZ< -580 and telemetryY>1650)
 mission=7 clock=0 pl.attrs.Coffee=19
 table.insert(b.blocks,{-1,0,0,6}) table.insert(b.blocks,{1,0,0,7}) table.insert(b.blocks,{0,1,1,8})
 test()
-mission=8 clock=0 crash=true test()
-assert(#b.blocks==6)
+mission=8 clock=0 crash=true explosions={} test()
+assert(#b.blocks==6 and #explosions>=1,"mission 8 expected #b.blocks==6 and >=1 explosion")
 mission=9 crash=false clock=0
 table.insert(b.blocks,{1,0,1,3}) table.insert(b.blocks,{1,0,2,4})
 test()
+mission=10 crash=false clock=0 explosions={}
+b.blocks={{0,0,0,2},{0,0,1,3},{0,0,2,4},{0,0,-1,5}}
+test()
+assert(moderateHp and moderateHp>0 and moderateHp<100,"mission 10 expected partial cockpit damage")
+assert(#b.blocks==4,"mission 10 expected no blocks destroyed")
+assert(#explosions>=1,"mission 10 expected ShipExplosion")
+moderateFx=explosions[1]
+assert(not moderateFx.catastrophic and moderateFx.blocksBroken==0,"mission 10 expected non-catastrophic explosion with 0 blocks broken")
+mission=11 crash=false clock=0 explosions={}
+b.blocks={{0,0,0,2},{0,0,1,3},{0,0,2,4},{0,0,-1,5},{1,0,0,3},{2,0,0,4},{1,0,1,3},{1,1,0,6}}
+local m11Initial=#b.blocks
+test()
+local m11Removed=m11Initial-#b.blocks
+local m11MaxBlocks=0 local m11MaxIntensity=0 local m11Catastrophic=false
+for _,fx in explosions do
+ if fx.blocksBroken>m11MaxBlocks then m11MaxBlocks=fx.blocksBroken end
+ if fx.intensity>m11MaxIntensity then m11MaxIntensity=fx.intensity end
+ if fx.catastrophic then m11Catastrophic=true end
+end
+assert(#explosions>=2 and m11Catastrophic and m11MaxBlocks>=2,"mission 11 expected catastrophic multi-block splash explosion")
+assert(m11Removed>m0Removed,"mission 11 expected strictly more blocks removed than mission 0")
+assert(m11MaxIntensity>moderateFx.intensity and m11MaxIntensity>m0Intensity,"mission 11 expected higher explosion intensity than moderate and mission 0 impacts")
 assert(sawBay,"no closed bay recharge") assert(sawDome,"no dome recharge")
 assert(sawBins and sawLoss and sawThrust)
+print("Kinetic destruction: softHit 0 dmg/0 FX, moderate dmg/FX < high-speed splash multi-block catastrophic FX OK")
 print("NOVA-9: Origins.planet config, Origins.products[8] Mining drill, no auto-teleport flight limit, and dist<=720 atmosphere check OK")
 print("Closed bay and dome refill, parked and live module inventory, multi-engine flight OK")
 print("O2, fuel, coffee, burn and loss of tank capacity on impact OK")

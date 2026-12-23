@@ -444,11 +444,56 @@ return function(pl,b,x,signal,say)
      if struck then
       local closing=math.min(0,vel:Dot(struck.Normal))
       local speed=-closing
-      if speed>=60 then hp[impact]=math.max(0,hp[impact]-math.floor(speed*.87)) end
-      if hp[impact]==0 then nextManifest=0 end
-      for _,a in pieces[impact] do
-       if hp[impact]==100 then continue end
-       if hp[impact]==0 then if a==seat then root.Anchored=true end a:Destroy() else a.Color=Color3.fromHex("b14730") end
+      if speed>=60 then
+       local excess=(speed-60)/100
+       local dmg=math.floor(18+(speed-60)*1.15+excess*excess*185)
+       local blocksBroken=0
+       local catastrophic=false
+       local function applyBlockDamage(idx,amount)
+        if hp[idx]<=0 or amount<=0 then return false end
+        hp[idx]=math.max(0,hp[idx]-amount)
+        if hp[idx]==0 then
+         nextManifest=0
+         blocksBroken+=1
+         for _,a in pieces[idx] do
+          if a==seat then root.Anchored=true end
+          if a and a.Parent then a:Destroy() end
+         end
+         pieces[idx]={}
+         return true
+        end
+        local dmgColor=hp[idx]<38 and Color3.fromHex("6e2218") or Color3.fromHex("b14730")
+        for _,a in pieces[idx] do
+         if a and a.Parent then a.Color=dmgColor end
+        end
+        return false
+       end
+       local impactBroke=applyBlockDamage(impact,dmg)
+       if speed>=150 then
+        local blastCells=speed>=190 and 2.2 or 1.45
+        local originCell=cell(b.blocks[impact])
+        for j,blk in b.blocks do
+         if j~=impact and hp[j]>0 then
+          local d=mag(cell(blk)-originCell)
+          if d<=blastCells then
+           local splash=math.floor((speed-140)*1.65*(1-d/(blastCells+.6)))
+           if splash>0 then applyBlockDamage(j,splash) end
+          end
+         end
+        end
+       end
+       if impactBroke and (b.blocks[impact][4]==3 or b.blocks[impact][4]==7) and speed>=145 then
+        catastrophic=true
+       end
+       local blastPos=struck.Position or (cf*boxes[impact].offset).Position
+       local intensity=math.clamp((speed-50)/75+blocksBroken*.35,.55,2.6)
+       catastrophic=catastrophic or blocksBroken>=2 or speed>=150 or hp[cockpit]==0
+       if signal.FireAllClients then
+        signal:FireAllClients("","ShipExplosion",{blastPos,intensity,catastrophic,blocksBroken})
+       end
+       if blocksBroken>0 then
+        notify(blocksBroken>1 and (blocksBroken.." MODULES DESTROYED") or "MODULE DESTROYED")
+       end
       end
       vel-=closing*struck.Normal
       if vel.Magnitude<.05 then vel=V() end

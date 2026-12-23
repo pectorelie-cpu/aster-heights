@@ -4,6 +4,16 @@ local input=game:GetService("UserInputService")
 input.MouseIconEnabled=false
 local context=game:GetService("ContextActionService")
 local prompts=game:GetService("ProximityPromptService")
+local starterGui=game:GetService("StarterGui")
+local tweenService=game:GetService("TweenService")
+local debris=game:GetService("Debris")
+task.spawn(function()
+ for _=1,20 do
+  local ok=pcall(function() starterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false) end)
+  if ok then break end
+  task.wait(.25)
+ end
+end)
 local light=game.Lighting
 local V,F,C=Vector3.new,CFrame.new,Color3.fromHex
 local gui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
@@ -107,7 +117,116 @@ end)
 local equippedTool,invOpen,invFrame,digging,lastDigAt="Hands",false,nil,false,0
 local oreFlashUntil,oreFlashText=0,nil
 local closeInv,setEquippedTool,stopDigging,exitEVA,updateHotbar
+local lbOpen,lbFrame,lbRows,lbOnline,lbFooter,closeLb,openLb,refreshLb=false
 local evaActive=false
+local shakeEnd,shakeAmp=0,0
+run:BindToRenderStep("AsterShake",Enum.RenderPriority.Camera.Value+40,function()
+ local now=os.clock()
+ if now>=shakeEnd then shakeAmp=0 return end
+ local cam=workspace.CurrentCamera
+ if not cam then return end
+ local a=shakeAmp*math.clamp((shakeEnd-now)/.55,0,1)
+ cam.CFrame=cam.CFrame*F((math.random()-.5)*a,(math.random()-.5)*a,0)
+end)
+local function spawnExplosion(pos,intensity,catastrophic,blocksBroken)
+ if typeof(pos)~="Vector3" then return end
+ local scale=math.clamp(tonumber(intensity) or 1,.5,2.8)
+ local function mkFx(shape,size,col,trans,mat)
+  local p=Instance.new("Part")
+  p.Shape=shape
+  p.Size=size
+  p.Color=C(col)
+  p.Transparency=trans or 0
+  p.Material=mat or Enum.Material.Neon
+  p.Anchored=true
+  p.CanCollide=false
+  p.CanQuery=false
+  p.CanTouch=false
+  p.CastShadow=false
+  p.Parent=workspace
+  return p
+ end
+ -- 1) Core blinding flash + point light
+ local core=mkFx(Enum.PartType.Ball,V(2,2,2)*scale,"e8ffff",0,Enum.Material.Neon)
+ core.Position=pos
+ local lightFx=Instance.new("PointLight",core)
+ lightFx.Color=C("fff0c8")
+ lightFx.Range=48*scale
+ lightFx.Brightness=14*scale
+ tweenService:Create(core,TweenInfo.new(.24,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(16,16,16)*scale,Transparency=1}):Play()
+ tweenService:Create(lightFx,TweenInfo.new(.24,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Brightness=0}):Play()
+ debris:AddItem(core,.3)
+ -- 2) Expanding fiery fireball
+ local ball=mkFx(Enum.PartType.Ball,V(3,3,3)*scale,"ff8a34",.08,Enum.Material.Neon)
+ ball.Position=pos
+ tweenService:Create(ball,TweenInfo.new(.58,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=V(22,22,22)*scale,Color=C("a82c18"),Transparency=1}):Play()
+ debris:AddItem(ball,.65)
+ -- 3) 4 dark charcoal smoke puffs
+ for i=1,4 do
+  local puff=mkFx(Enum.PartType.Ball,V(3.2,3.2,3.2)*scale,"1f1c1c",.28,Enum.Material.SmoothPlastic)
+  local dir=V(math.random()-.5,math.random()*.55+.2,math.random()-.5)
+  dir=dir.Magnitude>1e-3 and dir.Unit or V(0,1,0)
+  puff.Position=pos+dir*(2.2*scale)
+  local targetPos=pos+dir*((12+math.random()*10)*scale)+V(0,4*scale,0)
+  tweenService:Create(puff,TweenInfo.new(1.25,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+   Position=targetPos,
+   Size=V(14,14,14)*scale,
+   Transparency=1,
+  }):Play()
+  debris:AddItem(puff,1.35)
+ end
+ -- 4) Expanding shockwave ring (flat horizontal disc)
+ local ring=mkFx(Enum.PartType.Cylinder,V(.55*scale,4*scale,4*scale),catastrophic and "ffb971" or "84f5ed",.18,Enum.Material.Neon)
+ ring.CFrame=F(pos)*CFrame.Angles(0,0,math.pi/2)
+ local ringDia=(catastrophic and 48 or 34)*scale
+ tweenService:Create(ring,TweenInfo.new(.42,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{
+  Size=V(.16*scale,ringDia,ringDia),
+  Transparency=1,
+ }):Play()
+ debris:AddItem(ring,.48)
+ -- 5) Shrapnel streaks
+ local count=catastrophic and 14 or 8
+ for i=1,count do
+  local dir=V(math.random()-.5,math.random()-.5,math.random()-.5)
+  dir=dir.Magnitude>1e-3 and dir.Unit or V(0,1,0)
+  local streakLen=(3.2+math.random()*3.4)*scale
+  local spark=mkFx(Enum.PartType.Block,V(.26*scale,.26*scale,streakLen),i%2==0 and "ffb971" or "ffe9a8",0,Enum.Material.Neon)
+  spark.CFrame=CFrame.lookAt(pos+dir*(1.8*scale),pos+dir*4)
+  local dist=(18+math.random()*26)*scale
+  tweenService:Create(spark,TweenInfo.new(.68,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+   CFrame=CFrame.lookAt(pos+dir*dist,pos+dir*(dist+4)),
+   Size=V(0,0,0),
+   Transparency=1,
+  }):Play()
+  debris:AddItem(spark,.74)
+ end
+ -- 6) Spatial SFX
+ local sndPart=Instance.new("Part")
+ sndPart.Size=V(.2,.2,.2)
+ sndPart.Transparency=1
+ sndPart.Anchored=true
+ sndPart.CanCollide=false
+ sndPart.CanQuery=false
+ sndPart.CanTouch=false
+ sndPart.Position=pos
+ sndPart.Parent=workspace
+ debris:AddItem(sndPart,2.2)
+ if acoustics and acoustics.voice then
+  acoustics.voice(sndPart,"bang",.95,.72,1.35,420)
+  acoustics.voice(sndPart,"thud",.75,.58,.85,420)
+  acoustics.voice(sndPart,"air",.55,.92,1.45,420)
+ end
+ -- 7) Camera micro-shake
+ local cam=workspace.CurrentCamera
+ if cam then
+  local dist=(cam.CFrame.Position-pos).Magnitude
+  if dist<240 then
+   local falloff=1-dist/240
+   shakeAmp=math.max(shakeAmp,(catastrophic and 2.1 or 1.15)*scale*falloff)
+   shakeEnd=math.max(shakeEnd,os.clock()+(catastrophic and .65 or .38))
+  end
+ end
+end
 local function fmtVal(n)
  n=tonumber(n) or 0
  if math.abs(n-math.floor(n+.5))<.05 then return tostring(math.floor(n+.5)) end
@@ -140,6 +259,10 @@ end)
 signal.OnClientEvent:Connect(function(txt,key,data)
  if waking then return end
  if key=="Transfer" or key=="Flight" or key=="DockStatus" then return end
+ if key=="ShipExplosion" then
+  if type(data)=="table" then spawnExplosion(data[1],data[2],data[3],data[4]) end
+  return
+ end
  if key=="DigHit" then
   local gain=(type(data)=="number" and data) or (type(data)=="table" and (data.gain or data.delta or data.amount))
   if gain and gain>0 then
@@ -153,10 +276,12 @@ signal.OnClientEvent:Connect(function(txt,key,data)
  end
  if key=="Bays" then
   if invOpen and closeInv then closeInv() end
+  if lbOpen and closeLb then closeLb() end
   tablet.open(key,data)
  elseif key=="Floors" or key=="Room" then
   if not scope then
    if invOpen and closeInv then closeInv() end
+   if lbOpen and closeLb then closeLb() end
    caption.Visible=false
    tablet.open(key,data)
   end
@@ -309,6 +434,7 @@ local function profileMenu(dev)
  if menu then closeMenu() return end
  if dev and not pl:GetAttribute("Developer") then return end
  if invOpen and closeInv then closeInv() end
+ if lbOpen and closeLb then closeLb() end
  if stopDigging then stopDigging() end
  local accentHex=dev and "ffb971" or "84f5ed"
  menu=Instance.new("Frame",gui) menu.Name="Outfitter" menu.Size=UDim2.fromOffset(640,560)
@@ -479,6 +605,7 @@ end
 pl.CharacterRemoving:Connect(function()
  if stopDigging then stopDigging() end
  if closeInv then closeInv() end
+ if closeLb then closeLb() end
  if exitEVA then exitEVA() end
  exitPlanet(true) setNoclip(false) closeMenu()
 end)
@@ -684,7 +811,7 @@ run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function(dt
  local action,sub,accentHex
  if canGaze then
   params.FilterDescendantsInstances={pl.Character}
-  local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*9,params)
+  local hit=workspace:Raycast(cam.CFrame.Position,cam.CFrame.LookVector*11,params)
   if hit then
    local a=hit.Instance
    accentHex="84f5ed"
@@ -692,6 +819,13 @@ run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function(dt
     action="ACCESS TERMINAL"
     sub=string.upper(tostring(a:GetAttribute("Dock") or "COMMERCE"))
     accentHex="ffb971"
+    target=a
+   elseif a:GetAttribute("InteractId") then
+    action=tostring(a:GetAttribute("InteractAction") or "INTERACT")
+    local subTxt=tostring(a:GetAttribute("InteractSub") or "STATION PROP")
+    local cost=tonumber(a:GetAttribute("InteractCost")) or 0
+    sub=cost>0 and (subTxt.."  •  "..cost.." SC") or subTxt
+    accentHex=tostring(a:GetAttribute("InteractAccent") or "84f5ed")
     target=a
    elseif a.Name=="Suite access" and a:GetAttribute("RoomKey")==pl:GetAttribute("Suite") then
     local isOpen=a:GetAttribute("Open")
@@ -768,7 +902,7 @@ input.InputBegan:Connect(function(k,used)
   return
  end
  if invOpen then
-  if k.KeyCode==Enum.KeyCode.X or k.KeyCode==Enum.KeyCode.Tab then
+  if k.KeyCode==Enum.KeyCode.X or k.KeyCode==Enum.KeyCode.I then
    if closeInv then closeInv() end
    return
   elseif k.KeyCode==Enum.KeyCode.P or k.KeyCode==Enum.KeyCode.J then
@@ -811,6 +945,7 @@ input.InputBegan:Connect(function(k,used)
  if wrist.active() then return end
  if not used and k.KeyCode==Enum.KeyCode.F and target and available() and prompts.Enabled then
   if target:GetAttribute("Commerce") then tablet.open("Commerce",target)
+  elseif target:GetAttribute("InteractId") then signal:FireServer("PropInteract",target:GetAttribute("InteractId"))
   elseif target.Name=="Suite access" then signal:FireServer("Door",target:GetAttribute("RoomKey"))
   elseif target.Name=="AsterLiftPad" then signal:FireServer("Pad")
   elseif target.Name=="Call terminal" then tablet.open("Call",target)
@@ -879,7 +1014,7 @@ do
 
  local slotHands,stHands,barHands=makeSlot(1,"[1]  HANDS",104,function() setEquippedTool("Hands") end)
  local slotDrill,stDrill,barDrill=makeSlot(2,"[2]  HAND DRILL",132,function() setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill") end)
- local chipInv,stInv=makeSlot(3,"[TAB] INV  •  0 kg ORE",182,function()
+ local chipInv,stInv=makeSlot(3,"[I] INV  •  0 kg ORE",182,function()
   if not invOpen and isOnFootHud() and prompts.Enabled then
    -- toggled via openInv below
    local fn=gui:GetAttribute("_InvToggleReq")
@@ -909,7 +1044,7 @@ do
   if now<oreFlashUntil then
    local alpha=math.clamp((oreFlashUntil-now)/.9,0,1)
    local flashCol=C("66e896"):Lerp(C("84f5ed"),1-alpha)
-   chipInv.Text=oreFlashText and ("[TAB] INV  •  "..oreFlashText.." ("..ore.." kg)") or ("[TAB] INV  •  "..ore.." kg ORE")
+   chipInv.Text=oreFlashText and ("[I] INV  •  "..oreFlashText.." ("..ore.." kg)") or ("[I] INV  •  "..ore.." kg ORE")
    chipInv.TextColor3=C("e8fff2"):Lerp(C("d8e6f0"),1-alpha)
    chipInv.BackgroundColor3=C("0a231c"):Lerp(C("060d14"),1-alpha)
    chipInv.BackgroundTransparency=.22+.12*(1-alpha)
@@ -917,7 +1052,7 @@ do
    stInv.Transparency=.22+.50*(1-alpha)
   else
    oreFlashText=nil
-   chipInv.Text="[TAB] INV  •  "..ore.." kg ORE"
+   chipInv.Text="[I] INV  •  "..ore.." kg ORE"
    chipInv.TextColor3=C("c9dbe8")
    chipInv.BackgroundColor3=C("060d14")
    chipInv.BackgroundTransparency=.34
@@ -1071,6 +1206,7 @@ do
  local function openInv()
   if invOpen then closeInv() return end
   if menu then closeMenu() end
+  if lbOpen and closeLb then closeLb() end
   stopDigging()
   invOpen=true
   local hooks={}
@@ -1203,7 +1339,7 @@ do
    table.insert(hooks,pl:GetAttributeChangedSignal(mod[2]):Connect(syncMod))
   end
 
-  local footer=ui(frame,"TAB / X CLOSE   •   [1] HANDS   •   [2] HAND DRILL   •   LMB MINE TERRAIN",24,450,572,18)
+  local footer=ui(frame,"I / X CLOSE   •   [1] HANDS   •   [2] HAND DRILL   •   LMB MINE TERRAIN",24,450,572,18)
   footer.BackgroundTransparency=1 footer.Font=Enum.Font.GothamMedium footer.TextSize=10
   footer.TextColor3=C("6a8394")
 
@@ -1218,9 +1354,11 @@ do
   if invOpen then closeInv() elseif isOnFootHud() and prompts.Enabled then openInv() end
  end)
 
- context:BindActionAtPriority("AsterInvTab",function(_,state)
+ context:BindActionAtPriority("AsterInvKey",function(_,state)
   if state~=Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
   if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+  local char=pl.Character
+  if char and char:GetAttribute("Piloting") then return Enum.ContextActionResult.Pass end
   if invOpen then
    closeInv()
    return Enum.ContextActionResult.Sink
@@ -1230,7 +1368,365 @@ do
    return Enum.ContextActionResult.Sink
   end
   return Enum.ContextActionResult.Pass
- end,false,3000,Enum.KeyCode.Tab)
+ end,false,4000,Enum.KeyCode.I)
+
+ -- 3b. Custom Star Citizen Citizen Roster / Leaderboard (non-blocking Tab overlay)
+ lbFrame=Instance.new("Frame",gui)
+ lbFrame.Name="Leaderboard"
+ lbFrame.AnchorPoint=Vector2.new(.5,0)
+ lbFrame.Position=UDim2.new(.5,0,0,56)
+ lbFrame.Size=UDim2.fromOffset(680,0)
+ lbFrame.AutomaticSize=Enum.AutomaticSize.Y
+ lbFrame.BackgroundColor3=C("060d14")
+ lbFrame.BackgroundTransparency=.16
+ lbFrame.BorderSizePixel=0
+ lbFrame.Visible=false
+ lbFrame.ZIndex=12
+ corner(lbFrame,4)
+ hairline(lbFrame,"84f5ed",.56)
+ local lbTopBar=accentBar(lbFrame,"84f5ed",.08,"top")
+ lbTopBar.ZIndex=14
+ local lbScale=Instance.new("UIScale",lbFrame)
+ local function updateLbScale()
+  local cam=workspace.CurrentCamera
+  local vx=cam and cam.ViewportSize.X or 1280
+  lbScale.Scale=math.clamp(math.min(1,vx/720),.45,1)
+ end
+ updateLbScale()
+
+ local lbBody=Instance.new("Frame",lbFrame)
+ lbBody.BackgroundTransparency=1
+ lbBody.Size=UDim2.new(1,0,0,0)
+ lbBody.AutomaticSize=Enum.AutomaticSize.Y
+ lbBody.ZIndex=13
+ local lbBodyLayout=Instance.new("UIListLayout",lbBody)
+ lbBodyLayout.FillDirection=Enum.FillDirection.Vertical
+ lbBodyLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
+ lbBodyLayout.SortOrder=Enum.SortOrder.LayoutOrder
+ lbBodyLayout.Padding=UDim.new(0,0)
+
+ -- Header bar (44px)
+ local lbHead=Instance.new("Frame",lbBody)
+ lbHead.LayoutOrder=1
+ lbHead.BackgroundTransparency=1
+ lbHead.Size=UDim2.new(1,-24,0,44)
+ lbHead.ZIndex=13
+ local lbTitle=Instance.new("TextLabel",lbHead)
+ lbTitle.BackgroundTransparency=1
+ lbTitle.Size=UDim2.new(.6,0,1,0)
+ lbTitle.Position=UDim2.fromOffset(4,0)
+ lbTitle.Font=Enum.Font.GothamBold
+ lbTitle.TextSize=13
+ lbTitle.TextColor3=C("84f5ed")
+ lbTitle.TextXAlignment=Enum.TextXAlignment.Left
+ lbTitle.Text="ASTER HEIGHTS   /   CITIZEN ROSTER"
+ lbTitle.ZIndex=13
+ lbOnline=Instance.new("TextLabel",lbHead)
+ lbOnline.BackgroundTransparency=1
+ lbOnline.Size=UDim2.new(.4,-4,1,0)
+ lbOnline.Position=UDim2.new(.6,0,0,0)
+ lbOnline.Font=Enum.Font.GothamBold
+ lbOnline.TextSize=10
+ lbOnline.TextColor3=C("7fa0b5")
+ lbOnline.TextXAlignment=Enum.TextXAlignment.Right
+ lbOnline.Text="1 ONLINE   •   TAB CLOSE"
+ lbOnline.ZIndex=13
+
+ -- Divider 1
+ local lbDiv1=Instance.new("Frame",lbBody)
+ lbDiv1.LayoutOrder=2
+ lbDiv1.Size=UDim2.new(1,-24,0,1)
+ lbDiv1.BackgroundColor3=C("84f5ed")
+ lbDiv1.BackgroundTransparency=.78
+ lbDiv1.BorderSizePixel=0
+ lbDiv1.ZIndex=13
+
+ -- Column header row (26px)
+ local lbCols=Instance.new("Frame",lbBody)
+ lbCols.LayoutOrder=3
+ lbCols.BackgroundTransparency=1
+ lbCols.Size=UDim2.new(1,-24,0,26)
+ lbCols.ZIndex=13
+ local function mkColLabel(parent,txt,x,w,align)
+  local l=Instance.new("TextLabel",parent)
+  l.BackgroundTransparency=1
+  l.Position=UDim2.fromOffset(x,0)
+  l.Size=UDim2.fromOffset(w,26)
+  l.Font=Enum.Font.GothamBold
+  l.TextSize=10
+  l.TextColor3=C("6f8ea1")
+  l.TextXAlignment=align or Enum.TextXAlignment.Left
+  l.Text=txt
+  l.ZIndex=13
+  return l
+ end
+ mkColLabel(lbCols,"#",4,32)
+ mkColLabel(lbCols,"CITIZEN",36,240)
+ mkColLabel(lbCols,"SECTOR",276,175)
+ mkColLabel(lbCols,"ORE",451,85,Enum.TextXAlignment.Right)
+ mkColLabel(lbCols,"NET WORTH",536,116,Enum.TextXAlignment.Right)
+
+ -- Scrollable rows container
+ lbRows=Instance.new("ScrollingFrame",lbBody)
+ lbRows.LayoutOrder=4
+ lbRows.Size=UDim2.new(1,-24,0,0)
+ lbRows.AutomaticSize=Enum.AutomaticSize.Y
+ lbRows.CanvasSize=UDim2.new(0,0,0,0)
+ lbRows.AutomaticCanvasSize=Enum.AutomaticSize.Y
+ lbRows.ScrollBarThickness=3
+ lbRows.ScrollBarImageColor3=C("84f5ed")
+ lbRows.BackgroundTransparency=1
+ lbRows.BorderSizePixel=0
+ lbRows.ZIndex=13
+ local lbConstraint=Instance.new("UISizeConstraint",lbRows)
+ lbConstraint.MaxSize=Vector2.new(999,340)
+ local lbRowsLayout=Instance.new("UIListLayout",lbRows)
+ lbRowsLayout.FillDirection=Enum.FillDirection.Vertical
+ lbRowsLayout.SortOrder=Enum.SortOrder.LayoutOrder
+ lbRowsLayout.Padding=UDim.new(0,4)
+ local lbRowsPad=Instance.new("UIPadding",lbRows)
+ lbRowsPad.PaddingBottom=UDim.new(0,6)
+
+ -- Divider 2
+ local lbDiv2=Instance.new("Frame",lbBody)
+ lbDiv2.LayoutOrder=5
+ lbDiv2.Size=UDim2.new(1,-24,0,1)
+ lbDiv2.BackgroundColor3=C("84f5ed")
+ lbDiv2.BackgroundTransparency=.78
+ lbDiv2.BorderSizePixel=0
+ lbDiv2.ZIndex=13
+
+ -- Footer bar (34px)
+ local lbFoot=Instance.new("Frame",lbBody)
+ lbFoot.LayoutOrder=6
+ lbFoot.BackgroundTransparency=1
+ lbFoot.Size=UDim2.new(1,-24,0,34)
+ lbFoot.ZIndex=13
+ lbFooter=Instance.new("TextLabel",lbFoot)
+ lbFooter.BackgroundTransparency=1
+ lbFooter.Position=UDim2.fromOffset(4,0)
+ lbFooter.Size=UDim2.new(.62,0,1,0)
+ lbFooter.Font=Enum.Font.GothamMedium
+ lbFooter.TextSize=10
+ lbFooter.TextColor3=C("8fa8b8")
+ lbFooter.TextXAlignment=Enum.TextXAlignment.Left
+ lbFooter.Text=""
+ lbFooter.ZIndex=13
+ local lbFootHint=Instance.new("TextLabel",lbFoot)
+ lbFootHint.BackgroundTransparency=1
+ lbFootHint.Position=UDim2.new(.62,0,0,0)
+ lbFootHint.Size=UDim2.new(.38,-4,1,0)
+ lbFootHint.Font=Enum.Font.GothamBold
+ lbFootHint.TextSize=10
+ lbFootHint.TextColor3=C("6a8394")
+ lbFootHint.TextXAlignment=Enum.TextXAlignment.Right
+ lbFootHint.Text="[I] INVENTORY   •   [K] WRIST LINK"
+ lbFootHint.ZIndex=13
+
+ refreshLb=function()
+  if not lbRows then return end
+  for _,ch in lbRows:GetChildren() do
+   if ch:IsA("Frame") then ch:Destroy() end
+  end
+  local list={}
+  for _,p in game.Players:GetPlayers() do
+   local credits=tonumber(p:GetAttribute("Credits")) or 0
+   local bank=tonumber(p:GetAttribute("Bank")) or 0
+   local ore=tonumber(p:GetAttribute("Ore")) or 0
+   table.insert(list,{
+    p=p,
+    credits=credits,
+    bank=bank,
+    wealth=credits+bank,
+    ore=ore,
+    name=p.Name,
+   })
+  end
+  table.sort(list,function(a,b)
+   if a.wealth~=b.wealth then return a.wealth>b.wealth end
+   if a.ore~=b.ore then return a.ore>b.ore end
+   return a.name<b.name
+  end)
+  lbOnline.Text=string.format("%d ONLINE   •   TAB CLOSE",#list)
+  lbFooter.Text=string.format("CASH %s SC   •   BANK %s SC   •   COFFEE %s kg",
+   fmtVal(pl:GetAttribute("Credits") or 0),
+   fmtVal(pl:GetAttribute("Bank") or 0),
+   fmtVal(pl:GetAttribute("Coffee") or 0))
+  for i,entry in ipairs(list) do
+   local p=entry.p
+   local isMe=(p==pl)
+   local char=p.Character
+   local root=char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+   local isFlying=char~=nil and (char:GetAttribute("Piloting")==true or char:GetAttribute("Flying")==true)
+   local onPlanet=root~=nil and (root.Position-P_CENTER).Magnitude<P_SOI
+   local row=Instance.new("Frame",lbRows)
+   row.LayoutOrder=i
+   row.Size=UDim2.new(1,0,0,36)
+   row.BackgroundColor3=isMe and C("12273a") or C("0c1a27")
+   row.BackgroundTransparency=isMe and .22 or .34
+   row.BorderSizePixel=0
+   row.ZIndex=13
+   corner(row,2)
+   hairline(row,isMe and "84f5ed" or "4a6b82",isMe and .42 or .76)
+   if isMe then
+    local meBar=accentBar(row,"84f5ed",.06,"left")
+    meBar.ZIndex=14
+   end
+
+   local rankCol=i==1 and "ffb971" or i==2 and "84f5ed" or i==3 and "d4a276" or "8fa8b8"
+   local rankLbl=Instance.new("TextLabel",row)
+   rankLbl.BackgroundTransparency=1
+   rankLbl.Position=UDim2.fromOffset(4,0)
+   rankLbl.Size=UDim2.fromOffset(32,36)
+   rankLbl.Font=Enum.Font.GothamBold
+   rankLbl.TextSize=11
+   rankLbl.TextColor3=C(rankCol)
+   rankLbl.TextXAlignment=Enum.TextXAlignment.Left
+   rankLbl.Text=string.format("#%02d",i)
+   rankLbl.ZIndex=14
+
+   local nameCell=Instance.new("Frame",row)
+   nameCell.BackgroundTransparency=1
+   nameCell.Position=UDim2.fromOffset(36,0)
+   nameCell.Size=UDim2.fromOffset(240,36)
+   nameCell.ClipsDescendants=true
+   nameCell.ZIndex=14
+   local nameLayout=Instance.new("UIListLayout",nameCell)
+   nameLayout.FillDirection=Enum.FillDirection.Horizontal
+   nameLayout.VerticalAlignment=Enum.VerticalAlignment.Center
+   nameLayout.SortOrder=Enum.SortOrder.LayoutOrder
+   nameLayout.Padding=UDim.new(0,6)
+
+   local dot=Instance.new("Frame",nameCell)
+   dot.LayoutOrder=1
+   dot.Size=UDim2.fromOffset(6,6)
+   dot.BorderSizePixel=0
+   dot.BackgroundColor3=C(isFlying and "84f5ed" or onPlanet and "ffb971" or "66e896")
+   dot.ZIndex=14
+   corner(dot,3)
+
+   local dName=Instance.new("TextLabel",nameCell)
+   dName.LayoutOrder=2
+   dName.BackgroundTransparency=1
+   dName.Size=UDim2.fromOffset(0,36)
+   dName.AutomaticSize=Enum.AutomaticSize.X
+   dName.Font=Enum.Font.GothamBold
+   dName.TextSize=12
+   dName.TextColor3=C("f2f6fa")
+   dName.TextXAlignment=Enum.TextXAlignment.Left
+   dName.Text=p.DisplayName
+   dName.ZIndex=14
+
+   if p.DisplayName~=p.Name then
+    local handle=Instance.new("TextLabel",nameCell)
+    handle.LayoutOrder=3
+    handle.BackgroundTransparency=1
+    handle.Size=UDim2.fromOffset(0,36)
+    handle.AutomaticSize=Enum.AutomaticSize.X
+    handle.Font=Enum.Font.GothamMedium
+    handle.TextSize=10
+    handle.TextColor3=C("7690a3")
+    handle.Text="@"..p.Name
+    handle.ZIndex=14
+   end
+
+   if p:GetAttribute("Developer") then
+    local pill=Instance.new("TextLabel",nameCell)
+    pill.LayoutOrder=4
+    pill.BackgroundColor3=C("2c2012")
+    pill.BackgroundTransparency=.15
+    pill.BorderSizePixel=0
+    pill.Size=UDim2.fromOffset(36,16)
+    pill.Font=Enum.Font.GothamBold
+    pill.TextSize=9
+    pill.TextColor3=C("ffb971")
+    pill.Text="DEV"
+    pill.ZIndex=14
+    corner(pill,2)
+    hairline(pill,"ffb971",.52)
+   end
+
+   local sectorTxt="CHECK-IN"
+   if root then
+    if onPlanet then
+     sectorTxt="NOVA-9"
+    elseif (root.Position-V(0,1600,0)).Magnitude>950 then
+     sectorTxt="DEEP SPACE"
+    else
+     sectorTxt=string.upper(tostring(wrist.location(root.Position)))
+    end
+   end
+   local secLbl=Instance.new("TextLabel",row)
+   secLbl.BackgroundTransparency=1
+   secLbl.Position=UDim2.fromOffset(276,0)
+   secLbl.Size=UDim2.fromOffset(175,36)
+   secLbl.Font=Enum.Font.GothamMedium
+   secLbl.TextSize=11
+   secLbl.TextColor3=C(isFlying and "84f5ed" or onPlanet and "ffb971" or "9fb6c7")
+   secLbl.TextXAlignment=Enum.TextXAlignment.Left
+   secLbl.TextTruncate=Enum.TextTruncate.AtEnd
+   secLbl.Text=sectorTxt
+   secLbl.ZIndex=14
+
+   local oreLbl=Instance.new("TextLabel",row)
+   oreLbl.BackgroundTransparency=1
+   oreLbl.Position=UDim2.fromOffset(451,0)
+   oreLbl.Size=UDim2.fromOffset(85,36)
+   oreLbl.Font=Enum.Font.GothamMedium
+   oreLbl.TextSize=11
+   oreLbl.TextColor3=C("8ef0b8")
+   oreLbl.TextXAlignment=Enum.TextXAlignment.Right
+   oreLbl.Text=fmtVal(entry.ore).." kg"
+   oreLbl.ZIndex=14
+
+   local wealthLbl=Instance.new("TextLabel",row)
+   wealthLbl.BackgroundTransparency=1
+   wealthLbl.Position=UDim2.fromOffset(536,0)
+   wealthLbl.Size=UDim2.fromOffset(116,36)
+   wealthLbl.Font=Enum.Font.GothamBold
+   wealthLbl.TextSize=12
+   wealthLbl.TextColor3=C("f2f6fa")
+   wealthLbl.TextXAlignment=Enum.TextXAlignment.Right
+   wealthLbl.Text=fmtVal(entry.wealth).." SC"
+   wealthLbl.ZIndex=14
+  end
+ end
+
+ closeLb=function()
+  lbOpen=false
+  if lbFrame then lbFrame.Visible=false end
+ end
+ openLb=function()
+  if invOpen and closeInv then closeInv() end
+  updateLbScale()
+  lbOpen=true
+  refreshLb()
+  lbFrame.Visible=true
+ end
+
+ context:BindActionAtPriority("AsterLeaderboardTab",function(_,state)
+  if state~=Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
+  if input:GetFocusedTextBox() or waking then return Enum.ContextActionResult.Pass end
+  if lbOpen then
+   closeLb()
+  else
+   openLb()
+  end
+  return Enum.ContextActionResult.Sink
+ end,false,4000,Enum.KeyCode.Tab)
+
+ game.Players.PlayerAdded:Connect(function()
+  if lbOpen then task.defer(refreshLb) end
+ end)
+ game.Players.PlayerRemoving:Connect(function()
+  if lbOpen then task.defer(refreshLb) end
+ end)
+ task.spawn(function()
+  while true do
+   task.wait(.5)
+   if lbOpen then refreshLb() end
+  end
+ end)
 
  -- 4. Zero-G EVA Jetpack Controller
  local evaHud=Instance.new("Frame",gui)
@@ -1459,6 +1955,7 @@ local function spawnGuest(char)
  wrist.close() leaveScope() tablet.close(true) life.ready(false)
  if stopDigging then stopDigging() end
  if closeInv then closeInv() end
+ if closeLb then closeLb() end
  if exitEVA then exitEVA() end
  equippedTool="Hands"
  char:SetAttribute("EquippedTool","Hands")

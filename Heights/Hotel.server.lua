@@ -14,7 +14,332 @@ function Hotel.message(pl,...)
 end
 signal.OnServerEvent:Connect(Hotel.controlSuite)
 local lastDig={}
+local lastPropInteract={}
+local buffTokens={}
+local interactables={}
+local djTrackIndex=0
+local chessMoveIndex=0
+local DEFAULT_STATS={WalkSpeed=14,JumpHeight=3.4}
+local DJ_TRACKS={
+ "Nebula Pulse 128 BPM",
+ "Orbital Drift",
+ "Sakura Synthwave",
+ "NOVA-9 Bassline",
+}
+local CHESS_MOVES={
+ "1. e4 — King's Pawn",
+ "1... c5 — Sicilian Defense",
+ "2. Nf3 — Open Line",
+ "2... d6 — Classical",
+ "3. d4 — Center Break",
+ "3... cxd4 — Exchange",
+ "4. Nxd4 — Knight Outpost",
+ "4... Nf6 — Counter-pressure",
+}
+local FOUNTAIN_FORTUNES={
+ "Your next jump window aligns cleanly with NOVA-9.",
+ "Clear starlight ahead — keep an eye on your retro-thruster margin.",
+ "Good fortune orbits those who travel light and fuel early.",
+ "Rumors say rich ore veins shimmer beneath the southern ridge.",
+ "The station hums in harmony; today favors bold pilots.",
+}
+local function applyBuff(pl,hum,stat,value,duration)
+ local tokens=buffTokens[pl]
+ if not tokens then
+  tokens={}
+  buffTokens[pl]=tokens
+ end
+ local token=(tokens[stat] or 0)+1
+ tokens[stat]=token
+ hum[stat]=value
+ task.delay(duration,function()
+  if buffTokens[pl]~=tokens or tokens[stat]~=token then return end
+  tokens[stat]=nil
+  if hum.Parent and hum.Health>0 then
+   hum[stat]=DEFAULT_STATS[stat]
+  end
+ end)
+end
+local function getObjPos(obj)
+ if not obj then return nil end
+ if obj:IsA("Model") then return obj:GetPivot().Position end
+ if obj:IsA("BasePart") then return obj.Position end
+ if obj:IsA("Folder") then
+  local p=obj:FindFirstChildWhichIsA("BasePart",true)
+  return p and p.Position or nil
+ end
+ return nil
+end
+local function resolvePos(findFn,fallbackPos)
+ local ok,res=pcall(findFn)
+ if ok and typeof(res)=="Vector3" then return res end
+ return fallbackPos
+end
+local function buildInteractables()
+ local deadline=os.clock()+10
+ local m=workspace:FindFirstChild("Map")
+ while not m and os.clock()<deadline do
+  task.wait(0.25)
+  m=workspace:FindFirstChild("Map")
+ end
+ local folder=workspace:FindFirstChild("Interactables")
+ if folder and folder:IsA("Folder") then
+  folder:ClearAllChildren()
+ else
+  if folder then folder:Destroy() end
+  folder=Instance.new("Folder")
+  folder.Name="Interactables"
+  folder.Parent=workspace
+ end
+ table.clear(interactables)
+ local byName={}
+ if m then
+  for _,obj in ipairs(m:GetDescendants()) do
+   local list=byName[obj.Name]
+   if not list then
+    list={}
+    byName[obj.Name]=list
+   end
+   table.insert(list,obj)
+  end
+ end
+ local function findByName(name,fallbackPos,maxDist)
+  local list=byName[name]
+  if not list then return nil end
+  local bestPos,bestDist
+  for _,obj in ipairs(list) do
+   local p=getObjPos(obj)
+   if p then
+    if not fallbackPos then
+     if obj:IsA("Model") then return p end
+     if not bestPos then bestPos=p end
+    else
+     local d=(p-fallbackPos).Magnitude
+     if (not maxDist or d<=maxDist) and (not bestDist or d<bestDist) then
+      bestDist=d
+      bestPos=p
+     end
+    end
+   end
+  end
+  return bestPos
+ end
+ local function findByNameOrClosest(exactName,genericName,fallbackPos,maxDist)
+  return findByName(exactName,fallbackPos,maxDist) or (genericName and findByName(genericName,fallbackPos,maxDist) or nil)
+ end
+ local registered=0
+ local function registerProp(id,pos,size,action,sub,accent,cost,kind,meta)
+  if typeof(pos)~="Vector3" then return end
+  local part=Instance.new("Part")
+  part.Name="Prop_"..id
+  part.Anchored=true
+  part.CanCollide=false
+  part.CanTouch=false
+  part.CanQuery=true
+  part.Transparency=1
+  part.CastShadow=false
+  part.Size=size
+  part.CFrame=CFrame.new(pos)
+  part:SetAttribute("InteractId",id)
+  part:SetAttribute("InteractAction",action)
+  part:SetAttribute("InteractSub",sub)
+  part:SetAttribute("InteractAccent",accent)
+  part:SetAttribute("InteractCost",cost or 0)
+  part.Parent=folder
+  interactables[id]={pos=pos,cost=cost or 0,kind=kind,meta=meta}
+  registered+=1
+ end
+ local function streetFoodPos(offset,fallback)
+  return resolvePos(function()
+   local p=findByName("StreetFoodCorner",fallback)
+   if p and (p-fallback).Magnitude<=16 then return p+offset end
+   return fallback
+  end,fallback)
+ end
+ -- Vending Kiosks (2)
+ local vendWestFb=Vector3.new(-27.5,1604.4,-24.7)
+ registerProp("VendingKiosk_West",resolvePos(function() return findByName("VendingKiosk_West",vendWestFb) end,vendWestFb),Vector3.new(3.6,6.2,3.6),"BUY CYBER-ESPRESSO","VENDING KIOSK  •  +SPEED","ffb971",10,"Vending")
+ local vendEastFb=Vector3.new(87.8,1604.4,-87.0)
+ registerProp("VendingKiosk_East",resolvePos(function() return findByName("VendingKiosk_East",vendEastFb) end,vendEastFb),Vector3.new(3.6,6.2,3.6),"BUY CYBER-ESPRESSO","VENDING KIOSK  •  +SPEED","ffb971",10,"Vending")
+ -- Street Food Corner (2)
+ registerProp("StreetFood_Noodle",streetFoodPos(Vector3.new(-3.5,-1.5,0),Vector3.new(-55.5,1604.5,-26.5)),Vector3.new(5.0,5.2,4.6),"ORDER ASTER NOODLE","STREET FOOD  •  RAMEN BUFF","ffb971",15,"Noodle")
+ registerProp("StreetFood_Bao",streetFoodPos(Vector3.new(3.5,-1.5,0),Vector3.new(-48.5,1604.5,-26.5)),Vector3.new(5.0,5.2,4.6),"ORDER ORBIT BAO","STREET FOOD  •  JUMP BUFF","ffb971",12,"Bao")
+ -- Outdoor Cafe Pergola (1)
+ local cafeFb=Vector3.new(-68.0,1604.9,-75.0)
+ registerProp("OutdoorCafePergola",resolvePos(function() return findByName("OutdoorCafePergola",cafeFb) end,cafeFb),Vector3.new(6.5,5.5,6.5),"ORDER SAKURA LATTE","OUTDOOR CAFE  •  +1 KG COFFEE","ff9ed2",10,"Cafe")
+ -- Rooftop Sky Bar (1)
+ local barFb=Vector3.new(-23.9,1783.7,66.2)
+ registerProp("RooftopSkyBar",resolvePos(function() return findByName("RooftopSkyBar",barFb) end,barFb),Vector3.new(6.2,5.0,5.0),"ORDER ZERO-G TONIC","ROOFTOP SKYBAR  •  LOW-G BOOST","84f5ed",20,"SkyBar")
+ -- Rooftop DJ Booth (1)
+ local djFb=Vector3.new(0.0,1783.2,82.8)
+ registerProp("DJBoothUpgrade",resolvePos(function() return findByName("DJBoothUpgrade",djFb) end,djFb),Vector3.new(5.6,4.8,4.0),"DROP SYNTH BEAT","SKYDECK DJ BOOTH  •  LIVE MIX","c48cff",0,"DJ")
+ -- Chess Plaza (1)
+ local chessFb=Vector3.new(66.0,1602.5,-104.0)
+ registerProp("ChessPlaza",resolvePos(function() return findByName("ChessPlaza",chessFb) end,chessFb),Vector3.new(6.2,4.5,6.2),"PLAY HOLO-CHESS","SAKURA PLAZA  •  NEXT MOVE","84f5ed",0,"Chess")
+ -- Zen Water Fountain (1)
+ local fountainFb=Vector3.new(-26.0,1603.7,-52.9)
+ registerProp("ZenWaterFountain",resolvePos(function() return findByName("ZenWaterFountain",fountainFb) end,fountainFb),Vector3.new(6.8,4.6,6.8),"TOSS WISHING COIN","ZEN FOUNTAIN  •  TEST LUCK","66e896",1,"Fountain")
+ -- Directory Totems (3)
+ for _,spec in ipairs({
+  {"DirectoryTotem_West",Vector3.new(-42.5,1604.4,-64.0),"West Promenade  /  Cafe Pergola (W), Street Food (NW), Observatory (SW), Zen Fountain (E)."},
+  {"DirectoryTotem_Entrance",Vector3.new(18.0,1604.4,-26.5),"Main Entrance  /  Aster Hotel (S), T1-01 Station (N), Vending West (W), Sakura Plaza (E)."},
+  {"DirectoryTotem_East",Vector3.new(42.5,1604.4,-89.5),"East Plaza  /  Chess Plaza (SE), Vending East (E), Dry Docks (N), Aster Hotel (W)."},
+ }) do
+  local id,fb,meta=spec[1],spec[2],spec[3]
+  registerProp(id,resolvePos(function() return findByNameOrClosest(id,"DirectoryTotem",fb,12) end,fb),Vector3.new(3.4,6.4,3.4),"READ STATION MAP","DIRECTORY TOTEM  •  WAYFINDING","84f5ed",0,"Directory",meta)
+ end
+ -- Observatory Telescopes (2)
+ for _,spec in ipairs({
+  {"ProTelescope_East",Vector3.new(-49.8,1603.6,-108.9)},
+  {"ProTelescope_West",Vector3.new(-76.3,1603.6,-108.9)},
+ }) do
+  local id,fb=spec[1],spec[2]
+  registerProp(id,resolvePos(function() return findByNameOrClosest(id,"ProTelescope",fb,20) end,fb),Vector3.new(4.8,5.6,4.8),"USE TELESCOPE","OBSERVATORY  •  DEEP SPACE OPTICS","84f5ed",0,"Telescope")
+ end
+ -- Star Chart Lecterns (2)
+ for _,spec in ipairs({
+  {"StarChartLectern_West",Vector3.new(-70.8,1602.5,-105.7)},
+  {"StarChartLectern_East",Vector3.new(-55.2,1602.5,-105.7)},
+ }) do
+  local id,fb=spec[1],spec[2]
+  registerProp(id,resolvePos(function() return findByNameOrClosest(id,"StarChartLectern",fb,12) end,fb),Vector3.new(3.4,4.8,3.4),"INSPECT STAR CHART","OBSERVATORY  •  NOVA-9 TELEMETRY","84f5ed",0,"StarChart")
+ end
+ -- T1 Ticket Kiosks (5)
+ for _,spec in ipairs({
+  {"TicketKiosk_T1-01",Vector3.new(15.1,1602.8,-128.5),"T1-01  •  ASTER HOTEL"},
+  {"TicketKiosk_T1-02",Vector3.new(15.1,1602.8,-364.2),"T1-02  •  DRY DOCKS"},
+  {"TicketKiosk_T1-03",Vector3.new(-367.4,1702.8,-229.2),"T1-03  •  NORTH EXCHANGE"},
+  {"TicketKiosk_T1-04",Vector3.new(-367.4,1702.8,-33.2),"T1-04  •  EXCHANGE HUB"},
+  {"TicketKiosk_T1-05",Vector3.new(-367.4,1702.8,162.8),"T1-05  •  SOUTH PROMENADE"},
+ }) do
+  local id,fb,meta=spec[1],spec[2],spec[3]
+  registerProp(id,resolvePos(function() return findByNameOrClosest(id,"TicketKiosk",fb,12) end,fb),Vector3.new(3.6,5.8,3.6),"CHECK T1 SCHEDULE","ASTER T1 LOOP  •  LIVE TIMETABLE","ffb971",0,"Ticket",meta)
+ end
+ -- Dry Docks O2 Recharge Pods (6) — dynamic lookup in Map
+ local o2Count=0
+ for _,id in ipairs({"O2RechargePod_Bay02","O2RechargePod_Bay04","O2RechargePod_Bay06","O2RechargePod_Bay08","O2RechargePod_Bay10","O2RechargePod_Bay12"}) do
+  local p=findByName(id)
+  if p then
+   registerProp(id,p,Vector3.new(3.8,6.2,3.8),"RECHARGE SUIT O2","DRY DOCKS  •  PRESSURIZE & HEAL","66e896",0,"O2Pod")
+   o2Count+=1
+  end
+ end
+ -- Dry Docks Fire Cabinets (5) — dynamic lookup in Map
+ local fireCount=0
+ for _,id in ipairs({"FireCabinet_Bay01","FireCabinet_Bay03","FireCabinet_Bay05","FireCabinet_Bay09","FireCabinet_Bay11"}) do
+  local p=findByName(id)
+  if p then
+   registerProp(id,p,Vector3.new(3.4,5.4,3.4),"INSPECT SAFETY KIT","DRY DOCKS  •  FIRE SUPPRESSION","ff7a6b",0,"FireCab")
+   fireCount+=1
+  end
+ end
+ -- Meridian Realty Holo Table (1)
+ local holoFb=Vector3.new(-413.5,1703.2,-60.0)
+ registerProp("HoloScaleModelTable",resolvePos(function() return findByName("HoloScaleModelTable",holoFb) end,holoFb),Vector3.new(6.2,4.4,6.2),"SCAN STATION HOLO","MERIDIAN REALTY  •  ORBITAL OVERVIEW","84f5ed",0,"HoloTable")
+ -- Vector Parts Showcase Pedestals (3) — dynamic lookup in Map
+ local pedCount=0
+ for _,spec in ipairs({
+  {"Pedestal_CryoO2Tank","CRYO O2 TANK  •  +180s life support reserves for deep-space sorties."},
+  {"Pedestal_PlasmaReactorCore","PLASMA REACTOR  •  +47 SU/s thrust per core (stacks up to 4 cores)."},
+  {"Pedestal_RetroThrusterNozzle","RETRO THRUSTER  •  High-impulse braking nozzle mounted forward of CG."},
+ }) do
+  local id,meta=spec[1],spec[2]
+  local p=findByName(id)
+  if p then
+   registerProp(id,p,Vector3.new(4.2,5.6,4.2),"INSPECT MODULE SPEC","VECTOR PARTS  •  SHIPYARD DISPLAY","ffb971",0,"Pedestal",meta)
+   pedCount+=1
+  end
+ end
+ print(string.format("[Interactables] Registered %d props (Map=%s, O2=%d/6, Fire=%d/5, Pedestals=%d/3)",registered,tostring(m~=nil),o2Count,fireCount,pedCount))
+end
+task.spawn(buildInteractables)
 signal.OnServerEvent:Connect(function(pl,key,on)
+ if key=="PropInteract" then
+  local now=os.clock()
+  if (lastPropInteract[pl] or 0)+0.65>now then return end
+  if type(on)~="string" then return end
+  local prop=interactables[on]
+  if not prop then return end
+  local c=pl.Character local root=c and c.PrimaryPart local h=c and c:FindFirstChild("Humanoid")
+  if not root or not h or h.Health<=0 or c:GetAttribute("Piloting") then return end
+  if (root.Position-prop.pos).Magnitude>16 then return end
+  lastPropInteract[pl]=now
+  if prop.cost>0 then
+   local credits=pl:GetAttribute("Credits") or 0
+   if credits<prop.cost then
+    Hotel.message(pl,string.format("Insufficient Credits (%d SC required).",prop.cost),"Chime")
+    return
+   end
+   pl:SetAttribute("Credits",credits-prop.cost)
+  end
+  local kind=prop.kind
+  if kind=="Vending" then
+   applyBuff(pl,h,"WalkSpeed",20,22)
+   Hotel.message(pl,"Cyber-Espresso dispensed! +Speed boost (22s).","Cup")
+  elseif kind=="Noodle" then
+   applyBuff(pl,h,"WalkSpeed",18.5,30)
+   h.Health=math.min(h.MaxHealth,h.Health+25)
+   Hotel.message(pl,"Aster Noodle served. +25 HP & stamina boost (30s).","Cup")
+  elseif kind=="Bao" then
+   applyBuff(pl,h,"JumpHeight",6.2,30)
+   Hotel.message(pl,"Orbit Bao steamed fresh. +Jump boost (30s).","Cup")
+  elseif kind=="Cafe" then
+   pl:SetAttribute("Coffee",(pl:GetAttribute("Coffee") or 0)+1)
+   applyBuff(pl,h,"WalkSpeed",17,18)
+   Hotel.message(pl,"Sakura Latte poured. +1 kg Coffee stowed.","Cup")
+  elseif kind=="SkyBar" then
+   applyBuff(pl,h,"WalkSpeed",21,25)
+   applyBuff(pl,h,"JumpHeight",7.8,25)
+   Hotel.message(pl,"Zero-G Tonic active! Low-G agility boost (25s).","Cup")
+  elseif kind=="DJ" then
+   djTrackIndex=(djTrackIndex%#DJ_TRACKS)+1
+   local trackName=DJ_TRACKS[djTrackIndex]
+   local msg="DJ Deck live: "..trackName.." — Lights syncing!"
+   Hotel.message(pl,msg,"Chime")
+   for _,other in ipairs(players:GetPlayers()) do
+    if other~=pl then
+     local oc=other.Character
+     local oroot=oc and oc.PrimaryPart
+     if oroot and (oroot.Position-prop.pos).Magnitude<=75 then
+      Hotel.message(other,msg,"Chime")
+     end
+    end
+   end
+  elseif kind=="Chess" then
+   chessMoveIndex=(chessMoveIndex%#CHESS_MOVES)+1
+   Hotel.message(pl,"Holo-Chess board updated: "..CHESS_MOVES[chessMoveIndex],"Chime")
+  elseif kind=="Fountain" then
+   local roll=math.random(1,100)
+   if roll<=12 then
+    pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+10)
+    Hotel.message(pl,"Your coin shimmers gold! Lucky Aster refund: +10 SC.","Chime")
+   elseif roll<=22 then
+    pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+2)
+    Hotel.message(pl,"Micro-mineral resonance! +2 kg Ore discovered.","Chime")
+   else
+    Hotel.message(pl,FOUNTAIN_FORTUNES[math.random(1,#FOUNTAIN_FORTUNES)],"Chime")
+   end
+  elseif kind=="Directory" then
+   Hotel.message(pl,tostring(prop.meta or "Station directory online."),"Chime")
+  elseif kind=="Telescope" then
+   signal:FireClient(pl,"","Scope")
+  elseif kind=="StarChart" then
+   Hotel.message(pl,"NOVA-9 Telemetry  /  Dist ~10,000 SU  •  Radius 560  •  Diggable Crust  •  Heading: -Z +Y","Chime")
+  elseif kind=="Ticket" then
+   local waitSec=90-(math.floor(workspace:GetServerTimeNow())%90)
+   Hotel.message(pl,string.format("%s  /  Next T1 train in %ds (90s loop).",tostring(prop.meta or "ASTER T1"),waitSec),"Chime")
+  elseif kind=="O2Pod" then
+   h.Health=h.MaxHealth
+   Hotel.message(pl,"Suit pressurized & O2 topped off. Hull seal 100%.","Chime")
+  elseif kind=="FireCab" then
+   Hotel.message(pl,"Fire suppression ready — CO2 canister pressure nominal (220 bar).","Chime")
+  elseif kind=="HoloTable" then
+   Hotel.message(pl,"Meridian Realty  /  Aster Heights: 5 hotel tiers, 12 Dry Dock bays, T1 loop, NOVA-9 sector online.","Chime")
+  elseif kind=="Pedestal" then
+   Hotel.message(pl,tostring(prop.meta or "Shipyard module showcase."),"Chime")
+  end
+  return
+ end
  if key=="EVAState" then
   local c=pl.Character
   if c then c:SetAttribute("ZeroGEVA",on==true or nil) end
@@ -84,7 +409,7 @@ local function join(pl)
  task.spawn(function()if active[pl] then pl:LoadCharacterAsync() end end)
 end
 players.PlayerAdded:Connect(join)
-players.PlayerRemoving:Connect(function(pl)active[pl]=nil lastDig[pl]=nil Hotel.release(pl)end)
+players.PlayerRemoving:Connect(function(pl)active[pl]=nil lastDig[pl]=nil lastPropInteract[pl]=nil buffTokens[pl]=nil Hotel.release(pl)end)
 for _,pl in players:GetPlayers() do join(pl) end
 task.spawn(function()require(script.Parent.Bays)(signal)end)
 while task.wait(.5) do
