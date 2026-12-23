@@ -64,10 +64,10 @@ function W.mount(watch)
  local title=label(30,90,860,68,"",40,white)
  local details=label(40,159,840,58,"",26,mint)
  local stock={}
- for i,name in {"HULL","COCKPIT","ENGINE","GYRO"} do
-  local x=28+218*(i-1)
-  label(x,235,207,54,name,22,white,"1b3341")
-  stock[i]=label(x,289,207,78,"",45,mint,"1b3341")
+ for i,name in {"HULL","COCKPIT","ENGINE","GYRO","RETRO"} do
+  local x=28+174*(i-1)
+  label(x,235,166,54,name,22,white,"1b3341")
+  stock[i]=label(x,289,166,78,"",45,mint,"1b3341")
  end
  label(28,396,861,95,"FAST TRAVEL      /      BAY REGISTRY     >",30,"122536",gold,function()
   if not session then return end
@@ -80,7 +80,7 @@ function W.mount(watch)
   details.Text="HOME   "..read("OriginCity","Aster Heights").."       /       BAY   "..read("Bay","NOT ASSIGNED")
   for i,t in stock do t.Text=tostring(read("Stock"..i,0)) end
  end
- for _,attr in {"Bay","Credits","Stock1","Stock2","Stock3","Stock4","Suite","OriginCity"} do
+ for _,attr in {"Bay","Credits","Stock1","Stock2","Stock3","Stock4","Stock5","Suite","OriginCity"} do
   pl:GetAttributeChangedSignal(attr):Connect(refresh)
  end
  g:GetPropertyChangedSignal("Enabled"):Connect(refresh)

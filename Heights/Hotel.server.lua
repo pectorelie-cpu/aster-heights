@@ -19,7 +19,7 @@ local function join(pl)
  if active[pl] then return end
  active[pl]=true
  pl:SetAttribute("Credits",0)
- for i,v in {2,1,1,1} do pl:SetAttribute("Stock"..i,v) end
+ for i,v in {2,1,1,1,2} do pl:SetAttribute("Stock"..i,v) end
  Hotel.assign(pl)
  task.spawn(register,pl)
  pl.CharacterAdded:Connect(function(char)

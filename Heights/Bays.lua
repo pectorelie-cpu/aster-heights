@@ -132,7 +132,30 @@ return function(signal)
   sign(x,-47,-473.2,13,7,tag,Enum.NormalId.Front)
   bays[i].label=sign(x,-54,-473.2,14,2.4,"VACANT",Enum.NormalId.Front)
   local glass=p(x,-49,-569,42,38,.22,cyan,true,M.Glass) glass.Transparency=.9 bays[i].shield=glass
-  for j=0,3 do lit(x,-67+j*11.8,-568.8,42,.055,.07,cyan) end
+  -- The inner pressure field stays solid for pedestrians. Only this bay's pilot can cross it.
+  local leaves={}
+  for _,s in {-1,1} do
+   local y=-49+s*9.5
+   local door=p(x,y,-569.6,42,19,.78,steel,true)
+   local edge=lit(x,y-s*9.14,-569.6,41,.29,1.05,amber)
+   table.insert(leaves,{door,edge,s})
+   for j=1,4 do
+    local stripe=p(x,y+(j-2.5)*4,-569.6,41,.17,.91,ink)
+    table.insert(leaves,{stripe,nil,s})
+   end
+  end
+  local ratio=0
+  bays[i].moveGate=function(u)
+   if math.abs(u-ratio)<.00001 then return end
+   local delta=19.3*(u-ratio)
+   ratio=u
+   for _,row in leaves do
+    local offset=V(0,row[3]*delta,0)
+    row[1].Position+=offset
+    if row[2] then row[2].Position+=offset row[2].Color=C(u>.99 and cyan or amber) end
+   end
+   glass.Transparency=.9+.1*u
+  end
   p(x,-67.8,-521,27,.4,33,ink,true).Name="BuildGrid"
   for j=-5,4 do lit(x+j*3+1.5,-67.56,-521,.045,.035,33,"416574") end
   for j=-6,5 do lit(x,-67.55,-521+j*3+1.5,27,.035,.035,"416574") end
@@ -163,7 +186,7 @@ return function(signal)
  task.spawn(function()require(script.Parent.LocalLift)(yard,p,lit,sign)end)
  task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
  local function remaining(pl,blocks)
-  local left={2+(pl:GetAttribute("Plates") or 0),1,1,1}
+  local left={2+(pl:GetAttribute("Plates") or 0),1,1,1,2}
   for _,v in blocks do left[v[4]]-=1 end
   return left
  end
@@ -192,7 +215,7 @@ return function(signal)
     for _,s in {-1,1} do part(0,s*1.38,0,2.4,.2,2.4,ivory) end
    else
     for _,r in {{-.7,1.55,2.65,steel},{.13,.22,2.93,brass},{.58,.65,2.35,ink},{1,.28,2.82,steel},{1.17,.1,2.33,cyan},{1.25,.1,1.78,ink},{1.34,.12,1,cyan}} do
-     local a=part(0,0,r[1],r[2],r[3],r[3],r[4],r[4]==cyan and M.Neon or M.Metal)
+     local a=part(0,0,kind==5 and -r[1] or r[1],r[2],r[3],r[3],kind==5 and r[4]==cyan and amber or r[4],r[4]==cyan and M.Neon or M.Metal)
      a.Shape=Enum.PartType.Cylinder a.Orientation=V(0,90,0)
     end
    end
@@ -200,6 +223,7 @@ return function(signal)
  end
  local function free(pl)
   local i=owned[pl] if not i then return end
+  bays[i].moveGate(0)
   owned[pl]=nil bays[i].assembled=false bays[i].pilot=nil bays[i].blocks={} draw(i) bays[i].owner=nil
   bays[i].label.Text="VACANT" panels[0]:SetAttribute("Bay"..i,nil) pl:SetAttribute("Bay",nil)
  end
@@ -276,6 +300,7 @@ return function(signal)
    end
    busy[pl]=true
    local ok,err=pcall(function()require(script.Parent.Sortie)(pl,b,x,signal,say)end)
+   if b.owner==pl then b.moveGate(0) end
    if not ok then warn(err) say(pl,"Launch aborted. Modules returned to the deck.") end
    Cockpit.exit(b,char)
    char:SetAttribute("Flying",nil)
@@ -288,7 +313,7 @@ return function(signal)
   if action=="Edit" then
    local d=root.Position-V(x,1532,-521)
    if math.abs(d.X)>24 or math.abs(d.Z)>38 or math.abs(d.Y)>28 or type(v)~="table" then return end
-   for j,k in {4,8,5,4} do local a=v[j] if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end end
+   for j,k in {4,8,5,5} do local a=v[j] if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end end
    for j,a in b.blocks do
     if frame.distance(a,v)==0 then
      if v[4]==0 then table.remove(b.blocks,j) draw(i) end
@@ -308,7 +333,7 @@ return function(signal)
    if credits<15 or (pl:GetAttribute("Plates") or 0)>=4 then say(pl,"Need 15 SC. Limit 4 additional plates.") return end
    pl:SetAttribute("Credits",credits-15) pl:SetAttribute("Plates",(pl:GetAttribute("Plates") or 0)+1)
   elseif action=="Example" then
-   b.blocks={{0,0,-1,2},{0,0,0,4},{0,0,1,3},{1,0,0,1},{-1,0,0,1}}
+   b.blocks={{0,0,-1,2},{0,0,0,4},{0,0,1,3},{1,0,0,1},{-1,0,0,1},{0,0,-2,5}}
   elseif action=="Clear" then b.blocks={} b.assembled=false
   elseif action=="Save" or action=="Load" then
    busy[pl]=true

@@ -4,7 +4,7 @@ function A.distance(a,b)
  return math.abs(a[1]-b[1])+math.abs(a[3]-b[3])+math.max(0,a[2]-A.top(b),b[2]-A.top(a))
 end
 function A.validate(blocks)
- local count={0,0,0,0}
+ local count={0,0,0,0,0}
  local pilot
  for i,v in blocks do
   count[v[4]]+=1
@@ -25,6 +25,14 @@ function A.validate(blocks)
  end
  if #queue<#blocks then return nil,"Connect all parts face to face. Check loose blocks." end
  local c=blocks[pilot]
+ for _,nozzle in blocks do
+  if nozzle[4]==5 then
+   if nozzle[3]>=c[3] then return nil,"Put retro thrusters ahead of the cockpit (-Z)." end
+   for _,a in blocks do
+    if a[1]==nozzle[1] and a[3]<nozzle[3] and a[2]<=nozzle[2] and A.top(a)>=nozzle[2] then return nil,"Clear the retro exhaust." end
+   end
+  end
+ end
  for _,v in blocks do
   if v[1]==c[1] and v[3]<c[3] and v[2]<=c[2]+1 and A.top(v)>=c[2]+1 then return nil,"Clear the forward windscreen." end
  end

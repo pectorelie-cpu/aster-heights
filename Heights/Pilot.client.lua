@@ -38,6 +38,7 @@ rib(0,0,-2.46,.009,.11,.01,0,"80e2d9")
 local draw,hide=require(script.Parent:WaitForChild("FlightDeck")).new(canopy)
 canopy.WorldPivot=CFrame.new()
 local actions=game:GetService("ContextActionService")
+local requesting=false
 local craft,stamp,yaw,pitch,nextSend,recall,view
 local char,frame,parts,oldFov
 local function visibleHull(visible)
@@ -61,6 +62,7 @@ local function control(_,state,k)
   elseif not char:GetAttribute("Flying") then
    if code==Enum.KeyCode.O or code==Enum.KeyCode.L then signal:FireServer("Dock","Launch") end
    if code==Enum.KeyCode.X then signal:FireServer("Dock","Exit") end
+  elseif code==Enum.KeyCode.L then requesting=true
   elseif code==Enum.KeyCode.R then recall=true end
  end
  return Enum.ContextActionResult.Sink
@@ -78,7 +80,11 @@ local function step(dt)
   if now>nextSend then
    nextSend=now+.04
    local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
-   if net then net:FireServer(CFrame.fromOrientation(pitch,yaw,0).LookVector,gas,recall) end
+   if net then
+    local vertical=(input:IsKeyDown(Enum.KeyCode.E) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.Q) and 1 or 0)
+    net:FireServer(CFrame.fromOrientation(pitch,yaw,0).LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical)
+    requesting=false
+   end
   end
  end
  local pose=craft[1]+craft[2]*math.min(.13,now-stamp)
@@ -109,7 +115,7 @@ local function start(c)
  local seat=frame and frame:FindFirstChild("PilotSeat")
  if not seat then signal:FireServer("Dock","Exit") return end
  oldFov=workspace.CurrentCamera.FieldOfView
- cockpit=true gui.Enabled=true prompts.Enabled=false yaw=0 pitch=0 nextSend=0 recall=false
+ requesting=false cockpit=true gui.Enabled=true prompts.Enabled=false yaw=0 pitch=0 nextSend=0 recall=false
  view=seat.CFrame*CFrame.new(0,.46,-.28)
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
  info.Text="PILOT ONLINE    /    FLIGHT READY"
@@ -130,5 +136,5 @@ signal.OnClientEvent:Connect(function(_,key,data)
  if key~="Flight" or not gui.Enabled then return end
  craft=data stamp=os.clock()
  info.Text=string.format("%s   %03d SU/s    CAB %d    ENG %d    GYRO %d",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5])
- keys.Text="Mouse  Steer    /    Z  Thrust    /    V  View    /    R  Recover"
+ keys.Text=string.format("BAY %02d   %s    /    S Brake   L Request   Q Down   E Up   R Recover",pl:GetAttribute("Bay") or 0,data[11] or "")
 end)

@@ -36,14 +36,34 @@ function D.new(canopy)
   tile(599+s*38,317,2,16,mint)
  end
  local command=tile(342,555,516,38,gold,"O  LAUNCH     V  VIEW     X  EXIT",21)
+ local vector=tile(340,115,520,33,mint,"",20)
+ local marker=tile(586,311,28,28,gold,"+",26)
+ local retro=tile(790,316,152,30,mint,"",17)
  local pitch,roll,lever=0,0,0
  local function draw(cam,data,delta,gas,dt,visible,ready)
   if not visible then model.Parent=nil return end
   if not model.Parent then kit.style() model.Parent=workspace end
-  mode.Text=ready and "01    /    FLIGHT READY" or "01    /    "..data[6]
+  local bay=pl:GetAttribute("Bay") or 0
+  mode.Text=string.format("BAY %02d  /  %s",bay,ready and "FLIGHT READY" or data[11] or data[6])
+  local target=not ready and data[10]
+  marker.Visible=target~=nil and target~=false
+  vector.Visible=marker.Visible
+  retro.Visible=not ready
+  retro.Text=string.format("RETRO  x%d",data[8] or 0)
+  if target then
+   local d=target-data[1].Position
+   local p=data[1]:VectorToObjectSpace(d)
+   local z=math.max(.5,-p.Z)
+   marker.Position=UDim2.fromOffset(586+math.clamp(590*p.X/z,-325,325),311-math.clamp(590*p.Y/z,-144,119))
+   marker.Text=p.Z>0 and (p.X>=0 and ">" or "<") or "+"
+   marker.TextColor3=C(data[12] and mint or gold)
+   local stop=data[8]>0 and math.ceil(data[2].Magnitude^2/(104*data[8])).." SU" or "--"
+   vector.Text=data[13] and string.format("PAD   X %+.1f   Z %+.1f   ALT %.1f",d.X,d.Z,-d.Y)
+    or string.format("%s   %d SU   /   BRAKE DIST  %s",p.Z>0 and "TURN BACK" or "ENTRY",math.round(d.Magnitude),stop)
+  end
   speed.Text=string.format("%03d",math.round(data[2].Magnitude))
-  throttle.Text=gas and "THRUST" or "IDLE"
-  command.Text=ready and "O  LAUNCH     V  VIEW     X  EXIT" or "Z  THRUST     V  VIEW     R  RECOVER"
+  throttle.Text=data[9] and "BRAKE" or gas and "THRUST" or "IDLE"
+  command.Text=ready and "O  LAUNCH     V  VIEW     X  EXIT" or (data[12] and "Q DOWN   E UP   S BRAKE   V VIEW" or "L REQUEST   Z THRUST   S BRAKE   V VIEW")
   for i,t in values do
    local hp=data[i+2]
    t[1].Text=t[3].."  "..hp t[2].Size=UDim2.fromOffset(1.28*hp,5)
@@ -52,7 +72,7 @@ function D.new(canopy)
   local k=1-math.exp(-15*dt)
   pitch+=(math.clamp(delta.Y*.018,-.34,.34)-pitch)*k
   roll+=(math.clamp(delta.X*.017,-.29,.29)-roll)*k
-  lever+=((gas and 1 or 0)-lever)*k
+  lever+=((data[9] and -.6 or gas and 1 or 0)-lever)*k
   for _,s in {-1,1} do
    local id=s==1 and "R" or "L"
    local base=cam*F(s*.81,-1.03,-1.38)
