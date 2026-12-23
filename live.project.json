@@ -1,0 +1,164 @@
+{
+  "name": "Aster Live",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Reception": {
+        "$path": "Heights/Hotel.server.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Suites": {
+        "$path": "Heights/Hotel.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "District": {
+        "$path": "Heights/District.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Asteroid": {
+        "$path": "Heights/Asteroid.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Lift": {
+        "$path": "Heights/Lift.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Transit": {
+        "$path": "Heights/Transit.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Registry": {
+        "$path": "Heights/Registry.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Bays": {
+        "$path": "Heights/Bays.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "City": {
+        "$path": "Heights/City.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Sortie": {
+        "$path": "Heights/Sortie.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Concourse": {
+        "$path": "Heights/Concourse.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "LocalLift": {
+        "$path": "Heights/LocalLift.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Comms": {
+        "$path": "Heights/Comms.server.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Airframe": {
+        "$path": "Heights/Airframe.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "Cockpit": {
+        "$path": "Heights/Cockpit.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "$ignoreUnknownInstances": true
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Visit": {
+          "$path": "Heights/Visit.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Body": {
+          "$path": "Heights/Body.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Awakening": {
+          "$path": "Heights/Awakening.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Traffic": {
+          "$path": "Heights/Traffic.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "HotelLife": {
+          "$path": "Heights/HotelLife.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "TransitView": {
+          "$path": "Heights/TransitView.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Tablet": {
+          "$path": "Heights/Tablet.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Passport": {
+          "$path": "Heights/Passport.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Cabin": {
+          "$path": "Heights/Cabin.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Wrist": {
+          "$path": "Heights/Wrist.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "CityView": {
+          "$path": "Heights/CityView.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Pilot": {
+          "$path": "Heights/Pilot.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Signals": {
+          "$path": "Heights/Signals.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Acoustics": {
+          "$path": "Heights/Acoustics.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Ambience": {
+          "$path": "Heights/Ambience.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "Comm": {
+          "$path": "Heights/Comm.client.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "FlightDeck": {
+          "$path": "Heights/FlightDeck.lua",
+          "$ignoreUnknownInstances": true
+        },
+        "$ignoreUnknownInstances": true
+      },
+      "$ignoreUnknownInstances": true
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Origins": {
+        "$path": "Heights/Origins.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "LineT1": {
+        "$path": "Heights/LineT1.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "AsterShipyard": {
+        "$path": "Heights/Dock.lua",
+        "$ignoreUnknownInstances": true
+      },
+      "$ignoreUnknownInstances": true
+    },
+    "$ignoreUnknownInstances": true
+  },
+  "servePort": 34872
+}
