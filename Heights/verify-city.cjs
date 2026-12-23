@@ -42,15 +42,15 @@ end
 cityView()
 local stepStreet=game.RunService.Heartbeat.callback
 local street=workspace:FindFirstChild("Night shift")
-assert(#street:GetChildren()==54)
+assert(#street:GetChildren()==60)
 server=false
 cityView()
-assert(#street:GetChildren()==54)
-local roles={walk=0,courier=0,sweep=0,garden=0,inspect=0,cat=0}
+assert(#street:GetChildren()==60)
+local roles={walk=0,courier=0,sweep=0,garden=0,inspect=0,cat=0,helper=0}
 for _,o in street:GetChildren() do
  for r in roles do if o:FindFirstChild("Servo_"..r) then roles[r]+=1 end end
 end
-assert(roles.walk==21 and roles.courier==4 and roles.sweep==4 and roles.garden==5 and roles.inspect==5 and roles.cat==6)
+assert(roles.walk==21 and roles.courier==4 and roles.sweep==4 and roles.garden==5 and roles.inspect==5 and roles.cat==6 and roles.helper==6)
 local seats=0
 for _,a in city:GetChildren() do if a.ClassName=="Seat" then seats+=1 end end
 local moved=0
@@ -160,7 +160,7 @@ local life=hotelLife()
 life.init(function()end)
 game.RunService.Heartbeat.callback(.03)
 assert(#team:GetChildren()==5)
-print("Shared city: 48 street robots + 6 cyber-cats, 5 hotel staff, range-checked conversations and synchronized airframes OK")
+print("Shared city: 48 street robots + 6 cyber-cats + 6 multi-arm helpers, 5 hotel staff, range-checked conversations and synchronized airframes OK")
 print("City: 48 seats, 6 district visitors, 30 drones, 8 asteroid rovers, 15 courier stops, steady sky routes and party audio OK")
 `
 let tmp="Heights/check-city.tmp.luau"

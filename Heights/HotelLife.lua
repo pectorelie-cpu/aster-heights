@@ -117,6 +117,12 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
  local visor=rig(m,V(1.27,.83,.94),"112330",true)
  local eyes=rig(m,V(.72,.074,.06),"8ce3ed",false,true)
  local pack=rig(m,V(1.29,1.44,.48),"465060")
+ local antL=rig(m,V(.09,1.15,.09),"c97941")
+ local antR=rig(m,V(.09,.92,.09),"b8c5c6")
+ local antTipL=rig(m,V(.22,.22,.22),"8ce3ed",true,true)
+ local antTipR=rig(m,V(.2,.2,.2),"ffb36c",true,true)
+ local auxArm=rig(m,V(.26,1.15,.26),"c97941")
+ local auxTip=rig(m,V(.3,.3,.3),"8ce3ed",true,true)
  local limbs={}
  for j=1,2 do
   limbs[j]={rig(m,V(.57,1.02,.64),dark),rig(m,V(.52,.96,.53),coat),rig(m,V(.59,.36,.91),dark),rig(m,V(.53,1.04,.59),coat),rig(m,V(.46,.93,.48),dark),rig(m,V(.48,.49,.5),dark,true)}
@@ -194,6 +200,20 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
   pose(collar,F(0,.92,0))
   local headPose=F(0,1.56,0)*A(now<untilTime and .08*math.sin(now*6) or 0,0,0)
   pose(head,headPose) pose(visor,headPose*F(0,.03,-.33)) pose(eyes,headPose*F(0,.04,-.81))
+  local talkBoost=now<untilTime and 2.2 or 1
+  local wL=math.sin(now*5.2+x)*.28*talkBoost
+  local wR=math.cos(now*6.4+z)*.32*talkBoost
+  pose(antL,headPose*F(-.42,.62,.1)*A(wL*.6,0,.22+wL)*F(0,.55,0))
+  pose(antTipL,headPose*F(-.42,.62,.1)*A(wL*.6,0,.22+wL)*F(0,1.16,0))
+  pose(antR,headPose*F(.42,.58,.1)*A(wR*.6,0,-.22+wR)*F(0,.46,0))
+  pose(antTipR,headPose*F(.42,.58,.1)*A(wR*.6,0,-.22+wR)*F(0,.96,0))
+  local auxSwing=(now<untilTime and (1.1+math.sin(now*9.5)*.65) or (.45+math.sin(now*3.4+x)*.28))
+  pose(auxArm,F(.78,.65,.45)*A(auxSwing,.35,.48+math.sin(now*6)*.22)*F(0,-.52,0))
+  pose(auxTip,F(.78,.65,.45)*A(auxSwing,.35,.48+math.sin(now*6)*.22)*F(0,-1.14,0))
+  if mix and ready and dist<20 and now<untilTime and beat~=foot then
+   mix.voice(body,"click",.14,1.65,.14,20)
+   mix.voice(body,"tone",.11,2.2,.12,20)
+  end
   for j,parts in limbs do
    local side=2*j-3 local angle=stride*side
    local hip=F(side*.396,-.82,0)*A(angle,0,0)

@@ -18,7 +18,7 @@ end
 local function vlen(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
 local function vunit(v) local m=vlen(v) return m>1e-5 and v/m or V(0,0,1) end
 local function actor(role,x,y,z,dx,dz,paint,phase,route)
- local a={role=role,origin=base+V(x,y,z),delta=V(dx,0,dz),phase=phase,parts={},arms={},feet={},water={}}
+ local a={role=role,origin=base+V(x,y,z),delta=V(dx,0,dz),phase=phase,parts={},arms={},feet={},water={},aux={},ants={}}
  if route then
   local pts={}
   for _,p in route.points do table.insert(pts,base+V(p[1],y,p[2])) end
@@ -36,6 +36,7 @@ local function actor(role,x,y,z,dx,dz,paint,phase,route)
  end
  local id=role..(#actors+1)
  local m=server and Instance.new("Model") or street:WaitForChild(id)
+ a.model=m
  if server then
   m.Name=id m.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
   a.root=make(V(.1,.1,.1),ink) a.root.Name="Origin" a.root.Transparency=1
@@ -69,7 +70,7 @@ local function actor(role,x,y,z,dx,dz,paint,phase,route)
   a.tailTip=joint("TailTip",V(.18,.18,.34),glow,true)
  else
   -- Sleek armored industrial sci-fi robot chassis
-  local accent=role=="inspect" and rose or role=="courier" and "ffb971" or phase%2==0 and ice or rose
+  local accent=role=="inspect" and rose or (role=="courier" or role=="helper") and "ffb971" or phase%2==0 and ice or rose
   piece(0,2.22,0,1.18,1.12,.76,ink)
   piece(0,2.86,-.04,1.62,1.16,1.04,paint)
   piece(0,3.14,-.48,1.22,.46,.22,ink)
@@ -83,10 +84,21 @@ local function actor(role,x,y,z,dx,dz,paint,phase,route)
    piece(.92*s,4.26,0,.22,.56,.58,copper)
    piece(1.02*s,3.26,0,.54,.36,.72,copper)
    a.arms[s]=joint("Arm"..s,V(.42,1.56,.46),paint)
-   local servo=s==1 and (role=="walk" or role=="sweep" or role=="garden" or role=="courier" or role=="inspect")
+   local servo=s==1 and (role=="walk" or role=="sweep" or role=="garden" or role=="courier" or role=="inspect" or role=="helper")
    a.feet[s]=joint(servo and "Servo_"..role or "Foot"..s,V(.5,1.64,.66),ink)
   end
-  if role=="courier" or (role=="walk" and phase%2==0) then
+  if role=="helper" then
+   -- Multi-arm industrial helper bot: 2 extra upper/lower mechanical arms + 3 animated antennas + rotating crest!
+   for _,s in {-1,1} do
+    a.aux[s]=joint("AuxArm"..s,V(.32,1.48,.34),copper)
+    a.aux[s*2]=joint("AuxTip"..s,V(.34,.34,.34),s<0 and ice or "ffb971",true,true)
+   end
+   for k=1,3 do
+    a.ants[k]=joint("Ant"..k,V(.1,1.05+k*.28,.1),k==2 and bone or copper)
+    a.ants[k+3]=joint("AntTip"..k,V(.24,.24,.24),k==1 and ice or k==2 and rose or "ffb971",true,true)
+   end
+   a.dish=joint("SensorDish",V(.95,.18,.55),bone)
+  elseif role=="courier" or (role=="walk" and phase%2==0) then
    piece(0,2.82,.64,1.28,1.26,.48,copper)
    piece(0,3.16,.92,.84,.16,.11,accent,true)
    piece(0,4.88,-.07,1.42,.18,1.34,paint)
@@ -103,8 +115,8 @@ local function actor(role,x,y,z,dx,dz,paint,phase,route)
  end
  table.insert(actors,a)
 end
-local function patrol(role,paint,phase,points,speed,dwell,look)
- actor(role,points[1][1],0,points[1][2],0,1,paint,phase,{points=points,speed=speed,dwell=dwell,look=look})
+local function patrol(role,paint,phase,points,speed,dwell,look,yOff)
+ actor(role,points[1][1],yOff or 0,points[1][2],0,1,paint,phase,{points=points,speed=speed,dwell=dwell,look=look})
 end
 for n=1,8 do
  actor("dance",((n-1)%4)*8-12,deck,66+math.floor((n-1)/4)*8,0,0,({rose,bone,"58aba5",copper})[1+n%4],n)
@@ -148,6 +160,13 @@ patrol("cat","1d2b3a",14,{{42,-92},{46,-106},{36,-108},{36,-92}},4.2,6.0)
 patrol("cat",bone,21,{{-14,-44},{-14,-66},{-36,-66},{-36,-44}},4.5,5.2)
 patrol("cat",copper,27,{{-10,-36},{10,-36},{10,-52},{-10,-52}},4.3,4.8)
 patrol("cat","d8d2bb",33,{{-46,-66},{-46,-88},{-34,-88},{-34,-66}},4.4,5.6)
+-- 6 Multi-Arm Animated Helper Bots (Plaza, Bay Registry & Dry Docks Hangar Concourse)
+patrol("helper",bone,4,{{13,-40},{13,-56}},3.8,5.8)
+patrol("helper",copper,11,{{-45,-42},{-45,-62}},3.6,6.0)
+patrol("helper","d8d2bb",18,{{36,-386},{52,-400}},3.4,5.5)
+patrol("helper",copper,24,{{-200,-485},{-144,-485}},4.2,4.5,nil,-68)
+patrol("helper",bone,30,{{-28,-485},{28,-485}},4.0,4.5,nil,-68)
+patrol("helper","628ea2",36,{{140,-485},{196,-485}},4.2,4.5,nil,-68)
 for j,v in {{-160,-47,-220,-108,62},{-169,119,-259,178,83},{183,-153,265,-233,89},{155,81,218,143,63},{218,143,301,121,48}} do
  actor("walk",(v[1]+v[3])/2,v[5]+2.9,(v[2]+v[4])/2,(v[1]-v[3])*.21,(v[2]-v[4])*.21,bone,j)
 end
@@ -208,8 +227,20 @@ local function animate(a,t)
   end
   cf=F(pos+V(0,.1*math.abs(step),0),pos+direction)
  end
+ local chatting=false
+ local chatUntil=a.model and (a.model:GetAttribute("ChatUntil") or 0) or 0
+ if chatUntil>t then
+  chatting=true
+  step=0
+  local lookAt=a.model:GetAttribute("ChatLook")
+  if lookAt then
+   local d=V(lookAt.X-pos.X,0,lookAt.Z-pos.Z)
+   if vlen(d)>.05 then cf=F(pos,pos+vunit(d)) end
+  end
+ end
  a.root.CFrame=cf
  a.placed=true
+ a.pos=pos
  if a.role=="cat" then
   local sit=step==0
   local trot=sit and 0 or math.sin(t*11+a.phase)*.55
@@ -223,10 +254,29 @@ local function animate(a,t)
   return
  end
  for s,p in a.arms do
-  local swing=dance and 1.99+step*s*.9 or watering and 1.12 or scanning and .45+math.sin(t*3+s)*.18 or step*s*.55
+  local swing=dance and 1.99+step*s*.9 or chatting and (s==1 and 1.45+math.sin(t*7+a.phase)*.45 or .35) or watering and 1.12 or scanning and .45+math.sin(t*3+s)*.18 or step*s*.55
+  if a.role=="helper" and step==0 then swing=1.1+math.sin(t*6.5+s*1.8+a.phase)*.65 end
   if s==1 and a.mop then swing=.7 end
-  p.C0=F(s*.97,3.11,0)*A(swing,0,s*.22)*F(0,-.74,0)
-  a.feet[s].C0=F(s*.42,1.69,0)*A((watering or scanning) and 0 or -step*s*.37,0,0)*F(0,-.82,0)
+  p.C0=F(s*.97,3.11,0)*A(swing,0,s*(chatting and .45 or .22))*F(0,-.74,0)
+  a.feet[s].C0=F(s*.42,1.69,0)*A((watering or scanning or chatting) and 0 or -step*s*.37,0,0)*F(0,-.82,0)
+ end
+ if a.role=="helper" then
+  local busy=step==0 or chatting
+  for _,s in {-1,1} do
+   local aSwing=busy and (.85+math.sin(t*9.2+s*2.1+a.phase)*.75) or (.35+math.sin(t*4+s)*.25)
+   local aRoll=s*(.45+math.cos(t*7.4+s+a.phase)*.32)
+   local armCF=F(s*.76,3.55,.32)*A(aSwing,s*.35,aRoll)*F(0,-.62,0)
+   a.aux[s].C0=armCF
+   a.aux[s*2].C0=armCF*F(0,-.76,0)
+  end
+  for k=1,3 do
+   local whip=math.sin(t*(5.5+k*1.7)+a.phase+k)*(busy and .42 or .18)
+   local bx=(k-2)*.48
+   local antCF=F(bx,5.08,.12)*A(whip*.7,0,whip)
+   a.ants[k].C0=antCF*F(0,.52+k*.14,0)
+   a.ants[k+3].C0=antCF*F(0,1.08+k*.28,0)
+  end
+  if a.dish then a.dish.C0=F(0,5.28,-.15)*A(.2,t*2.6+a.phase,0) end
  end
  if a.mop then
   a.mop.C0=F(1.13,1.45,-1.7)*A(.36,0,step*.3)
@@ -311,6 +361,58 @@ if server then
    end
   end
  end
+ local banter={
+  "Did you see AX-900 dock?",
+  "Sakura petals look incredible today.",
+  "Ramen at Aster Noodle smells great!",
+  "Servo #4 needs more oil...",
+  "Watch the West Viaduct clearance!",
+  "Have you seen the cyber-cat by the pool?",
+  "Battery at 96% — still need espresso.",
+  "Rooftop DJ is running 120 BPM!",
+  "Bay 03 diagnostics complete.",
+  "Check the live server leaderboard!",
+  "Want a match at Chess Plaza?",
+  "Starlight Observatory view is clear.",
+  "T1 Metro is right on schedule.",
+  "Hello citizen! All systems nominal.",
+  "BEEP-BOP! Hydraulic pressure optimal.",
+  "Antennas picking up orbital chatter!",
+ }
+ local nextBanter=0
+ local seed=17
+ local function pickLine()
+  seed=(seed*1103515245+12345)%2147483648
+  return banter[seed%#banter+1]
+ end
+ local function stepBanter(t)
+  if t<nextBanter then return end
+  nextBanter=t+2.2
+  local social={}
+  for _,a in actors do
+   if a.pos and (a.role=="walk" or a.role=="helper" or a.role=="inspect" or a.role=="courier") and (a.model:GetAttribute("ChatUntil") or 0)<t then
+    table.insert(social,a)
+   end
+  end
+  for i=1,#social do
+   local a=social[i]
+   if (a.model:GetAttribute("ChatUntil") or 0)>=t then continue end
+   for j=i+1,#social do
+    local b=social[j]
+    if (b.model:GetAttribute("ChatUntil") or 0)>=t then continue end
+    if vlen(a.pos-b.pos)<9.5 then
+     local untilT=t+4.5
+     a.model:SetAttribute("ChatLine",pickLine())
+     a.model:SetAttribute("ChatLook",b.pos)
+     a.model:SetAttribute("ChatUntil",untilT)
+     b.model:SetAttribute("ChatLine",pickLine())
+     b.model:SetAttribute("ChatLook",a.pos)
+     b.model:SetAttribute("ChatUntil",untilT)
+     break
+    end
+   end
+  end
+ end
  local function update()
   local t=clock()
   local beat=math.floor(t*8)
@@ -319,6 +421,7 @@ if server then
    pane.Transparency=pane.Transparency==0 and .91 or 0
   end
   for _,a in actors do animate(a,t) end
+  stepBanter(t)
   stepPets(t)
  end
  update()
@@ -412,6 +515,46 @@ local function note(a,pitch,volume)
 end
 local arp={0,7,12,15,12,7,3,7,0,7,10,14,10,7,3,7}
 local roots={0,-4,3,-2}
+-- Client-side spatial robotic servo/chirp SFX + diegetic floating speech bubbles for talking robots!
+local sfx
+pcall(function() sfx=require(script.Parent:WaitForChild("Acoustics",3)) end)
+local bubbles={}
+local function updateBubble(a,t,dist)
+ local line=a.model and a.model:GetAttribute("ChatLine")
+ local untilT=a.model and (a.model:GetAttribute("ChatUntil") or 0) or 0
+ local active=line and untilT>t and dist<65
+ local b=bubbles[a]
+ if active then
+  if not b then
+   local ok,bb=pcall(function()
+    local g=Instance.new("BillboardGui")
+    g.Name="BotChat" g.Size=UDim2.fromOffset(220,44) g.StudsOffset=V(0,6.2,0)
+    g.AlwaysOnTop=false g.MaxDistance=65 g.Adornee=a.root g.Parent=a.root
+    local lbl=Instance.new("TextLabel",g)
+    lbl.Size=UDim2.fromScale(1,1) lbl.BackgroundColor3=C("0b151f") lbl.BackgroundTransparency=.15
+    lbl.TextColor3=C(ice) lbl.Font=Enum.Font.GothamBold lbl.TextScaled=true lbl.BorderSizePixel=0
+    Instance.new("UICorner",lbl).CornerRadius=UDim.new(0,8)
+    return {gui=g,lbl=lbl,last=0}
+   end)
+   if ok then b=bb bubbles[a]=b end
+  end
+  if b then
+   b.gui.Enabled=true b.lbl.Text=line
+   if sfx and b.last~=untilT and dist<30 then
+    b.last=untilT
+    sfx.voice(a.root,"tone",.14,1.9+(a.phase%5)*.18,.14,30)
+    sfx.voice(a.root,"click",.18,1.5+(a.phase%3)*.22,.16,28)
+   end
+  end
+ elseif b then
+  b.gui.Enabled=false
+ end
+ if sfx and a.role=="helper" and dist<26 and (not a.nextSfx or t>a.nextSfx) then
+  a.nextSfx=t+1.6+(a.phase%4)*.4
+  sfx.voice(a.root,"click",.15,1.4+(a.phase%4)*.15,.15,26)
+  sfx.voice(a.root,"tone",.1,2.1+(a.phase%3)*.25,.12,26)
+ end
+end
 local last,tick0=-1,0
 run.Heartbeat:Connect(function(dt)
  tick0+=dt if tick0<1/32 then return end tick0=0
@@ -432,7 +575,11 @@ run.Heartbeat:Connect(function(dt)
   a.Size=V(.61,h,.65) a.Position=V(a.Position.X,1600+deck+.8+h*.5,82)
  end
  for _,a in actors do
-  if not a.placed or (a.origin-eye).Magnitude<350 then animate(a,t) end
+  local dist=(a.origin-eye).Magnitude
+  if not a.placed or dist<350 then
+   animate(a,t)
+   if dist<70 then updateBubble(a,t,dist) end
+  end
  end
  stepBillboards(t)
 end)
