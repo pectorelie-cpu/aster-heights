@@ -1,0 +1,129 @@
+{
+  "name": "Aster Heights",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Reception": {
+        "$path": "Hotel.server.lua"
+      },
+      "Suites": {
+        "$path": "Hotel.lua"
+      },
+      "District": {
+        "$path": "District.lua"
+      },
+      "Asteroid": {
+        "$path": "Asteroid.lua"
+      },
+      "Lift": {
+        "$path": "Lift.lua"
+      },
+      "Transit": {
+        "$path": "Transit.lua"
+      },
+      "Registry": {
+        "$path": "Registry.lua"
+      },
+      "Bays": {
+        "$path": "Bays.lua"
+      },
+      "City": {
+        "$path": "City.lua"
+      },
+      "Sortie": {
+        "$path": "Sortie.lua"
+      },
+      "Concourse": {
+        "$path": "Concourse.lua"
+      },
+      "LocalLift": {
+        "$path": "LocalLift.lua"
+      },
+      "Comms": {
+        "$path": "Comms.server.lua"
+      },
+      "Airframe": {
+        "$path": "Airframe.lua"
+      },
+      "Cockpit": {
+        "$path": "Cockpit.lua"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Visit": {
+          "$path": "Visit.client.lua"
+        },
+        "Body": {
+          "$path": "Body.lua"
+        },
+        "Awakening": {
+          "$path": "Awakening.lua"
+        },
+        "Traffic": {
+          "$path": "Traffic.lua"
+        },
+        "HotelLife": {
+          "$path": "HotelLife.lua"
+        },
+        "TransitView": {
+          "$path": "TransitView.lua"
+        },
+        "Tablet": {
+          "$path": "Tablet.lua"
+        },
+        "Passport": {
+          "$path": "Passport.lua"
+        },
+        "Cabin": {
+          "$path": "Cabin.client.lua"
+        },
+        "Wrist": {
+          "$path": "Wrist.lua"
+        },
+        "CityView": {
+          "$path": "CityView.lua"
+        },
+        "Pilot": {
+          "$path": "Pilot.client.lua"
+        },
+        "Signals": {
+          "$path": "Signals.lua"
+        },
+        "Acoustics": {
+          "$path": "Acoustics.lua"
+        },
+        "Ambience": {
+          "$path": "Ambience.client.lua"
+        },
+        "Comm": {
+          "$path": "Comm.client.lua"
+        },
+        "FlightDeck": {
+          "$path": "FlightDeck.lua"
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Origins": {
+        "$path": "Origins.lua"
+      },
+      "LineT1": {
+        "$path": "LineT1.lua"
+      },
+      "AsterShipyard": {
+        "$path": "Dock.lua"
+      }
+    }
+  }
+}

@@ -1,0 +1,134 @@
+local pl=game.Players.LocalPlayer
+local input=game:GetService("UserInputService")
+local run=game:GetService("RunService")
+local signal=game.ReplicatedStorage:WaitForChild("AsterSignal")
+local prompts=game:GetService("ProximityPromptService")
+local gui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
+gui.ResetOnSpawn=false gui.Enabled=false
+local function readout(y)
+ local a=Instance.new("TextLabel",gui)
+ a.BackgroundColor3=Color3.fromHex("091621") a.BackgroundTransparency=.12 a.BorderSizePixel=0
+ a.TextColor3=Color3.fromHex("93ede0") a.Font=Enum.Font.Code a.TextScaled=true
+ a.Position=UDim2.fromScale(.16,y) a.Size=UDim2.fromScale(.68,.048)
+ Instance.new("UITextSizeConstraint",a).MaxTextSize=19
+ return a
+end
+local info,keys=readout(.03),readout(.91)
+local cockpit=false
+local canopy=Instance.new("Model")
+local function rib(x,y,z,w,h,d,angle,color)
+ local a=Instance.new("Part")
+ a.Size=Vector3.new(w,h,d) a.Anchored=true a.CastShadow=false
+ a.CanCollide=false a.CanTouch=false a.CanQuery=false
+ a.Material=color and Enum.Material.Neon or Enum.Material.Metal
+ a.Color=Color3.fromHex(color or "182735")
+ a.CFrame=CFrame.new(x,y,z)*CFrame.Angles(0,0,angle) a.Parent=canopy
+end
+for _,s in {-1,1} do
+ rib(s*2.35,.04,-2.36,.16,4.2,.26,s*.27)
+ rib(s*2.22,.04,-2.34,.023,4.2,.03,s*.27,"698782")
+ rib(s*1.78,-1.47,-2.28,2.1,.42,.68,s*.26)
+ rib(s*1.78,-1.22,-2.26,1.35,.022,.035,s*.26,"eba95e")
+ for i=1,7 do rib(s*(.29+i*.073),-1.09,-2.13,.052,.09,.04,0,i<6 and "82dcd7" or "ffa251") end
+end
+rib(0,-1.46,-2.27,2.3,.55,.49,0)
+rib(0,1.79,-2.44,4.8,.47,.35,0)
+rib(0,0,-2.46,.11,.009,.01,0,"80e2d9")
+rib(0,0,-2.46,.009,.11,.01,0,"80e2d9")
+local draw,hide=require(script.Parent:WaitForChild("FlightDeck")).new(canopy)
+canopy.WorldPivot=CFrame.new()
+local actions=game:GetService("ContextActionService")
+local craft,stamp,yaw,pitch,nextSend,recall,view
+local char,frame,parts,oldFov
+local function visibleHull(visible)
+ for _,p in parts or {} do
+  if p.Parent then p.LocalTransparencyModifier=visible and 0 or 1 end
+ end
+end
+local function finish()
+ if not gui.Enabled then return end
+ visibleHull(true) hide() canopy.Parent=nil
+ gui.Enabled=false prompts.Enabled=true
+ pl:SetAttribute("ExternalPilot",nil)
+ local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=oldFov or 70
+ run:UnbindFromRenderStep("Pilot")
+ actions:UnbindAction("CockpitControls")
+end
+local function control(_,state,k)
+ if state==Enum.UserInputState.Begin then
+  local code=k.KeyCode
+  if code==Enum.KeyCode.V then cockpit=not cockpit
+  elseif not char:GetAttribute("Flying") then
+   if code==Enum.KeyCode.O or code==Enum.KeyCode.L then signal:FireServer("Dock","Launch") end
+   if code==Enum.KeyCode.X then signal:FireServer("Dock","Exit") end
+  elseif code==Enum.KeyCode.R then recall=true end
+ end
+ return Enum.ContextActionResult.Sink
+end
+local function step(dt)
+ if not char or char~=pl.Character or not char:GetAttribute("Piloting") then finish() return end
+ local cam=workspace.CurrentCamera
+ cam.CameraType=Enum.CameraType.Scriptable input.MouseBehavior=Enum.MouseBehavior.LockCenter
+ local ready=not char:GetAttribute("Flying")
+ local delta=input:GetMouseDelta()
+ local gas=not ready and (input:IsKeyDown(Enum.KeyCode.Z) or input:IsKeyDown(Enum.KeyCode.W))
+ local now=os.clock()
+ if not ready then
+  yaw-=delta.X*.003 pitch=math.clamp(pitch-delta.Y*.003,-1.49,1.49)
+  if now>nextSend then
+   nextSend=now+.04
+   local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
+   if net then net:FireServer(CFrame.fromOrientation(pitch,yaw,0).LookVector,gas,recall) end
+  end
+ end
+ local pose=craft[1]+craft[2]*math.min(.13,now-stamp)
+ view=view:Lerp(pose,1-math.exp(-22*dt))
+ cam.FieldOfView=72
+ info.Visible=not cockpit keys.Visible=not cockpit
+ visibleHull(not cockpit)
+ pl:SetAttribute("ExternalPilot",not cockpit)
+ if cockpit then
+  cam.CFrame=view*CFrame.new(0,2.77,-.32)
+  canopy.Parent=workspace canopy:PivotTo(cam.CFrame)
+  cam.Focus=view*CFrame.new(0,0,-30)
+ else
+  canopy.Parent=nil
+  local eye=ready and Vector3.new(6,4,-8) or Vector3.new(0,6,17)
+  cam.CFrame=CFrame.lookAt(view:PointToWorldSpace(eye),view:PointToWorldSpace(Vector3.new(0,1.45,0)))
+  cam.Focus=view
+ end
+ draw(cam.CFrame,craft,delta,gas,dt,cockpit,ready)
+end
+local function start(c)
+ if gui.Enabled or c~=pl.Character or not c:GetAttribute("Piloting") then return end
+ char=c
+ local bay=pl:GetAttribute("Bay") or 0
+ local yard=workspace:FindFirstChild("Dry docks")
+ frame=yard and yard:FindFirstChild(string.format("Frame %02d",bay))
+ parts=frame and frame:GetChildren() or {}
+ local seat=frame and frame:FindFirstChild("PilotSeat")
+ if not seat then signal:FireServer("Dock","Exit") return end
+ oldFov=workspace.CurrentCamera.FieldOfView
+ cockpit=true gui.Enabled=true prompts.Enabled=false yaw=0 pitch=0 nextSend=0 recall=false
+ view=seat.CFrame*CFrame.new(0,.46,-.28)
+ stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
+ info.Text="PILOT ONLINE    /    FLIGHT READY"
+ keys.Text="O  Launch    /    V  Cockpit    /    X  Exit"
+ actions:BindActionAtPriority("CockpitControls",control,false,5100,Enum.KeyCode.O,Enum.KeyCode.L,Enum.KeyCode.V,Enum.KeyCode.X,Enum.KeyCode.R,Enum.KeyCode.Space)
+ run:BindToRenderStep("Pilot",Enum.RenderPriority.Camera.Value+25,step)
+end
+local function watch(c)
+ c:GetAttributeChangedSignal("Piloting"):Connect(function()
+  if c:GetAttribute("Piloting") then start(c) elseif char==c then finish() end
+ end)
+ start(c)
+end
+pl.CharacterAdded:Connect(watch)
+pl.CharacterRemoving:Connect(finish)
+if pl.Character then watch(pl.Character) end
+signal.OnClientEvent:Connect(function(_,key,data)
+ if key~="Flight" or not gui.Enabled then return end
+ craft=data stamp=os.clock()
+ info.Text=string.format("%s   %03d SU/s    CAB %d    ENG %d    GYRO %d",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5])
+ keys.Text="Mouse  Steer    /    Z  Thrust    /    V  View    /    R  Recover"
+end)

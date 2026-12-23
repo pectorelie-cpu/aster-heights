@@ -1,0 +1,332 @@
+local V,F,C=Vector3.new,CFrame.new,Color3.fromHex
+local M=Enum.Material
+local frame=require(script.Parent.Airframe)
+local Cockpit=require(script.Parent.Cockpit)
+local ink,steel,ivory,brass,cyan,amber="101c29","354757","bcc5bf","a5673e","84f5ed","ffb967"
+local yard=Instance.new("Model") yard.Name="Dry docks"
+local function p(x,y,z,w,h,d,c,solid,m,parent)
+ local a=Instance.new("Part")
+ a.Anchored=true a.Size=V(w,h,d) a.Position=V(x,1600+y,z)
+ a.Material=m or M.Metal a.Color=C(c) a.CanCollide=solid or false a.CanTouch=false a.CanQuery=a.CanCollide
+ a.CastShadow=m~=M.Neon a.Parent=parent or yard return a
+end
+local function lit(x,y,z,w,h,d,c)return p(x,y,z,w,h,d,c,false,M.Neon)end
+local function wall(x,y,z,w,h,d)
+ local a=p(x,y,z,w,h,d,ink,true) a.Transparency=1
+end
+local function sign(x,y,z,w,h,str,face)
+ local a=p(x,y,z,w,h,.14,ink)
+ local g=Instance.new("SurfaceGui",a) g.Face=face or Enum.NormalId.Back g.LightInfluence=.1 g.CanvasSize=Vector2.new(w*40,h*40)
+ local l=Instance.new("TextLabel",g) l.BackgroundTransparency=1 l.Size=UDim2.fromScale(.94,.8) l.Position=UDim2.fromScale(.03,.1)
+ l.Text=str l.Font=Enum.Font.GothamBold l.TextScaled=true l.TextColor3=C(ivory)
+ return l
+end
+-- Perimeter follows the paving, with openings only at the two station crossings.
+for _,s in {-1,1} do
+ wall(s*94,18,-65,1,44,114)
+ wall(s*52,15,-9,84,29,1)
+ wall(s*9.5,6,-3,1,14,16)
+ wall(s*82,60,78,1,140,147)
+end
+wall(-47,12,-121,92,28,1) wall(56,12,-121,76,28,1)
+wall(0,60,109,164,140,1)
+for _,z in {-155,-393} do
+ 
+ for _,s in {-1,1} do
+  if z==-393 or s<0 then wall(9,8,z+34*s,22,18,.4) end
+  if z==-393 then wall(18,8,z+22*s,.45,18,24) end
+ end
+end
+wall(18,7,-155,.45,18,68)
+
+wall(44,9,-370,52,21,.5) wall(23,9,-416,10,21,.5) wall(55,9,-416,32,21,.5)
+local bays,owned,panels,storage,busy={},{},{},{},{}
+local function panel(x,y,z,n,title)
+ p(x,y+1.09,z-.24,2,2.18,.85,steel,true)
+ p(x,y+4.4,z,3.54,4.62,.65,brass,true)
+ local a=p(x,y+4.4,z+.45,3.18,4.24,.32,ink,true)
+ a:SetAttribute("Dock",title) a.Name="DockPanel" a:SetAttribute("Dock",title) a:SetAttribute("Index",n)
+ panels[n]=a
+ local q=Instance.new("ProximityPrompt",a) q.KeyboardKeyCode=Enum.KeyCode.F q.ObjectText=title q.ActionText="Access terminal" q.HoldDuration=.16 q.MaxActivationDistance=9
+ return q
+end
+local function center(i)return (i-6.5)*56 end
+return function(signal)
+ local function terminal(x,y,z,i,label)
+  panel(x,y,z,i,label).Triggered:Connect(function(pl)
+   signal:FireClient(pl,"","Bays",panels[i])
+  end)
+ end
+ terminal(46,0,-404,0,"BAY REGISTRY")
+ sign(46,8.35,-404.45,17.8,1.9,"T2    /    FLIGHT SERVICES")
+ for _,s in {-1,1} do
+  p(46+s*10,5,-405,1,10,1,steel,true)
+  lit(46+s*10,5,-404.46,.18,9,.07,amber)
+  lit(46+s*4,.08,-399,.15,.06,9,cyan)
+ end
+ -- Cross-shaft at the rear of the bays
+ p(0,-78,-450,656,2,32,ink,true)
+ for _,s in {-1,1} do
+  local edge=s*328
+  local side=46+s*10
+  p((edge+side)/2,-49,-450,math.abs(edge-side),2,32,ink,true)
+  p(46+10*s,-29,-450,1,55,26,steel,true)
+ end
+ p(46,-26,-461,20,60,2,steel,true)
+ for j=0,7 do
+  lit(46,-4-6*j,-459.9,19,.22,.15,cyan)
+ end
+ for j=0,80 do
+  local x=-320+j*8
+  p(x,-63,-465,.54,26,.8,steel)
+  lit(x,-64,-464.5,.17,14,.18,j%7==5 and amber or cyan)
+ end
+ for _,y in {-72,-55} do lit(0,y,-464,650,.16,.24,amber) end
+ p(0,-63,-434,656,28,1,steel,true)
+ for j=-40,40 do
+  p(j*8,-63,-435,1,26,1,ink)
+  lit(j*8,-63,-435.6,.25,15,.2,j%7==0 and amber or cyan)
+ end
+ for i=1,12 do
+  local x=center(i)
+  local tag=string.format("%02d",i)
+  sign(x,-62,-463,14,9,tag)
+  local accent=i%2==0 and cyan or amber
+  local build=Instance.new("Model",yard) build.Name="Frame "..tag
+  bays[i]={build=build,blocks={}}
+  p(x,-72,-520,56,8,106,steel,true)
+  if i==7 then
+   p(x,-27,-527,56,6,92,ink,true)
+   p(5,-27,-474,10,6,14,ink,true)
+   p(39,-27,-474,34,6,14,ink,true)
+  else p(x,-27,-520,56,6,106,ink,true) end
+  p(x,-49,-468,56,38,2,ink,true)
+  p(x,-49,-471,15,37,4,steel,true)
+  for _,s in {-1,1} do
+   p(x+s*27,-49,-531,2,38,82,ink,true)
+   p(x+s*27,-49,-474,2,38,12,ink,true)
+   p(x+s*27,-43,-485,2,26,10,ink,true)
+   lit(x+s*6,-62,-473.1,.29,11,.17,accent)
+   for j=0,5 do
+    local z=-478-j*17
+    p(x+24*s,-49,z,4,38,2,steel,true)
+    p(x+21*s,-35,z,2,13,2,ivory).Orientation=V(0,0,s*43)
+    lit(x+21.96*s,-53,z,.1,19,.49,accent)
+    p(x+25*s,-56,z-7,1,18,11,brass)
+    lit(x+14*s,-30.8,z,1.1,.46,13,ivory)
+    if j%2==0 then
+     local l=Instance.new("PointLight",lit(x+15*s,-37,z,1,1,1,amber))
+     l.Color=C("ffe3bc") l.Brightness=1.5 l.Range=45
+    end
+   end
+   lit(x+17*s,-67.9,-520,.15,.05,89,amber)
+   for j=0,17 do
+    p(x+18.6*s,-67.92,-482-4.6*j,1.6,.05,1,brass).Orientation=V(0,30*s,0)
+   end
+   p(x+s*24,-49,-573,6,44,6,ivory,true)
+   lit(x+s*20.94,-49,-574,.28,35,3,accent)
+   lit(x+s*24,-49,-576.1,.6,36,.2,accent)
+  end
+  p(x,-30,-573,42,6,6,steel,true)
+  sign(x,-30,-576.12,26,4,"ASTER   /   "..tag,Enum.NormalId.Front)
+  sign(x,-47,-473.2,13,7,tag,Enum.NormalId.Front)
+  bays[i].label=sign(x,-54,-473.2,14,2.4,"VACANT",Enum.NormalId.Front)
+  local glass=p(x,-49,-569,42,38,.22,cyan,true,M.Glass) glass.Transparency=.9 bays[i].shield=glass
+  for j=0,3 do lit(x,-67+j*11.8,-568.8,42,.055,.07,cyan) end
+  p(x,-67.8,-521,27,.4,33,ink,true).Name="BuildGrid"
+  for j=-5,4 do lit(x+j*3+1.5,-67.56,-521,.045,.035,33,"416574") end
+  for j=-6,5 do lit(x,-67.55,-521+j*3+1.5,27,.035,.035,"416574") end
+  -- Suspended service crane, tucked above the usable volume.
+  p(x,-33,-548,43,1.4,2.4,brass)
+  p(x-10,-34,-548,6,2,4,steel)
+  for _,s in {-1,1} do
+   p(x-10+s*1.35,-39,-548,.13,9,.13,ivory)
+   lit(x+s*15,-67.54,-521,.12,.08,39,cyan)
+   lit(x,-67.54,-521+s*19.4,30,.08,.12,cyan)
+   for k=0,3 do
+    local z=-545-k*5
+    p(x+19*s,-66.55,z,3.8,2.9,4.2,steel,true)
+    p(x+19*s,-65.02,z,3.86,.19,4.25,brass)
+    for _,a in {-1,1} do
+     p(x+19*s,-66.48,z+a*1.45,3.95,3.08,.24,ink)
+    end
+    lit(x+17.05*s,-66,z,.09,.18,1.5,accent)
+   end
+  end
+  p(x-10,-43.6,-548,4,1.3,1.5,brass)
+  lit(x-10,-44.3,-548,2,.14,.5,amber)
+  terminal(x+12,-68,-493,i,"SHIPYARD "..tag)
+  sign(x,-58,-494,13,2.2,"BUILD DECK   /   "..tag)
+  for _,s in {-1,1} do p(x+6*s,-63,-494,.36,10,.36,steel,true) end
+ end
+ yard.Parent=workspace
+ task.spawn(function()require(script.Parent.LocalLift)(yard,p,lit,sign)end)
+ task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
+ local function remaining(pl,blocks)
+  local left={2+(pl:GetAttribute("Plates") or 0),1,1,1}
+  for _,v in blocks do left[v[4]]-=1 end
+  return left
+ end
+ local function draw(i)
+  local b=bays[i] b.seat=nil b.prompt=nil
+  if b.owner then b.owner:SetAttribute("Assembled",b.assembled==true) b.owner:SetAttribute("Used",#b.blocks) for k,n in remaining(b.owner,b.blocks) do b.owner:SetAttribute("Stock"..k,n) end end b.build:ClearAllChildren()
+  for index,v in b.blocks do
+   local x,y,z=center(i)+v[1]*3,-66.1+3*v[2],-521+3*v[3]
+   local function part(dx,dy,dz,w,h,d,c,m)
+    local a=p(x+dx,y+dy,z+dz,w,h,d,c,false,m,b.build)
+    a.CanQuery=true a:SetAttribute("Cell",V(v[1],v[2],v[3])) a:SetAttribute("Module",index) return a
+   end
+   local kind=v[4]
+   if kind==1 then
+    part(0,0,0,2.97,2.72,2.97,steel)
+    part(0,1.4,0,2.78,.16,2.78,ivory)
+    part(0,-.8,0,2.99,.23,2.99,brass)
+   elseif kind==2 then
+    Cockpit.fit(b,index,v,part,signal)
+   elseif kind==4 then
+    part(0,0,0,1.6,1.6,1.6,cyan,M.Neon).Shape=Enum.PartType.Ball
+    for j=0,11 do
+     local t=math.rad(j*30)
+     part(math.cos(t)*1.24,math.sin(t)*1.24,0,.33,.68,1.92,j%3==0 and brass or steel).Orientation=V(0,0,j*30)
+    end
+    for _,s in {-1,1} do part(0,s*1.38,0,2.4,.2,2.4,ivory) end
+   else
+    for _,r in {{-.7,1.55,2.65,steel},{.13,.22,2.93,brass},{.58,.65,2.35,ink},{1,.28,2.82,steel},{1.17,.1,2.33,cyan},{1.25,.1,1.78,ink},{1.34,.12,1,cyan}} do
+     local a=part(0,0,r[1],r[2],r[3],r[3],r[4],r[4]==cyan and M.Neon or M.Metal)
+     a.Shape=Enum.PartType.Cylinder a.Orientation=V(0,90,0)
+    end
+   end
+  end
+ end
+ local function free(pl)
+  local i=owned[pl] if not i then return end
+  owned[pl]=nil bays[i].assembled=false bays[i].pilot=nil bays[i].blocks={} draw(i) bays[i].owner=nil
+  bays[i].label.Text="VACANT" panels[0]:SetAttribute("Bay"..i,nil) pl:SetAttribute("Bay",nil)
+ end
+ game.Players.PlayerRemoving:Connect(function(pl) free(pl) storage[pl]=nil busy[pl]=nil end)
+ local store
+ if game.GameId and game.GameId>0 then pcall(function()store=game:GetService("DataStoreService"):GetDataStore("AsterHull1")end) end
+ local function say(pl,msg) signal:FireClient(pl,msg,"Chime") end
+ signal.OnServerEvent:Connect(function(pl,key,action,n,v)
+  if busy[pl] then return end
+  if key=="RegistryTP" then
+   local c=pl.Character local r=c and c.PrimaryPart
+   if r and not r.Anchored and not c:GetAttribute("TransitOffset") and not c:GetAttribute("Flying") then
+    local h=c:FindFirstChild("Humanoid")
+    if h and not h.Sit then r.AssemblyLinearVelocity=V(0,0,0) c:PivotTo(F(46,1604,-397)) end
+   end
+   return
+  end
+  if key~="Dock" then return end
+  local char=pl.Character local root=char and char.PrimaryPart
+  local i=owned[pl]
+  if not root or root.Anchored then return end
+  local function near(j)return (root.Position-panels[j].Position).Magnitude<11 end
+  if char:GetAttribute("Piloting") and action~="Exit" and action~="Launch" then return end
+  if near(0) then
+   if action=="Claim" and not i and type(n)=="number" and bays[n] and not bays[n].owner then
+    bays[n].owner=pl owned[pl]=n pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
+    bays[n].label.Text=pl.Name panels[0]:SetAttribute("Bay"..n,pl.Name)
+    say(pl,"Bay "..n.." assigned. Select Transfer to depart.")
+   elseif action=="Release" and i then free(pl) say(pl,"Bay released.") end
+  end
+  if action=="Return" and type(n)=="number" and bays[n] and near(n) then i=n end
+  if action=="Visit" and type(n)=="number" and bays[n] and bays[n].owner and near(0) then i=n action="Go" end
+  if not i then return end
+  local x=center(i)
+  if (action=="Go" and near(0)) or (action=="Return" and near(i)) then
+   busy[pl]=true root.Anchored=true
+   local back=action=="Return"
+   signal:FireClient(pl,"","Transfer",{x,i,back,workspace:GetServerTimeNow()})
+   local start=workspace:GetServerTimeNow()
+   local function smooth(t)t=math.clamp(t,0,1) return t*t*(3-2*t)end
+   repeat
+    local t=workspace:GetServerTimeNow()-start
+    local u=back and 5-t or t
+    if not root.Parent then break end
+    root.CFrame=F(46+(x-46)*smooth((u-1.25)/3.2),1535+53*(1-smooth((u-.35)/1.1)),-451)
+    task.wait()
+   until t>=5
+   if root.Parent then
+    root.CFrame=back and F(46,1603.6,-397) or F(x,1535.6,-482)
+    root.AssemblyLinearVelocity=V(0,0,0) root.Anchored=false
+   end
+   busy[pl]=nil return
+  end
+  local b=bays[i]
+  if i~=owned[pl] then return end
+  if action=="Exit" and b.pilot==char then
+   Cockpit.exit(b,char)
+   root.CFrame=F(x,1536,-498)
+   return
+  end
+  if action=="Assemble" and near(i) and not b.assembled then
+   local pilot,reason=frame.validate(b.blocks)
+   if not pilot then say(pl,reason) return end
+   b.assembled=true draw(i)
+   say(pl,"Assembly complete. Press F at the cockpit to board.")
+   return
+  end
+  if b.assembled and action~="Launch" and action~="Clear" and action~="Save" then
+   say(pl,"Assembly locked. Clear deck to recover your modules.") return
+  end
+  if action=="Launch" then
+   if not b.assembled or not b.seat or b.pilot~=char or b.seat.Occupant~=char:FindFirstChild("Humanoid") then
+    say(pl,"Assemble at the terminal, then press F at your cockpit.") return
+   end
+   busy[pl]=true
+   local ok,err=pcall(function()require(script.Parent.Sortie)(pl,b,x,signal,say)end)
+   if not ok then warn(err) say(pl,"Launch aborted. Modules returned to the deck.") end
+   Cockpit.exit(b,char)
+   char:SetAttribute("Flying",nil)
+   if root.Parent then root.Anchored=false root.CFrame=F(x,1536,-498) root.AssemblyLinearVelocity=V(0,0,0) end
+   if owned[pl]==i then b.assembled=ok and frame.validate(b.blocks)~=nil end
+   busy[pl]=nil
+   if pl.Parent and owned[pl]==i then draw(i) end
+   return
+  end
+  if action=="Edit" then
+   local d=root.Position-V(x,1532,-521)
+   if math.abs(d.X)>24 or math.abs(d.Z)>38 or math.abs(d.Y)>28 or type(v)~="table" then return end
+   for j,k in {4,8,5,4} do local a=v[j] if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end end
+   for j,a in b.blocks do
+    if frame.distance(a,v)==0 then
+     if v[4]==0 then table.remove(b.blocks,j) draw(i) end
+     return
+    end
+   end
+   if v[4]==0 then return end
+   if remaining(pl,b.blocks)[v[4]]<=0 then say(pl,"Out of stock.") return end
+   local supported=v[2]==0
+   for _,a in b.blocks do if frame.distance(a,v)==1 then supported=true end end
+   if not supported then return end
+   table.insert(b.blocks,{v[1],v[2],v[3],v[4]}) draw(i) return
+  end
+  if not near(i) then return end
+  if action=="Purchase" then
+   local credits=pl:GetAttribute("Credits") or 0
+   if credits<15 or (pl:GetAttribute("Plates") or 0)>=4 then say(pl,"Need 15 SC. Limit 4 additional plates.") return end
+   pl:SetAttribute("Credits",credits-15) pl:SetAttribute("Plates",(pl:GetAttribute("Plates") or 0)+1)
+  elseif action=="Example" then
+   b.blocks={{0,0,-1,2},{0,0,0,4},{0,0,1,3},{1,0,0,1},{-1,0,0,1}}
+  elseif action=="Clear" then b.blocks={} b.assembled=false
+  elseif action=="Save" or action=="Load" then
+   busy[pl]=true
+   local save=action=="Save"
+   if save then storage[pl]=table.clone(b.blocks) end
+   local ok,data=false,nil
+   if store then ok,data=pcall(function()
+    if save then store:SetAsync("p"..pl.UserId,storage[pl]) else return store:GetAsync("p"..pl.UserId) end
+   end) end
+   busy[pl]=nil
+   if not pl.Parent or not owned[pl] then return end
+   if save then say(pl,ok and "Blueprint saved." or "Blueprint saved for this session.") return end
+   local plan=storage[pl] or (ok and data)
+   if not plan then say(pl,"No blueprint available.") return end
+   for _,left in remaining(pl,plan) do if left<0 then say(pl,"Blueprint exceeds current stock.") return end end
+   for j,a in plan do for k=1,j-1 do if frame.distance(a,plan[k])==0 then say(pl,"Legacy blueprint overlaps the taller cockpit.") return end end end
+   b.blocks=table.clone(plan)
+  else return end
+  draw(i) say(pl,"Build deck ready. Press B beside the grid to edit.")
+ end)
+end

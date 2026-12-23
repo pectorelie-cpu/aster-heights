@@ -1,0 +1,5 @@
+*.lua text eol=lf
+*.cjs text eol=lf
+*.json text eol=lf
+*.cmd text eol=crlf
+*.md text eol=lf

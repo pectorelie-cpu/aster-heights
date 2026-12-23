@@ -1,0 +1,281 @@
+-- T1 runs on the shared station clock. Travellers are server-owned during the trip.
+local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
+local mat=Enum.Material
+local navy,slate,bone,bronze,gold,ice,glass="12202c","394954","d8d2bb","a26943","ffb971","8fedef","31596b"
+local line=Instance.new("Model")
+line.Name="Aster T1"
+local target=line
+local function p(x,y,z,w,h,d,c,m,solid)
+ local a=Instance.new("Part")
+ a.Anchored=true a.CanCollide=solid or false a.CanTouch=false a.CanQuery=a.CanCollide
+ a.Color=C(c) a.Size=V(w,h,d) a.Position=V(x,1600+y,z) a.Material=m or mat.Metal
+ if m==mat.Glass then a.Transparency=.64 end
+ if m==mat.Glass or m==mat.Neon then a.CastShadow=false end
+ a.Parent=target return a
+end
+local function lit(x,y,z,w,h,d,c)return p(x,y,z,w,h,d,c,mat.Neon)end
+local function lamp(part,color,range)
+ local l=Instance.new("PointLight",part) l.Color=C(color) l.Range=range l.Brightness=1.2
+end
+local faces=Enum.NormalId
+local function sign(x,y,z,w,h,str,c,face)
+ local side=face==faces.Left or face==faces.Right
+ local a=p(x,y,z,side and .22 or w,h,side and w or .22,navy)
+ local gui=Instance.new("SurfaceGui",a) gui.Face=face gui.LightInfluence=.07
+ gui.CanvasSize=Vector2.new(w*40,h*40)
+ local t=Instance.new("TextLabel",gui)
+ t.Position=UDim2.fromScale(.04,.12) t.Size=UDim2.fromScale(.92,.76) t.TextScaled=true
+ t.Font=Enum.Font.GothamMedium t.BackgroundTransparency=1 t.TextColor3=C(c) t.Text=str
+ return t
+end
+local T=require(game.ReplicatedStorage:WaitForChild("LineT1"))
+local from,to=T.origin,T.finish
+-- Three-dimensional rails follow the same curve as the car.
+for n=-5,42 do
+ local u,v=n/38,(n+1)/38
+ local function rail(offset,y,width,height,color,neon)
+  local a=(T.frame(u)*F(offset,y,0)).Position
+  local b=(T.frame(v)*F(offset,y,0)).Position
+  local stripe=p(0,0,0,width,height,(a-b).Magnitude+.07,color,neon and mat.Neon)
+  stripe.CFrame=F((a+b)*.5,b)
+ end
+ rail(0,-5,11,2.7,slate)
+ for _,s in {-1,1} do
+  rail(4*s,-3,1.3,1.72,bronze)
+  rail(4*s,-2.11,.36,.11,ice,true)
+ end
+ if n%4==0 then
+  local at=T.point(u)
+  p(at.X,(at.Y-1676)/2,at.Z,4,at.Y-1610+66,5,slate,nil,true)
+  p(at.X,at.Y-1608,at.Z,10,3,7,navy)
+  lit(at.X,at.Y-1609.6,at.Z,9.7,.22,6.6,ice)
+ end
+end
+local function barrier(x,y,z,w,h,d)
+ local a=p(x,y,z,w,h,d,navy,nil,true)
+ a.Transparency=1 a.CastShadow=false return a
+end
+-- Walk from the base of the stairs to the blue line.
+for _,x in {5,13} do lit(x,.058,-81,.086,.04,79,ice) end
+sign(9,9,-119,18,3.8,"T1   /   HANGARS",ice,faces.Back)
+for _,x in {0,18} do p(x,5,-119,.48,10,.48,bronze,nil,true) end
+local stops={}
+for i,z in {from,to} do
+ local departure=i==1
+ local destination=departure and "HANGARS" or "ASTER HOTEL"
+ p(9,-2,z,22,4,68,slate,mat.Slate,true)
+ p(9,-35,z,14,62,54,navy,nil,true)
+ p(9,11,z,24,1,56,navy,nil,true)
+ for j=-3,3 do
+  local a=z+j*8
+  if departure or math.abs(j)>1 then
+   p(18,5.25,a,.86,10.5,1.12,bronze,nil,true)
+   lit(17.53,5.7,a,.08,7,.16,gold)
+  end
+  p(9,10.32,a,22,.35,.76,slate)
+  lit(9,10.12,a,14,.08,.23,gold)
+ end
+ for _,s in {-1,1} do
+  lamp(lit(7,10,z+s*13,1,.1,4,gold),gold,20)
+  p(-1,2,z+s*19,.35,4,30,glass,mat.Glass,true)
+  lit(-1,4,z+s*19,.39,.1,30,ice)
+  p(18,2,z+s*22,.32,4,24,glass,mat.Glass,true)
+  p(15,.87,z+s*17,4,1.74,9,bronze,mat.Wood,true)
+  p(16.7,2.4,z+s*17,.6,1.8,9,slate,mat.Fabric,true)
+  for k=-1,1 do
+   local seat=Instance.new("Seat",line)
+   seat.Size=V(2.84,.32,2.88) seat.Anchored=true seat.Material=mat.Fabric seat.Color=C("437478")
+   seat.CFrame=F(14.86,1601.9,z+s*17+2.96*k)*A(0,math.pi/2,0)
+  end
+  if not departure or s<0 then p(9,2,z+s*33.8,20,4,.4,glass,mat.Glass,true) end
+ end
+ if departure then p(18,2,z,.32,4,22,glass,mat.Glass,true) end
+ lit(.5,.041,z,.31,.06,66,gold)
+ local gate=barrier(-1,6,z,.3,12,10)
+ local ramp=p(-2.33,-.18,z,3.55,.32,9.9,slate,nil,true)
+ ramp.Transparency=1
+ -- Only static contact geometry carries free-moving avatars during a station stop.
+ barrier(-9,-.47,z,12,.94,39)
+ barrier(-9,8.5,z,12,.74,39)
+ barrier(-14.79,4,z,.42,8,39)
+ for _,side in {-1,1} do
+  barrier(-9,4,z+side*19,12,8,.35)
+  barrier(-3.21,4,z+side*12,.42,8,14)
+  barrier(-1,7,z+side*19.5,.3,18,29)
+  p(-1,5,z+side*5.3,.76,10,.66,slate,nil,true)
+  lit(-.6,5,z+side*5.3,.07,8,.11,ice)
+ end
+ for n=1,8 do
+  local v=T.seat(n).Position
+  barrier(-9+v.X,1.1,z+v.Z,2.45,2.2,3.5)
+ end
+ local board=p(-.93,8.9,z,.54,2.9,19,navy)
+ board.Name="Route"..i
+ for _,side in {-1,1} do
+  lit(-.64,8.9,z+side*9.38,.05,2.72,.1,ice)
+ end
+ stops[i]={gate=gate,z=z}
+end
+-- Hangar customs, exterior only. The pressure doors remain shut.
+local z=to
+p(46,-2,z,52,4,47,slate,mat.Slate,true)
+p(47,-36,z,50,64,43,navy,nil,true)
+p(98,-9,z,62,90,104,navy,nil,true)
+p(98,36,z,69,2,110,slate,nil,true)
+p(98,39,z,57,4,92,navy)
+p(59,18,z,33,1.6,61,bone,nil,true)
+lit(42.4,17.74,z,.28,.4,59,gold)
+for _,s in {-1,1} do
+ for _,v in (s<0 and {{24,9},{56,33}} or {{46,53}}) do
+  p(v[1],2,z+s*23,v[2],4,.6,glass,mat.Glass,true)
+  lit(v[1],4,z+s*23,v[2],.13,.61,ice)
+ end
+ p(66,6,z+s*5,2,12,9.85,slate,nil,true)
+ for n=1,5 do p(64.93,n*1.93,z+s*5,.22,.11,9,navy) end
+ p(63,7.4,z+s*11,5,14.8,2,bone,nil,true)
+ lit(60.43,7.4,z+s*11,.18,12,.46,gold)
+ lit(43,.064,z+s*5,46,.045,.19,ice)
+ for j=0,5 do
+  local a=z+s*(17+j*6)
+  p(64,16,a,6,33,4,j%3==0 and bronze or slate,nil,true)
+  lit(60.87,26,a,.32,9,1,ice)
+ end
+ for j=0,3 do
+  local x=69+j*17
+  p(x,23,z+s*52,5,32,4,bone)
+  lit(x,39.4,z+s*52,1,.8,1,"ff7351")
+ end
+ lamp(lit(54,17,z+s*9,13,.4,.6,gold),gold,26)
+end
+sign(60.66,25,z,30,8,"H A N G A R S",bone,faces.Left)
+sign(64,8,z,15,2,"BAY DIRECTORY    /    01 - 12",gold,faces.Left)
+sign(28,8,z,16,3.5,"T1   /   HOTEL",ice,faces.Right)
+for _,s in {-1,1} do p(28,4,z+s*8,.44,8,.44,bronze,nil,true) end
+
+-- Observation car. All panels are visual, with client interpolation on a fixed route.
+local car=Instance.new("Model") car.Name="Meridian" target=car
+car.PrimaryPart=p(-9,-.47,from,12,.94,39,navy)
+p(-9,.02,from,11.8,.12,38,slate,mat.Slate)
+p(-9,8.5,from,12,.74,39,bone)
+p(-9,9,from,9,.5,32,slate)
+for _,s in {-1,1} do
+ local x=-9+s*5.79
+ -- Right side has a ten-stud boarding aperture.
+ for _,k in {-1,1} do
+  local dz=from+k*(s==1 and 12 or 9.5)
+  local len=s==1 and 14 or 19
+  p(x,1,dz,.46,2,len,bone)
+  p(x,4.7,dz,.2,5.45,len,glass,mat.Glass)
+  lit(x+s*.27,1.58,dz,.09,.19,len,ice)
+ end
+ p(x,7.74,from,.48,.94,38,navy)
+ lit(-9+s*3,8.04,from,.34,.1,36,gold)
+ local a=from+s*19
+ p(-9,4.87,a,11.8,6.2,.26,glass,mat.Glass)
+ p(-9,1,a,12,2.7,2,slate)
+ p(-9,7.98,a,12,.9,1.7,navy)
+ lit(-9,1.63,a+s*1.04,9,.26,.12,ice)
+ for _,j in {-19,-5,5,19} do p(x,4.7,from+j,.47,5.6,.41,slate) end
+ for j=1,4 do
+  local az=from+T.seat(j).Position.Z
+  local ax=-9+s*3.82
+  p(ax,1.07,az,2.48,2,3.55,navy)
+  p(ax,2.03,az,2.55,.46,3.62,"436368",mat.Fabric)
+  p(ax+s*1.12,3,az,.49,2.6,3.58,"436368",mat.Fabric)
+  p(ax+s,4.54,az,.63,.74,2.8,bronze,mat.Fabric)
+ end
+end
+lamp(lit(-9,8,from,1,.1,8,gold),gold,19)
+car.Parent=line
+local event=Instance.new("RemoteEvent",line) event.Name="CabinSeat"
+local riders,occupied={},{}
+local epoch=workspace:GetServerTimeNow()
+line:SetAttribute("Epoch",epoch)
+line.Parent=workspace
+local function board(pl,root,h)
+ local r={root=root,char=pl.Character,h=h,rotate=h.AutoRotate}
+ root.Anchored=true h.AutoRotate=false riders[pl]=r
+ return r
+end
+local function release(pl)
+ local r=riders[pl] if not r then return end
+ if r.seat then occupied[r.seat]=nil end
+ riders[pl]=nil
+ r.char:SetAttribute("TransitOffset",nil)
+ r.char:SetAttribute("TransitSeat",nil)
+ if r.root.Parent then
+  r.h.Sit=false r.h.AutoRotate=r.rotate
+  r.root.AssemblyLinearVelocity=V(0,0,0)
+  r.root.Anchored=false
+ end
+end
+game.Players.PlayerRemoving:Connect(release)
+local function setOffset(r,offset,n)
+ r.offset=offset r.seat=n r.h.Sit=n~=nil
+ r.char:SetAttribute("TransitSeat",n)
+ r.char:SetAttribute("TransitOffset",offset)
+end
+event.OnServerEvent:Connect(function(pl,n)
+ local i,s,u=T.travel(workspace:GetServerTimeNow()-epoch)
+ local root=pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+ local h=pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
+ if not root or not h or h.Health<=0 then return end
+ local cf=T.frame(u)
+ local r=riders[pl]
+ if r and r.seat then
+  local seat=r.seat
+  occupied[seat]=nil
+  local p=T.seat(seat).Position
+  setOffset(r,F(math.sign(p.X),3.2,p.Z),nil)
+  root.CFrame=cf*r.offset
+  if s<14.9 then release(pl) end
+  return
+ end
+ if type(n)~="number" or n%1~=0 or n<1 or n>8 or occupied[n] or (not r and (root.Anchored or h.Sit or s>=14.9)) then return end
+ local seat=T.seat(n)
+ local localPos=cf:PointToObjectSpace(root.Position)
+ if (localPos-seat.Position).Magnitude>6 or math.abs(localPos.X)>5.9 then return end
+ occupied[n]=pl
+ r=r or board(pl,root,h)
+ setOffset(r,seat,n)
+ root.CFrame=cf*seat
+end)
+local last
+game:GetService("RunService").Heartbeat:Connect(function()
+ local i,s,u=T.travel(workspace:GetServerTimeNow()-epoch)
+ local cf=T.frame(u)
+ local state=i*10+(s<1.1 and 0 or s<14.9 and 1 or 2)
+ if last~=state then
+  last=state
+  if s>=14.9 then
+   -- The threshold belongs to the platform until the traveller crosses the hinge.
+   for _,pl in game.Players:GetPlayers() do
+    local char=pl.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    local h=char and char:FindFirstChildOfClass("Humanoid")
+    if not riders[pl] and root and not root.Anchored and h and h.Health>0 then
+     local v=root.Position-V(-9,1600,stops[i].z)
+     if math.abs(v.Z)<19 and v.Y>0 and v.Y<8 and v.X> -5.9 and v.X<9.5 then
+      if v.X<6.2 then
+       local x=math.clamp(v.X,-4.8,4.8)
+       local y=math.clamp(v.Y,2.8,5.35)
+       setOffset(board(pl,root,h),F(x,y,v.Z)*root.CFrame.Rotation,nil)
+      else
+       root.CFrame+=V(10-v.X,0,0)
+      end
+     end
+    end
+   end
+  end
+  for j,stop in stops do stop.gate.CanCollide=not (i==j and s>=1.1 and s<14.9) end
+ end
+ for pl,r in riders do
+  if r.char~=pl.Character or r.h.Health<=0 or not r.root.Parent then release(pl)
+  else
+   r.root.CFrame=cf*r.offset
+   if not r.seat and s<14.9 then release(pl)
+   elseif r.seat and not r.h.Sit then r.h.Sit=true end
+  end
+ end
+end)
+return line
