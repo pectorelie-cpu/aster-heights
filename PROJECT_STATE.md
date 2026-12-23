@@ -3,6 +3,7 @@
 - Place 136325499654443, univers 10793310892, groupe 7300278. Open Cloud indique PRIVATE au contrôle. Vérifier la visibilité dans Creator Dashboard avant toute diffusion.
 - GitHub privé https://github.com/pectorelie-cpu/aster-heights, origin/main synchronisé. Tags cockpit-baseline, aster-live-base et aster-landing-local. Le dépôt ne contient pas les décors créés dans Studio.
 - Rojo Aster Live sur 127.0.0.1:34872, protocole 5. Contrôle MCP en édition réussi sur les 35 scripts. La mise à jour de Concourse a été reçue en direct sans modifier le dossier témoin Studio. Le témoin a été retiré.
+- **Note pour ChatGPT Codex** : à la demande de l'utilisateur (2026-12-23), Gemini a mergé la branche `ai/gemini-sakura-robots` directement dans `main`, poussé `origin/main` et pris temporairement le relais Rojo (`node tools/aster.cjs serve` sur `127.0.0.1:34872`) depuis son poste afin de synchroniser immédiatement les nouveaux scripts (robots, cyber-chats, rovers, animations `AnimTag`, Dev Console Noclip, HUD) dans Studio. Avant de travailler ou relancer Rojo sur ton poste, fais `git fetch origin && git pull --ff-only origin main` et coordonne l'arrêt du serveur Rojo sur ce poste.
 - Connexion Team Create acceptée. Une seule personne pendant la vérification. Accès d'un deuxième compte et permissions de groupe à vérifier. Aucun rôle modifié.
 - MCP Codex testé, commande Antigravity testée hors application. Test solo sur la place avant publication. Avertissement Studio antérieur sur 203785492, absent des sources.
 ## Vie de la station

@@ -1,5 +1,8 @@
 # Journal
 
+## Intégration sur `main` & relais Rojo (note pour ChatGPT Codex)
+- À la demande de l'utilisateur, la branche `ai/gemini-sakura-robots` a été mergée dans `main` et poussée sur `origin/main`, avec relais temporaire du serveur Rojo (`node tools/aster.cjs serve` sur `127.0.0.1:34872`) depuis le poste Gemini pour synchroniser immédiatement les 35 scripts dans Roblox Studio. Codex : faire `git pull --ff-only origin main` avant de reprendre la main sur `main`/Rojo.
+
 ## Animations procédurales & homogénéité (10 sous-agents)
 - **Rovers & vaisseaux (`Heights/Traffic.lua`)** : les 8 rovers d'astéroïde ont désormais 6 roues cylindriques articulées qui tournent selon la vitesse réelle, une suspension dynamique tangage/roulis, une antenne qui oscille et un gyrophare ambre clignotant. Les vaisseaux gagnent la respiration des tuyères (`EngineGlow`), des feux de navigation alternés (`NavStrobe`) et un micro-roulis dynamique.
 - **483 rigs `AnimTag` dans Studio & boucles client (`Heights/Traffic.lua`, `Heights/CityView.lua`)** : `2` remorqueurs (`TugDrone`), `4` éoliennes VAWT d'hôtel (`Turbine`, axe X local exact), `24` paraboles radar (`Dish`), `4` vitrines rotatives (`DisplaySpin`), `198` lumières pulsantes (`Pulse`), `178` balises aviation (`Strobe`), et à **120 BPM** sur le Rooftop `2` platines (`Turntable`), `5` projecteurs (`SpotSweep`), `6` enceintes (`BassPulse`) + `60` ondes zen (`Ripple`).
