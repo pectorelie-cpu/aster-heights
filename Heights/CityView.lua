@@ -1349,7 +1349,7 @@ local function collectAnims(folder)
     table.insert(animProps,{
      inst=d,primary=primary,tag=tag,isModel=isModel,origin=origin,pos=pos,glows=glows,
      phase=tonumber(d:GetAttribute("AnimPhase")) or 0,
-     trans=tonumber(d:GetAttribute("AnimTrans")) or d.Transparency or 0,
+     trans=tonumber(d:GetAttribute("AnimTrans")) or (not isModel and d.Transparency) or 0,
      lastTrans=-1,
      bucket=bucket,
      cull=tag=="Ripple" and 110 or 150,
