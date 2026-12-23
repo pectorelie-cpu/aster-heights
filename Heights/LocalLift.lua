@@ -5,6 +5,7 @@ local ink,metal,white,ice="172533","455765","c3c0ae","77eae5"
 return function(yard,p,lit,sign)
  local car=yard:FindFirstChild("L2")
  local placed=car~=nil
+ if not placed and workspace:GetAttribute("AsterMap") then return end
  if not placed then
  local function deck(x,z,w,d)
   p(x,-.55,z,w,1.1,d,metal,true)

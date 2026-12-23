@@ -288,6 +288,7 @@ local function dronePose(d,i,t)
 end
 local center=base+V(14,21,32)
 local rings={} local sat,satB,board
+local holoCore,holoR1,holoR2
 local campus=map:WaitForChild("Aster Hotel")
 local function register(p)
  if p.Name=="OrbitBand" then
@@ -298,6 +299,14 @@ local function register(p)
 end
 campus.DescendantAdded:Connect(register)
 for _,p in campus:GetDescendants() do register(p) end
+if not server then
+ local valley=map:FindFirstChild("Aster Valley")
+ if valley then
+  holoCore=valley:FindFirstChild("HoloStatueCore",true)
+  holoR1=valley:FindFirstChild("HoloRing1",true)
+  holoR2=valley:FindFirstChild("HoloRing2",true)
+ end
+end
 local f=0 local nextBoard=0
 local elapsed=0
 local function path(r,t)
@@ -361,6 +370,13 @@ local function render(dt)
   end
   if sat then sat.CFrame=cf*A(0,t*.14635,0)*A(.31,0,.38)*A(0,t*.49,0)*F(0,0,5) end
   if satB then satB.CFrame=cf*A(0,t*.0605,0)*A(-.7,0,.46)*A(0,-t*.31,0)*F(0,0,6.4) end
+ end
+ if holoCore and holoCore.Parent then
+  local o=holoCore:GetAttribute("HoloOrigin") or holoCore.Position
+  local bob=V(math.sin(t*.7)*.14,math.sin(t*1.15)*.28,math.cos(t*.6)*.14)
+  holoCore.CFrame=F(o+bob)*A(math.sin(t*.45)*.26,t*.38,math.cos(t*.52)*.22)
+  if holoR1 and holoR1.Parent then holoR1.CFrame=F(o+bob*.5)*A(.32+math.sin(t*.4)*.15,t*.65,.22) end
+  if holoR2 and holoR2.Parent then holoR2.CFrame=F(o+bob*.5)*A(-.28,-t*.52,-.34+math.cos(t*.38)*.15) end
  end
 end
 if server then

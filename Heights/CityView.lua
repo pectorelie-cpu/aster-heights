@@ -214,15 +214,18 @@ if server then
   local function sub(size,c,lit,orb,off)
    local p=make(size,c,lit,orb) p.Anchored=false p.Massless=true p.Parent=m
    local j=Instance.new("Weld") j.C0=off j.Part0=root j.Part1=p j.Parent=p
+   return j,p
   end
-  sub(V(.95,.46,.32),ink,false,false,F(0,.05,-.52))
-  sub(V(.22,.18,.1),slot==2 and rose or ice,true,true,F(-.22,.06,-.66))
-  sub(V(.22,.18,.1),slot==2 and rose or ice,true,true,F(.22,.06,-.66))
-  sub(V(.12,.5,.12),copper,false,false,F(0,.68,0))
-  sub(V(.24,.24,.24),"ffb971",true,true,F(0,.96,0))
-  sub(V(.72,.16,.72),ice,true,true,F(0,-.54,0))
+  local visor=sub(V(.95,.46,.32),ink,false,false,F(0,.05,-.52))
+  local eyeL=sub(V(.22,.18,.1),slot==2 and rose or ice,true,true,F(-.22,.06,-.66))
+  local eyeR=sub(V(.22,.18,.1),slot==2 and rose or ice,true,true,F(.22,.06,-.66))
+  local ant=sub(V(.12,.5,.12),copper,false,false,F(0,.68,0))
+  local tip=sub(V(.24,.24,.24),"ffb971",true,true,F(0,.96,0))
+  local ring=sub(V(.72,.16,.72),ice,true,true,F(0,-.54,0))
+  local finL=sub(V(.14,.32,.78),copper,false,false,F(-.68,0,.05))
+  local finR=sub(V(.14,.32,.78),copper,false,false,F(.68,0,.05))
   m.Parent=pets
-  return m
+  return {model=m,visor=visor,eyeL=eyeL,eyeR=eyeR,ant=ant,tip=tip,ring=ring,finL=finL,finR=finR}
  end
  local function stepPets(t)
   local players=game.Players and game.Players.GetPlayers and game.Players:GetPlayers() or {}
@@ -234,24 +237,34 @@ if server then
    if not list and want>0 then list={} owned[pl]=list end
    if list then
     while #list<want do table.insert(list,makePet(pl,#list+1)) end
-    while #list>want do local m=table.remove(list) if m then m:Destroy() end end
+    while #list>want do local b=table.remove(list) if b then b.model:Destroy() end end
     local c=pl.Character
     local root=c and c.PrimaryPart
     local hide=not root or c:GetAttribute("Flying")
-    for k,m in list do
+    for k,b in list do
      if hide then
-      m.PrimaryPart.CFrame=F(0,1500,0)
+      b.model.PrimaryPart.CFrame=F(0,1500,0)
      else
       local ang=t*1.35+k*2.1
-      local goal=root.Position+V(math.cos(ang)*3.2,2.4+.35*math.sin(t*3.2+k),math.sin(ang)*3.2)
-      m.PrimaryPart.CFrame=F(goal,root.Position+V(0,1.6,0))
+      local bob=.38*math.sin(t*3.2+k)
+      local goal=root.Position+V(math.cos(ang)*3.2,2.4+bob,math.sin(ang)*3.2)
+      local bank=math.sin(t*2.1+k)*.18
+      local nod=math.sin(t*1.9+k)*.14
+      b.model.PrimaryPart.CFrame=F(goal,root.Position+V(0,1.7+bob*.4,0))*A(nod,0,bank)
+      local flap=math.sin(t*8.5+k)*.32
+      b.finL.C0=F(-.68,0,.05)*A(0,0,.22+flap)
+      b.finR.C0=F(.68,0,.05)*A(0,0,-.22-flap)
+      local sway=math.sin(t*4.5+k)*.16
+      b.ant.C0=F(0,.68,0)*A(0,0,sway)
+      b.tip.C0=F(-sway*.25,.96,0)
+      b.ring.C0=F(0,-.54-.06*math.sin(t*9+k),0)
      end
     end
    end
   end
   for pl,list in pairs(owned) do
    if not active[pl] then
-    for _,m in list do m:Destroy() end
+    for _,b in list do b.model:Destroy() end
     owned[pl]=nil
    end
   end
