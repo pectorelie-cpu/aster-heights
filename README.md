@@ -4,6 +4,10 @@ Ouvrir la place Cockpit conservée dans Studio, puis la même expérience privé
 
 Le projet actif est live.project.json. Le default.project.json racine et les archives concernent les anciens prototypes. Heights/default.project.json décrit le projet historique autonome. Aucun export de place n'est nécessaire pour développer.
 
-Prérequis de cette machine Windows : Git, Node, Rojo 7.6.1 et plugin Studio. Les deux exécutables Luau locaux vérifiés par tools/aster.cjs sont conservés dans la sauvegarde, hors Git. Pour un autre poste, restaurer ces outils et le projet Studio séparément.
+Prérequis de cette machine Windows : Git, Node, Rojo 7.7.0-rc.1 (protocole 5, même version que le plugin installé) et plugin Studio. Les deux exécutables Luau locaux vérifiés par tools/aster.cjs sont conservés dans la sauvegarde, hors Git. Pour un autre poste, restaurer ces outils et le projet Studio séparément.
 
 [État](PROJECT_STATE.md) · [Collaboration](COLLABORATION.md) · [Agents](AGENTS.md) · [Architecture](ARCHITECTURE.md)
+
+Le lanceur utilise le binaire Node vérifié sous %LOCALAPPDATA%\AsterDev et la version de Rojo correspondant au plugin Studio. En cas de port occupé, il vérifie le serveur existant. Ne pas utiliser le raccourci global rojo serve dans ce dossier.
+
+Guides officiels : [Rojo](https://rojo.space/docs/v7/project-format/), [Roblox MCP](https://create.roblox.com/docs/studio/mcp), [Team Create](https://create.roblox.com/docs/projects/collaboration), [GitHub CLI](https://cli.github.com/manual/gh_repo_create), [Codex](https://developers.openai.com/codex/mcp/), [Antigravity](https://antigravity.google/docs/mcp/).

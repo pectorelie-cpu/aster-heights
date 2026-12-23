@@ -5,3 +5,6 @@ Base conservée avec hôtel, ville, transports, baies, assemblage, pilotage, com
 
 ## Migration
 Serveur Rojo dédié aux scripts, suivi Git du code, tâches isolées, validations et documentation partagée. Les archives originales restent locales.
+
+## Atterrissage
+Demande serveur, portes mobiles, repère de baie, alignement, rétropropulseurs et freinage selon les pièces intactes. Les anciens plans restent lisibles. Versions Git cockpit-baseline et aster-live-base conservées.

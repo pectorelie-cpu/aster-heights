@@ -9,6 +9,7 @@ function run(cmd,args,out=false){
 }
 const git=(...args)=>run('git',args,true)
 const main=path.dirname(path.resolve(git('rev-parse','--git-common-dir')))
+const rojo=path.join(process.env.USERPROFILE,'.aftman/tool-storage/rojo-rbx/rojo/7.7.0-rc.1/rojo.exe')
 const gh=path.join(process.env.LOCALAPPDATA,'AsterDev/gh/bin/gh.exe')
 const remote=()=>git('remote').split('\n').includes('origin')
 function clean(){check(!git('status','--porcelain'),'Uncommitted changes. Inspect git status.')}
@@ -57,7 +58,7 @@ function test(){
 async function audit(){
  const read=async s=>{const r=await fetch('http://127.0.0.1:34872/api/'+s,{signal:AbortSignal.timeout(3000)});check(r.ok,'Rojo unavailable');return r.json()}
  const info=await read('rojo')
- check(info.projectName==='Aster Live','Other Rojo server detected')
+ check(info.protocolVersion===5 && info.projectName==='Aster Live','Other Rojo server detected')
  const {instances}=await read('read/'+info.rootInstanceId)
  const nodes=mapping()
  function visit(id,key){
@@ -83,7 +84,8 @@ async function cli(){
   primary();mapping()
   try{return await audit()}catch(e){if(e.cause?.code!=='ECONNREFUSED')throw e}
   clean()
-  return run('rojo',['serve','live.project.json','--address','127.0.0.1','--port','34872'])
+  check(fs.existsSync(rojo),'Install matching Rojo 7.7.0-rc.1 first')
+  return run(rojo,['serve','live.project.json','--address','127.0.0.1','--port','34872'])
  }
  if(cmd==='github'){
   primary();clean();test()
@@ -92,7 +94,8 @@ async function cli(){
    run(gh,['repo','create',owner+'/aster-heights','--private','--source=.','--remote=origin'])
   }
   privateOrigin()
-  run(gh,['auth','setup-git','--hostname','github.com'])
+  git('config','--local','--replace-all','credential.https://github.com.helper','')
+  git('config','--local','--add','credential.https://github.com.helper','!"'+gh.replaceAll('\\','/')+'" auth git-credential')
   run('git',['push','-u','origin','main','--tags'])
   return
  }
@@ -122,6 +125,7 @@ async function cli(){
   check(git('-C',dir,'branch','--show-current')===branch&&!git('-C',dir,'status','--porcelain'),'Check task worktree')
   const target=git('rev-parse',branch)
   git('merge-base','--is-ancestor','main',target)
+  git('diff','--check','main',target)
   run(process.execPath,[path.join(dir,'tools/aster.cjs'),'test'])
   clean()
   run('git',['merge','--ff-only',target])
