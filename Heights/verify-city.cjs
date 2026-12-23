@@ -20,6 +20,7 @@ function methods:GetDescendants()
  end
  return out
 end
+function methods:IsA(name)return self.ClassName==name or name=="BasePart" and self.ClassName=="Part" end
 local UDim={new=V}
 Color3.fromHex=function(c)assert(#c==6 and c:match("^%x+$"),c)return c end
 local notes=0
@@ -94,7 +95,6 @@ end
 assert(n==15)
 local campus=Instance.new("Folder",workspace) campus.Name="Aster Hotel" campus.DescendantAdded=event()
 game.RunService.RenderStepped=event()
-function methods:IsA(name)return self.ClassName==name or name=="BasePart" and self.ClassName=="Part" end
 cf.__index=function(self,k)if k=="Z" or k=="X" then return self.Position[k] end end
 local script={Parent=Instance.new("Folder")}
 local function require(_)return {voice=function()end} end
@@ -113,6 +113,10 @@ assert(#fleet:GetChildren()==55)
 local counts,visited,previous={},{},{}
 for _,v in fleet:GetChildren() do local kind=v:GetAttribute("Type") counts[kind]=(counts[kind] or 0)+1 end
 assert(counts.Drone==30 and counts.Courier==3 and counts.Rover==8)
+local rover=nil
+for _,v in fleet:GetChildren() do if v:GetAttribute("Type")=="Rover" then rover=v break end end
+assert(rover and rover:FindFirstChild("Wheel1") and rover:FindFirstChild("Wheel6") and rover:FindFirstChild("Antenna") and rover:FindFirstChild("Beacon"))
+assert(rover:FindFirstChild("Wheel1"):FindFirstChild("Weld") and rover:FindFirstChild("Antenna"):FindFirstChild("Weld"))
 for i=0,640 do
  t=i*.25
  stepAir(.25)

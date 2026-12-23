@@ -2,7 +2,7 @@ local V,F,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local run=game:GetService("RunService")
 local base=V(0,1600,0)
 local black,steel,bone,red,ice,amber="172531","516377","d4cbb7","a44429","84deff","ffb468"
-local ships={} local beacons={}
+local ships={} local beacons={} local roverRigs={} local engineGlows={} local navStrobes={}
 local server=run:IsServer()
 local sky=server and Instance.new("Folder") or workspace:WaitForChild("Air traffic")
 local serial=0
@@ -16,6 +16,17 @@ local function vessel(kind,index)
   local m=sky:WaitForChild("AX"..serial)
   if kind=="Patrol" then for _,s in {-1,1} do beacons[s]=m:WaitForChild("Beacon"..s) end end
   while not m.PrimaryPart do task.wait() end
+  if kind=="Rover" then
+   local wheels={}
+   for w=1,6 do
+    local wp=m:FindFirstChild("Wheel"..w)
+    local wj=wp and wp:FindFirstChild("Weld")
+    if wj then table.insert(wheels,{weld=wj,baseC0=wj.C0 or F()}) end
+   end
+   local ant=m:FindFirstChild("Antenna")
+   local aw=ant and ant:FindFirstChild("Weld")
+   roverRigs[m]={wheels=wheels,antWeld=aw,antC0=(aw and aw.C0) or F(),beacon=m:FindFirstChild("Beacon"),spin=0}
+  end
   return m
  end
  local model=Instance.new("Model") model.Name="AX"..serial
@@ -30,11 +41,13 @@ local function vessel(kind,index)
   p.Parent=model return p
  end
  model.PrimaryPart=shape(0,0,0,2.4,1.9,8,black)
+ local articulated={}
  local accent=index%2==1 and amber or ice
  local function engine(x,y,z,r)
   shape(x,y,z,r,r,r*2.7,steel,"tank")
   shape(x,y,z+r,r*1.1,r*1.1,r*.48,black,"tank")
-  shape(x,y,z+r*1.36,r*.76,r*.76,.16,accent,"light")
+  local g=shape(x,y,z+r*1.36,r*.76,r*.76,.16,accent,"light")
+  g.Name="EngineGlow"
  end
  if kind=="Rover" then
   model.PrimaryPart.Size=V(3.2,1.1,5.6)
@@ -43,14 +56,34 @@ local function vessel(kind,index)
   shape(0,1.25,-2.62,2.2,.24,.14,ice,"light")
   shape(0,1.15,1.55,2.6,1.1,1.65,index%2==0 and red or "bc843c")
   shape(0,2.15,.5,.36,.52,.36,steel)
-  shape(0,2.52,.5,.52,.32,.52,amber,"light")
-  shape(.95,2.65,2.1,.12,2.2,.12,steel)
+  local bcn=shape(0,2.52,.5,.52,.32,.52,amber,"light") bcn.Name="Beacon"
+  local ant=shape(.95,2.65,2.1,.12,2.2,.12,steel) ant.Name="Antenna"
+  local aw=Instance.new("Weld") aw.Name="Weld" aw.Part0=model.PrimaryPart aw.Part1=ant
+  aw.C0=F(.95,1.55,2.1) aw.C1=F(0,-1.1,0) aw.Parent=ant
+  ant.Anchored=false ant.Massless=true articulated[ant]=true
+  local wi=0
   for _,s in {-1,1} do
    shape(s*1.15,.55,-2.84,.48,.26,.12,amber,"light")
    shape(s*1.1,.55,2.84,.45,.22,.12,red,"light")
    for _,wz in {-1.85,0,1.85} do
-    shape(s*1.85,-.55,wz,1.35,1.35,.68,black,"tank")
-    shape(s*1.92,-.55,wz,.56,.56,.72,steel,"tank")
+    wi+=1
+    local tire=Instance.new("Part")
+    tire.Name="Wheel"..wi tire.Shape=Enum.PartType.Cylinder
+    tire.Size=V(.68,1.35,1.35) tire.CFrame=F(s*1.85,-.55,wz)
+    tire.Color=C(black) tire.Material=Enum.Material.Metal
+    tire.Anchored=false tire.Massless=true tire.CanCollide=false tire.CanTouch=false tire.CanQuery=false tire.CastShadow=false
+    tire.Parent=model
+    local wj=Instance.new("Weld") wj.Name="Weld" wj.Part0=model.PrimaryPart wj.Part1=tire
+    wj.C0=F(s*1.85,-.55,wz) wj.C1=F() wj.Parent=tire
+    articulated[tire]=true
+    local hub=Instance.new("Part")
+    hub.Name="Hub"..wi hub.Shape=Enum.PartType.Cylinder
+    hub.Size=V(.72,.56,.56) hub.CFrame=F(s*1.92,-.55,wz)
+    hub.Color=C(steel) hub.Material=Enum.Material.Metal
+    hub.Anchored=false hub.Massless=true hub.CanCollide=false hub.CanTouch=false hub.CanQuery=false hub.CastShadow=false
+    hub.Parent=model
+    local hj=Instance.new("WeldConstraint") hj.Part0=tire hj.Part1=hub hj.Parent=hub
+    articulated[hub]=true
    end
   end
  elseif kind=="Drone" then
@@ -90,7 +123,8 @@ local function vessel(kind,index)
    end
    shape(s*4,0,14,9,7,3,steel)
    for _,y in {-1.84,1.84} do engine(s*4.5,y,16,2.74) end
-   shape(s*7.68,3.2,12,.56,.45,.5,red,"light")
+   local st=shape(s*7.68,3.2,12,.56,.45,.5,red,"light")
+   st.Name="NavStrobe" st:SetAttribute("StrobeSide",s)
   end
  elseif kind=="Interceptor" then
   shape(0,.05,-4.5,2.7,1.75,8,bone,"fin")
@@ -98,7 +132,8 @@ local function vessel(kind,index)
   for _,s in {-1,1} do
    shape(4.23*s,0,1,7.8,.54,3.62,steel,nil,s*.59,s*.14)
    shape(6.7*s,1.42,3,.49,2.9,3.7,red,"fin",0,-s*.44)
-   shape(6.81*s,2.66,4.3,.26,.23,.49,accent,"light")
+   local st=shape(6.81*s,2.66,4.3,.26,.23,.49,accent,"light")
+   st.Name="NavStrobe" st:SetAttribute("StrobeSide",s)
    engine(s*1.55,0,2.4,1.46)
   end
  elseif kind=="Liner" then
@@ -109,6 +144,8 @@ local function vessel(kind,index)
    shape(s*4.2,-1,6,6,.47,8,red,nil,.28*s)
    for n=1,13 do shape(s*3.23,.56,n*1.85-13,.17,.5,1.05,amber,"light") end
    engine(s*5.2,-.55,9,2.3)
+   local st=shape(s*7.0,-.8,8.5,.45,.36,.52,s<0 and "ff2e45" or "278aff","light")
+   st.Name="NavStrobe" st:SetAttribute("StrobeSide",s)
   end
  else
   shape(0,2,-3,4,3.1,4,steel)
@@ -127,7 +164,7 @@ local function vessel(kind,index)
  model:ScaleTo(kind=="Interceptor" and 1.22 or kind=="Courier" and .67 or 1)
  -- Only the root moves over the network, even on the large freighters.
  for _,p in model:GetChildren() do
-  if p~=model.PrimaryPart then
+  if p~=model.PrimaryPart and not articulated[p] then
    local joint=Instance.new("WeldConstraint")
    joint.Part0=model.PrimaryPart joint.Part1=p joint.Parent=p
    p.Anchored=false p.Massless=true
@@ -143,6 +180,17 @@ local routes={
  {"Freighter",-281,201,12,175},{"Interceptor",-88,162,46,-114},{"Tug",-109,187,-14,12},
  {"Interceptor",-88,162,46,-194},{"Freighter",339,263,-9,-140},{"Tug",157,28,10,233}}
 for i,r in ipairs(routes) do ships[i]=vessel(r[1],i) end
+if not server then
+ for i,m in ipairs(ships) do
+  for _,p in m:GetChildren() do
+   if p.Name=="EngineGlow" then
+    table.insert(engineGlows,{p=p,size=p.Size,trans=p.Transparency or 0,phase=i*1.37})
+   elseif p.Name=="NavStrobe" then
+    table.insert(navStrobes,{p=p,side=(p.GetAttribute and p:GetAttribute("StrobeSide")) or 1,trans=p.Transparency or 0,phase=i*1.9})
+   end
+  end
+ end
+end
 if not server then task.spawn(function()
  local mix=require(script.Parent:WaitForChild("Acoustics"))
  for i,ship in ships do
@@ -228,13 +276,22 @@ for i,rd in ipairs(roverDefs) do
  rovers[i]={model=vessel("Rover",i),a=V(rd[1],ya,rd[2]),b=V(rd[3],yb,rd[4]),speed=rd[5],phase=rd[6]}
 end
 local function roverPose(rv,t)
- local u=.5-.5*math.cos(t*rv.speed+rv.phase)
- local pos=rv.a+(rv.b-rv.a)*u
- local vel=math.sin(t*rv.speed+rv.phase)
- local dir=vel>=0 and (rv.b-rv.a) or (rv.a-rv.b)
- local flat=V(dir.X,0,dir.Z)
- local ahead=pos+flat
- return F(pos+V(0,.06*math.sin(t*9+rv.phase),0),ahead)
+ local ph=t*rv.speed+rv.phase
+ local u=.5-.5*math.cos(ph)
+ local span=rv.b-rv.a
+ local pos=rv.a+span*u
+ local sv=math.sin(ph)
+ local dir=sv>=0 and span or -span
+ local flatLen=math.sqrt(dir.X*dir.X+dir.Z*dir.Z)
+ local segLen=math.sqrt(span.X*span.X+span.Y*span.Y+span.Z*span.Z)
+ local speedFrac=math.abs(sv)
+ local linSpeed=.5*rv.speed*segLen*speedFrac
+ local slope=flatLen>1e-3 and math.atan2(dir.Y,flatLen) or 0
+ local pitch=slope+(.026*math.sin(t*7.4+rv.phase)+.012*math.sin(t*13.1+rv.phase*1.7))*speedFrac
+ local roll=(.032*math.sin(t*5.2+rv.phase*1.3)+.014*math.cos(t*11.7+rv.phase))*speedFrac
+ local bounce=(.05+.045*speedFrac)*math.sin(t*9+rv.phase)
+ local ahead=pos+V(dir.X,0,dir.Z)
+ return F(pos+V(0,bounce,0),ahead)*A(pitch,0,roll),linSpeed,speedFrac
 end
 local function ease(x)
  x=math.clamp(x,0,1)
@@ -307,6 +364,42 @@ if not server then
   holoR2=valley:FindFirstChild("HoloRing2",true)
  end
 end
+local animItems={}
+if not server and map and map.GetDescendants then
+ local ok,list=pcall(function()return map:GetDescendants()end)
+ if ok and type(list)=="table" then
+  for _,inst in list do
+   local tag=inst.GetAttribute and inst:GetAttribute("AnimTag")
+   if tag and (tag=="TugDrone" or tag=="Turbine" or tag=="Dish" or tag=="DisplaySpin" or tag=="Pulse" or tag=="Strobe") then
+    local isModel=inst.IsA and inst:IsA("Model")
+    local isPart=inst.IsA and inst:IsA("BasePart")
+    local origin=inst:GetAttribute("AnimOrigin")
+    if not origin then
+     origin=isModel and inst:GetPivot() or inst.CFrame
+    end
+    local pos=origin and origin.Position
+    if pos then
+     table.insert(animItems,{
+      inst=inst,tag=tag,isModel=isModel,isPart=isPart,
+      origin=origin,pos=pos,
+      trans=inst.Transparency or 0,
+      speed=tonumber(inst:GetAttribute("AnimSpeed")) or 1,
+      phase=tonumber(inst:GetAttribute("AnimPhase")) or (#animItems*.73),
+      amp=tonumber(inst:GetAttribute("AnimAmp")) or 1,
+      axis=inst:GetAttribute("AnimAxis"),
+     })
+    end
+   end
+  end
+ end
+end
+local function axisAngle(axis,ang)
+ if axis=="X" then return A(ang,0,0) elseif axis=="Z" then return A(0,0,ang) end
+ return A(0,ang,0)
+end
+local function setAnimCF(it,cf)
+ if it.isModel then it.inst:PivotTo(cf) else it.inst.CFrame=cf end
+end
 local f=0 local nextBoard=0
 local elapsed=0
 local function path(r,t)
@@ -328,7 +421,9 @@ local function path(r,t)
   return lane(radius*math.sin(a),r[3]+1.7*math.sin(2*a),26+math.sign(r[2])*(118+math.abs(r[2])*.235)*math.cos(a))
  end
  local pos=position(t)
- return F(pos,position(t+.05))*A(0,0,-.12*math.sign(speed))
+ local bank=-.12*math.sign(speed)+.038*math.sin(t*.85+r[5]*.1)+.016*math.sin(t*2.1+r[5])
+ local pitch=.018*math.sin(t*1.1+r[5]*.2)
+ return F(pos,position(t+.05))*A(pitch,0,bank)
 end
 local function place(model,pose)
  -- Before the fleet enters Workspace, constraints are inactive. Move the entire hull once.
@@ -340,7 +435,21 @@ local function render(dt)
  local eye=server and base or workspace.CurrentCamera.CFrame.Position
  elapsed+=dt
  for _,r in deliveries do place(r.model,deliveryPose(r,t)) end
- for _,rv in rovers do place(rv.model,roverPose(rv,t)) end
+ for _,rv in rovers do
+  local rPose,linSpeed,speedFrac=roverPose(rv,t)
+  place(rv.model,rPose)
+  if not server then
+   local rig=roverRigs[rv.model]
+   if rig then
+    rig.spin=(rig.spin or 0)+(linSpeed/.675)*dt
+    for _,w in rig.wheels do w.weld.C0=w.baseC0*A(-rig.spin,0,0) end
+    if rig.antWeld then
+     rig.antWeld.C0=rig.antC0*A((.06+.16*speedFrac)*math.sin(t*4.6+rv.phase),0,(.05+.11*speedFrac)*math.cos(t*3.7+rv.phase*1.3))
+    end
+    if rig.beacon then rig.beacon.Transparency=math.sin(t*5.5+rv.phase)>.15 and 0 or .78 end
+   end
+  end
+ end
  for i,d in drones do
   if server or not d.nextTick or elapsed>=d.nextTick then
    local pose=dronePose(d,i,t)
@@ -357,6 +466,19 @@ local function render(dt)
   if cf.Z<0 and d<dist then nearest=i dist=d end
  end
  if server then return end
+ for _,g in engineGlows do
+  if g.p.Parent then
+   local b=.5+.5*math.sin(t*7.5+g.phase)
+   g.p.Transparency=math.clamp(g.trans+.24*(1-b),0,.95)
+   if g.size then g.p.Size=V(g.size.X*(.94+.1*b),g.size.Y*(.94+.1*b),g.size.Z*(.9+1.1*b)) end
+  end
+ end
+ for _,st in navStrobes do
+  if st.p.Parent then
+   local cyc=(t*1.6+st.phase+(st.side<0 and 0 or .5))%1
+   st.p.Transparency=(cyc<.08 or (cyc>.16 and cyc<.23)) and 0 or .86
+  end
+ end
  if board and t>nextBoard then
   nextBoard=t+.6
   board.Text=string.upper(routes[nearest][1]).."   /   AX-"..(400+nearest).."    •    "..math.round(dist).." STUDS"
@@ -377,6 +499,33 @@ local function render(dt)
   holoCore.CFrame=F(o+bob)*A(math.sin(t*.45)*.26,t*.38,math.cos(t*.52)*.22)
   if holoR1 and holoR1.Parent then holoR1.CFrame=F(o+bob*.5)*A(.32+math.sin(t*.4)*.15,t*.65,.22) end
   if holoR2 and holoR2.Parent then holoR2.CFrame=F(o+bob*.5)*A(-.28,-t*.52,-.34+math.cos(t*.38)*.15) end
+ end
+ for _,it in animItems do
+  if not it.inst.Parent then continue end
+  local dx,dy,dz=it.pos.X-eye.X,it.pos.Y-eye.Y,it.pos.Z-eye.Z
+  if dx*dx+dy*dy+dz*dz>1100*1100 then continue end
+  local u=t*it.speed+it.phase
+  local tag=it.tag
+  if tag=="TugDrone" then
+   local sway=F(math.sin(u*.45)*2.6*it.amp,math.sin(u*.95)*.75*it.amp,math.cos(u*.45)*1.6*it.amp)
+   setAnimCF(it,it.origin*sway*A(math.sin(u*.7)*.05,math.sin(u*.45)*.22,math.cos(u*.55)*.06))
+  elseif tag=="Turbine" then
+   setAnimCF(it,it.origin*axisAngle(it.axis or "X",u*2.8))
+  elseif tag=="Dish" then
+   setAnimCF(it,it.origin*A(math.sin(u*.35)*.1*it.amp,math.sin(u*.2)*.42*it.amp,0))
+  elseif tag=="DisplaySpin" then
+   setAnimCF(it,it.origin*F(0,math.sin(u*1.1)*.18*it.amp,0)*axisAngle(it.axis or "Y",u*.85))
+  elseif tag=="Pulse" then
+   if it.isPart then
+    local b=.5+.5*math.sin(u*2.8)
+    it.inst.Transparency=math.clamp(it.trans+.32*(1-b)*it.amp,0,.95)
+   end
+  elseif tag=="Strobe" then
+   if it.isPart then
+    local cyc=(u*.9)%1
+    it.inst.Transparency=(cyc<.08 or (cyc>.16 and cyc<.23)) and it.trans or math.min(.92,it.trans+.78)
+   end
+  end
  end
 end
 if server then

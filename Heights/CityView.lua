@@ -434,10 +434,12 @@ if server then
  end)
  return true
 end
-for _,a in (workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Aster night market"):GetDescendants() do if a.Name=="Meter" then table.insert(meters,a) end end
+local mapRoot=workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace
+local marketFolder=mapRoot:WaitForChild("Aster night market")
+for _,a in marketFolder:GetDescendants() do if a.Name=="Meter" then table.insert(meters,a) end end
 -- Live animated Cyberpunk City Billboards (richest player, station telemetry & promos).
 local boards,blinkers={},{}
-local valleyFolder=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):FindFirstChild("Aster Valley")
+local valleyFolder=mapRoot:FindFirstChild("Aster Valley")
 local dbFolder=valleyFolder and valleyFolder:FindFirstChild("DynamicBillboards")
 if dbFolder then
  for _,d in dbFolder:GetDescendants() do
@@ -494,6 +496,69 @@ local function stepBillboards(t)
    if bd.headline then bd.headline.Text="COMPANION BOTS\n950 SPACE CREDITS" bd.headline.TextColor3=C(ice) end
    if bd.subline then bd.subline.Text="BUY UP TO 3 ANIMATED HOVER-BOTS AT VECTOR PARTS (T1)" end
    if bd.ticker then bd.ticker.BackgroundColor3=C(flash and ice or "ffb971") end
+  end
+ end
+end
+-- Client-side distance-culled 120 BPM Rooftop + Zen Fountain AnimTag loop.
+local animProps={}
+local function collectAnims(folder)
+ if not folder or not folder.GetDescendants then return end
+ for _,d in folder:GetDescendants() do
+  local tag=d.GetAttribute and d:GetAttribute("AnimTag")
+  if tag=="Turntable" or tag=="SpotSweep" or tag=="BassPulse" or tag=="Ripple" then
+   local isModel=d.IsA and d:IsA("Model")
+   local origin=d:GetAttribute("AnimOrigin")
+   if not origin then origin=isModel and d:GetPivot() or d.CFrame end
+   local pos=origin and origin.Position
+   if pos then
+    local glows={}
+    if tag=="BassPulse" and isModel and d.GetDescendants then
+     for _,c in d:GetDescendants() do
+      if (not c.IsA or c:IsA("BasePart")) and c.Transparency~=1 then
+       table.insert(glows,{p=c,trans=c.Transparency or 0})
+      end
+     end
+    end
+    table.insert(animProps,{
+     inst=d,tag=tag,isModel=isModel,origin=origin,pos=pos,glows=glows,
+     phase=tonumber(d:GetAttribute("AnimPhase")) or 0,
+     trans=tonumber(d:GetAttribute("AnimTrans")) or d.Transparency or 0,
+     cull=tag=="Ripple" and 200 or 180,
+    })
+   end
+  end
+ end
+end
+collectAnims(marketFolder)
+collectAnims(valleyFolder)
+local function stepAnims(t,eye)
+ if #animProps==0 then return end
+ local kickPhase=(t*2)%1
+ local kickPulse=math.exp(-kickPhase*6.5)
+ for _,p in animProps do
+  if not p.inst.Parent then continue end
+  if vlen(p.pos-eye)<p.cull then
+   local tag=p.tag
+   local ph=p.phase
+   if tag=="Turntable" then
+    local cf=p.origin*A(0,t*math.pi*2+ph,0)
+    if p.isModel then p.inst:PivotTo(cf) else p.inst.CFrame=cf end
+   elseif tag=="SpotSweep" then
+    local cf=p.origin*A(math.sin(t*math.pi+ph)*.28,math.cos(t*math.pi*.5+ph)*.52,0)
+    if p.isModel then p.inst:PivotTo(cf) else p.inst.CFrame=cf end
+   elseif tag=="BassPulse" then
+    if p.isModel then
+     p.inst:PivotTo(p.origin*F(0,0,-kickPulse*.16))
+     for _,g in p.glows do
+      if g.p.Parent then g.p.Transparency=math.clamp(g.trans+.32*(1-kickPulse),0,.9) end
+     end
+    else
+     p.inst.Transparency=math.clamp(p.trans+.32*(1-kickPulse),0,.95)
+    end
+   elseif tag=="Ripple" then
+    local wave=.5+.5*math.sin(t*2.6-ph*1.35)
+    p.inst.Transparency=math.clamp(p.trans+.55*(1-wave),0,.96)
+   end
   end
  end
 end
@@ -582,5 +647,6 @@ run.Heartbeat:Connect(function(dt)
   end
  end
  stepBillboards(t)
+ stepAnims(t,eye)
 end)
 return true
