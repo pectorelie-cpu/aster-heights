@@ -720,7 +720,7 @@ local function buildConcourse(root, center)
 	_mkCylRing(f, base * CF(0, -14.2, 0), 44.6, 1.1, 0.55, PAL.cyan, Mat.Neon, "UnderStabilizerRing")
 	_mkCylRing(f, base * CF(0, -24.8, 0), 21.6, 1.6, 0.9, PAL.cyan, Mat.Neon, "UnderReactorRing")
 	local coreCap = mkCyl(f, base * CF(0, -25.4, 0) * CFA(0, 0, math.pi / 2), 1.4, 24, "163547", false, Mat.Neon, 0.25, "UnderReactorCore")
-	mkLight(coreCap, PAL.cyan, 1.8, 70)
+	mkLight(coreCap, PAL.cyan, 0.85, 65)
 
 	-- 12 Deep radial titanium keel trusses tying outer deck rim cleanly to lower reactor core
 	for i = 0, 11 do
@@ -805,7 +805,7 @@ local function buildConcourse(root, center)
 	starCore.Shape = Enum.PartType.Ball
 	local starCorona = mkPart(f, orreryOrigin, V(5.4, 5.4, 5.4), PAL.gold, false, Mat.Neon, 0.72, "OrreryStarCorona")
 	starCorona.Shape = Enum.PartType.Ball
-	mkLight(starCore, "ffd8a6", 2.0, 52)
+	mkLight(starCore, "ffd8a6", 0.90, 48)
 
 	-- 2 tilted rotating brass/cyan gimbal rings
 	local gimbal1Tilt = CFA(math.rad(24), 0, math.rad(14))
@@ -906,7 +906,7 @@ local function buildConcourse(root, center)
 		-- Warm atrium uplight hidden cleanly inside upper column capital
 		local lamp = mkNeon(f, colCF * CF(-1.55, 12.2, 0), V(0.45, 0.25, 0.45), "ffe6c2", "AtriumLamp")
 		if idx % 2 == 1 then
-			mkLight(lamp, "ffe8c8", 1.35, 62)
+			mkLight(lamp, "ffe8c8", 0.72, 58)
 		end
 	end
 
@@ -974,7 +974,7 @@ local function buildConcourse(root, center)
 	mkCyl(f, base * CF(0, oculusY + 42, 0) * CFA(0, 0, math.pi / 2), 14, 0.9, PAL.brass, false, Mat.Metal, 0, "CommsSpire")
 	local apexBeacon = mkPart(f, base * CF(0, oculusY + 49, 0), V(2.0, 2.0, 2.0), PAL.amber, false, Mat.Neon, 0, "ApexBeacon")
 	apexBeacon.Shape = Enum.PartType.Ball
-	mkLight(apexBeacon, PAL.amber, 1.8, 52)
+	mkLight(apexBeacon, PAL.amber, 0.85, 48)
 
 	local beaconOrigin = base * CF(0, oculusY + 34, 0)
 	local beaconArm = mkPart(f, beaconOrigin, V(26, 0.85, 1.1), PAL.slate, false, Mat.Metal, 0, "BeaconArm")
@@ -982,8 +982,8 @@ local function buildConcourse(root, center)
 	local bR = mkNeon(f, beaconOrigin * CF(13, 0, 0), V(1.3, 1.3, 1.3), PAL.amber, "BeaconR")
 	bL.Shape = Enum.PartType.Ball
 	bR.Shape = Enum.PartType.Ball
-	mkLight(bL, PAL.cyan, 1.9, 55)
-	mkLight(bR, PAL.amber, 1.9, 55)
+	mkLight(bL, PAL.cyan, 0.9, 50)
+	mkLight(bR, PAL.amber, 0.9, 50)
 
 	-- ----------------------------------------------------------
 	-- 1f. Sculpted Portal Arches & Overhead Wayfinding Signage
@@ -2416,40 +2416,41 @@ local function buildSkybusModel(parent, baseCF)
 	sbWedge(model, chassis, CF(0, 6.72, 16.55) * CFA(0, math.pi, 0), V(8.35, 1.10, 1.55), IVORY, Mat.SmoothPlastic, 0, false, "RearRoofSlope")
 
 	--========================================================================
-	-- 6. TWIN SIDE ENGINE NACELLES (X = ±7.65, Y = 2.1, Z = 6.5)
-	--    Pylon sweeps cleanly aft (Z=8.95..10.6) so -X DoorR slides open unobstructed!
+	-- 6. TWIN SIDE ENGINE NACELLES (X = ±6.95, dia = 1.65 -> outer ±7.775)
+	--    Clears pier curb (X_local = -8.0) by 0.225 studs with zero clipping!
+	--    Pylon sweeps cleanly aft (Z=8.95..10.6) so -X DoorR slides unobstructed!
 	--========================================================================
 	for _, side in ipairs({ -1, 1 }) do
-		local nx, ny, nz = side * 7.65, 2.1, 6.5
+		local nx, ny, nz = side * 6.95, 2.1, 6.5
 		local tag = (side < 0) and "L" or "R"
 
 		-- Swept horizontal mounting pylon connecting nacelle rear to aft hull
-		sp(CF(side * 6.58, ny, 9.78) * CFA(0, side * math.rad(-32), 0), V(1.95, 0.36, 1.65), PAL.slate, Mat.Metal, 0, false, "NacellePylon_" .. tag)
-		sp(CF(side * 6.58, ny + 0.04, 9.02) * CFA(0, side * math.rad(-32), 0), V(1.95, 0.14, 0.24), PAL.brass, Mat.Metal, 0, false, "PylonLeadEdge_" .. tag)
+		sp(CF(side * 6.32, ny, 9.78) * CFA(0, side * math.rad(-26), 0), V(1.45, 0.30, 1.55), PAL.slate, Mat.Metal, 0, false, "NacellePylon_" .. tag)
+		sp(CF(side * 6.32, ny + 0.04, 9.06) * CFA(0, side * math.rad(-26), 0), V(1.45, 0.12, 0.20), PAL.brass, Mat.Metal, 0, false, "PylonLeadEdge_" .. tag)
 
-		-- Brushed titanium cylindrical main cowling (dia 2.04 -> inner edge ±6.63, clearing door ±6.42!)
-		sbCyl(model, chassis, CF(nx, ny, nz) * ROT_Z, 6.8, 2.04, TITANIUM, Mat.Metal, 0, false, "NacelleBody_" .. tag)
+		-- Brushed titanium cylindrical main cowling (dia 1.65 -> outer edge ±7.775!)
+		sbCyl(model, chassis, CF(nx, ny, nz) * ROT_Z, 6.6, 1.65, TITANIUM, Mat.Metal, 0, false, "NacelleBody_" .. tag)
 		-- Sculpted upper ivory dorsal cap
-		sp(CF(nx, ny + 0.92, nz), V(1.05, 0.34, 5.4), IVORY, Mat.SmoothPlastic, 0, false, "NacelleCap_" .. tag)
+		sp(CF(nx, ny + 0.74, nz), V(0.84, 0.26, 5.2), IVORY, Mat.SmoothPlastic, 0, false, "NacelleCap_" .. tag)
 		-- Mid brass rings
-		sbCyl(model, chassis, CF(nx, ny, nz - 0.8) * ROT_Z, 0.20, 2.14, PAL.brass, Mat.Metal, 0, false, "NacelleBandA_" .. tag)
-		sbCyl(model, chassis, CF(nx, ny, nz + 1.8) * ROT_Z, 0.20, 2.14, PAL.brass, Mat.Metal, 0, false, "NacelleBandB_" .. tag)
+		sbCyl(model, chassis, CF(nx, ny, nz - 0.8) * ROT_Z, 0.18, 1.72, PAL.brass, Mat.Metal, 0, false, "NacelleBandA_" .. tag)
+		sbCyl(model, chassis, CF(nx, ny, nz + 1.8) * ROT_Z, 0.18, 1.72, PAL.brass, Mat.Metal, 0, false, "NacelleBandB_" .. tag)
 
-		-- Front brass intake ring + dark spinning fan core + glowing cyan spinner
-		sbCyl(model, chassis, CF(nx, ny, nz - 3.38) * ROT_Z, 0.44, 2.18, PAL.brass, Mat.Metal, 0, false, "IntakeRing_" .. tag)
-		sbCyl(model, chassis, CF(nx, ny, nz - 3.24) * ROT_Z, 0.42, 1.72, SKIRT_DARK, Mat.Metal, 0, false, "IntakeCore_" .. tag)
+		-- Recessed dark intake face + crisp thin brass lip + visible turbine blades
+		sbCyl(model, chassis, CF(nx, ny, nz - 3.30) * ROT_Z, 0.22, 1.72, PAL.brass, Mat.Metal, 0, false, "IntakeRing_" .. tag)
+		sbCyl(model, chassis, CF(nx, ny, nz - 3.38) * ROT_Z, 0.18, 1.44, SKIRT_DARK, Mat.Metal, 0, false, "IntakeCore_" .. tag)
 		for bi = 0, 5 do
 			local ang = bi * (math.pi / 3)
-			sp(CF(nx, ny, nz - 3.32) * CFA(0, 0, ang), V(1.56, 0.16, 0.08), PAL.steel, Mat.Metal, 0, false, "FanBlade")
+			sp(CF(nx, ny, nz - 3.44) * CFA(0, 0, ang), V(1.32, 0.12, 0.06), PAL.steel, Mat.Metal, 0, false, "FanBlade")
 		end
-		sbBall(model, chassis, CF(nx, ny, nz - 3.45), V(0.46, 0.46, 0.56), PAL.cyan, Mat.Neon, 0.1, false, "IntakeSpinner_" .. tag)
+		sbBall(model, chassis, CF(nx, ny, nz - 3.50), V(0.34, 0.34, 0.40), PAL.cyan, Mat.Neon, 0.1, false, "IntakeSpinner_" .. tag)
 
 		-- Rear exhaust taper nozzle + glowing cyan ion thruster ring + soft PointLight
-		sbCyl(model, chassis, CF(nx, ny, nz + 3.68) * ROT_Z, 0.82, 1.82, PAL.slate, Mat.Metal, 0, false, "NozzleCowl_" .. tag)
-		sbCyl(model, chassis, CF(nx, ny, nz + 3.92) * ROT_Z, 0.36, 1.50, SKIRT_DARK, Mat.Metal, 0, false, "NozzleInner_" .. tag)
-		sbNeonCyl(model, chassis, CF(nx, ny, nz + 4.02) * ROT_Z, 0.20, 1.32, PAL.cyan, 0.02, "IonRing_" .. tag)
-		local thrCore = sbNeonCyl(model, chassis, CF(nx, ny, nz + 4.05) * ROT_Z, 0.14, 0.78, "c8ffff", 0.08, "IonCore_" .. tag)
-		mkLight(thrCore, PAL.cyan, 1.35, 11)
+		sbCyl(model, chassis, CF(nx, ny, nz + 3.56) * ROT_Z, 0.78, 1.50, PAL.slate, Mat.Metal, 0, false, "NozzleCowl_" .. tag)
+		sbCyl(model, chassis, CF(nx, ny, nz + 3.80) * ROT_Z, 0.34, 1.24, SKIRT_DARK, Mat.Metal, 0, false, "NozzleInner_" .. tag)
+		sbNeonCyl(model, chassis, CF(nx, ny, nz + 3.90) * ROT_Z, 0.18, 1.06, PAL.cyan, 0.02, "IonRing_" .. tag)
+		local thrCore = sbNeonCyl(model, chassis, CF(nx, ny, nz + 3.93) * ROT_Z, 0.12, 0.62, "c8ffff", 0.08, "IonCore_" .. tag)
+		mkLight(thrCore, PAL.cyan, 0.85, 11)
 	end
 
 	--========================================================================
@@ -2588,7 +2589,7 @@ local function buildSkybusModel(parent, baseCF)
 		seat.CanCollide = false
 		seat.CanTouch = true
 		seat.CanQuery = true
-		seat.Disabled = false
+		seat.Disabled = true
 		seat.Anchored = false
 		seat.Massless = true
 		seat:SetAttribute("SeatIndex", i)
@@ -2628,14 +2629,12 @@ local function buildSkybusModel(parent, baseCF)
 	buildDoor("DoorL", -2.25, -6.55)
 	buildDoor("DoorR",  2.25,  6.55)
 
-	-- Retractable motorized boarding ramp (hinged at X = -6.08, Y = 0.38, Z = 0)
-	-- Closed: stowed flat flush inside floor threshold (X in [-6.08, -3.88])
-	-- Open: extended outward & tilted gently down 14° to bridge X = -6.08 to -8.22 onto pier curb
-	local rampClosedRel = CF(-4.98, 0.38, 0)
-	local rampOpenRel   = CF(-7.15, 0.11, 0) * CFA(0, 0, math.rad(14))
+	-- Retractable motorized boarding ramp (bridges 2.0-stud gap from X = -5.8 to -8.4 onto pier curb)
+	local rampClosedRel = CF(-4.95, 0.38, 0)
+	local rampOpenRel   = CF(-7.10, 0.36, 0) * CFA(0, 0, math.rad(2))
 	local ramp = sbMovablePart(
 		model, chassis, rampClosedRel,
-		V(2.2, 0.22, 8.6), PAL.slate, Mat.Metal, 0, false,
+		V(2.6, 0.22, 8.6), PAL.slate, Mat.Metal, 0, false,
 		"BoardRamp", "RampWeld"
 	)
 	ramp:SetAttribute("ClosedRelCF", rampClosedRel)
@@ -2827,12 +2826,12 @@ local Players = safeGetService("Players")
 --------------------------------------------------------------------------------
 local S1_DEFAULT_CENTER = V(2200.0, 2650.0, -3200.0)
 
-local S1_ASTER_POS = V(115.8, 1601.4, -46.0)
-local S1_AETHERIA_POS = V(S1_DEFAULT_CENTER.X + 12.3, S1_DEFAULT_CENTER.Y + 1.4, S1_DEFAULT_CENTER.Z + 136.0)
+local S1_ASTER_POS = V(118.0, 1599.65, -46.0)
+local S1_AETHERIA_POS = V(S1_DEFAULT_CENTER.X + 14.5, S1_DEFAULT_CENTER.Y - 0.35, S1_DEFAULT_CENTER.Z + 136.0)
 
 local S1_P0 = S1_ASTER_POS
-local S1_P1 = V(115.8, 2180.0, -90.0)
-local S1_P2 = V(S1_DEFAULT_CENTER.X - 50.0, S1_DEFAULT_CENTER.Y + 110.0, S1_DEFAULT_CENTER.Z + 360.0)
+local S1_P1 = V(152.0, 2060.0, -78.0)
+local S1_P2 = V(S1_DEFAULT_CENTER.X + 55.0, S1_DEFAULT_CENTER.Y + 95.0, S1_DEFAULT_CENTER.Z + 350.0)
 local S1_P3 = S1_AETHERIA_POS
 
 local S1_CYCLE = 90
@@ -2847,9 +2846,9 @@ local S1_ASTER_PIER_CF = CF(110.0, 1600.0, -46.0)
 local function getS1Route(center)
 	local c = center or S1_DEFAULT_CENTER
 	local p0 = S1_ASTER_POS
-	local p1 = V(115.8, 2180.0, -90.0)
-	local p2 = V(c.X - 50.0, c.Y + 110.0, c.Z + 360.0)
-	local p3 = V(c.X + 12.3, c.Y + 1.4, c.Z + 136.0)
+	local p1 = V(152.0, 2060.0, -78.0)
+	local p2 = V(c.X + 55.0, c.Y + 95.0, c.Z + 350.0)
+	local p3 = V(c.X + 14.5, c.Y - 0.35, c.Z + 136.0)
 	return p0, p1, p2, p3
 end
 
@@ -3068,19 +3067,19 @@ local function mkSakuraPlanter(parent, baseCF, name)
 	mkCyl(m, baseCF * CF(0.45, 4.3, 0.3) * CFA(math.rad(-26), 0, math.rad(68)), 2.2, 0.24, "#6A4F43", false, Mat.Wood, 0, "BranchA")
 	mkCyl(m, baseCF * CF(-0.4, 4.5, -0.35) * CFA(math.rad(22), 0, math.rad(-64)), 2.0, 0.22, "#6A4F43", false, Mat.Wood, 0, "BranchB")
 
-	-- Soft layered pink blossom clouds
+	-- Soft layered pink blossom clouds (pastel SmoothPlastic so bloom never blows out white)
 	local blooms = {
-		{ CF(0.0, 5.4, 0.0), V(2.7, 1.8, 2.6), "#F7BED0" },
-		{ CF(1.0, 5.0, 0.7), V(2.1, 1.45, 2.1), "#FDE2EB" },
-		{ CF(-0.95, 5.2, -0.65), V(2.0, 1.4, 2.0), "#EC93B0" },
-		{ CF(-0.2, 6.2, 0.35), V(1.85, 1.25, 1.85), "#FEE8EF" },
-		{ CF(0.55, 5.7, -0.75), V(1.5, 1.1, 1.6), "#F5AEC4" },
+		{ CF(0.0, 5.4, 0.0), V(2.7, 1.8, 2.6), "eb9eba" },
+		{ CF(1.0, 5.0, 0.7), V(2.1, 1.45, 2.1), "f2b6cc" },
+		{ CF(-0.95, 5.2, -0.65), V(2.0, 1.4, 2.0), "dc7e9e" },
+		{ CF(-0.2, 6.2, 0.35), V(1.85, 1.25, 1.85), "f5bfd3" },
+		{ CF(0.55, 5.7, -0.75), V(1.5, 1.1, 1.6), "e594b1" },
 	}
 	for i, b in ipairs(blooms) do
-		local p = mkPart(m, baseCF * b[1], b[2], b[3], false, Mat.SmoothPlastic, 0.05, "Blossom_" .. i)
+		local p = mkPart(m, baseCF * b[1], b[2], b[3], false, Mat.SmoothPlastic, 0, "Blossom_" .. i)
 		p.Shape = Enum.PartType.Ball
 	end
-	mkNeon(m, baseCF * CF(0, 1.83, 0), V(2.7, 0.05, 2.7), "#FFD4E3", "AccentGlow")
+	mkPart(m, baseCF * CF(0, 1.83, 0), V(2.7, 0.05, 2.7), "e9adc4", false, Mat.SmoothPlastic, 0, "AccentTrim")
 	return m
 end
 
@@ -3213,7 +3212,7 @@ local function buildAetheriaSkybridge(parent, center)
 		mkNeon(m, CF(bxMid, yDeck + 10.52, rz), V(bWidth - 1.2, 0.1, 0.18), "#FFF2D6", "RibLED_" .. i)
 		if i == 1 or i == 3 then
 			local lamp = mkPart(m, CF(bxMid, yDeck + 10.4, rz), V(0.6, 0.12, 0.6), "#FFF2D6", false, Mat.Neon, 0, "BridgeLamp_" .. i)
-			mkLight(lamp, "#FFF0D0", 1.3, 28)
+			mkLight(lamp, "#FFF0D0", 0.65, 28)
 		end
 	end
 
@@ -3304,10 +3303,10 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 	-- Soft canopy PointLights (warm luxury ambiance)
 	for i, lz in ipairs({ -9.5, 9.5 }) do
 		local lightNode = mkPart(m, pierCenterCF * CF(-7.5, 12.6, lz), V(0.5, 0.12, 0.5), "#FFF2D6", false, Mat.Neon, 0, "CanopyLight_" .. i)
-		mkLight(lightNode, "#FFF0D0", 1.7, 36)
+		mkLight(lightNode, "#FFF0D0", 0.85, 34)
 	end
 	local curbLight = mkPart(m, pierCenterCF * CF(-1.2, 12.6, 0), V(0.45, 0.12, 0.45), PAL.cyan, false, Mat.Neon, 0, "CurbLight")
-	mkLight(curbLight, PAL.cyan, 1.1, 26)
+	mkLight(curbLight, PAL.cyan, 0.65, 24)
 
 	-- Glass Perimeter Safety Railings
 	-- East boarding edge (X = -0.25): leave clean 12.4-stud boarding gap Z in [-6.2, +6.2]
@@ -3352,11 +3351,15 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 	local gateBarN = mkNeon(gateLeafN, gateNorthClosedCF * CF(0, 1.85, 0), V(0.32, 0.14, 5.7), PAL.amber, "StatusBarN")
 	local gateBarS = mkNeon(gateLeafS, gateSouthClosedCF * CF(0, 1.85, 0), V(0.32, 0.14, 5.7), PAL.amber, "StatusBarS")
 
-	-- Static boarding floor + ramp contact pad (toggled CanCollide while docked & open)
-	local stopFloor = mkPart(m, pierCenterCF * CF(5.8, -0.14, 0), V(11.6, 0.34, 10.8), PAL.slate, false, Mat.Metal, 1.0, stopKey .. "StopFloor")
+	-- Full-length static boarding floor, ramp & invisible cabin guard walls (flush with Skybus cabin at pierY!)
+	local stopFloor = mkPart(m, pierCenterCF * CF(8.0, -0.18, 0), V(11.4, 0.5, 29.0), PAL.slate, false, Mat.Metal, 1.0, stopKey .. "StopFloor")
 	stopFloor:SetAttribute("Stop", stopKey)
-	local stopRamp = mkPart(m, pierCenterCF * CF(-0.15, 0.02, 0) * CFA(0, 0, math.rad(4)), V(2.4, 0.2, 10.6), PAL.brass, false, Mat.DiamondPlate, 0.85, stopKey .. "StopRamp")
+	local stopRamp = mkPart(m, pierCenterCF * CF(1.0, -0.14, 0), V(2.8, 0.35, 10.6), PAL.brass, false, Mat.DiamondPlate, 1.0, stopKey .. "StopRamp")
 	stopRamp:SetAttribute("Stop", stopKey)
+	local wallN = mkPart(m, pierCenterCF * CF(8.0, 3.6, -14.5), V(11.4, 7.6, 0.5), PAL.slate, false, Mat.Metal, 1.0, stopKey .. "StopWallN")
+	local wallS = mkPart(m, pierCenterCF * CF(8.0, 3.6, 14.5), V(11.4, 7.6, 0.5), PAL.slate, false, Mat.Metal, 1.0, stopKey .. "StopWallS")
+	local wallE = mkPart(m, pierCenterCF * CF(13.7, 3.6, 0), V(0.5, 7.6, 29.0), PAL.slate, false, Mat.Metal, 1.0, stopKey .. "StopWallE")
+	local stopWalls = { wallN, wallS, wallE }
 
 	-- Ticket Gate Scanner Pylons, Glass Side Wings, and Invisible TicketGateWall (X = -6.0)
 	local wingNHeight = 7.4
@@ -3463,12 +3466,9 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 		notifyPlayer(pl, ("Line S1 Ticket purchased (-%d SC)! Proceed through the scanner gate."):format(S1_TICKET_PRICE))
 	end)
 
-	-- Express Quick-Transfer Beacon tucked beside the ticket kiosk
-	local qtPart = mkPart(m, pierCenterCF * CF(-9.2, 2.2, 15.6), V(1.3, 4.4, 1.3), PAL.navy, true, Mat.Metal, 0, "ShuttleQuick_To" .. destKey)
-	mkPart(m, pierCenterCF * CF(-9.2, 0.25, 15.6), V(1.75, 0.5, 1.75), PAL.brass, true, Mat.Metal, 0, "QTBase")
-	mkPart(m, pierCenterCF * CF(-9.2, 4.55, 15.6), V(1.55, 0.26, 1.55), PAL.brass, false, Mat.Metal, 0, "QTCap")
-	mkNeon(m, pierCenterCF * CF(-9.2, 3.0, 15.6), V(1.36, 1.4, 1.36), PAL.cyan, "QTBeacon")
-	local qtPrompt = mkPrompt(qtPart, "Express Transfer", ("Express Transfer (%d SC)"):format(S1_TICKET_PRICE), 10, 0.4)
+	-- (Express Transfer kiosk removed so players genuinely ride Line S1 Skybus!)
+	local qtPrompt = nil
+	local qtPart = nil
 
 	-- Waiting Benches (zero collision with entrance, planters, or boarding gap!)
 	mkBench(m, pierCenterCF * CF(-2.8, 0, -13.6), "BoardingBenchN")
@@ -3504,6 +3504,7 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 		boardBar = boardBar,
 		stopFloor = stopFloor,
 		stopRamp = stopRamp,
+		stopWalls = stopWalls,
 		platformGate = platformGate,
 		gateLeafN = gateLeafN,
 		gateLeafS = gateLeafS,
@@ -3564,12 +3565,11 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 	-- Build Skybus vehicle docked at Aster P0
 	local shuttle = buildSkybusModel and buildSkybusModel(sys, CF(P0)) or nil
 
-	-- Active passenger tracking
+	-- Active passenger tracking (exact Meridian T1 Transit.lua state machine)
 	local seatOffsets = SEAT_OFFSETS or {}
 	local maxSeats = math.max(8, #seatOffsets)
 	local seatOccupants = {}     -- [seatIdx] = Player
-	local playerSeat = {}        -- [Player] = seatIdx
-	local standingRiders = {}    -- [Player] = CFrame offset relative to shuttleCF
+	local riders = {}            -- [Player] = { root, char, h, rotate, seat, offset }
 
 	local function getSeatCF(idx)
 		local raw = seatOffsets[idx]
@@ -3578,7 +3578,6 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		elseif typeof(raw) == "Vector3" then
 			return CF(raw)
 		end
-		-- Clean fallback layout matching 8 cabin seats if omitted
 		local col = (idx % 2 == 1) and -3.0 or 3.0
 		local row = math.ceil(idx / 2)
 		local zOff = -7.5 + (row - 1) * 5.0
@@ -3589,48 +3588,50 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		return evalS1State(epoch, tNow or s1GetServerNow(), P0, P1, P2, P3)
 	end
 
-	local function releaseSeat(pl, placeInCabin, curCF)
-		local idx = playerSeat[pl]
-		if idx then
-			if seatOccupants[idx] == pl then
-				seatOccupants[idx] = nil
-			end
-			playerSeat[pl] = nil
-		end
-		local char = pl.Character
-		pl:SetAttribute("S1Seat", nil)
-		pl:SetAttribute("S1Riding", false)
-		pl:SetAttribute("S1Offset", nil)
+	local function setRiderAttrs(pl, char, offsetCF, seatIdx)
+		pl:SetAttribute("S1Offset", offsetCF)
+		pl:SetAttribute("S1Seat", seatIdx)
+		pl:SetAttribute("S1Riding", offsetCF ~= nil)
 		if char then
-			char:SetAttribute("S1Seat", nil)
-			char:SetAttribute("S1Riding", false)
-			char:SetAttribute("S1Offset", nil)
-		end
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if hrp then
-			hrp.Anchored = false
-			if placeInCabin and curCF then
-				local zOff = 0
-				if idx then
-					zOff = getSeatCF(idx).Position.Z
-				end
-				hrp.CFrame = curCF * CF(-1.0, 2.8, zOff)
-			end
+			char:SetAttribute("S1Offset", offsetCF)
+			char:SetAttribute("S1Seat", seatIdx)
+			char:SetAttribute("S1Riding", offsetCF ~= nil)
 		end
 	end
 
-	local function releaseStanding(pl)
-		standingRiders[pl] = nil
+	local function boardRider(pl, hrp, hum)
 		local char = pl.Character
-		pl:SetAttribute("S1Riding", false)
-		pl:SetAttribute("S1Offset", nil)
-		if char then
-			char:SetAttribute("S1Riding", false)
-			char:SetAttribute("S1Offset", nil)
+		local r = {
+			root = hrp,
+			char = char,
+			h = hum,
+			rotate = hum and hum.AutoRotate or true,
+			seat = nil,
+			offset = CF(0, 2.75, 0),
+		}
+		hrp.Anchored = true
+		if hum then hum.AutoRotate = false end
+		riders[pl] = r
+		pl:SetAttribute("CabinO2State", "PRESSURIZED")
+		pl:SetAttribute("SuitO2", 100)
+		return r
+	end
+
+	local function releaseRider(pl)
+		local r = riders[pl]
+		if not r then return end
+		if r.seat and seatOccupants[r.seat] == pl then
+			seatOccupants[r.seat] = nil
 		end
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if hrp then
-			hrp.Anchored = false
+		riders[pl] = nil
+		setRiderAttrs(pl, r.char, nil, nil)
+		if r.root and r.root.Parent then
+			if r.h then
+				r.h.Sit = false
+				r.h.AutoRotate = r.rotate
+			end
+			r.root.Anchored = false
+			r.root.AssemblyLinearVelocity = V(0, 0, 0)
 		end
 	end
 
@@ -3649,8 +3650,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		end
 
 		pl:SetAttribute("ShuttleTicket", false)
-		releaseSeat(pl, false, nil)
-		releaseStanding(pl)
+		releaseRider(pl)
 
 		local char = pl.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -3665,15 +3665,19 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		return true
 	end
 
-	-- Bind Express Transfer prompts on both piers
-	asterPad.qtPrompt.Triggered:Connect(function(pl)
-		quickTransfer(pl, "Aetheria")
-	end)
-	aetheriaPad.qtPrompt.Triggered:Connect(function(pl)
-		quickTransfer(pl, "Aster")
-	end)
+	-- Bind Express Transfer prompts only if present
+	if asterPad.qtPrompt then
+		asterPad.qtPrompt.Triggered:Connect(function(pl)
+			quickTransfer(pl, "Aetheria")
+		end)
+	end
+	if aetheriaPad.qtPrompt then
+		aetheriaPad.qtPrompt.Triggered:Connect(function(pl)
+			quickTransfer(pl, "Aster")
+		end)
+	end
 
-	-- RemoteEvent for Line S1 seated boarding
+	-- RemoteEvent for Line S1 seated boarding (works docked AND mid-flight like Meridian T1!)
 	local s1SeatRE = Instance.new("RemoteEvent")
 	s1SeatRE.Name = "S1Seat"
 	s1SeatRE.Parent = sys
@@ -3681,14 +3685,32 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 	s1SeatRE.OnServerEvent:Connect(function(pl, seatIdx)
 		local st = getCurrentState()
 		local curCF = st.cf
+		local char = pl.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hrp or (hum and hum.Health <= 0) then return end
 
-		-- Toggle off when clicking same seat (or nil/0 to stand up)
-		local curSeat = playerSeat[pl]
-		if curSeat and (seatIdx == nil or seatIdx == 0 or seatIdx == curSeat) then
+		local r = riders[pl]
+		if r and r.char ~= char then
+			releaseRider(pl)
+			r = nil
+		end
+
+		-- If currently seated, stand up in the aisle (no forced TP!); release if doors open
+		if r and r.seat then
+			local oldSeat = r.seat
+			if seatOccupants[oldSeat] == pl then
+				seatOccupants[oldSeat] = nil
+			end
+			local p = getSeatCF(oldSeat).Position
+			local standOff = CF(math.sign(p.X) * 1.1, 2.75, p.Z)
+			r.seat = nil
+			r.offset = standOff
+			if hum then hum.Sit = false end
+			setRiderAttrs(pl, char, standOff, nil)
+			hrp.CFrame = curCF * standOff
 			if st.doorsOpen then
-				releaseSeat(pl, true, curCF)
-			else
-				notifyPlayer(pl, "Remain seated while the Skybus is in transit.")
+				releaseRider(pl)
 			end
 			return
 		end
@@ -3696,72 +3718,51 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		if typeof(seatIdx) ~= "number" then return end
 		local idx = math.floor(seatIdx)
 		if idx < 1 or idx > maxSeats then return end
-
-		if pl:GetAttribute("ShuttleTicket") ~= true then
-			notifyPlayer(pl, ("Line S1 Ticket required (%d SC at the pier kiosk)."):format(S1_TICKET_PRICE))
-			return
-		end
-		if not (st.stopKey ~= nil and st.sTime >= S1_OPEN_START and st.sTime <= S1_OPEN_END) then
-			notifyPlayer(pl, "Boarding doors are currently closed.")
-			return
-		end
-
-		local occ = seatOccupants[idx]
-		if occ and occ ~= pl then
+		if seatOccupants[idx] and seatOccupants[idx] ~= pl then
 			notifyPlayer(pl, "That seat is already occupied.")
 			return
 		end
-
-		local char = pl.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		if not hrp then return end
+		if not r then
+			if pl:GetAttribute("ShuttleTicket") ~= true then
+				notifyPlayer(pl, ("Line S1 Ticket required (%d SC at the pier kiosk)."):format(S1_TICKET_PRICE))
+				return
+			end
+			if not st.doorsOpen then
+				notifyPlayer(pl, "Boarding doors are currently closed.")
+				return
+			end
+			if hrp.Anchored or (hum and hum.Sit) then return end
+		end
 
 		local seatLocalCF = getSeatCF(idx)
 		local seatWorldCF = curCF * seatLocalCF
-		if vdist(hrp.Position, seatWorldCF.Position) > 12 then
+		if vdist(hrp.Position, seatWorldCF.Position) > 8.5 then
 			notifyPlayer(pl, "Move closer to that seat to sit down.")
 			return
 		end
 
-		-- Free any previous seat / standing record cleanly
-		if curSeat and seatOccupants[curSeat] == pl then
-			seatOccupants[curSeat] = nil
-		end
-		standingRiders[pl] = nil
-
 		seatOccupants[idx] = pl
-		playerSeat[pl] = idx
-
-		hrp.Anchored = true
+		r = r or boardRider(pl, hrp, hum)
+		r.seat = idx
+		r.offset = seatLocalCF
+		if hum then hum.Sit = true end
+		setRiderAttrs(pl, char, seatLocalCF, idx)
 		hrp.AssemblyLinearVelocity = V(0, 0, 0)
 		hrp.CFrame = seatWorldCF
-
-		pl:SetAttribute("S1Offset", seatLocalCF)
-		pl:SetAttribute("S1Riding", true)
-		pl:SetAttribute("S1Seat", idx)
-		if char then
-			char:SetAttribute("S1Offset", seatLocalCF)
-			char:SetAttribute("S1Riding", true)
-			char:SetAttribute("S1Seat", idx)
-		end
-		pl:SetAttribute("CabinO2State", "PRESSURIZED")
-		pl:SetAttribute("SuitO2", 100)
 	end)
 
-	Players.PlayerRemoving:Connect(function(pl)
-		local idx = playerSeat[pl]
-		if idx and seatOccupants[idx] == pl then
-			seatOccupants[idx] = nil
-		end
-		playerSeat[pl] = nil
-		standingRiders[pl] = nil
-	end)
+	Players.PlayerRemoving:Connect(releaseRider)
 
 	-- Pier open/closed visual state helper
 	local function applyPadState(pad, isOpen, accentHex)
 		pad.stopFloor.CanCollide = isOpen
 		pad.stopRamp.CanCollide = isOpen
-		pad.stopRamp.Transparency = isOpen and 0.08 or 0.90
+		pad.stopRamp.Transparency = 1.0
+		if pad.stopWalls then
+			for _, w in ipairs(pad.stopWalls) do
+				w.CanCollide = isOpen
+			end
+		end
 
 		pad.gateLeafN.CanCollide = not isOpen
 		pad.gateLeafS.CanCollide = not isOpen
@@ -3837,57 +3838,49 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		local openAster = (st.stopKey == "Aster" and st.doorsOpen)
 		local openAetheria = (st.stopKey == "Aetheria" and st.doorsOpen)
 
-		-- Handle door OPEN transition -> consume tickets & release arriving riders cleanly
+		-- Handle door OPEN transition -> consume tickets; release standing riders in place (seated stay until [F]!)
 		if st.doorsOpen and not lastDoorsOpen and st.stopKey ~= nil then
 			if lastTripOrigin ~= nil and st.stopKey ~= lastTripOrigin then
 				local destLabel = (st.stopKey == "Aetheria") and "Aetheria Station" or "Aster Sakura Pier"
-
-				local toUnseat = {}
-				for pl in pairs(playerSeat) do
-					table.insert(toUnseat, pl)
-				end
-				for _, pl in ipairs(toUnseat) do
+				local toReleaseStanding = {}
+				for pl, r in pairs(riders) do
 					pl:SetAttribute("ShuttleTicket", false)
-					releaseSeat(pl, true, curCF)
-					notifyPlayer(pl, "Arrived at " .. destLabel .. "! Your Line S1 Ticket has been used.")
+					if not r.seat then
+						table.insert(toReleaseStanding, pl)
+					else
+						notifyPlayer(pl, "Arrived at " .. destLabel .. "! Press [F] to stand up and exit.")
+					end
 				end
-
-				local toStand = {}
-				for pl in pairs(standingRiders) do
-					table.insert(toStand, pl)
-				end
-				for _, pl in ipairs(toStand) do
-					pl:SetAttribute("ShuttleTicket", false)
-					releaseStanding(pl)
-					notifyPlayer(pl, "Arrived at " .. destLabel .. "! Your Line S1 Ticket has been used.")
+				for _, pl in ipairs(toReleaseStanding) do
+					releaseRider(pl)
+					notifyPlayer(pl, "Arrived at " .. destLabel .. "! You may step off onto the pier.")
 				end
 			end
 		end
 
-		-- Handle door CLOSE transition -> collect valid standing riders & eject unticketed trespassers
+		-- Handle door CLOSE transition -> collect standing riders smoothly in place & eject unticketed trespassers
 		if (not st.doorsOpen) and lastDoorsOpen and st.stopKey ~= nil then
 			lastTripOrigin = st.stopKey
 			local activePad = (st.stopKey == "Aster") and asterPad or aetheriaPad
 			local ejectPos = (activePad.pierCenterCF * CF(-2.5, 3.2, 0)).Position
 
 			for _, pl in ipairs(Players:GetPlayers()) do
-				if not playerSeat[pl] then
+				if not riders[pl] then
 					local char = pl.Character
 					local hrp = char and char:FindFirstChild("HumanoidRootPart")
-					if hrp then
+					local hum = char and char:FindFirstChildOfClass("Humanoid")
+					if hrp and not hrp.Anchored and (not hum or (hum.Health > 0 and not hum.Sit)) then
 						local loc = curCF:PointToObjectSpace(hrp.Position)
-						if math.abs(loc.X) <= 5.6 and loc.Y >= -1.0 and loc.Y <= 9.5 and math.abs(loc.Z) <= 12.5 then
+						if math.abs(loc.X) <= 5.8 and loc.Y >= -1.0 and loc.Y <= 8.5 and math.abs(loc.Z) <= 14.5 then
 							if pl:GetAttribute("ShuttleTicket") == true then
-								local off = curCF:ToObjectSpace(hrp.CFrame)
-								standingRiders[pl] = off
-								hrp.Anchored = true
-								hrp.AssemblyLinearVelocity = V(0, 0, 0)
-								pl:SetAttribute("S1Offset", off)
-								pl:SetAttribute("S1Riding", true)
-								char:SetAttribute("S1Offset", off)
-								char:SetAttribute("S1Riding", true)
-								pl:SetAttribute("CabinO2State", "PRESSURIZED")
-								pl:SetAttribute("SuitO2", 100)
+								local x = math.clamp(loc.X, -4.6, 4.6)
+								local y = math.clamp(loc.Y, 2.6, 5.2)
+								local z = math.clamp(loc.Z, -11.5, 13.5)
+								local rot = curCF.Rotation:ToObjectSpace(hrp.CFrame.Rotation)
+								local off = CF(x, y, z) * rot
+								local r = boardRider(pl, hrp, hum)
+								r.offset = off
+								setRiderAttrs(pl, char, off, nil)
 							else
 								hrp.Anchored = false
 								hrp.CFrame = CF(ejectPos)
@@ -3899,7 +3892,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 			end
 		end
 
-		-- Toggle physical floor / ramp / gate states only when changed
+		-- Toggle physical floor / ramp / walls / gate states only when changed
 		if openAster ~= lastOpenAster then
 			local accent = openAster and PAL.emerald or ((st.mode == "flight") and PAL.crimson or PAL.amber)
 			applyPadState(asterPad, openAster, accent)
@@ -3917,30 +3910,18 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 			if shuttle then
 				shuttle:PivotTo(curCF)
 			end
-			-- Sync anchored seated passengers
-			for pl, idx in pairs(playerSeat) do
-				local char = pl.Character
-				local hrp = char and char:FindFirstChild("HumanoidRootPart")
-				local hum = char and char:FindFirstChildOfClass("Humanoid")
-				if hrp and (not hum or hum.Health > 0) then
-					hrp.CFrame = curCF * getSeatCF(idx)
-					pl:SetAttribute("CabinO2State", "PRESSURIZED")
-					pl:SetAttribute("SuitO2", 100)
-				else
-					releaseSeat(pl, false, nil)
-				end
-			end
-			-- Sync anchored standing passengers
-			for pl, off in pairs(standingRiders) do
-				local char = pl.Character
-				local hrp = char and char:FindFirstChild("HumanoidRootPart")
-				local hum = char and char:FindFirstChildOfClass("Humanoid")
-				if hrp and (not hum or hum.Health > 0) then
-					hrp.CFrame = curCF * off
-					pl:SetAttribute("CabinO2State", "PRESSURIZED")
-					pl:SetAttribute("SuitO2", 100)
-				else
-					releaseStanding(pl)
+		end
+
+		-- Sync ALL riders (seated & standing) EVERY Heartbeat just like Meridian T1!
+		for pl, r in pairs(riders) do
+			if r.char ~= pl.Character or (r.h and r.h.Health <= 0) or not (r.root and r.root.Parent) then
+				releaseRider(pl)
+			else
+				r.root.CFrame = curCF * r.offset
+				pl:SetAttribute("CabinO2State", "PRESSURIZED")
+				pl:SetAttribute("SuitO2", 100)
+				if r.seat and r.h and not r.h.Sit then
+					r.h.Sit = true
 				end
 			end
 		end
@@ -4001,7 +3982,7 @@ setmetatable(M, {
 		M.padRadius = padRad
 		M.bonus = bonus
 		M.asterShuttlePos = S1_ASTER_POS
-		M.aetheriaShuttlePos = V(center.X + 12.3, center.Y + 1.4, center.Z + 136.0)
+		M.aetheriaShuttlePos = V(center.X + 14.5, center.Y - 0.35, center.Z + 136.0)
 
 		-- Clear ONLY previous Workspace.OrbitalStation (never touch Map or Terrain!)
 		local prev = workspace:FindFirstChild("OrbitalStation")

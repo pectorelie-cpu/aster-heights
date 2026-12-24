@@ -317,9 +317,18 @@ assert(s1ByName.LineS1_Shuttle,"expected LineS1_Shuttle under LineS1_ShuttleSyst
 local shuttleByName,s1ShuttleSeats={},0
 for _,d in s1ByName.LineS1_Shuttle:GetDescendants() do
  shuttleByName[d.Name]=d
- if d.ClassName=="Seat" then s1ShuttleSeats+=1 end
+ if d.ClassName=="Seat" then
+  s1ShuttleSeats+=1
+  assert(d.Disabled==true,"LineS1_Shuttle Seat "..d.Name.." must be Disabled=true so players use S1Seat like Meridian T1")
+ end
 end
 assert(s1ShuttleSeats==8,"expected exact 8 Seat instances on LineS1_Shuttle, got "..s1ShuttleSeats)
+-- Anti-clipping clearance: nacelle outer edge (-7.775) must stay clear outside pier curb & Bezier P1/P2 swing east
+local s1p0,s1p1,s1p2,s1p3=s1:GetAttribute("P0"),s1:GetAttribute("P1"),s1:GetAttribute("P2"),s1:GetAttribute("P3")
+assert(s1p0 and s1p0.X-7.775>=110.0,"Skybus P0 nacelle clips Aster pier curb: "..tostring(s1p0 and s1p0.X))
+assert(s1p3 and s1p3.X-7.775>=2206.5,"Skybus P3 nacelle clips Aetheria pier curb: "..tostring(s1p3 and s1p3.X))
+assert(s1p1 and s1p1.X>s1p0.X,"Skybus P1 must clear east of Aster pier")
+assert(s1p2 and s1p2.X>s1p3.X,"Skybus P2 must approach east of Aetheria pier")
 for _,reqName in {"BusDriver","DriverHead","DriverWaveArm","DoorL","DoorR","BoardRamp"} do
  assert(shuttleByName[reqName],"LineS1_Shuttle missing required part/model: "..reqName)
 end
@@ -404,4 +413,9 @@ try{
  if(guardIdx<0) throw new Error(`TransitView.lua missing guard: ${guard}`)
  if(s1Idx>=guardIdx) throw new Error(`TransitView.lua "S1 local skybus" block (idx ${s1Idx}) must appear before ${guard} (idx ${guardIdx})`)
  console.log('TransitView: Line T2, Espresso, S1 local skybus (pre-AsterMap), DriverWaveArm, CommuterBot_, S1TicketGate OK')
+ const visitSrc=fs.readFileSync('Heights/Visit.client.lua','utf8')
+ for(const tok of ['TonemapperPreset.Default','Threshold=2.6','ExposureCompensation=-0.35']){
+  if(!visitSrc.includes(tok)) throw new Error(`Visit.client.lua missing anti-flash lighting marker: ${JSON.stringify(tok)}`)
+ }
+ console.log('Visit.client: ACES TonemapperPreset.Default, Bloom Threshold=2.6, ExposureCompensation=-0.35 OK')
 }finally{fs.unlinkSync(file)}

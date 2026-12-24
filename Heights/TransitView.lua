@@ -632,10 +632,10 @@ task.spawn(function()
   local OPEN_START=sys:GetAttribute("OpenStart") or 1.0
   local OPEN_END=sys:GetAttribute("OpenEnd") or 16.5
   local TICKET_PRICE=sys:GetAttribute("TicketPrice") or 15
-  local P0=sys:GetAttribute("P0") or V(115.8,1601.4,-46.0)
-  local P1=sys:GetAttribute("P1") or V(115.8,2180.0,-90.0)
-  local P2=sys:GetAttribute("P2") or V(2150.0,2760.0,-2840.0)
-  local P3=sys:GetAttribute("P3") or V(2212.3,2651.4,-3064.0)
+  local P0=sys:GetAttribute("P0") or V(118.0,1599.65,-46.0)
+  local P1=sys:GetAttribute("P1") or V(152.0,2060.0,-78.0)
+  local P2=sys:GetAttribute("P2") or V(2255.0,2745.0,-2850.0)
+  local P3=sys:GetAttribute("P3") or V(2214.5,2649.65,-3064.0)
 
   local function smoothstep(x)
    local c=math.clamp(x,0,1)
@@ -945,10 +945,10 @@ task.spawn(function()
   commuterFolder:ClearAllChildren()
 
   local botThemes={
-   {coat="eee9dd",trim="10202d",visor="90efed",cabin=V(-3.4,0.5,-4.5),pier=V(-19.5,-1.4,-4.2),stagger=0.0},
-   {coat="1a2d40",trim="b57444",visor="ffbb72",cabin=V( 3.4,0.5,-3.5),pier=V(-22.0,-1.4,-1.5),stagger=0.45},
-   {coat="2c3d4b",trim="eee9dd",visor="68ede7",cabin=V(-3.4,0.5, 3.8),pier=V(-19.5,-1.4, 2.2),stagger=0.9},
-   {coat="d8d6c6",trim="354757",visor="ffd166",cabin=V( 3.4,0.5, 4.8),pier=V(-22.5,-1.4, 5.0),stagger=1.35},
+   {coat="eee9dd",trim="10202d",visor="90efed",cabin=V(-3.2,0.55,-4.5),pier=V(-13.8,0.35,-4.0),stagger=0.0},
+   {coat="1a2d40",trim="b57444",visor="ffbb72",cabin=V( 3.2,0.55,-3.5),pier=V(-15.5,0.35,-1.4),stagger=0.45},
+   {coat="2c3d4b",trim="eee9dd",visor="68ede7",cabin=V(-3.2,0.55, 3.8),pier=V(-13.8,0.35, 2.0),stagger=0.9},
+   {coat="d8d6c6",trim="354757",visor="ffd166",cabin=V( 3.2,0.55, 4.8),pier=V(-15.8,0.35, 4.6),stagger=1.35},
   }
   local function mkBotPart(parent,name,size,hex,mat)
    local p=Instance.new("Part")
@@ -1017,9 +1017,9 @@ task.spawn(function()
    return pts[count],V(0,0,-1)
   end
 
-  local doorInLocal=V(-7.4,0.5,0)
-  local rampMidLocal=V(-11.2,-0.45,0)
-  local pierOutLocal=V(-15.0,-1.4,0)
+  local doorInLocal=V(-5.4,0.55,0)
+  local rampMidLocal=V(-7.6,0.40,0)
+  local pierOutLocal=V(-10.2,0.35,0)
 
   -- Live Meridian SurfaceGui departure boards (S1Board_1, S1Board_2)
   local s1Boards={}
@@ -1287,9 +1287,10 @@ task.spawn(function()
     local ridingOff=myChar:GetAttribute("S1Offset")
     if ridingOff==nil then ridingOff=me:GetAttribute("S1Offset") end
     local localMe=shuttleCF:PointToObjectSpace(myRoot.Position)
-    local inCabin=(math.abs(localMe.X)<=9.5 and localMe.Y>=-1.0 and localMe.Y<=9.0 and math.abs(localMe.Z)<=13.5)
-    local nearestIdx,nearestDist=nil,10.0
-    if hasTicket and (isDocked or inCabin) then
+    local inCabin=(math.abs(localMe.X)<=6.5 and localMe.Y>=-1.0 and localMe.Y<=9.0 and math.abs(localMe.Z)<=14.5)
+    local isRiding=(ridingOff~=nil)
+    local nearestIdx,nearestDist=nil,8.5
+    if (hasTicket or isRiding) and (isDocked or isRiding or inCabin) then
      for _,sd in seatDefs do
       local d=vdist(localMe,sd.relPos)
       if d<=nearestDist then
@@ -1312,14 +1313,21 @@ task.spawn(function()
       hudText="[F] Stand Up"
       hudHex=ice
      end
-    elseif not isDocked and (ridingOff or inCabin) then
-     showHud=true
-     hudText=string.format("LINE S1  •  O2 100%%  •  ARRIVING IN %ds",math.max(1,math.ceil(etaArrive)))
-     hudHex=ice
+    elseif not isDocked and (isRiding or inCabin) then
+     if nearestIdx then
+      activeSeatTarget=nearestIdx
+      showHud=true
+      hudText=string.format("LINE S1  •  ARRIVING IN %ds  •  [F] Sit Down",math.max(1,math.ceil(etaArrive)))
+      hudHex="66e896"
+     else
+      showHud=true
+      hudText=string.format("LINE S1  •  O2 100%%  •  ARRIVING IN %ds",math.max(1,math.ceil(etaArrive)))
+      hudHex=ice
+     end
     elseif hasTicket and isDocked and nearestIdx then
      activeSeatTarget=nearestIdx
      showHud=true
-     hudText="[F] Take Seat (Line S1 • O2 100%)"
+     hudText="[F] Sit Down (Line S1 • O2 100%)"
      hudHex="66e896"
     end
    end

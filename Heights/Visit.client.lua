@@ -474,10 +474,14 @@ local function fmtVal(n)
 end
 local sky=light:FindFirstChildOfClass("Sky") or Instance.new("Sky",light)
 sky.MoonAngularSize=0 sky.SunAngularSize=0 sky.StarCount=4500 sky.CelestialBodiesShown=true
-light.ClockTime=0 light.Brightness=1.65 light.Ambient=C("414557") light.OutdoorAmbient=C("65718b")
-light.EnvironmentSpecularScale=.6 light.EnvironmentDiffuseScale=.33 light.GlobalShadows=true
-local glow=Instance.new("BloomEffect",light) glow.Intensity=.18 glow.Size=19 glow.Threshold=1.42
-local grade=Instance.new("ColorCorrectionEffect",light) grade.Contrast=.085 grade.Saturation=-.12
+light.ClockTime=0 light.Brightness=1.15 light.ExposureCompensation=-0.35
+light.Ambient=C("303545") light.OutdoorAmbient=C("4c566c")
+light.EnvironmentSpecularScale=.35 light.EnvironmentDiffuseScale=.25 light.GlobalShadows=true
+local cg=light:FindFirstChildOfClass("ColorGradingEffect") or Instance.new("ColorGradingEffect",light)
+cg.Enabled=true cg.TonemapperPreset=Enum.TonemapperPreset.Default
+for _,ef in light:GetChildren() do if ef:IsA("BloomEffect") or ef:IsA("ColorCorrectionEffect") then ef:Destroy() end end
+local glow=Instance.new("BloomEffect",light) glow.Intensity=.08 glow.Size=14 glow.Threshold=2.6
+local grade=Instance.new("ColorCorrectionEffect",light) grade.Contrast=.02 grade.Brightness=-.02 grade.Saturation=-.05
 local awake=require(script.Parent:WaitForChild("Awakening")).wake
 local body=require(script.Parent:WaitForChild("Body"))
 local life=require(script.Parent:WaitForChild("HotelLife"))
