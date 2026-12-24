@@ -928,7 +928,7 @@ local function bayMeta(i)
   }
  end
  if i==17 then
-  local c=V(2200,2652,-3505)
+  local c=V(2460,2652,-3395)
   local orb=workspace:FindFirstChild("OrbitalStation")
   if orb then
    local g=orb:FindFirstChild("CapitalBayGrid_17",true)

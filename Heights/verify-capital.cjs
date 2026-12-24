@@ -238,6 +238,60 @@ local seatCount=0
 for _,c in shuttle:GetDescendants() do if c.ClassName=="Seat" then seatCount+=1 end end
 assert(seatCount==8,"expected 8 seats on LineS1_Shuttle, got "..seatCount)
 
+-- 4b. Titan Bay 17 East-Wing relocation & north launch corridor anti-obstruction check
+assert(OS.capitalBays[17].center.X==2460 and OS.capitalBays[17].center.Z==-3395,"Titan Bay 17 must sit in East Wing (2460, -3395), got "..tostring(OS.capitalBays[17].center.X)..","..tostring(OS.capitalBays[17].center.Z))
+local bc17=station:GetAttribute("BayCenter17")
+assert(bc17 and math.abs(bc17.X-2460)<0.05 and math.abs(bc17.Y-2650.4)<0.05 and math.abs(bc17.Z-(-3395))<0.05,"station BayCenter17 must match (2460, 2650.4, -3395)")
+local bs17=station:GetAttribute("BaySpawn17")
+assert(bs17 and bs17.X>=2450,"station BaySpawn17 X must be >= 2450, got "..tostring(bs17 and bs17.X))
+local bayHW={[13]=28,[14]=28,[15]=28,[16]=28,[17]=46}
+local bayZBounds={[13]={-3411,-3339},[14]={-3411,-3339},[15]={-3411,-3339},[16]={-3411,-3339},[17]={-3458,-3332}}
+for a=13,17 do
+ local ba=OS.capitalBays[a]
+ assert(ba and ba.center,"missing capitalBay "..a)
+ assert(ba.center.Z>=bayZBounds[a][1] and ba.center.Z<=bayZBounds[a][2],"capitalBay "..a.." Z out of expected bounds: "..tostring(ba.center.Z))
+ for b=13,17 do
+  if a~=b then
+   local bb=OS.capitalBays[b]
+   if bb.center.Z<ba.center.Z then
+    local dx=math.abs(ba.center.X-bb.center.X)
+    assert(dx>=bayHW[a]+bayHW[b],"north launch corridor obstructed: bay "..b.." overlaps bay "..a.." (dx="..tostring(dx).." < "..tostring(bayHW[a]+bayHW[b])..")")
+   end
+  end
+ end
+end
+
+-- 4c. Line S1 Skybus, Captain Milo, Doors/Ramp, Ticket Gates, Kiosks & Boards contract
+local s1=station:FindFirstChild("LineS1_ShuttleSystem")
+assert(s1,"expected LineS1_ShuttleSystem inside OrbitalStation")
+assert(type(s1:GetAttribute("Epoch"))=="number","LineS1_ShuttleSystem Epoch must be a number")
+assert(s1:GetAttribute("Cycle")==90,"LineS1_ShuttleSystem Cycle must be 90")
+assert(s1:GetAttribute("DockTime")==18,"LineS1_ShuttleSystem DockTime must be 18")
+assert(s1:GetAttribute("FlightTime")==27,"LineS1_ShuttleSystem FlightTime must be 27")
+assert(s1:GetAttribute("TicketPrice")==15,"LineS1_ShuttleSystem TicketPrice must be 15")
+local s1ByName,s1GateCount,s1SeatRemote={},0,nil
+for _,d in s1:GetDescendants() do
+ s1ByName[d.Name]=d
+ if d.Name=="S1Seat" and d.ClassName=="RemoteEvent" then s1SeatRemote=d end
+ if d.Name=="TicketGateWall" and d:GetAttribute("S1TicketGate")==true then s1GateCount+=1 end
+end
+assert(s1SeatRemote,"expected S1Seat RemoteEvent under LineS1_ShuttleSystem")
+assert(s1ByName.LineS1_Shuttle,"expected LineS1_Shuttle under LineS1_ShuttleSystem")
+local shuttleByName,s1ShuttleSeats={},0
+for _,d in s1ByName.LineS1_Shuttle:GetDescendants() do
+ shuttleByName[d.Name]=d
+ if d.ClassName=="Seat" then s1ShuttleSeats+=1 end
+end
+assert(s1ShuttleSeats==8,"expected exact 8 Seat instances on LineS1_Shuttle, got "..s1ShuttleSeats)
+for _,reqName in {"BusDriver","DriverHead","DriverWaveArm","DoorL","DoorR","BoardRamp"} do
+ assert(shuttleByName[reqName],"LineS1_Shuttle missing required part/model: "..reqName)
+end
+assert(s1GateCount==2,"expected exact 2 TicketGateWall parts with S1TicketGate==true, got "..s1GateCount)
+for _,reqName in {"S1TicketKiosk_Aster","S1TicketKiosk_Aetheria","S1Board_1","S1Board_2"} do
+ assert(s1ByName[reqName],"LineS1_ShuttleSystem missing required object: "..reqName)
+end
+assert(OS.asterShuttlePos and OS.asterShuttlePos.X>90 and OS.asterShuttlePos.Z>-100,"old Dry Docks shuttle pad must be gone (X>90, Z>-100), got "..tostring(OS.asterShuttlePos and OS.asterShuttlePos.X)..","..tostring(OS.asterShuttlePos and OS.asterShuttlePos.Z))
+
 -- 5. Verify ShipWeapons session, door toggle, gravity, weapons, piped refinery & XL Alba/Java coffee
 local shipPl=Instance.new("Player") shipPl.UserId=42
 shipPl:SetAttribute("Ore",10) shipPl:SetAttribute("Coffee",10) shipPl:SetAttribute("RoastedCoffee",0) shipPl:SetAttribute("GroundCoffee",0) shipPl:SetAttribute("InfusedCoffee",0) shipPl:SetAttribute("RefinedAlloy",0)
@@ -301,4 +355,16 @@ end
 
 print("Capital: 149 blocks (incl. Drills 143-147, Drives 148-149), Mass/Speed tiers, Full Pipe Graph, Dual-Helm, Pooled Ammo (10/1920), Wired Toilet/Ramp Actions, Cabin O2, Titan Bay 17 & Alba/Java coffee OK")
 `)
-try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}
+try{
+ cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})
+ const transitView=fs.readFileSync('Heights/TransitView.lua','utf8')
+ for(const tok of ['Line T2','Espresso','S1 local skybus','DriverWaveArm','CommuterBot_','S1TicketGate']){
+  if(!transitView.includes(tok)) throw new Error(`TransitView.lua missing required marker: ${JSON.stringify(tok)}`)
+ }
+ const s1Idx=transitView.indexOf('S1 local skybus')
+ const guard='if workspace:GetAttribute("AsterMap") then return true end'
+ const guardIdx=transitView.indexOf(guard)
+ if(guardIdx<0) throw new Error(`TransitView.lua missing guard: ${guard}`)
+ if(s1Idx>=guardIdx) throw new Error(`TransitView.lua "S1 local skybus" block (idx ${s1Idx}) must appear before ${guard} (idx ${guardIdx})`)
+ console.log('TransitView: Line T2, Espresso, S1 local skybus (pre-AsterMap), DriverWaveArm, CommuterBot_, S1TicketGate OK')
+}finally{fs.unlinkSync(file)}
