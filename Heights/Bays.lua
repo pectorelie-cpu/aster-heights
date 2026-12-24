@@ -138,7 +138,7 @@ local function bayCenterPos(i)
    end
   end
  end
- if i==17 then return V(2200,2650.4,-3505) end
+ if i==17 then return V(2460,2650.4,-3395) end
  return V((i-14.5)*90,2140,-1400)
 end
 local function nearDeckBay(root,i)

@@ -1187,8 +1187,9 @@ local function profileMenu(dev)
      {"CHESS PLAZA",V(66,1604,-104),false},{"NORTH SKYLINE (AIR)",V(-18,1735,220),true},
      {"NOVA-9 PLANET (NORTH)",V(0,2772,-10000),false,"ffb971"},{"NOVA-9 PLANET (SOUTH)",V(0,1628,-10000),false,"ffb971"},
      {"JAVA-7 PLANET (NORTH)",V(-6500,2915,-6800),false,"66e896"},{"AETHERIA ORBITAL YARD",V(2200,2655,-3150),false,accentHex},
-     {"LINE S1 SHUTTLE PAD",V(-22,1605,-382),false,accentHex},
-     {"TITAN MEGA-YARD (BAY 17)",V(2200,2655,-3455),false,"ffd46a"},
+     {"LINE S1 SAKURA PIER",V(100,1604,-46),false,accentHex},
+     {"AETHERIA SKYBUS PIER",V(2198,2654,-3064),false,accentHex},
+     {"TITAN MEGA-YARD (BAY 17)",V(2460,2655,-3325),false,"ffd46a"},
      {"ASTER COFFEE EXCHANGE",V(375,1705,-60),false,"ffb971"},
     }
     for i,sp in ipairs(spots) do

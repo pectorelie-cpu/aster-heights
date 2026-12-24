@@ -588,6 +588,756 @@ task.spawn(function()
  end)
 end)
 
+-- === Line S1: Skybus 60/120fps Local Renderer, Captain Milo, Commuters, Boards & Ticket HUD ===
+task.spawn(function()
+ pcall(function()
+  local isRealStudio=(type(typeof)=="function" and typeof(CFrame.new())=="CFrame")
+  local orb=workspace:FindFirstChild("OrbitalStation")
+  if not orb and not isRealStudio then return end
+  local orbDeadline=os.clock()+30
+  while not orb and os.clock()<orbDeadline do
+   task.wait(0.5)
+   orb=workspace:FindFirstChild("OrbitalStation")
+  end
+  if not orb then return end
+
+  local sys=orb:FindFirstChild("LineS1_ShuttleSystem")
+  local sysDeadline=os.clock()+15
+  while not sys and os.clock()<sysDeadline do
+   task.wait(0.25)
+   sys=orb:FindFirstChild("LineS1_ShuttleSystem")
+  end
+  if not sys then return end
+
+  local epochS1=sys:GetAttribute("Epoch")
+  local epDeadline=os.clock()+15
+  while not epochS1 and os.clock()<epDeadline do
+   task.wait(0.25)
+   epochS1=sys:GetAttribute("Epoch")
+  end
+  if not epochS1 then return end
+
+  local shuttle=sys:FindFirstChild("LineS1_Shuttle")
+  local shDeadline=os.clock()+10
+  while (not shuttle or not shuttle.PrimaryPart) and os.clock()<shDeadline do
+   task.wait(0.25)
+   shuttle=sys:FindFirstChild("LineS1_Shuttle")
+  end
+  if not shuttle or not shuttle.PrimaryPart then return end
+
+  -- Timing & Bezier route contracts (matching os_skybus_piers.lua & os_skybus_model.lua)
+  local CYCLE=sys:GetAttribute("Cycle") or 90
+  local DOCK=sys:GetAttribute("DockTime") or 18
+  local FLIGHT=sys:GetAttribute("FlightTime") or 27
+  local OPEN_START=sys:GetAttribute("OpenStart") or 1.0
+  local OPEN_END=sys:GetAttribute("OpenEnd") or 16.5
+  local TICKET_PRICE=sys:GetAttribute("TicketPrice") or 15
+  local P0=sys:GetAttribute("P0") or V(115.8,1601.4,-46.0)
+  local P1=sys:GetAttribute("P1") or V(115.8,2180.0,-90.0)
+  local P2=sys:GetAttribute("P2") or V(2150.0,2760.0,-2840.0)
+  local P3=sys:GetAttribute("P3") or V(2212.3,2651.4,-3064.0)
+
+  local function smoothstep(x)
+   local c=math.clamp(x,0,1)
+   return c*c*(3-2*c)
+  end
+  local function vdist(a,b)
+   local dx,dy,dz=a.X-b.X,a.Y-b.Y,a.Z-b.Z
+   return math.sqrt(dx*dx+dy*dy+dz*dz)
+  end
+  local function vnorm(v,fallback)
+   local l=math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z)
+   if l<1e-6 then return fallback or V(0,0,-1) end
+   return V(v.X/l,v.Y/l,v.Z/l)
+  end
+  local function vcross(a,b)
+   return V(a.Y*b.Z-a.Z*b.Y,a.Z*b.X-a.X*b.Z,a.X*b.Y-a.Y*b.X)
+  end
+  local function vlerp(a,b,u)
+   return V(a.X+(b.X-a.X)*u,a.Y+(b.Y-a.Y)*u,a.Z+(b.Z-a.Z)*u)
+  end
+  local function bezier3(a,b,c,d,u)
+   local s=1-u
+   local s2,u2=s*s,u*u
+   local w0,w1,w2,w3=s2*s,3*s2*u,3*s*u2,u2*u
+   return V(
+    a.X*w0+b.X*w1+c.X*w2+d.X*w3,
+    a.Y*w0+b.Y*w1+c.Y*w2+d.Y*w3,
+    a.Z*w0+b.Z*w1+c.Z*w2+d.Z*w3
+   )
+  end
+  local function bezier3Tangent(a,b,c,d,u)
+   local s=1-u
+   local w0,w1,w2=3*s*s,6*s*u,3*u*u
+   return V(
+    (b.X-a.X)*w0+(c.X-b.X)*w1+(d.X-c.X)*w2,
+    (b.Y-a.Y)*w0+(c.Y-b.Y)*w1+(d.Y-c.Y)*w2,
+    (b.Z-a.Z)*w0+(c.Z-b.Z)*w1+(d.Z-c.Z)*w2
+   )
+  end
+  local function cfLook(pos,fwd)
+   local f=vnorm(fwd,V(0,0,-1))
+   local upRef=math.abs(f.Y)>0.96 and V(0,0,1) or V(0,1,0)
+   local right=vnorm(vcross(f,upRef),V(1,0,0))
+   local up=vnorm(vcross(right,f),V(0,1,0))
+   if CFrame.fromMatrix then
+    return CFrame.fromMatrix(pos,right,up,V(-f.X,-f.Y,-f.Z))
+   end
+   return F(pos,pos+f)
+  end
+
+  local function doorOpenCurve(dockElapsed)
+   if dockElapsed<=OPEN_START or dockElapsed>=OPEN_END then
+    return 0
+   elseif dockElapsed<OPEN_START+1.0 then
+    return smoothstep((dockElapsed-OPEN_START)/1.0)
+   elseif dockElapsed>OPEN_END-1.0 then
+    return smoothstep((OPEN_END-dockElapsed)/1.0)
+   end
+   return 1
+  end
+
+  -- Exact parity with OrbitalStation.lua evalSkybusCF (linear u, +/-22 deg pitch clamp, 12% upright blend)
+  local function evalSkybusCF(p0,p1,p2,p3,u,reverse)
+   local uc=math.clamp(u or 0,0,1)
+   local s=reverse and (1-uc) or uc
+   local pos=bezier3(p0,p1,p2,p3,s)
+   local d=bezier3Tangent(p0,p1,p2,p3,s)
+   local travelDir=reverse and V(-d.X,-d.Y,-d.Z) or d
+   local fwd=vnorm(travelDir,V(0,0,reverse and 1 or -1))
+   local horiz=V(fwd.X,0,fwd.Z)
+   local fallbackHoriz=V(0,0,reverse and 1 or -1)
+   local hLen=math.sqrt(horiz.X*horiz.X+horiz.Z*horiz.Z)
+   local hDir=(hLen>1e-3) and V(horiz.X/hLen,0,horiz.Z/hLen) or fallbackHoriz
+   local pitch=math.clamp(math.asin(math.clamp(fwd.Y,-1,1)),math.rad(-22),math.rad(22))
+   local cp,sp=math.cos(pitch),math.sin(pitch)
+   local safeFwd=V(hDir.X*cp,sp,hDir.Z*cp)
+   local dockCF=F(pos)
+   local flightCF=cfLook(pos,safeFwd)
+   local edge=math.clamp(math.min(uc,1-uc)/0.12,0,1)
+   local blend=edge*edge*(3-2*edge)
+   return dockCF:Lerp(flightCF,blend)
+  end
+
+  -- Evaluates Skybus pose, phase, dock elapsed time, and door open amount [0..1]
+  local function sampleSchedule(serverTime)
+   local cyc=(serverTime-epochS1)%CYCLE
+   if cyc<0 then cyc=cyc+CYCLE end
+   local leg1=DOCK+FLIGHT
+   local leg2=DOCK*2+FLIGHT
+   if cyc<DOCK then
+    return F(P0),"DOCK_ASTER",cyc,doorOpenCurve(cyc),0
+   elseif cyc<leg1 then
+    local u=(cyc-DOCK)/FLIGHT
+    local cf=evalSkybusCF(P0,P1,P2,P3,u,false)
+    return cf,"FLIGHT_OUT",0,0,math.max(0,leg1-cyc)
+   elseif cyc<leg2 then
+    local d=cyc-leg1
+    return F(P3),"DOCK_AETHERIA",d,doorOpenCurve(d),0
+   else
+    local u=(cyc-leg2)/FLIGHT
+    local cf=evalSkybusCF(P0,P1,P2,P3,u,true)
+    return cf,"FLIGHT_RET",0,0,math.max(0,CYCLE-cyc)
+   end
+  end
+
+  -- Capture seat positions from server proxy BEFORE cloning/hiding
+  local origRoot=shuttle.PrimaryPart
+  local origRootCF=origRoot.CFrame
+  local seatDefs={}
+  for _,obj in shuttle:GetDescendants() do
+   if obj:IsA("Seat") or (obj:IsA("BasePart") and obj:GetAttribute("SeatIndex")~=nil) then
+    local idx=obj:GetAttribute("SeatIndex") or tonumber(string.match(obj.Name,"(%d+)$")) or (#seatDefs+1)
+    table.insert(seatDefs,{idx=idx,relPos=origRootCF:PointToObjectSpace(obj.Position)})
+   end
+  end
+  table.sort(seatDefs,function(a,b) return a.idx<b.idx end)
+  if #seatDefs==0 then
+   for i=1,8 do
+    local side=i<=4 and -1 or 1
+    local row=(i-1)%4
+    table.insert(seatDefs,{idx=i,relPos=V(side*4.6,1.35,-7.5+row*5.0)})
+   end
+  end
+
+  -- Capture original animated part transforms BEFORE welding
+  local function origRelCF(partName,container)
+   local scope=container or shuttle
+   local o=scope:FindFirstChild(partName,true)
+   if o and o:IsA("BasePart") then
+    return origRootCF:ToObjectSpace(o.CFrame),o
+   end
+   return nil,nil
+  end
+  local origDoorLRel,origDoorL=origRelCF("DoorL")
+  local origDoorRRel,origDoorR=origRelCF("DoorR")
+  local origRampRel,origRamp=origRelCF("BoardRamp")
+  local origDriver=shuttle:FindFirstChild("BusDriver",true)
+  local origHeadRel,origHead=origRelCF("DriverHead",origDriver)
+  local origArmRel,origArm=origRelCF("DriverWaveArm",origDriver)
+
+  local closedDoorL=(origDoorL and origDoorL:GetAttribute("ClosedRelCF")) or origDoorLRel
+  local openDoorL=(origDoorL and origDoorL:GetAttribute("OpenRelCF")) or (closedDoorL and closedDoorL*F(0,0,-4.3))
+  local closedDoorR=(origDoorR and origDoorR:GetAttribute("ClosedRelCF")) or origDoorRRel
+  local openDoorR=(origDoorR and origDoorR:GetAttribute("OpenRelCF")) or (closedDoorR and closedDoorR*F(0,0,4.3))
+  local closedRamp=(origRamp and origRamp:GetAttribute("ClosedRelCF")) or origRampRel
+  local openRamp=(origRamp and origRamp:GetAttribute("OpenRelCF")) or (closedRamp and closedRamp*F(-3.8,-0.55,0))
+  local restHead=(origHead and origHead:GetAttribute("RestRelCF")) or origHeadRel
+  local restArm=(origArm and origArm:GetAttribute("RestRelCF")) or origArmRel
+
+  -- Local 60/120fps clone folder
+  local localFolder=workspace:FindFirstChild("S1 local skybus")
+  if not localFolder then
+   localFolder=Instance.new("Folder")
+   localFolder.Name="S1 local skybus"
+   localFolder.Parent=workspace
+  end
+  local stale=localFolder:FindFirstChild("LineS1_Shuttle")
+  if stale then stale:Destroy() end
+
+  local copy=shuttle:Clone()
+  copy.Name="LineS1_Shuttle"
+  local root=copy.PrimaryPart or copy:FindFirstChildWhichIsA("BasePart")
+  if not root then return end
+  copy.PrimaryPart=root
+
+  local doorL=copy:FindFirstChild("DoorL",true)
+  local doorR=copy:FindFirstChild("DoorR",true)
+  local boardRamp=copy:FindFirstChild("BoardRamp",true)
+  local copyDriver=copy:FindFirstChild("BusDriver",true)
+  local driverHead=(copyDriver and copyDriver:FindFirstChild("DriverHead",true)) or copy:FindFirstChild("DriverHead",true)
+  local driverArm=(copyDriver and copyDriver:FindFirstChild("DriverWaveArm",true)) or copy:FindFirstChild("DriverWaveArm",true)
+
+  local animRoots={}
+  local animRootSet={}
+  for _,r in {doorL,doorR,boardRamp,driverHead,driverArm} do
+   if r then
+    table.insert(animRoots,r)
+    animRootSet[r]=true
+   end
+  end
+
+  -- Build weld/parent adjacency BEFORE destroying welds so every animated
+  -- trim subtree (DoorL_*/DoorR_* frames, Ramp rails, Milo visor/cap,
+  -- DriverWaveArm -> DriverWaveHand -> thumb/fingers) moves rigidly with its root.
+  local adj={}
+  local function linkParts(a,b)
+   if not a or not b or a==b then return end
+   if not a:IsA("BasePart") or not b:IsA("BasePart") then return end
+   local la=adj[a]
+   if not la then la={} adj[a]=la end
+   la[#la+1]=b
+   local lb=adj[b]
+   if not lb then lb={} adj[b]=lb end
+   lb[#lb+1]=a
+  end
+  for _,obj in copy:GetDescendants() do
+   if obj:IsA("WeldConstraint") or obj:IsA("Weld") or obj:IsA("Motor6D") then
+    local p0,p1=obj.Part0,obj.Part1
+    if p0 and p1 and p0:IsDescendantOf(copy) and p1:IsDescendantOf(copy) then
+     linkParts(p0,p1)
+    end
+   elseif obj:IsA("BasePart") and obj.Parent and obj.Parent:IsA("BasePart") and obj.Parent:IsDescendantOf(copy) then
+    linkParts(obj,obj.Parent)
+   end
+  end
+
+  local animGroups={}
+  local animSubParts={}
+  for _,animRoot in animRoots do
+   local group={}
+   local rootBaseCF=animRoot.CFrame
+   local visited={[root]=true,[animRoot]=true}
+   local queue={animRoot}
+   local headIdx=1
+   while headIdx<=#queue do
+    local cur=queue[headIdx]
+    headIdx=headIdx+1
+    local neighbors=adj[cur]
+    if neighbors then
+     for _,nb in neighbors do
+      if not visited[nb] and not animRootSet[nb] then
+       visited[nb]=true
+       queue[#queue+1]=nb
+       if not animSubParts[nb] then
+        animSubParts[nb]=true
+        group[#group+1]={part=nb,rel=rootBaseCF:ToObjectSpace(nb.CFrame)}
+       end
+      end
+     end
+    end
+   end
+   animGroups[animRoot]=group
+  end
+
+  local function moveAnimGroup(animRoot,newCF)
+   if not animRoot then return end
+   animRoot.CFrame=newCF
+   local group=animGroups[animRoot]
+   if group then
+    for i=1,#group do
+     local entry=group[i]
+     entry.part.CFrame=newCF*entry.rel
+    end
+   end
+  end
+
+  -- Remove existing welds/prompts before rebuilding clean welds on static parts
+  for _,obj in copy:GetDescendants() do
+   if obj:IsA("ProximityPrompt") then
+    obj:Destroy()
+   elseif obj:IsA("WeldConstraint") or obj:IsA("Weld") or obj:IsA("Motor6D") then
+    obj:Destroy()
+   elseif obj:IsA("Seat") then
+    obj.Disabled=true
+   end
+  end
+
+  local initCF,_,_,initOpenAmt=sampleSchedule(workspace:GetServerTimeNow())
+  root.CFrame=initCF
+  for _,p in copy:GetDescendants() do
+   if p:IsA("BasePart") then
+    p.CanCollide=false p.CanTouch=false p.CanQuery=false
+    if p==root or animRootSet[p] or animSubParts[p] then
+     p.Anchored=true
+    else
+     local rel=origRootCF:ToObjectSpace(p.CFrame)
+     p.CFrame=initCF*rel
+     p.Anchored=false p.Massless=true
+     local wc=Instance.new("WeldConstraint")
+     wc.Part0=root wc.Part1=p wc.Parent=p
+    end
+   end
+  end
+  if doorL and closedDoorL and openDoorL then
+   moveAnimGroup(doorL,initCF*closedDoorL:Lerp(openDoorL,initOpenAmt))
+  end
+  if doorR and closedDoorR and openDoorR then
+   moveAnimGroup(doorR,initCF*closedDoorR:Lerp(openDoorR,initOpenAmt))
+  end
+  if boardRamp and closedRamp and openRamp then
+   moveAnimGroup(boardRamp,initCF*closedRamp:Lerp(openRamp,initOpenAmt))
+  end
+  if driverHead and restHead then
+   moveAnimGroup(driverHead,initCF*restHead)
+  end
+  if driverArm and restArm then
+   moveAnimGroup(driverArm,initCF*restArm)
+  end
+  copy.Parent=localFolder
+
+  -- Visually hide server proxy (keep collision/seats intact on server)
+  for _,p in shuttle:GetDescendants() do
+   if p:IsA("BasePart") then
+    p.LocalTransparencyModifier=1
+   elseif p:IsA("Light") or p:IsA("SurfaceGui") or p:IsA("BillboardGui") then
+    p.Enabled=false
+   end
+  end
+
+  -- 4 Meridian Commuter Bots (CommuterBot_1..4)
+  local commuterFolder=workspace:FindFirstChild("S1 local commuters")
+  if not commuterFolder then
+   commuterFolder=Instance.new("Folder")
+   commuterFolder.Name="S1 local commuters"
+   commuterFolder.Parent=workspace
+  end
+  commuterFolder:ClearAllChildren()
+
+  local botThemes={
+   {coat="eee9dd",trim="10202d",visor="90efed",cabin=V(-3.4,0.5,-4.5),pier=V(-19.5,-1.4,-4.2),stagger=0.0},
+   {coat="1a2d40",trim="b57444",visor="ffbb72",cabin=V( 3.4,0.5,-3.5),pier=V(-22.0,-1.4,-1.5),stagger=0.45},
+   {coat="2c3d4b",trim="eee9dd",visor="68ede7",cabin=V(-3.4,0.5, 3.8),pier=V(-19.5,-1.4, 2.2),stagger=0.9},
+   {coat="d8d6c6",trim="354757",visor="ffd166",cabin=V( 3.4,0.5, 4.8),pier=V(-22.5,-1.4, 5.0),stagger=1.35},
+  }
+  local function mkBotPart(parent,name,size,hex,mat)
+   local p=Instance.new("Part")
+   p.Name=name p.Size=size p.Color=C(hex) p.Material=mat or Enum.Material.SmoothPlastic
+   p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.CastShadow=false
+   p.Parent=parent
+   return p
+  end
+  local bots={}
+  for i,th in botThemes do
+   local bm=Instance.new("Model")
+   bm.Name="CommuterBot_"..i
+   bm.Parent=commuterFolder
+   local torso=mkBotPart(bm,"Torso",V(1.6,1.9,0.9),th.coat,Enum.Material.SmoothPlastic)
+   local collar=mkBotPart(bm,"Collar",V(1.7,0.3,1.0),th.trim,Enum.Material.Metal)
+   local belt=mkBotPart(bm,"Belt",V(1.66,0.22,0.96),th.trim,Enum.Material.Metal)
+   local head=mkBotPart(bm,"Head",V(1.1,1.1,1.1),th.coat,Enum.Material.SmoothPlastic)
+   local visor=mkBotPart(bm,"Visor",V(0.86,0.28,0.18),th.visor,Enum.Material.Neon)
+   local armL=mkBotPart(bm,"ArmL",V(0.46,1.65,0.46),th.trim,Enum.Material.SmoothPlastic)
+   local armR=mkBotPart(bm,"ArmR",V(0.46,1.65,0.46),th.trim,Enum.Material.SmoothPlastic)
+   local legL=mkBotPart(bm,"LegL",V(0.56,1.75,0.56),th.trim,Enum.Material.SmoothPlastic)
+   local legR=mkBotPart(bm,"LegR",V(0.56,1.75,0.56),th.trim,Enum.Material.SmoothPlastic)
+   bots[i]={
+    model=bm,torso=torso,collar=collar,belt=belt,head=head,visor=visor,
+    armL=armL,armR=armR,legL=legL,legR=legR,
+    cabin=th.cabin,pier=th.pier,stagger=th.stagger,phaseOff=i*1.37
+   }
+  end
+
+  local function poseBot(bot,baseCF,now,walkAmp,headYaw)
+   local swing=math.sin(now*9.2+bot.phaseOff)*0.55*walkAmp
+   local bob=math.abs(math.sin(now*9.2+bot.phaseOff))*0.12*walkAmp
+   local breath=math.sin(now*1.8+bot.phaseOff)*0.03*(1-walkAmp)
+   local hipCF=baseCF*F(0,2.75+bob+breath,0)
+   bot.torso.CFrame=hipCF
+   bot.collar.CFrame=hipCF*F(0,0.88,0)
+   bot.belt.CFrame=hipCF*F(0,-0.82,0)
+   local hCF=hipCF*F(0,1.52,0)*CFrame.Angles(math.sin(now*1.3+bot.phaseOff)*0.04,headYaw or 0,0)
+   bot.head.CFrame=hCF
+   bot.visor.CFrame=hCF*F(0,0.06,-0.52)
+   bot.armL.CFrame=hipCF*F(-1.08,0.62,0)*CFrame.Angles(swing*0.9,0,0)*F(0,-0.62,0)
+   bot.armR.CFrame=hipCF*F( 1.08,0.62,0)*CFrame.Angles(-swing*0.9,0,0)*F(0,-0.62,0)
+   bot.legL.CFrame=hipCF*F(-0.42,-0.92,0)*CFrame.Angles(-swing,0,0)*F(0,-0.84,0)
+   bot.legR.CFrame=hipCF*F( 0.42,-0.92,0)*CFrame.Angles(swing,0,0)*F(0,-0.84,0)
+  end
+
+  local function evalPolyline(pts,u)
+   local count=#pts
+   if count<2 then return pts[1],V(0,0,-1) end
+   local total=0
+   local segs={}
+   for k=1,count-1 do
+    local d=vdist(pts[k],pts[k+1])
+    segs[k]=d total=total+d
+   end
+   local target=math.clamp(u,0,1)*total
+   local acc=0
+   for k=1,count-1 do
+    local d=segs[k]
+    if target<=acc+d or k==count-1 then
+     local t=d>1e-5 and (target-acc)/d or 0
+     return vlerp(pts[k],pts[k+1],t),vnorm(pts[k+1]-pts[k],V(0,0,-1))
+    end
+    acc=acc+d
+   end
+   return pts[count],V(0,0,-1)
+  end
+
+  local doorInLocal=V(-7.4,0.5,0)
+  local rampMidLocal=V(-11.2,-0.45,0)
+  local pierOutLocal=V(-15.0,-1.4,0)
+
+  -- Live Meridian SurfaceGui departure boards (S1Board_1, S1Board_2)
+  local s1Boards={}
+  local destNames={"TO AETHERIA YARD","TO ASTER SAKURA"}
+  for idx=1,2 do
+   local bp=sys:FindFirstChild("S1Board_"..idx,true)
+   if bp and bp:IsA("BasePart") then
+    local gui=bp:FindFirstChild("S1EtaGui")
+    if not gui then
+     gui=Instance.new("SurfaceGui")
+     gui.Name="S1EtaGui"
+     gui.Face=Enum.NormalId.Left
+     gui.CanvasSize=Vector2.new(900,224)
+     gui.LightInfluence=0.1
+     gui.MaxDistance=180
+     gui.Parent=bp
+    else
+     gui:ClearAllChildren()
+    end
+    local bg=rect(gui,0,0,900,224,glass,14) bg.BackgroundTransparency=0.14
+    stroke(bg,ice,2,0.62)
+    rect(gui,18,22,134,180,ice,20)
+    text(gui,18,22,134,180,68,ink).Text="S1"
+    local titleLbl=text(gui,174,24,440,62,38,white)
+    titleLbl.TextXAlignment=Enum.TextXAlignment.Left
+    titleLbl.Text=destNames[idx]
+    local stateLbl=text(gui,174,94,420,48,26,ice)
+    stateLbl.TextXAlignment=Enum.TextXAlignment.Left
+    stateLbl.Text="IN TRANSIT"
+    local etaLbl=text(gui,612,22,268,128,46,amber)
+    etaLbl.Text="NEXT: --s"
+    local track=rect(gui,174,164,704,26,"162838",13)
+    local fill=rect(track,0,0,704,26,ice,13)
+    s1Boards[idx]={
+     state=stateLbl,eta=etaLbl,fill=fill,
+     lastState="",lastEta="",lastColor="",lastFrac=-1
+    }
+   end
+  end
+
+  -- Ticket gate cache
+  local gateParts={}
+  local function trackGate(obj)
+   if obj:IsA("BasePart") and (obj:GetAttribute("S1TicketGate")==true or obj.Name=="TicketGateWall") then
+    table.insert(gateParts,obj)
+   end
+  end
+  for _,obj in sys:GetDescendants() do trackGate(obj) end
+  sys.DescendantAdded:Connect(trackGate)
+
+  -- Unobtrusive Meridian bottom-center HUD pill (S1Hud)
+  local pgui=me:WaitForChild("PlayerGui")
+  local oldHud=pgui:FindFirstChild("S1Hud")
+  if oldHud then oldHud:Destroy() end
+  local hudGui=Instance.new("ScreenGui")
+  hudGui.Name="S1Hud"
+  hudGui.ResetOnSpawn=false
+  hudGui.Parent=pgui
+  local pill=Instance.new("Frame")
+  pill.AnchorPoint=Vector2.new(0.5,0.5)
+  pill.Position=UDim2.fromScale(0.5,0.85)
+  pill.Size=UDim2.fromOffset(500,44)
+  pill.BackgroundColor3=C(glass)
+  pill.BackgroundTransparency=0.14
+  pill.BorderSizePixel=0
+  pill.Visible=false
+  pill.Parent=hudGui
+  Instance.new("UICorner",pill).CornerRadius=UDim.new(0,12)
+  local pillStroke=stroke(pill,ice,1.5,0.52)
+  local pillLbl=Instance.new("TextLabel")
+  pillLbl.Size=UDim2.new(1,-24,1,0)
+  pillLbl.Position=UDim2.fromOffset(12,0)
+  pillLbl.BackgroundTransparency=1
+  pillLbl.Font=Enum.Font.GothamBold
+  pillLbl.TextSize=15
+  pillLbl.TextColor3=C(white)
+  pillLbl.Text=""
+  pillLbl.Parent=pill
+  local lastHudText,lastHudHex="",ice
+
+  -- [F] seat toggle remote
+  local rs=game:GetService("ReplicatedStorage")
+  local s1SeatRemote=sys:FindFirstChild("S1Seat") or orb:FindFirstChild("S1Seat",true) or (rs and rs:FindFirstChild("S1Seat"))
+  local activeSeatTarget=nil
+  input.InputBegan:Connect(function(k,used)
+   if used or k.KeyCode~=Enum.KeyCode.F then return end
+   if not activeSeatTarget then return end
+   if not s1SeatRemote or not s1SeatRemote.Parent then
+    s1SeatRemote=sys:FindFirstChild("S1Seat") or orb:FindFirstChild("S1Seat",true) or (rs and rs:FindFirstChild("S1Seat"))
+   end
+   if s1SeatRemote and s1SeatRemote.FireServer then
+    s1SeatRemote:FireServer(activeSeatTarget)
+   end
+  end)
+
+  local stepEvent=run.RenderStepped or run.Heartbeat
+  if not stepEvent then return end
+  local shoulderOff=driverArm and F(0,driverArm.Size.Y*0.45,0) or F(0,0.6,0)
+  local invShoulder=shoulderOff:Inverse()
+  local conn
+  conn=stepEvent:Connect(function()
+   if not sys.Parent or not shuttle.Parent or not copy.Parent then
+    if conn then conn:Disconnect() end
+    return
+   end
+   local now=workspace:GetServerTimeNow()
+   local shuttleCF,phase,dockElapsed,openAmt,etaArrive=sampleSchedule(now)
+
+   -- 1. Move local Skybus root
+   root.CFrame=shuttleCF
+
+   -- 2. Animate doors & boarding ramp (plus rigidly attached trim subtrees)
+   if doorL and closedDoorL and openDoorL then
+    moveAnimGroup(doorL,shuttleCF*closedDoorL:Lerp(openDoorL,openAmt))
+   end
+   if doorR and closedDoorR and openDoorR then
+    moveAnimGroup(doorR,shuttleCF*closedDoorR:Lerp(openDoorR,openAmt))
+   end
+   if boardRamp and closedRamp and openRamp then
+    moveAnimGroup(boardRamp,shuttleCF*closedRamp:Lerp(openRamp,openAmt))
+   end
+
+   -- 3. Animate Captain Milo (BusDriver): friendly wave while boarding, steady helm in flight
+   local waveBlend=smoothstep((openAmt-0.05)/0.35)
+   if driverHead and restHead then
+    local nod=(math.sin(now*2.4)*0.08)*waveBlend+(math.sin(now*0.9)*0.025)*(1-waveBlend)
+    local turn=(math.rad(18)+math.sin(now*1.1)*0.06)*waveBlend+(math.sin(now*0.55)*0.04)*(1-waveBlend)
+    moveAnimGroup(driverHead,shuttleCF*restHead*CFrame.Angles(nod,turn,0))
+   end
+   if driverArm and restArm then
+    local raiseZ=math.rad(-105)*waveBlend
+    local waveX=math.sin(now*5.2)*math.rad(22)*waveBlend+math.rad(14)*(1-waveBlend)+math.sin(now*1.5)*0.02*(1-waveBlend)
+    local waveY=math.rad(-18)*waveBlend
+    local armCF=shuttleCF*restArm*shoulderOff*CFrame.Angles(waveX,waveY,raiseZ)*invShoulder
+    moveAnimGroup(driverArm,armCF)
+   end
+
+   -- 4. Choreograph 4 Meridian commuter bots
+   local isDocked=(phase=="DOCK_ASTER" or phase=="DOCK_AETHERIA")
+   for i,bot in bots do
+    if isDocked then
+     local disembarkStart=OPEN_START+0.8+bot.stagger
+     local disembarkEnd=disembarkStart+3.6
+     local boardStart=OPEN_START+9.2+bot.stagger
+     local boardEnd=boardStart+3.6
+     local localPos,fwd,walkAmp,headYaw=bot.cabin,V(-1,0,0),0,0
+     if dockElapsed<disembarkStart then
+      localPos=bot.cabin fwd=V(-1,0,0) walkAmp=0
+     elseif dockElapsed<disembarkEnd then
+      local u=smoothstep((dockElapsed-disembarkStart)/3.6)
+      local path={bot.cabin,doorInLocal,rampMidLocal,pierOutLocal,bot.pier}
+      localPos,fwd=evalPolyline(path,u)
+      walkAmp=1
+     elseif dockElapsed<boardStart then
+      localPos=bot.pier fwd=V(1,0,0) walkAmp=0
+      headYaw=math.sin(now*1.2+bot.phaseOff)*0.28
+     elseif dockElapsed<boardEnd then
+      local u=smoothstep((dockElapsed-boardStart)/3.6)
+      local path={bot.pier,pierOutLocal,rampMidLocal,doorInLocal,bot.cabin}
+      localPos,fwd=evalPolyline(path,u)
+      walkAmp=1
+     else
+      localPos=bot.cabin fwd=V(0,0,-1) walkAmp=0
+     end
+     local flatFwd=V(fwd.X,0,fwd.Z)
+     local worldPos=shuttleCF*localPos
+     local worldFwd=shuttleCF:VectorToWorldSpace(flatFwd)
+     poseBot(bot,cfLook(worldPos,worldFwd),now,walkAmp,headYaw)
+    else
+     local worldPos=shuttleCF*bot.cabin
+     local worldFwd=shuttleCF:VectorToWorldSpace(V(0,0,-1))
+     poseBot(bot,cfLook(worldPos,worldFwd),now,0,math.sin(now*0.7+bot.phaseOff)*0.12)
+    end
+   end
+
+   -- 5. Update live SurfaceGui departure boards (S1Board_1 / S1Board_2)
+   local cyc=(now-epochS1)%CYCLE
+   if cyc<0 then cyc=cyc+CYCLE end
+   for idx,b in s1Boards do
+    local atThis=(idx==1 and phase=="DOCK_ASTER") or (idx==2 and phase=="DOCK_AETHERIA")
+    local stText,etaText,colHex,frac
+    if atThis then
+     if dockElapsed<OPEN_START+1.0 then
+      stText="DOORS OPENING"
+      etaText=string.format("BOARD • %ds",math.max(1,math.ceil(DOCK-dockElapsed)))
+      colHex=amber
+      frac=1
+     elseif dockElapsed<OPEN_END-1.0 then
+      stText="BOARD NOW"
+      etaText=string.format("BOARD • %ds",math.max(1,math.ceil(OPEN_END-dockElapsed)))
+      colHex="66e896"
+      frac=math.clamp((OPEN_END-1.0-dockElapsed)/math.max(0.1,OPEN_END-OPEN_START-2.0),0,1)
+     else
+      stText="DOORS CLOSING"
+      etaText=string.format("DEP • %ds",math.max(1,math.ceil(DOCK-dockElapsed)))
+      colHex=amber
+      frac=0
+     end
+    else
+     local waitSec
+     if idx==1 then
+      waitSec=CYCLE-cyc
+     else
+      local arr=DOCK+FLIGHT
+      waitSec=(cyc<arr) and (arr-cyc) or ((CYCLE-cyc)+arr)
+     end
+     local etaSec=math.max(1,math.ceil(waitSec))
+     stText=etaSec<=8 and "ARRIVING SOON" or "IN TRANSIT"
+     etaText=string.format("NEXT: %ds",etaSec)
+     colHex=etaSec<=8 and amber or ice
+     frac=math.clamp(1-waitSec/math.max(1,CYCLE-DOCK),0,1)
+    end
+    if b.lastState~=stText then b.lastState=stText b.state.Text=stText end
+    if b.lastEta~=etaText then b.lastEta=etaText b.eta.Text=etaText end
+    if b.lastColor~=colHex then
+     b.lastColor=colHex
+     local col=C(colHex)
+     b.eta.TextColor3=col b.state.TextColor3=col b.fill.BackgroundColor3=col
+    end
+    if math.abs(b.lastFrac-frac)>0.004 then
+     b.lastFrac=frac
+     b.fill.Visible=frac>0.002
+     b.fill.Size=UDim2.new(frac,0,1,0)
+    end
+   end
+
+   -- 6. Ticket gate local barrier toggle
+   local hasTicket=(me:GetAttribute("ShuttleTicket")==true)
+   for _,gate in gateParts do
+    if gate.Parent then
+     gate.CanCollide=not hasTicket
+    end
+   end
+
+   -- 7. 60/120fps S1Offset rider sync across all players
+   for _,pl in players:GetPlayers() do
+    local ch=pl.Character
+    local off=ch and ch:GetAttribute("S1Offset")
+    if off==nil then off=pl:GetAttribute("S1Offset") end
+    local offCF=(typeof(off)=="CFrame") and off or (typeof(off)=="Vector3" and F(off) or nil)
+    local hrp=offCF and ch and ch:FindFirstChild("HumanoidRootPart")
+    if hrp and hrp.Anchored then
+     hrp.CFrame=shuttleCF*offCF
+    end
+   end
+
+   -- 8. Local player seat prompt & Captain Milo toast HUD
+   activeSeatTarget=nil
+   local myChar=me.Character
+   local myRoot=myChar and myChar:FindFirstChild("HumanoidRootPart")
+   local showHud=false
+   local hudText,hudHex="",ice
+   if myRoot then
+    local nearGate=false
+    if not hasTicket then
+     for _,gate in gateParts do
+      if gate.Parent and vdist(myRoot.Position,gate.Position)<=7 then
+       nearGate=true break
+      end
+     end
+    end
+    local seatedIdx=myChar:GetAttribute("S1Seat")
+    if seatedIdx==nil then seatedIdx=me:GetAttribute("S1Seat") end
+    if seatedIdx==0 then seatedIdx=nil end
+    local ridingOff=myChar:GetAttribute("S1Offset")
+    if ridingOff==nil then ridingOff=me:GetAttribute("S1Offset") end
+    local localMe=shuttleCF:PointToObjectSpace(myRoot.Position)
+    local inCabin=(math.abs(localMe.X)<=9.5 and localMe.Y>=-1.0 and localMe.Y<=9.0 and math.abs(localMe.Z)<=13.5)
+    local nearestIdx,nearestDist=nil,10.0
+    if hasTicket and (isDocked or inCabin) then
+     for _,sd in seatDefs do
+      local d=vdist(localMe,sd.relPos)
+      if d<=nearestDist then
+       nearestDist=d nearestIdx=sd.idx
+      end
+     end
+    end
+
+    if nearGate then
+     showHud=true
+     hudText=string.format("Captain Milo: Buy a Line S1 ticket (%d SC) at the kiosk to board!",TICKET_PRICE)
+     hudHex=amber
+    elseif seatedIdx then
+     activeSeatTarget=seatedIdx
+     showHud=true
+     if not isDocked then
+      hudText=string.format("LINE S1  •  O2 100%%  •  ARRIVING IN %ds  •  [F] Stand Up",math.max(1,math.ceil(etaArrive)))
+      hudHex=ice
+     else
+      hudText="[F] Stand Up"
+      hudHex=ice
+     end
+    elseif not isDocked and (ridingOff or inCabin) then
+     showHud=true
+     hudText=string.format("LINE S1  •  O2 100%%  •  ARRIVING IN %ds",math.max(1,math.ceil(etaArrive)))
+     hudHex=ice
+    elseif hasTicket and isDocked and nearestIdx then
+     activeSeatTarget=nearestIdx
+     showHud=true
+     hudText="[F] Take Seat (Line S1 • O2 100%)"
+     hudHex="66e896"
+    end
+   end
+
+   if pill.Visible~=showHud then pill.Visible=showHud end
+   if showHud then
+    if lastHudText~=hudText then lastHudText=hudText pillLbl.Text=hudText end
+    if lastHudHex~=hudHex then
+     lastHudHex=hudHex
+     local hc=C(hudHex)
+     pillLbl.TextColor3=hc
+     pillStroke.Color=hc
+    end
+   end
+  end)
+ end)
+end)
+
 if workspace:GetAttribute("AsterMap") then return true end
 -- Cubic quarter-ellipses let the field read against the stars from inside.
 -- No enclosing opaque sphere, collision surface or full-screen tint.
