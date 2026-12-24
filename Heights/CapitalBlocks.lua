@@ -59,189 +59,189 @@ CB.categories = {
 -- IDs 1..17 preserve 100% backward compatibility with original Bays/Origins/Dock IDs.
 CB.blocks = {
  -- === 1..17 ORIGINAL CORE BLOCKS ===
- {id=1,  name="Hull plate",             cat="Structure",  sx=1,sy=1,sz=1, hp=110, price=150,   mass=2.5, airtight=true, scale="standard", starter=2, accent=P.cyan},
- {id=2,  name="Cockpit",                cat="Command",    sx=1,sy=2,sz=1, hp=100, price=1200,  mass=3.0, role="helm", airtight=true, enclosed=true, conveyor=true, starter=1, accent=P.cyan},
- {id=3,  name="Reactor",                cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=900,   mass=1.5, role="engine", thrust=47, maxSpeed=300, conveyor=true, starter=1, accent=P.cyan},
- {id=4,  name="Gyroscope",              cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=700,   mass=1.0, role="gyro", torque=1, starter=1, accent=P.cyan},
- {id=5,  name="Retro thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=450,   mass=1.0, role="retro", brake=1, starter=2, accent=P.amber},
- {id=6,  name="O2 tank",                cat="Life",       sx=1,sy=1,sz=1, hp=100, price=680,   mass=2.0, role="o2", o2=120, conveyor=true, accent=P.o2},
- {id=7,  name="Fuel tank",              cat="Life",       sx=1,sy=1,sz=1, hp=100, price=850,   mass=2.0, role="fuel", fuel=80, conveyor=true, accent=P.amber},
- {id=8,  name="Cargo pod",              cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1100,  mass=2.5, role="cargo", cargo=25, airtight=true, conveyor=true, accent=P.cargo},
- {id=9,  name="Mining drill",           cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=750,   mass=3.0, role="drill", drillYield=1, requiresTool=4, conveyor=true, accent=P.cyan},
- {id=10, name="Battery pack",           cat="Power",      sx=1,sy=1,sz=1, hp=100, price=520,   mass=2.0, role="battery", energy=150, starter=1, accent=P.green},
- {id=11, name="Solar generator",        cat="Power",      sx=1,sy=1,sz=1, hp=100, price=1350,  mass=1.2, role="generator", genRate=18, accent=P.green},
- {id=12, name="Crew seat",              cat="Command",    sx=1,sy=1,sz=1, hp=100, price=600,   mass=1.2, role="crewSeat", accent=P.cyan},
- {id=13, name="Coffee roaster",         cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1250,  mass=3.0, role="roaster", batch=1, conveyor=true, accent=P.amber},
- {id=14, name="Grinder & infuser",      cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1650,  mass=3.0, role="infuser", batch=1, conveyor=true, accent=P.violet},
- {id=15, name="Spotlight array",        cat="Logic",      sx=1,sy=1,sz=1, hp=100, price=380,   mass=0.6, role="spotlight", accent=P.white},
- {id=16, name="Armor wing",             cat="Structure",  sx=1,sy=1,sz=1, hp=220, price=320,   mass=1.4, airtight=true, accent=P.cyan},
- {id=17, name="Shield capacitor",       cat="Weapons",    sx=1,sy=1,sz=1, hp=120, price=1800,  mass=3.2, role="shield", shield=0.25, accent=P.violet},
+ {id=1,  name="Hull plate",             cat="Structure",  sx=1,sy=1,sz=1, hp=110, price=220,   mass=2.5, airtight=true, scale="standard", starter=2, accent=P.cyan},
+ {id=2,  name="Cockpit",                cat="Command",    sx=1,sy=2,sz=1, hp=100, price=2400,  mass=3.0, role="helm", airtight=true, enclosed=true, conveyor=true, starter=1, accent=P.cyan},
+ {id=3,  name="Reactor",                cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=1800,   mass=1.5, role="engine", thrust=47, maxSpeed=300, conveyor=true, starter=1, accent=P.cyan},
+ {id=4,  name="Gyroscope",              cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=1400,   mass=1.0, role="gyro", torque=1, starter=1, accent=P.cyan},
+ {id=5,  name="Retro thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=850,   mass=1.0, role="retro", brake=1, starter=2, accent=P.amber},
+ {id=6,  name="O2 tank",                cat="Life",       sx=1,sy=1,sz=1, hp=100, price=1250,   mass=2.0, role="o2", o2=120, conveyor=true, accent=P.o2},
+ {id=7,  name="Fuel tank",              cat="Life",       sx=1,sy=1,sz=1, hp=100, price=1600,   mass=2.0, role="fuel", fuel=80, conveyor=true, accent=P.amber},
+ {id=8,  name="Cargo pod",              cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=2200,  mass=2.5, role="cargo", cargo=25, airtight=true, conveyor=true, accent=P.cargo},
+ {id=9,  name="Mining drill",           cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=2800,   mass=3.0, role="drill", drillYield=1, requiresTool=4, conveyor=true, accent=P.cyan},
+ {id=10, name="Battery pack",           cat="Power",      sx=1,sy=1,sz=1, hp=100, price=980,   mass=2.0, role="battery", energy=150, starter=1, accent=P.green},
+ {id=11, name="Solar generator",        cat="Power",      sx=1,sy=1,sz=1, hp=100, price=2600,  mass=1.2, role="generator", genRate=18, accent=P.green},
+ {id=12, name="Crew seat",              cat="Command",    sx=1,sy=1,sz=1, hp=100, price=1200,   mass=1.2, role="crewSeat", accent=P.cyan},
+ {id=13, name="Coffee roaster",         cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=3200,  mass=3.0, role="roaster", batch=1, conveyor=true, accent=P.amber},
+ {id=14, name="Grinder & infuser",      cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=4800,  mass=3.0, role="infuser", batch=1, conveyor=true, accent=P.violet},
+ {id=15, name="Spotlight array",        cat="Logic",      sx=1,sy=1,sz=1, hp=100, price=720,   mass=0.6, role="spotlight", accent=P.white},
+ {id=16, name="Armor wing",             cat="Structure",  sx=1,sy=1,sz=1, hp=220, price=680,   mass=1.4, airtight=true, accent=P.cyan},
+ {id=17, name="Shield capacitor",       cat="Weapons",    sx=1,sy=1,sz=1, hp=120, price=4500,  mass=3.2, role="shield", shield=0.25, accent=P.violet},
 
  -- === 18..36 STRUCTURE (19 new -> 21 total) ===
- {id=18, name="Micro Hull Tile",            cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=90,   mass=1.2, scale="micro", airtight=true, starter=2, accent=P.cyan},
- {id=19, name="Micro Slope",                cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=95,   mass=1.0, scale="micro", airtight=true, accent=P.cyan},
- {id=20, name="Micro Corner",               cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=100,  mass=1.0, scale="micro", airtight=true, accent=P.cyan},
- {id=21, name="Reinforced Heavy Hull",      cat="Structure", sx=1,sy=1,sz=1, hp=280, price=380,  mass=8.5, airtight=true, accent=P.brass},
- {id=22, name="Reinforced Slope",           cat="Structure", sx=1,sy=1,sz=1, hp=240, price=360,  mass=7.5, airtight=true, accent=P.brass},
- {id=23, name="Reinforced Corner",          cat="Structure", sx=1,sy=1,sz=1, hp=240, price=360,  mass=7.5, airtight=true, accent=P.brass},
- {id=24, name="Panoramic Glass Window",     cat="Structure", sx=1,sy=1,sz=1, hp=120, price=220,  mass=1.1, scale="micro", airtight=true, accent=P.glass},
- {id=25, name="Armored Glass Canopy",       cat="Structure", sx=1,sy=1,sz=1, hp=180, price=410,  mass=1.6, airtight=true, accent=P.glass},
- {id=26, name="Walkable Floor Deck",        cat="Structure", sx=1,sy=1,sz=1, hp=110, price=120,  mass=1.5, scale="micro", airtight=true, accent=P.cyan},
- {id=27, name="Walkable Corridor Tube",     cat="Structure", sx=1,sy=2,sz=1, hp=160, price=440,  mass=3.2, hollow=true, airtight=true, accent=P.cyan},
- {id=28, name="Interior Staircase",         cat="Structure", sx=1,sy=1,sz=2, hp=120, price=260,  mass=2.0, accent=P.amber},
- {id=29, name="Utility Ladder",             cat="Structure", sx=1,sy=2,sz=1, hp=90,  price=180,  mass=1.2, accent=P.amber},
- {id=30, name="Observation Catwalk",        cat="Structure", sx=1,sy=1,sz=1, hp=95,  price=140,  mass=1.2, scale="micro", accent=P.cyan},
- {id=31, name="Bulkhead Wall",              cat="Structure", sx=1,sy=1,sz=1, hp=140, price=110,  mass=1.8, scale="micro", airtight=true, accent=P.brass},
- {id=32, name="Pressurized Airlock Door",   cat="Structure", sx=1,sy=2,sz=1, hp=180, price=540,  mass=2.8, role="door", airtight=true, starter=1, accent=P.cyan},
- {id=33, name="Capital Hangar Gate",        cat="Structure", sx=3,sy=2,sz=1, hp=420, price=2400, mass=4.5, role="hangarDoor", airtight=true, accent=P.amber},
- {id=34, name="Small Landing Gear",         cat="Structure", sx=1,sy=1,sz=1, hp=160, price=320,  mass=1.4, scale="micro", role="landingGear", starter=2, accent=P.amber},
- {id=35, name="Heavy Capital Landing Gear", cat="Structure", sx=1,sy=2,sz=1, hp=340, price=1150, mass=3.8, role="landingGear", accent=P.amber},
- {id=36, name="Structural Truss Beam",      cat="Structure", sx=1,sy=1,sz=1, hp=110, price=130,  mass=1.4, accent=P.brass},
+ {id=18, name="Micro Hull Tile",            cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=140,   mass=1.2, scale="micro", airtight=true, starter=2, accent=P.cyan},
+ {id=19, name="Micro Slope",                cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=150,   mass=1.0, scale="micro", airtight=true, accent=P.cyan},
+ {id=20, name="Micro Corner",               cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=160,  mass=1.0, scale="micro", airtight=true, accent=P.cyan},
+ {id=21, name="Reinforced Heavy Hull",      cat="Structure", sx=1,sy=1,sz=1, hp=280, price=950,  mass=8.5, airtight=true, accent=P.brass},
+ {id=22, name="Reinforced Slope",           cat="Structure", sx=1,sy=1,sz=1, hp=240, price=900,  mass=7.5, airtight=true, accent=P.brass},
+ {id=23, name="Reinforced Corner",          cat="Structure", sx=1,sy=1,sz=1, hp=240, price=900,  mass=7.5, airtight=true, accent=P.brass},
+ {id=24, name="Panoramic Glass Window",     cat="Structure", sx=1,sy=1,sz=1, hp=120, price=550,  mass=1.1, scale="micro", airtight=true, accent=P.glass},
+ {id=25, name="Armored Glass Canopy",       cat="Structure", sx=1,sy=1,sz=1, hp=180, price=1030,  mass=1.6, airtight=true, accent=P.glass},
+ {id=26, name="Walkable Floor Deck",        cat="Structure", sx=1,sy=1,sz=1, hp=110, price=300,  mass=1.5, scale="micro", airtight=true, accent=P.cyan},
+ {id=27, name="Walkable Corridor Tube",     cat="Structure", sx=1,sy=2,sz=1, hp=160, price=1100,  mass=3.2, hollow=true, airtight=true, accent=P.cyan},
+ {id=28, name="Interior Staircase",         cat="Structure", sx=1,sy=1,sz=2, hp=120, price=650,  mass=2.0, accent=P.amber},
+ {id=29, name="Utility Ladder",             cat="Structure", sx=1,sy=2,sz=1, hp=90,  price=450,  mass=1.2, accent=P.amber},
+ {id=30, name="Observation Catwalk",        cat="Structure", sx=1,sy=1,sz=1, hp=95,  price=350,  mass=1.2, scale="micro", accent=P.cyan},
+ {id=31, name="Bulkhead Wall",              cat="Structure", sx=1,sy=1,sz=1, hp=140, price=280,  mass=1.8, scale="micro", airtight=true, accent=P.brass},
+ {id=32, name="Pressurized Airlock Door",   cat="Structure", sx=1,sy=2,sz=1, hp=180, price=1350,  mass=2.8, role="door", airtight=true, starter=1, accent=P.cyan},
+ {id=33, name="Capital Hangar Gate",        cat="Structure", sx=3,sy=2,sz=1, hp=420, price=6000, mass=4.5, role="hangarDoor", airtight=true, accent=P.amber},
+ {id=34, name="Small Landing Gear",         cat="Structure", sx=1,sy=1,sz=1, hp=160, price=800,  mass=1.4, scale="micro", role="landingGear", starter=2, accent=P.amber},
+ {id=35, name="Heavy Capital Landing Gear", cat="Structure", sx=1,sy=2,sz=1, hp=340, price=2880, mass=3.8, role="landingGear", accent=P.amber},
+ {id=36, name="Structural Truss Beam",      cat="Structure", sx=1,sy=1,sz=1, hp=110, price=330,  mass=1.4, accent=P.brass},
 
  -- === 37..46 POWER (10 new -> 12 total) ===
- {id=37, name="Micro Battery Cell",         cat="Power", sx=1,sy=1,sz=1, hp=80,  price=240,   mass=1.0,  scale="micro", role="battery", energy=60, accent=P.green},
- {id=38, name="Heavy Battery Bank",         cat="Power", sx=2,sy=1,sz=1, hp=180, price=1400,  mass=4.2,  role="battery", energy=420, accent=P.green},
- {id=39, name="Capital Capacitor Bank",     cat="Power", sx=2,sy=2,sz=1, hp=260, price=3100,  mass=7.5,  role="battery", energy=950, accent=P.green},
- {id=40, name="Folding Solar Wing",         cat="Power", sx=2,sy=1,sz=1, hp=100, price=1950,  mass=2.0,  role="generator", genRate=32, accent=P.cyan},
- {id=41, name="Hydrogen Generator",         cat="Power", sx=1,sy=1,sz=1, hp=130, price=1450,  mass=3.2,  role="generator", genRate=28, usesFuel=true, accent=P.amber},
- {id=42, name="Small Fission Core",         cat="Power", sx=1,sy=1,sz=1, hp=160, price=2200,  mass=3.5,  role="generator", genRate=45, energy=80, accent=P.green},
- {id=43, name="Medium Fission Reactor",     cat="Power", sx=2,sy=2,sz=2, hp=300, price=5400,  mass=8.5,  role="generator", genRate=140, energy=220, airtight=true, accent=P.green},
- {id=44, name="Large Fusion Reactor",       cat="Power", sx=2,sy=2,sz=2, hp=360, price=9800,  mass=12.0, role="generator", genRate=280, energy=500, airtight=true, accent=P.cyan},
- {id=45, name="Antimatter Core XL",         cat="Power", sx=3,sy=3,sz=3, hp=500, price=24000, mass=16.0, role="generator", genRate=750, energy=1800, airtight=true, accent=P.violet},
- {id=46, name="Power Bus Breaker",          cat="Power", sx=1,sy=1,sz=1, hp=100, price=260,   mass=1.0,  scale="micro", role="breaker", accent=P.amber},
+ {id=37, name="Micro Battery Cell",         cat="Power", sx=1,sy=1,sz=1, hp=80,  price=600,   mass=1.0,  scale="micro", role="battery", energy=60, accent=P.green},
+ {id=38, name="Heavy Battery Bank",         cat="Power", sx=2,sy=1,sz=1, hp=180, price=3500,  mass=4.2,  role="battery", energy=420, accent=P.green},
+ {id=39, name="Capital Capacitor Bank",     cat="Power", sx=2,sy=2,sz=1, hp=260, price=7750,  mass=7.5,  role="battery", energy=950, accent=P.green},
+ {id=40, name="Folding Solar Wing",         cat="Power", sx=2,sy=1,sz=1, hp=100, price=4880,  mass=2.0,  role="generator", genRate=32, accent=P.cyan},
+ {id=41, name="Hydrogen Generator",         cat="Power", sx=1,sy=1,sz=1, hp=130, price=3630,  mass=3.2,  role="generator", genRate=28, usesFuel=true, accent=P.amber},
+ {id=42, name="Small Fission Core",         cat="Power", sx=1,sy=1,sz=1, hp=160, price=5500,  mass=3.5,  role="generator", genRate=45, energy=80, accent=P.green},
+ {id=43, name="Medium Fission Reactor",     cat="Power", sx=2,sy=2,sz=2, hp=300, price=13500,  mass=8.5,  role="generator", genRate=140, energy=220, airtight=true, accent=P.green},
+ {id=44, name="Large Fusion Reactor",       cat="Power", sx=2,sy=2,sz=2, hp=360, price=24500,  mass=12.0, role="generator", genRate=280, energy=500, airtight=true, accent=P.cyan},
+ {id=45, name="Antimatter Core XL",         cat="Power", sx=3,sy=3,sz=3, hp=500, price=60000, mass=16.0, role="generator", genRate=750, energy=1800, airtight=true, accent=P.violet},
+ {id=46, name="Power Bus Breaker",          cat="Power", sx=1,sy=1,sz=1, hp=100, price=650,   mass=1.0,  scale="micro", role="breaker", accent=P.amber},
 
  -- === 47..58 PROPULSION (12 new -> 15 total) ===
- {id=47, name="Micro Ion Thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=380,   mass=1.0,  scale="micro", role="engine", thrust=26, maxSpeed=300, conveyor=true, accent=P.cyan},
- {id=48, name="Standard Ion Thruster",      cat="Propulsion", sx=1,sy=1,sz=1, hp=110, price=760,   mass=2.2,  role="engine", thrust=58, maxSpeed=340, conveyor=true, accent=P.cyan},
- {id=49, name="Large Ion Engine",           cat="Propulsion", sx=2,sy=2,sz=2, hp=240, price=3200,  mass=8.5,  role="engine", thrust=160, maxSpeed=400, conveyor=true, accent=P.cyan},
- {id=50, name="Medium Plasma Drive",        cat="Propulsion", sx=1,sy=1,sz=2, hp=180, price=2400,  mass=4.5,  role="engine", thrust=125, maxSpeed=400, conveyor=true, accent=P.amber},
- {id=51, name="Large Plasma Thruster",      cat="Propulsion", sx=2,sy=2,sz=2, hp=300, price=5800,  mass=11.0, role="engine", thrust=250, maxSpeed=450, conveyor=true, accent=P.amber},
- {id=52, name="Capital Plasma Drive XL",    cat="Propulsion", sx=3,sy=3,sz=3, hp=460, price=15500, mass=22.0, role="engine", thrust=520, maxSpeed=500, conveyor=true, accent=P.amber},
- {id=53, name="Micro Retro Nozzle",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=260,   mass=0.8,  scale="micro", role="retro", brake=0.7, accent=P.amber},
- {id=54, name="Heavy Retro Thruster",       cat="Propulsion", sx=2,sy=1,sz=1, hp=200, price=1180,  mass=2.8,  role="retro", brake=2.5, accent=P.amber},
- {id=55, name="Lateral RCS Thruster",       cat="Propulsion", sx=1,sy=1,sz=1, hp=90,  price=520,   mass=0.9,  scale="micro", role="gyro", torque=0.8, accent=P.cyan},
- {id=56, name="Heavy Gyroscope",            cat="Propulsion", sx=2,sy=1,sz=1, hp=210, price=1900,  mass=3.0,  role="gyro", torque=3, accent=P.cyan},
- {id=57, name="Capital Gyro Array",         cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=4600,  mass=6.8,  role="gyro", torque=7, accent=P.cyan},
- {id=58, name="Warp Jump Capacitor",        cat="Propulsion", sx=2,sy=2,sz=1, hp=260, price=7200,  mass=10.0, role="warp", energy=150, accent=P.violet},
+ {id=47, name="Micro Ion Thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=950,   mass=1.0,  scale="micro", role="engine", thrust=26, maxSpeed=300, conveyor=true, accent=P.cyan},
+ {id=48, name="Standard Ion Thruster",      cat="Propulsion", sx=1,sy=1,sz=1, hp=110, price=1800,   mass=2.2,  role="engine", thrust=58, maxSpeed=340, conveyor=true, accent=P.cyan},
+ {id=49, name="Large Ion Engine",           cat="Propulsion", sx=2,sy=2,sz=2, hp=240, price=8500,  mass=8.5,  role="engine", thrust=160, maxSpeed=400, conveyor=true, accent=P.cyan},
+ {id=50, name="Medium Plasma Drive",        cat="Propulsion", sx=1,sy=1,sz=2, hp=180, price=6500,  mass=4.5,  role="engine", thrust=125, maxSpeed=400, conveyor=true, accent=P.amber},
+ {id=51, name="Large Plasma Thruster",      cat="Propulsion", sx=2,sy=2,sz=2, hp=300, price=16000,  mass=11.0, role="engine", thrust=250, maxSpeed=450, conveyor=true, accent=P.amber},
+ {id=52, name="Capital Plasma Drive XL",    cat="Propulsion", sx=3,sy=3,sz=3, hp=460, price=42000, mass=22.0, role="engine", thrust=520, maxSpeed=500, conveyor=true, accent=P.amber},
+ {id=53, name="Micro Retro Nozzle",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=650,   mass=0.8,  scale="micro", role="retro", brake=0.7, accent=P.amber},
+ {id=54, name="Heavy Retro Thruster",       cat="Propulsion", sx=2,sy=1,sz=1, hp=200, price=2950,  mass=2.8,  role="retro", brake=2.5, accent=P.amber},
+ {id=55, name="Lateral RCS Thruster",       cat="Propulsion", sx=1,sy=1,sz=1, hp=90,  price=1300,   mass=0.9,  scale="micro", role="gyro", torque=0.8, accent=P.cyan},
+ {id=56, name="Heavy Gyroscope",            cat="Propulsion", sx=2,sy=1,sz=1, hp=210, price=4750,  mass=3.0,  role="gyro", torque=3, accent=P.cyan},
+ {id=57, name="Capital Gyro Array",         cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=11500,  mass=6.8,  role="gyro", torque=7, accent=P.cyan},
+ {id=58, name="Warp Jump Capacitor",        cat="Propulsion", sx=2,sy=2,sz=1, hp=260, price=18000,  mass=10.0, role="warp", energy=150, accent=P.violet},
 
  -- === 59..68 COMMAND (10 new -> 12 total) ===
- {id=59, name="Captain's Bridge Chair",     cat="Command", sx=1,sy=2,sz=1, hp=160, price=1850, mass=2.4, role="helm", enclosed=false, conveyor=true, accent=P.amber},
- {id=60, name="Armored Bridge Cockpit",     cat="Command", sx=2,sy=2,sz=2, hp=320, price=4200, mass=7.5, role="helm", enclosed=true, airtight=true, conveyor=true, accent=P.cyan},
- {id=61, name="Gunner Control Seat",        cat="Command", sx=1,sy=1,sz=1, hp=120, price=950,  mass=1.4, role="gunnerSeat", accent=P.red},
- {id=62, name="Engineer Station Seat",      cat="Command", sx=1,sy=1,sz=1, hp=120, price=980,  mass=1.4, role="engineerSeat", accent=P.green},
- {id=63, name="Passenger Bench",            cat="Command", sx=2,sy=1,sz=1, hp=140, price=720,  mass=1.8, role="crewSeat", accent=P.ivory},
- {id=64, name="Crew Bunk & Med Pod",        cat="Command", sx=1,sy=1,sz=2, hp=180, price=1450, mass=2.6, role="medPod", accent=P.green},
- {id=65, name="Holographic Nav Console",    cat="Command", sx=1,sy=1,sz=1, hp=100, price=680,  mass=1.3, role="decor", accent=P.cyan},
- {id=66, name="Tactical Bridge Table",      cat="Command", sx=2,sy=1,sz=2, hp=160, price=1350, mass=3.4, role="decor", accent=P.cyan},
- {id=67, name="Onboard Espresso Bar",       cat="Command", sx=1,sy=1,sz=1, hp=110, price=820,  mass=1.8, role="espresso", accent=P.amber},
- {id=68, name="EVA Locker & Cabin Light",   cat="Command", sx=1,sy=1,sz=1, hp=110, price=460,  mass=1.2, role="cabinLight", accent=P.white},
+ {id=59, name="Captain's Bridge Chair",     cat="Command", sx=1,sy=2,sz=1, hp=160, price=4630, mass=2.4, role="helm", enclosed=false, conveyor=true, accent=P.amber},
+ {id=60, name="Armored Bridge Cockpit",     cat="Command", sx=2,sy=2,sz=2, hp=320, price=10500, mass=7.5, role="helm", enclosed=true, airtight=true, conveyor=true, accent=P.cyan},
+ {id=61, name="Gunner Control Seat",        cat="Command", sx=1,sy=1,sz=1, hp=120, price=2380,  mass=1.4, role="gunnerSeat", accent=P.red},
+ {id=62, name="Engineer Station Seat",      cat="Command", sx=1,sy=1,sz=1, hp=120, price=2450,  mass=1.4, role="engineerSeat", accent=P.green},
+ {id=63, name="Passenger Bench",            cat="Command", sx=2,sy=1,sz=1, hp=140, price=1800,  mass=1.8, role="crewSeat", accent=P.ivory},
+ {id=64, name="Crew Bunk & Med Pod",        cat="Command", sx=1,sy=1,sz=2, hp=180, price=3630, mass=2.6, role="medPod", accent=P.green},
+ {id=65, name="Holographic Nav Console",    cat="Command", sx=1,sy=1,sz=1, hp=100, price=1700,  mass=1.3, role="decor", accent=P.cyan},
+ {id=66, name="Tactical Bridge Table",      cat="Command", sx=2,sy=1,sz=2, hp=160, price=3380, mass=3.4, role="decor", accent=P.cyan},
+ {id=67, name="Onboard Espresso Bar",       cat="Command", sx=1,sy=1,sz=1, hp=110, price=2050,  mass=1.8, role="espresso", accent=P.amber},
+ {id=68, name="EVA Locker & Cabin Light",   cat="Command", sx=1,sy=1,sz=1, hp=110, price=1150,  mass=1.2, role="cabinLight", accent=P.white},
 
  -- === 69..80 WEAPONS (12 new -> 13 total) ===
- {id=69, name="Fixed Gatling Cannon",       cat="Weapons", sx=1,sy=1,sz=1, hp=120, price=1100,  mass=2.2,  role="weapon", wpnType="gatling", damage=14, cooldown=0.14, range=450, energyCost=1.2, conveyor=true, accent=P.amber},
- {id=70, name="Fixed Autocannon",           cat="Weapons", sx=1,sy=1,sz=1, hp=160, price=1850,  mass=3.0,  role="weapon", wpnType="autocannon", damage=38, cooldown=0.45, range=650, energyCost=4, conveyor=true, accent=P.red},
- {id=71, name="Heavy Railgun",              cat="Weapons", sx=1,sy=1,sz=3, hp=240, price=5600,  mass=6.8,  role="weapon", wpnType="railgun", damage=145, cooldown=1.6, range=1200, energyCost=22, conveyor=true, accent=P.cyan},
- {id=72, name="Plasma Cannon",              cat="Weapons", sx=1,sy=1,sz=2, hp=200, price=4100,  mass=5.2,  role="weapon", wpnType="plasma", damage=85, cooldown=0.9, range=750, energyCost=14, conveyor=true, accent=P.violet},
- {id=73, name="Guided Missile Pod",         cat="Weapons", sx=1,sy=1,sz=2, hp=180, price=4800,  mass=5.5,  role="weapon", wpnType="missile", damage=110, cooldown=1.8, range=950, energyCost=10, conveyor=true, accent=P.red},
- {id=74, name="Gatling Ball Turret",        cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=2100,  mass=3.2,  role="turret", wpnType="gatling", damage=16, cooldown=0.15, range=500, energyCost=1.8, conveyor=true, accent=P.amber},
- {id=75, name="Twin Autocannon Turret",     cat="Weapons", sx=2,sy=1,sz=2, hp=260, price=4900,  mass=6.4,  role="turret", wpnType="autocannon", damage=46, cooldown=0.42, range=720, energyCost=5.5, conveyor=true, accent=P.red},
- {id=76, name="Capital Railgun Turret",     cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=11200, mass=14.5, role="turret", wpnType="railgun", damage=190, cooldown=1.85, range=1400, energyCost=30, conveyor=true, accent=P.cyan},
- {id=77, name="Point-Defense Laser",        cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=2600,  mass=2.4,  role="turret", wpnType="laser", damage=24, cooldown=0.28, range=620, energyCost=4.5, accent=P.red},
- {id=78, name="Munitions Bay",              cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=1400,  mass=2.8,  role="ammo", ammo=250, airtight=true, conveyor=true, accent=P.amber},
- {id=79, name="Targeting Radar & Flares",   cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=1750,  mass=1.8,  role="radar", accent=P.green},
- {id=80, name="Capital Shield Dome Gen",    cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=12500, mass=18.0, role="shield", shield=0.45, airtight=true, accent=P.violet},
+ {id=69, name="Fixed Gatling Cannon",       cat="Weapons", sx=1,sy=1,sz=1, hp=120, price=2750,  mass=2.2,  role="weapon", wpnType="gatling", damage=14, cooldown=0.14, range=450, energyCost=1.2, conveyor=true, accent=P.amber},
+ {id=70, name="Fixed Autocannon",           cat="Weapons", sx=1,sy=1,sz=1, hp=160, price=4630,  mass=3.0,  role="weapon", wpnType="autocannon", damage=38, cooldown=0.45, range=650, energyCost=4, conveyor=true, accent=P.red},
+ {id=71, name="Heavy Railgun",              cat="Weapons", sx=1,sy=1,sz=3, hp=240, price=14000,  mass=6.8,  role="weapon", wpnType="railgun", damage=145, cooldown=1.6, range=1200, energyCost=22, conveyor=true, accent=P.cyan},
+ {id=72, name="Plasma Cannon",              cat="Weapons", sx=1,sy=1,sz=2, hp=200, price=10250,  mass=5.2,  role="weapon", wpnType="plasma", damage=85, cooldown=0.9, range=750, energyCost=14, conveyor=true, accent=P.violet},
+ {id=73, name="Guided Missile Pod",         cat="Weapons", sx=1,sy=1,sz=2, hp=180, price=12000,  mass=5.5,  role="weapon", wpnType="missile", damage=110, cooldown=1.8, range=950, energyCost=10, conveyor=true, accent=P.red},
+ {id=74, name="Gatling Ball Turret",        cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=5250,  mass=3.2,  role="turret", wpnType="gatling", damage=16, cooldown=0.15, range=500, energyCost=1.8, conveyor=true, accent=P.amber},
+ {id=75, name="Twin Autocannon Turret",     cat="Weapons", sx=2,sy=1,sz=2, hp=260, price=12250,  mass=6.4,  role="turret", wpnType="autocannon", damage=46, cooldown=0.42, range=720, energyCost=5.5, conveyor=true, accent=P.red},
+ {id=76, name="Capital Railgun Turret",     cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=28000, mass=14.5, role="turret", wpnType="railgun", damage=190, cooldown=1.85, range=1400, energyCost=30, conveyor=true, accent=P.cyan},
+ {id=77, name="Point-Defense Laser",        cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=6500,  mass=2.4,  role="turret", wpnType="laser", damage=24, cooldown=0.28, range=620, energyCost=4.5, accent=P.red},
+ {id=78, name="Munitions Bay",              cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=3500,  mass=2.8,  role="ammo", ammo=250, airtight=true, conveyor=true, accent=P.amber},
+ {id=79, name="Targeting Radar & Flares",   cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=4380,  mass=1.8,  role="radar", accent=P.green},
+ {id=80, name="Capital Shield Dome Gen",    cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=31250, mass=18.0, role="shield", shield=0.45, airtight=true, accent=P.violet},
 
  -- === 81..88 LIFE (8 new -> 10 total) ===
- {id=81, name="Artificial Gravity Gen",     cat="Life", sx=1,sy=1,sz=1, hp=180, price=3200, mass=4.2, role="gravity", airtight=false, accent=P.cyan},
- {id=82, name="Pressurization Air Vent",    cat="Life", sx=1,sy=1,sz=1, hp=120, price=1100, mass=0.8, scale="micro", role="airVent", conveyor=true, accent=P.o2},
- {id=83, name="O2/H2 Ice Generator",        cat="Life", sx=1,sy=1,sz=1, hp=170, price=2400, mass=3.6, role="o2Gen", airtight=true, conveyor=true, accent=P.o2},
- {id=84, name="Compact O2 Canister",        cat="Life", sx=1,sy=1,sz=1, hp=80,  price=360,  mass=0.9, scale="micro", role="o2", o2=60, conveyor=true, accent=P.o2},
- {id=85, name="Large O2 Tank",              cat="Life", sx=2,sy=2,sz=1, hp=240, price=2150, mass=7.5, role="o2", o2=450, airtight=true, conveyor=true, accent=P.o2},
- {id=86, name="Compact Fuel Cell",          cat="Life", sx=1,sy=1,sz=1, hp=80,  price=420,  mass=0.9, scale="micro", role="fuel", fuel=45, conveyor=true, accent=P.amber},
- {id=87, name="Large Fuel Tank",            cat="Life", sx=2,sy=2,sz=1, hp=240, price=2650, mass=7.5, role="fuel", fuel=340, airtight=true, conveyor=true, accent=P.amber},
- {id=88, name="Breach Alarm Sensor",        cat="Life", sx=1,sy=1,sz=1, hp=90,  price=650,  mass=0.7, scale="micro", role="breachSensor", accent=P.red},
+ {id=81, name="Artificial Gravity Gen",     cat="Life", sx=1,sy=1,sz=1, hp=180, price=8000, mass=4.2, role="gravity", airtight=false, accent=P.cyan},
+ {id=82, name="Pressurization Air Vent",    cat="Life", sx=1,sy=1,sz=1, hp=120, price=2750, mass=0.8, scale="micro", role="airVent", conveyor=true, accent=P.o2},
+ {id=83, name="O2/H2 Ice Generator",        cat="Life", sx=1,sy=1,sz=1, hp=170, price=6000, mass=3.6, role="o2Gen", airtight=true, conveyor=true, accent=P.o2},
+ {id=84, name="Compact O2 Canister",        cat="Life", sx=1,sy=1,sz=1, hp=80,  price=900,  mass=0.9, scale="micro", role="o2", o2=60, conveyor=true, accent=P.o2},
+ {id=85, name="Large O2 Tank",              cat="Life", sx=2,sy=2,sz=1, hp=240, price=5380, mass=7.5, role="o2", o2=450, airtight=true, conveyor=true, accent=P.o2},
+ {id=86, name="Compact Fuel Cell",          cat="Life", sx=1,sy=1,sz=1, hp=80,  price=1050,  mass=0.9, scale="micro", role="fuel", fuel=45, conveyor=true, accent=P.amber},
+ {id=87, name="Large Fuel Tank",            cat="Life", sx=2,sy=2,sz=1, hp=240, price=6630, mass=7.5, role="fuel", fuel=340, airtight=true, conveyor=true, accent=P.amber},
+ {id=88, name="Breach Alarm Sensor",        cat="Life", sx=1,sy=1,sz=1, hp=90,  price=1630,  mass=0.7, scale="micro", role="breachSensor", accent=P.red},
 
  -- === 89..96 INDUSTRY (8 new -> 12 total) ===
- {id=89, name="Heavy Mining Drill",         cat="Industry", sx=2,sy=1,sz=2, hp=260, price=3400, mass=6.8,  role="drill", drillYield=3, requiresTool=4, conveyor=true, accent=P.cyan},
- {id=90, name="Orbital Extraction Laser",   cat="Industry", sx=2,sy=2,sz=2, hp=300, price=7800, mass=12.5, role="drill", drillYield=5, range=160, requiresTool=4, conveyor=true, accent=P.violet},
- {id=91, name="Ore Refinery",               cat="Industry", sx=2,sy=2,sz=1, hp=280, price=4600, mass=8.5,  role="refinery", airtight=true, conveyor=true, accent=P.ore},
- {id=92, name="Compact Cargo Box",          cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=480,  mass=1.5,  scale="micro", role="cargo", cargo=12, airtight=true, conveyor=true, accent=P.cargo},
- {id=93, name="Capital Cargo Container XL", cat="Industry", sx=2,sy=2,sz=2, hp=320, price=4900, mass=14.0, role="cargo", cargo=180, airtight=true, conveyor=true, accent=P.cargo},
- {id=94, name="Industrial Coffee Roaster L",cat="Industry", sx=2,sy=2,sz=1, hp=220, price=4200, mass=7.2,  role="roaster", batch=5, conveyor=true, accent=P.amber},
- {id=95, name="Capital Grinder & Infuser XL",cat="Industry",sx=2,sy=2,sz=1, hp=220, price=5800, mass=8.0,  role="infuser", batch=5, conveyor=true, accent=P.violet},
- {id=96, name="Ship Docking Connector",     cat="Industry", sx=1,sy=1,sz=1, hp=200, price=2100, mass=2.8,  role="dockConnector", airtight=true, conveyor=true, accent=P.amber},
+ {id=89, name="Heavy Mining Drill",         cat="Industry", sx=2,sy=1,sz=2, hp=260, price=8500, mass=6.8,  role="drill", drillYield=3, requiresTool=4, conveyor=true, accent=P.cyan},
+ {id=90, name="Orbital Extraction Laser",   cat="Industry", sx=2,sy=2,sz=2, hp=300, price=19500, mass=12.5, role="drill", drillYield=5, range=160, requiresTool=4, conveyor=true, accent=P.violet},
+ {id=91, name="Ore Refinery",               cat="Industry", sx=2,sy=2,sz=1, hp=280, price=11500, mass=8.5,  role="refinery", airtight=true, conveyor=true, accent=P.ore},
+ {id=92, name="Compact Cargo Box",          cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=1200,  mass=1.5,  scale="micro", role="cargo", cargo=12, airtight=true, conveyor=true, accent=P.cargo},
+ {id=93, name="Capital Cargo Container XL", cat="Industry", sx=2,sy=2,sz=2, hp=320, price=12250, mass=14.0, role="cargo", cargo=180, airtight=true, conveyor=true, accent=P.cargo},
+ {id=94, name="Industrial Coffee Roaster L",cat="Industry", sx=2,sy=2,sz=1, hp=220, price=10500, mass=7.2,  role="roaster", batch=5, conveyor=true, accent=P.amber},
+ {id=95, name="Capital Grinder & Infuser XL",cat="Industry",sx=2,sy=2,sz=1, hp=220, price=14500, mass=8.0,  role="infuser", batch=5, conveyor=true, accent=P.violet},
+ {id=96, name="Ship Docking Connector",     cat="Industry", sx=1,sy=1,sz=1, hp=200, price=5250, mass=2.8,  role="dockConnector", airtight=true, conveyor=true, accent=P.amber},
 
  -- === 97..100 LOGIC (4 new -> 5 total) ===
- {id=97,  name="Wall Push Button",          cat="Logic", sx=1,sy=1,sz=1, hp=80, price=220, mass=0.4, scale="micro", role="button", accent=P.green},
- {id=98,  name="Proximity Motion Sensor",   cat="Logic", sx=1,sy=1,sz=1, hp=80, price=390, mass=0.5, scale="micro", role="sensor", accent=P.cyan},
- {id=99,  name="Logic Timer / Gate",        cat="Logic", sx=1,sy=1,sz=1, hp=80, price=440, mass=0.5, scale="micro", role="timer", accent=P.violet},
- {id=100, name="Red Alert Siren & Beacon",  cat="Logic", sx=1,sy=1,sz=1, hp=90, price=320, mass=0.6, scale="micro", role="siren", accent=P.red},
+ {id=97,  name="Wall Push Button",          cat="Logic", sx=1,sy=1,sz=1, hp=80, price=550, mass=0.4, scale="micro", role="button", accent=P.green},
+ {id=98,  name="Proximity Motion Sensor",   cat="Logic", sx=1,sy=1,sz=1, hp=80, price=980, mass=0.5, scale="micro", role="sensor", accent=P.cyan},
+ {id=99,  name="Logic Timer / Gate",        cat="Logic", sx=1,sy=1,sz=1, hp=80, price=1100, mass=0.5, scale="micro", role="timer", accent=P.violet},
+ {id=100, name="Red Alert Siren & Beacon",  cat="Logic", sx=1,sy=1,sz=1, hp=90, price=800, mass=0.6, scale="micro", role="siren", accent=P.red},
 
  -- === 101..105 CONVEYOR PIPES & JUNCTIONS (Industry + isPipe=true) ===
- {id=101, name="Conveyor Pipe Straight",    cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=85,  mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=8, accent=P.amber},
- {id=102, name="Conveyor Pipe Elbow 90°",   cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=95,  mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=4, accent=P.amber},
- {id=103, name="Conveyor Pipe T-Junction",  cat="Industry", sx=1,sy=1,sz=1, hp=95,  price=120, mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.amber},
- {id=104, name="Conveyor 6-Way Hub",        cat="Industry", sx=1,sy=1,sz=1, hp=110, price=160, mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.amber},
- {id=105, name="Conveyor Sorter / Valve",   cat="Industry", sx=1,sy=1,sz=1, hp=110, price=240, mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.cyan},
+ {id=101, name="Conveyor Pipe Straight",    cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=120,  mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=8, accent=P.amber},
+ {id=102, name="Conveyor Pipe Elbow 90°",   cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=140,  mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=4, accent=P.amber},
+ {id=103, name="Conveyor Pipe T-Junction",  cat="Industry", sx=1,sy=1,sz=1, hp=95,  price=180, mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.amber},
+ {id=104, name="Conveyor 6-Way Hub",        cat="Industry", sx=1,sy=1,sz=1, hp=110, price=240, mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.amber},
+ {id=105, name="Conveyor Sorter / Valve",   cat="Industry", sx=1,sy=1,sz=1, hp=110, price=320, mass=0.3, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.cyan},
 
  -- === 106..110 DECORATION 1×1 (Command + isDecor=true) ===
- {id=106, name="Neon Accent Strip",         cat="Command",  sx=1,sy=1,sz=1, hp=70,  price=140,  mass=0.4, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", accent=P.cyan,   desc="1×1 compact cyberpunk LED trim rail for interiors & corridors."},
- {id=107, name="Sakura Bonsai Pod",         cat="Command",  sx=1,sy=1,sz=1, hp=80,  price=220,  mass=0.8, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.sakura, desc="1×1 glowing hydroponic mini sakura tree planter."},
- {id=108, name="Holo Art Frame",            cat="Command",  sx=1,sy=1,sz=1, hp=75,  price=180,  mass=0.5, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", accent=P.violet, desc="1×1 animated space-coffee neon display poster."},
- {id=109, name="Crew Lounge Chair",         cat="Command",  sx=1,sy=1,sz=1, hp=95,  price=260,  mass=1.0, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.amber,  desc="1×1 ergonomic titanium & leather shipboard armchair."},
- {id=110, name="Wall Gear Locker",          cat="Command",  sx=1,sy=1,sz=1, hp=120, price=200,  mass=1.2, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.cyan,   desc="1×1 illuminated suit & coffee mug storage locker."},
+ {id=106, name="Neon Accent Strip",         cat="Command",  sx=1,sy=1,sz=1, hp=70,  price=350,  mass=0.4, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", accent=P.cyan,   desc="1×1 compact cyberpunk LED trim rail for interiors & corridors."},
+ {id=107, name="Sakura Bonsai Pod",         cat="Command",  sx=1,sy=1,sz=1, hp=80,  price=550,  mass=0.8, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.sakura, desc="1×1 glowing hydroponic mini sakura tree planter."},
+ {id=108, name="Holo Art Frame",            cat="Command",  sx=1,sy=1,sz=1, hp=75,  price=450,  mass=0.5, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", accent=P.violet, desc="1×1 animated space-coffee neon display poster."},
+ {id=109, name="Crew Lounge Chair",         cat="Command",  sx=1,sy=1,sz=1, hp=95,  price=650,  mass=1.0, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.amber,  desc="1×1 ergonomic titanium & leather shipboard armchair."},
+ {id=110, name="Wall Gear Locker",          cat="Command",  sx=1,sy=1,sz=1, hp=120, price=500,  mass=1.2, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.cyan,   desc="1×1 illuminated suit & coffee mug storage locker."},
 
  -- === 111..115 DECORATION 2×2 (Command + isDecor=true) ===
- {id=111, name="Captain's Lounge Sofa",     cat="Command",  sx=2,sy=1,sz=2, hp=180, price=650,  mass=2.8, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 wrap-around luxury L-sofa with glowing coffee table."},
- {id=112, name="Holo Galaxy Table",         cat="Command",  sx=2,sy=1,sz=2, hp=210, price=920,  mass=3.2, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.cyan,   desc="2×2 holographic star-chart briefing table with orbiting core."},
- {id=113, name="Zen Sakura Bio-Dome",       cat="Command",  sx=2,sy=2,sz=2, hp=260, price=1450, mass=4.5, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.sakura, desc="2×2 full-height indoor sakura sanctuary & water planter."},
- {id=114, name="Espresso Lounge Bar",       cat="Command",  sx=2,sy=1,sz=2, hp=220, price=1100, mass=3.6, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 shipboard coffee bar counter with neon espresso rig."},
- {id=115, name="Starlight Deck Rug",        cat="Command",  sx=2,sy=1,sz=2, hp=140, price=540,  mass=1.8, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="2×2", accent=P.violet, desc="2×2 illuminated lounge carpet & recessed deck lighting."},
+ {id=111, name="Captain's Lounge Sofa",     cat="Command",  sx=2,sy=1,sz=2, hp=180, price=1630,  mass=2.8, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 wrap-around luxury L-sofa with glowing coffee table."},
+ {id=112, name="Holo Galaxy Table",         cat="Command",  sx=2,sy=1,sz=2, hp=210, price=2300,  mass=3.2, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.cyan,   desc="2×2 holographic star-chart briefing table with orbiting core."},
+ {id=113, name="Zen Sakura Bio-Dome",       cat="Command",  sx=2,sy=2,sz=2, hp=260, price=3630, mass=4.5, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.sakura, desc="2×2 full-height indoor sakura sanctuary & water planter."},
+ {id=114, name="Espresso Lounge Bar",       cat="Command",  sx=2,sy=1,sz=2, hp=220, price=2750, mass=3.6, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 shipboard coffee bar counter with neon espresso rig."},
+ {id=115, name="Starlight Deck Rug",        cat="Command",  sx=2,sy=1,sz=2, hp=140, price=1350,  mass=1.8, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="2×2", accent=P.violet, desc="2×2 illuminated lounge carpet & recessed deck lighting."},
 
  -- === 116..121 STORAGE & CARGO (Industry + isStorage=true) ===
- {id=116, name="Modular Storage Crate",     cat="Industry", sx=1,sy=1,sz=1, hp=120, price=160,  mass=1.8,  max=9999, scale="standard", role="cargo", cargo=20,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.cargo, desc="1×1 industrial stackable storage crate (+20 kg cargo, pipe-ready)."},
- {id=117, name="Overhead Cargo Rack",       cat="Industry", sx=1,sy=1,sz=1, hp=110, price=220,  mass=2.0,  max=9999, scale="standard", role="cargo", cargo=25,  airtight=false, conveyor=true, isStorage=true, decorSize="1×1", accent=P.amber, desc="1×1 illuminated cargo shelving rack (+25 kg cargo, pipe-ready)."},
- {id=118, name="Heavy Vault Container",     cat="Industry", sx=2,sy=1,sz=2, hp=240, price=780,  mass=5.5,  max=9999, scale="large",    role="cargo", cargo=90,  airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.amber, desc="2×2 armored titanium cargo vault (+90 kg cargo, pipe-ready)."},
- {id=119, name="Mega Bulk Cargo Silo",      cat="Industry", sx=2,sy=2,sz=2, hp=340, price=1850, mass=11.5, max=9999, scale="large",    role="cargo", cargo=220, airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.cargo, desc="2×2×2 tall pressurized bulk freight silo (+220 kg cargo)."},
- {id=120, name="Titan Freight Hold",        cat="Industry", sx=3,sy=2,sz=3, hp=480, price=4200, mass=22.0, max=9999, scale="large",    role="cargo", cargo=520, airtight=true,  conveyor=true, isStorage=true, decorSize="3×3", accent=P.cyan,  desc="3×2×3 colossal Titan-class freight bay (+520 kg cargo)."},
- {id=121, name="Cryo Coffee Vault",         cat="Industry", sx=1,sy=1,sz=1, hp=140, price=340,  mass=2.4,  max=9999, scale="standard", role="cargo", cargo=35,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.o2,    desc="1×1 climate-sealed Alba/Java bean vault (+35 kg cargo)."},
+ {id=116, name="Modular Storage Crate",     cat="Industry", sx=1,sy=1,sz=1, hp=120, price=400,  mass=1.8,  max=9999, scale="standard", role="cargo", cargo=20,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.cargo, desc="1×1 industrial stackable storage crate (+20 kg cargo, pipe-ready)."},
+ {id=117, name="Overhead Cargo Rack",       cat="Industry", sx=1,sy=1,sz=1, hp=110, price=550,  mass=2.0,  max=9999, scale="standard", role="cargo", cargo=25,  airtight=false, conveyor=true, isStorage=true, decorSize="1×1", accent=P.amber, desc="1×1 illuminated cargo shelving rack (+25 kg cargo, pipe-ready)."},
+ {id=118, name="Heavy Vault Container",     cat="Industry", sx=2,sy=1,sz=2, hp=240, price=1950,  mass=5.5,  max=9999, scale="large",    role="cargo", cargo=90,  airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.amber, desc="2×2 armored titanium cargo vault (+90 kg cargo, pipe-ready)."},
+ {id=119, name="Mega Bulk Cargo Silo",      cat="Industry", sx=2,sy=2,sz=2, hp=340, price=4630, mass=11.5, max=9999, scale="large",    role="cargo", cargo=220, airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.cargo, desc="2×2×2 tall pressurized bulk freight silo (+220 kg cargo)."},
+ {id=120, name="Titan Freight Hold",        cat="Industry", sx=3,sy=2,sz=3, hp=480, price=10500, mass=22.0, max=9999, scale="large",    role="cargo", cargo=520, airtight=true,  conveyor=true, isStorage=true, decorSize="3×3", accent=P.cyan,  desc="3×2×3 colossal Titan-class freight bay (+520 kg cargo)."},
+ {id=121, name="Cryo Coffee Vault",         cat="Industry", sx=1,sy=1,sz=1, hp=140, price=850,  mass=2.4,  max=9999, scale="standard", role="cargo", cargo=35,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.o2,    desc="1×1 climate-sealed Alba/Java bean vault (+35 kg cargo)."},
 
  -- === 122..127 BATHROOMS & CREW QUARTERS (Command + isDecor=true) ===
- {id=122, name="Space Shower Cabin",        cat="Command",  sx=1,sy=1,sz=1, hp=100, price=240,  mass=1.1, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.glass,  desc="1×1 glass shipboard shower stall with rainfall emitter & drain."},
- {id=123, name="Zero-G Vacuum Toilet",      cat="Command",  sx=1,sy=1,sz=1, hp=95,  price=190,  mass=0.8, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.o2,     desc="1×1 zero-gravity vacuum toilet with privacy screen & flush panel."},
- {id=124, name="Vanity Sink & Mirror",      cat="Command",  sx=1,sy=1,sz=1, hp=95,  price=210,  mass=0.9, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.white,  desc="1×1 backlit LED bathroom vanity sink & mirror unit."},
- {id=125, name="Luxury Spa Jacuzzi",        cat="Command",  sx=2,sy=1,sz=2, hp=220, price=1250, mass=4.2, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.water,  desc="2×2 heated zero-G spa jacuzzi with glowing cyan hydro-jets."},
- {id=126, name="Crew Bunk Bed",             cat="Command",  sx=1,sy=1,sz=1, hp=125, price=310,  mass=1.4, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.amber,  desc="1×1 double-tier crew bunk pod with reading strips & ladder."},
- {id=127, name="Captain's Queen Bed",       cat="Command",  sx=2,sy=1,sz=2, hp=190, price=890,  mass=3.4, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.sakura, desc="2×2 luxury captain's bed suite with glowing headboard & lamps."},
+ {id=122, name="Space Shower Cabin",        cat="Command",  sx=1,sy=1,sz=1, hp=100, price=600,  mass=1.1, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.glass,  desc="1×1 glass shipboard shower stall with rainfall emitter & drain."},
+ {id=123, name="Zero-G Vacuum Toilet",      cat="Command",  sx=1,sy=1,sz=1, hp=95,  price=480,  mass=0.8, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.o2,     desc="1×1 zero-gravity vacuum toilet with privacy screen & flush panel."},
+ {id=124, name="Vanity Sink & Mirror",      cat="Command",  sx=1,sy=1,sz=1, hp=95,  price=530,  mass=0.9, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.white,  desc="1×1 backlit LED bathroom vanity sink & mirror unit."},
+ {id=125, name="Luxury Spa Jacuzzi",        cat="Command",  sx=2,sy=1,sz=2, hp=220, price=3130, mass=4.2, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.water,  desc="2×2 heated zero-G spa jacuzzi with glowing cyan hydro-jets."},
+ {id=126, name="Crew Bunk Bed",             cat="Command",  sx=1,sy=1,sz=1, hp=125, price=780,  mass=1.4, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.amber,  desc="1×1 double-tier crew bunk pod with reading strips & ladder."},
+ {id=127, name="Captain's Queen Bed",       cat="Command",  sx=2,sy=1,sz=2, hp=190, price=2230,  mass=3.4, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.sakura, desc="2×2 luxury captain's bed suite with glowing headboard & lamps."},
 
  -- === 128..133 PLANTS & BOTANICAL GARDENS (Life + isDecor=true) ===
- {id=128, name="Potted Tropical Fern",      cat="Life",     sx=1,sy=1,sz=1, hp=75,  price=150,  mass=0.6, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 ceramic planter with layered lush tropical fern fronds."},
- {id=129, name="Vertical Hydro-Herb Wall",  cat="Life",     sx=1,sy=1,sz=1, hp=90,  price=260,  mass=0.9, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 illuminated vertical hydroponic herb & moss garden wall."},
- {id=130, name="Bamboo Zen Planter",        cat="Life",     sx=1,sy=1,sz=1, hp=85,  price=210,  mass=0.9, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 stone zen trough with tall bamboo stalks & warm lantern."},
- {id=131, name="Botanical Garden Bed",      cat="Life",     sx=2,sy=1,sz=2, hp=175, price=760,  mass=2.8, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.green,  desc="2×2 indoor garden bed with ferns, sakura shrubs & water edge."},
- {id=132, name="Shipboard Cypress Tree",    cat="Life",     sx=2,sy=2,sz=2, hp=250, price=1550, mass=4.4, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.green,  desc="2×2×2 tall indoor living tree with circular lounge bench."},
- {id=133, name="Bonsai Glass Terrarium",    cat="Life",     sx=1,sy=1,sz=1, hp=90,  price=280,  mass=1.0, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.sakura, desc="1×1 glowing glass botanical terrarium with mini sakura bonsai."},
+ {id=128, name="Potted Tropical Fern",      cat="Life",     sx=1,sy=1,sz=1, hp=75,  price=380,  mass=0.6, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 ceramic planter with layered lush tropical fern fronds."},
+ {id=129, name="Vertical Hydro-Herb Wall",  cat="Life",     sx=1,sy=1,sz=1, hp=90,  price=650,  mass=0.9, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 illuminated vertical hydroponic herb & moss garden wall."},
+ {id=130, name="Bamboo Zen Planter",        cat="Life",     sx=1,sy=1,sz=1, hp=85,  price=530,  mass=0.9, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 stone zen trough with tall bamboo stalks & warm lantern."},
+ {id=131, name="Botanical Garden Bed",      cat="Life",     sx=2,sy=1,sz=2, hp=175, price=1900,  mass=2.8, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.green,  desc="2×2 indoor garden bed with ferns, sakura shrubs & water edge."},
+ {id=132, name="Shipboard Cypress Tree",    cat="Life",     sx=2,sy=2,sz=2, hp=250, price=3880, mass=4.4, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.green,  desc="2×2×2 tall indoor living tree with circular lounge bench."},
+ {id=133, name="Bonsai Glass Terrarium",    cat="Life",     sx=1,sy=1,sz=1, hp=90,  price=700,  mass=1.0, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.sakura, desc="1×1 glowing glass botanical terrarium with mini sakura bonsai."},
 
  -- === 134..140 LIVING INTERIOR, KITCHEN, ENTERTAINMENT & MULTI-DECK ===
- {id=134, name="Galley Kitchenette",        cat="Command",   sx=2,sy=1,sz=2, hp=190, price=840,  mass=3.5, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 ship kitchen counter with induction stove, sink & espresso pot."},
- {id=135, name="Crew Dining Table",         cat="Command",   sx=1,sy=1,sz=1, hp=115, price=320,  mass=1.3, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.ivory,  desc="1×1 illuminated shipboard café table with twin bolted stools."},
- {id=136, name="Holo Cinema Screen",        cat="Command",   sx=2,sy=1,sz=2, hp=170, price=1150, mass=2.6, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.violet, desc="2×2 panoramic curved holographic theater screen & soundbar."},
- {id=137, name="Holo-Chess Arcade",         cat="Command",   sx=1,sy=1,sz=1, hp=130, price=420,  mass=1.4, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.violet, desc="1×1 retro-cyberpunk arcade & holo-chess cabinet."},
- {id=138, name="Medical Cryo-Pod",          cat="Life",      sx=1,sy=1,sz=1, hp=160, price=560,  mass=1.4, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 glowing emerald shipboard medbay healing pod & monitor."},
- {id=139, name="Panoramic Glass Wall",      cat="Structure", sx=1,sy=1,sz=1, hp=150, price=290,  mass=1.1, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", airtight=true, accent=P.glass, desc="1×1 airtight floor-to-ceiling viewport glass wall (rotatable)."},
- {id=140, name="Interior Deck Staircase",   cat="Structure", sx=2,sy=1,sz=2, hp=210, price=640,  mass=3.0, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 walkable multi-step staircase for multi-deck capital ships."},
+ {id=134, name="Galley Kitchenette",        cat="Command",   sx=2,sy=1,sz=2, hp=190, price=2100,  mass=3.5, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 ship kitchen counter with induction stove, sink & espresso pot."},
+ {id=135, name="Crew Dining Table",         cat="Command",   sx=1,sy=1,sz=1, hp=115, price=800,  mass=1.3, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.ivory,  desc="1×1 illuminated shipboard café table with twin bolted stools."},
+ {id=136, name="Holo Cinema Screen",        cat="Command",   sx=2,sy=1,sz=2, hp=170, price=2880, mass=2.6, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.violet, desc="2×2 panoramic curved holographic theater screen & soundbar."},
+ {id=137, name="Holo-Chess Arcade",         cat="Command",   sx=1,sy=1,sz=1, hp=130, price=1050,  mass=1.4, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.violet, desc="1×1 retro-cyberpunk arcade & holo-chess cabinet."},
+ {id=138, name="Medical Cryo-Pod",          cat="Life",      sx=1,sy=1,sz=1, hp=160, price=1400,  mass=1.4, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 glowing emerald shipboard medbay healing pod & monitor."},
+ {id=139, name="Panoramic Glass Wall",      cat="Structure", sx=1,sy=1,sz=1, hp=150, price=730,  mass=1.1, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", airtight=true, accent=P.glass, desc="1×1 airtight floor-to-ceiling viewport glass wall (rotatable)."},
+ {id=140, name="Interior Deck Staircase",   cat="Structure", sx=2,sy=1,sz=2, hp=210, price=1600,  mass=3.0, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 walkable multi-step staircase for multi-deck capital ships."},
 
  -- === 141..142 DROP-DOWN BOARDING RAMP DOORS ===
- {id=141, name="Drop-Down Boarding Ramp",   cat="Structure", sx=2,sy=2,sz=1, hp=260, price=480,  mass=4.5, max=9999, scale="large",    role="rampDoor", airtight=true, decorSize="2×2", accent="ffb967", desc="2×2 airtight bulkhead door that hinges DOWNWARD 90° into a walkable boarding ramp."},
- {id=142, name="Heavy Hangar Ramp Gate",    cat="Structure", sx=3,sy=2,sz=1, hp=440, price=1150, mass=8.5, max=9999, scale="large",    role="rampDoor", airtight=true, decorSize="3×2", accent="ffb967", desc="3×2×1 capital boarding ramp gate that folds downward for crew & freight."},
+ {id=141, name="Drop-Down Boarding Ramp",   cat="Structure", sx=2,sy=2,sz=1, hp=260, price=1200,  mass=4.5, max=9999, scale="large",    role="rampDoor", airtight=true, decorSize="2×2", accent="ffb967", desc="2×2 airtight bulkhead door that hinges DOWNWARD 90° into a walkable boarding ramp."},
+ {id=142, name="Heavy Hangar Ramp Gate",    cat="Structure", sx=3,sy=2,sz=1, hp=440, price=2880, mass=8.5, max=9999, scale="large",    role="rampDoor", airtight=true, decorSize="3×2", accent="ffb967", desc="3×2×1 capital boarding ramp gate that folds downward for crew & freight."},
 
  -- === 143..149 TIERED DRILLS & HIGH-SPEED ENGINES ===
- {id=143, name="Rotary Auger Drill",            cat="Industry",   sx=1,sy=1,sz=2, hp=140, price=680,   mass=2.2,  role="drill",  drillYield=1, range=85,  boreRadius=7,  conveyor=true, accent=P.amber,  desc="Starter-friendly 1×1×2 rotary auger drill with no tool gate."},
- {id=144, name="Twin-Bore Industrial Drill",    cat="Industry",   sx=2,sy=1,sz=2, hp=240, price=2200,  mass=6.5,  role="drill",  drillYield=3, beanBonus=1.35, range=105, boreRadius=10, conveyor=true, accent=P.cyan, desc="2×1×2 twin-bore mining drill (+35% coffee bean yield)."},
- {id=145, name="Thermal Plasma Lance",          cat="Industry",   sx=1,sy=1,sz=3, hp=220, price=4400,  mass=5.0,  role="drill",  drillYield=4, range=185, boreRadius=8,  conveyor=true, accent=P.red,    desc="1×1×3 long-range thermal plasma mining lance."},
- {id=146, name="Seismic Core Excavator",        cat="Industry",   sx=2,sy=2,sz=2, hp=340, price=8900,  mass=15.0, role="drill",  drillYield=7, range=125, boreRadius=14, conveyor=true, accent=P.amber,  desc="2×2×2 wide-bore seismic excavator for capital mining rigs."},
- {id=147, name="Quantum Singularity Extractor", cat="Industry",   sx=2,sy=2,sz=3, hp=420, price=16500, mass=22.0, role="drill",  drillYield=10, beanBonus=1.6, range=240, boreRadius=16, conveyor=true, accent=P.violet, desc="2×2×3 apex extractor with +60% coffee bean yield and 240 stud reach."},
- {id=148, name="Hyper-Ion Drive",               cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=8400,  mass=10.0, role="engine", thrust=320, maxSpeed=450, conveyor=true, accent=P.cyan,   desc="2×2×2 high-efficiency hyper-ion capital drive (450 SU/s max)."},
- {id=149, name="Nova Antimatter Thruster",      cat="Propulsion", sx=3,sy=3,sz=3, hp=520, price=22000, mass=24.0, role="engine", thrust=680, maxSpeed=520, conveyor=true, accent=P.violet, desc="3×3×3 apex antimatter thruster (520 SU/s max)."},
+ {id=143, name="Rotary Auger Drill",            cat="Industry",   sx=1,sy=1,sz=2, hp=140, price=1450,  mass=2.2,  role="drill",  drillYield=1, range=85,  boreRadius=7,  conveyor=true, accent=P.amber,  desc="Starter-friendly 1×1×2 rotary auger drill with no tool gate."},
+ {id=144, name="Twin-Bore Industrial Drill",    cat="Industry",   sx=2,sy=1,sz=2, hp=240, price=5800,  mass=6.5,  role="drill",  drillYield=3, beanBonus=1.35, range=105, boreRadius=10, conveyor=true, accent=P.cyan, desc="2×1×2 twin-bore mining drill (+35% coffee bean yield)."},
+ {id=145, name="Thermal Plasma Lance",          cat="Industry",   sx=1,sy=1,sz=3, hp=220, price=11500, mass=5.0,  role="drill",  drillYield=4, range=185, boreRadius=8,  conveyor=true, accent=P.red,    desc="1×1×3 long-range thermal plasma mining lance."},
+ {id=146, name="Seismic Core Excavator",        cat="Industry",   sx=2,sy=2,sz=2, hp=340, price=22000, mass=15.0, role="drill",  drillYield=7, range=125, boreRadius=14, conveyor=true, accent=P.amber,  desc="2×2×2 wide-bore seismic excavator for capital mining rigs."},
+ {id=147, name="Quantum Singularity Extractor", cat="Industry",   sx=2,sy=2,sz=3, hp=420, price=44000, mass=22.0, role="drill",  drillYield=10, beanBonus=1.6, range=240, boreRadius=16, conveyor=true, accent=P.violet, desc="2×2×3 apex extractor with +60% coffee bean yield and 240 stud reach."},
+ {id=148, name="Hyper-Ion Drive",               cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=24000, mass=10.0, role="engine", thrust=320, maxSpeed=450, conveyor=true, accent=P.cyan,   desc="2×2×2 high-efficiency hyper-ion capital drive (450 SU/s max)."},
+ {id=149, name="Nova Antimatter Thruster",      cat="Propulsion", sx=3,sy=3,sz=3, hp=520, price=65000, mass=24.0, role="engine", thrust=680, maxSpeed=520, conveyor=true, accent=P.violet, desc="3×3×3 apex antimatter thruster (520 SU/s max)."},
 }
 
 -- Fast lookup map by block ID
@@ -3472,6 +3472,255 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   -- Safe fallback for any unexpected ID
   p(0, 0, 0, 2.8, 2.8, 2.8, hull, M.Metal, true)
  end
+end
+
+-- Kid-friendly plain-English 1-line descriptions for ALL 149 blocks
+local FRIENDLY_DESC_MAP = {
+ [1] = "Strong ship wall!", [2] = "Pilot cockpit seat!", [3] = "Starter ship engine!",
+ [4] = "Helps your ship turn!", [5] = "Helps your ship brake!", [6] = "Air tank for space trips!",
+ [7] = "Rocket fuel tank!", [8] = "Holds ore & coffee beans!", [9] = "Mines rocks & planets!",
+ [10] = "Stores extra power!", [11] = "Free sunlight power!", [12] = "Seat for a friend!",
+ [13] = "Roasts raw coffee beans!", [14] = "Makes Super Coffee!", [15] = "Bright ship spotlight!",
+ [16] = "Extra-tough ship wing!", [17] = "Blocks crash damage!",
+ [18] = "Light hull block!", [19] = "Sloped hull block!", [20] = "Corner hull block!",
+ [21] = "Super-strong armor wall!", [22] = "Strong sloped armor!", [23] = "Strong corner armor!",
+ [24] = "Clear ship window!", [25] = "Strong glass roof!", [26] = "Walkable metal floor!",
+ [27] = "Walk-through hallway!", [28] = "Stairs to go up!", [29] = "Ladder to climb!",
+ [30] = "Skywalk floor!", [31] = "Inner room wall!", [32] = "Air-tight ship door!",
+ [33] = "Giant hangar gate!", [34] = "Small landing foot!", [35] = "Heavy landing leg!",
+ [36] = "Light metal frame!", [37] = "Tiny battery cell!", [38] = "Big battery bank!",
+ [39] = "Huge power vault!", [40] = "Big solar wing!", [41] = "Burns fuel for power!",
+ [42] = "Mini power core!", [43] = "Strong reactor core!", [44] = "Super fusion core!",
+ [45] = "Mega antimatter core!", [46] = "Power switch box!",
+ [47] = "Tiny ion engine (300 speed)", [48] = "Ion thruster (340 speed)",
+ [49] = "Big ion engine (400 speed)", [50] = "Plasma drive (400 speed)",
+ [51] = "Big plasma drive (450 speed)", [52] = "Giant plasma drive (500 speed)",
+ [53] = "Tiny brake jet!", [54] = "Strong brake jet!",
+ [55] = "Side turn jet!", [56] = "Strong turn gyro!", [57] = "Mega turn gyro!", [58] = "Space jump drive!",
+ [59] = "Open captain chair!", [60] = "Armored bridge cockpit!", [61] = "Gunner turret seat!",
+ [62] = "Engineer seat!", [63] = "Crew bench seat!", [64] = "Sleep & heal bed!",
+ [65] = "3D star map desk!", [66] = "Big bridge table!", [67] = "Onboard espresso bar!", [68] = "Suit & cabin light!",
+ [69] = "Fast mini gun!", [70] = "Heavy ship cannon!", [71] = "Super rail cannon!", [72] = "Plasma blaster!",
+ [73] = "Homing missile pod!", [74] = "Spinning gun turret!", [75] = "Twin cannon turret!", [76] = "Giant rail turret!",
+ [77] = "Laser defense turret!", [78] = "Stores extra ammo!", [79] = "Finds nearby ships!", [80] = "Huge shield dome!",
+ [81] = "Walk on ship floor!", [82] = "Fills room with air!", [83] = "Makes fresh air!",
+ [84] = "Small air bottle!", [85] = "Giant air tank!", [86] = "Small fuel cell!", [87] = "Giant fuel tank!",
+ [88] = "Spots air leaks!", [89] = "Big ore drill!", [90] = "Mining laser beam!", [91] = "Turns ore to metal bars!",
+ [92] = "Small cargo box!", [93] = "Giant cargo box!", [94] = "Big coffee roaster!", [95] = "Big coffee brewer!",
+ [96] = "Links two ships!", [97] = "Click button trigger!", [98] = "Motion sensor!", [99] = "Auto timer gate!", [100] = "Flashing alert siren!",
+ [101] = "Connects pipes straight!", [102] = "Turns pipes 90 degrees!", [103] = "Splits pipe 3 ways!",
+ [104] = "Connects 6 pipes!", [105] = "Sorts pipe items!",
+ [141] = "Drop-down ship door!", [142] = "Giant drop-down ramp!",
+ [143] = "Starter drill (no tool needed!)", [144] = "Twin drill (+35% coffee beans!)",
+ [145] = "Long-range plasma drill!", [146] = "Giant crater excavator!",
+ [147] = "Best drill (+60% coffee beans!)", [148] = "Hyper-Ion drive (450 speed!)",
+ [149] = "Fastest drive (520 speed!)",
+}
+
+function CB.friendlyDesc(kind)
+ local d = FRIENDLY_DESC_MAP[kind]
+ if d then return d end
+ local spec = byId[kind]
+ if not spec then return "Useful ship part!" end
+ if type(spec.desc) == "string" and spec.desc ~= "" then return spec.desc end
+ local r = spec.role
+ if r == "engine" then return "Makes your ship fly fast!"
+ elseif r == "drill" then return "Mines rocks & coffee beans!"
+ elseif r == "cargo" then return "Stores ore & coffee beans!"
+ elseif r == "pipe" then return "Connects machines together!"
+ elseif r == "decor" then return "Fun ship decoration!"
+ elseif r == "weapon" or r == "turret" then return "Space ship blaster!"
+ elseif r == "shield" then return "Protects your ship!"
+ end
+ return "Useful ship building block!"
+end
+
+-- === UNIVERSAL 3D VIEWPORTFRAME PREVIEW RENDERERS ===
+local function vpSetupLighting(vp)
+ vp.Ambient = Color3.fromRGB(185, 205, 220)
+ vp.LightColor = Color3.fromRGB(255, 245, 230)
+ vp.LightDirection = Vector3.new(-1, -1.2, -1)
+end
+
+local function vpFrameCamera(vp, wm, dirVec)
+ local mn, mx
+ for _, ch in ipairs(wm:GetDescendants()) do
+  if ch:IsA("BasePart") then
+   local p = ch.Position
+   local h = ch.Size * 0.5
+   local lo = p - h
+   local hi = p + h
+   if not mn then
+    mn, mx = lo, hi
+   else
+    mn = V(math.min(mn.X, lo.X), math.min(mn.Y, lo.Y), math.min(mn.Z, lo.Z))
+    mx = V(math.max(mx.X, hi.X), math.max(mx.Y, hi.Y), math.max(mx.Z, hi.Z))
+   end
+  end
+ end
+ if not mn then mn, mx = V(-1, -1, -1), V(1, 1, 1) end
+ local center = (mn + mx) * 0.5
+ local sz = mx - mn
+ local rad = math.max(0.8, math.sqrt(sz.X * sz.X + sz.Y * sz.Y + sz.Z * sz.Z) * 0.5)
+ local cam = Instance.new("Camera")
+ cam.FieldOfView = 34
+ local dv = dirVec or V(0.82, 0.56, -0.92)
+ local dLen = math.sqrt(dv.X * dv.X + dv.Y * dv.Y + dv.Z * dv.Z)
+ if dLen > 1e-4 then dv = dv / dLen end
+ local dist = (rad / math.sin(math.rad(17))) * 1.06
+ cam.CFrame = CFrame.lookAt(center + dv * dist, center)
+ cam.Parent = vp
+ vp.CurrentCamera = cam
+end
+
+local function vpMakePart(wm, sz, pos, hex, mat, shape, rx, ry, rz, trans)
+ local p = Instance.new("Part")
+ p.Anchored = true
+ p.CanCollide = false
+ p.CanQuery = false
+ p.CanTouch = false
+ p.CastShadow = false
+ p.Size = sz
+ p.Color = C3(hex or P.cyan)
+ p.Material = mat or M.Metal
+ if shape and Enum.PartType[shape] then p.Shape = Enum.PartType[shape] end
+ if trans then p.Transparency = trans end
+ p.CFrame = CF(pos) * CFA(math.rad(rx or 0), math.rad(ry or 0), math.rad(rz or 0))
+ p.Parent = wm
+ return p
+end
+
+function CB.renderPreview(vp, kind)
+ if not hasRoblox or not vp then return end
+ for _, ch in ipairs(vp:GetChildren()) do ch:Destroy() end
+ vpSetupLighting(vp)
+ local wm = Instance.new("WorldModel")
+ wm.Parent = vp
+ local function partFn(dx, dy, dz, w, h, d, hex, mat)
+  local a = Instance.new("Part")
+  a.Anchored = true
+  a.CanCollide = false
+  a.CanQuery = false
+  a.CanTouch = false
+  a.CastShadow = false
+  a.Size = V(math.max(0.04, w), math.max(0.04, h), math.max(0.04, d))
+  a.Color = C3(hex or P.steel)
+  a.Material = mat or M.Metal
+  a.CFrame = CF(dx, dy, dz)
+  a.Parent = wm
+  return a
+ end
+ pcall(CB.sculpt, kind, 0, 0, 0, 0, partFn, {index = 1})
+ vpFrameCamera(vp, wm, V(0.82, 0.56, -0.92))
+end
+
+function CB.renderItemPreview(vp, itemType, itemKey)
+ if not hasRoblox or not vp then return end
+ for _, ch in ipairs(vp:GetChildren()) do ch:Destroy() end
+ vpSetupLighting(vp)
+ local wm = Instance.new("WorldModel")
+ wm.Parent = vp
+ local k = tostring(itemKey or "")
+ if itemType == "tool" then
+  if k == "pickaxe" then
+   vpMakePart(wm, V(0.24, 2.2, 0.24), V(0, -0.1, 0), "8b5a2b", M.Wood, nil, 0, 0, -25)
+   vpMakePart(wm, V(1.6, 0.34, 0.34), V(-0.36, 0.78, 0), P.steel, M.Metal, nil, 0, 0, -25)
+   vpMakePart(wm, V(0.55, 0.22, 0.26), V(-1.05, 0.42, 0), P.amber, M.Neon, nil, 0, 0, 15)
+   vpMakePart(wm, V(0.55, 0.22, 0.26), V(0.32, 1.05, 0), P.amber, M.Metal, nil, 0, 0, -55)
+  elseif k == "drill1" then
+   vpMakePart(wm, V(0.8, 0.8, 1.4), V(0, 0, 0.3), P.steel, M.Metal)
+   vpMakePart(wm, V(0.95, 0.14, 0.14), V(0, 0, -0.38), P.cyan, M.Neon)
+   vpMakePart(wm, V(0.9, 0.58, 0.58), V(0, 0, -0.82), P.cyan, M.Metal, "Cylinder", 0, 90, 0)
+   vpMakePart(wm, V(0.45, 0.32, 0.32), V(0, 0, -1.35), P.cyan, M.Neon, "Cylinder", 0, 90, 0)
+  elseif k == "drill2" then
+   vpMakePart(wm, V(1.0, 0.9, 1.45), V(0, 0, 0.35), P.slate, M.Metal)
+   vpMakePart(wm, V(0.22, 0.22, 1.5), V(-0.38, 0.06, -0.65), P.amber, M.Metal)
+   vpMakePart(wm, V(0.22, 0.22, 1.5), V(0.38, 0.06, -0.65), P.amber, M.Metal)
+   vpMakePart(wm, V(0.36, 0.36, 1.15), V(0, 0, -0.78), "ff8a34", M.Neon, "Cylinder", 0, 90, 0)
+  else -- drill3
+   vpMakePart(wm, V(1.1, 1.0, 1.4), V(0, 0, 0.35), "1d1b2c", M.Metal)
+   vpMakePart(wm, V(0.18, 1.35, 1.35), V(0, 0, -0.35), P.violet, M.Neon, "Cylinder", 0, 90, 0, 0.25)
+   vpMakePart(wm, V(0.14, 1.05, 1.05), V(0, 0, -0.92), P.cyan, M.Neon, "Cylinder", 0, 90, 0, 0.2)
+   vpMakePart(wm, V(0.65, 0.65, 0.65), V(0, 0, -0.75), P.violet, M.Neon, "Ball")
+  end
+ elseif itemType == "consumable" then
+  if k == "CyberEspresso" then
+   vpMakePart(wm, V(1.4, 0.88, 0.88), V(0, 0, 0), P.steel, M.Metal, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.28, 0.92, 0.92), V(0, 0.1, 0), P.cyan, M.Neon, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.12, 0.78, 0.78), V(0, 0.72, 0), P.ivory, M.Metal, "Cylinder", 0, 0, 90)
+  elseif k == "MedGelCoffee" then
+   vpMakePart(wm, V(1.3, 0.9, 0.9), V(0, 0, 0), "eef5f0", M.SmoothPlastic, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.22, 1.02, 1.02), V(0, 0.65, 0), P.green, M.Metal, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.42, 0.14, 0.08), V(0, 0.05, -0.46), P.green, M.Neon)
+   vpMakePart(wm, V(0.14, 0.42, 0.08), V(0, 0.05, -0.46), P.green, M.Neon)
+  elseif k == "CaramelEnergyBar" then
+   vpMakePart(wm, V(1.65, 0.42, 0.88), V(0, 0, 0), "b57234", M.SmoothPlastic, nil, 10, -18, 12)
+   vpMakePart(wm, V(1.70, 0.16, 0.92), V(0, 0.06, 0), P.amber, M.Neon, nil, 10, -18, 12)
+  elseif k == "NitroColdBrew" then
+   vpMakePart(wm, V(1.25, 0.85, 0.85), V(0, -0.18, 0), P.violet, M.Glass, "Cylinder", 0, 0, 90, 0.18)
+   vpMakePart(wm, V(0.55, 0.46, 0.46), V(0, 0.65, 0), P.violet, M.Neon, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.22, 0.56, 0.56), V(0, 0.95, 0), P.steel, M.Metal, "Cylinder", 0, 0, 90)
+  elseif k == "CoffeePizza" then
+   vpMakePart(wm, V(1.5, 0.24, 1.3), V(0, -0.05, 0), "e2a452", M.SmoothPlastic, nil, 18, 0, 0)
+   vpMakePart(wm, V(1.32, 0.12, 1.12), V(0, 0.08, -0.05), "ffd166", M.SmoothPlastic, nil, 18, 0, 0)
+   for _, off in ipairs({{-0.32, -0.18}, {0.28, -0.12}, {-0.02, 0.22}}) do
+    vpMakePart(wm, V(0.10, 0.34, 0.34), V(off[1], 0.16, off[2]), "8b3a2e", M.SmoothPlastic, "Cylinder", 18, 0, 90)
+   end
+  else -- CoffeeBurger
+   vpMakePart(wm, V(0.45, 1.4, 1.4), V(0, -0.45, 0), "d99748", M.SmoothPlastic, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.26, 1.45, 1.45), V(0, -0.15, 0), "4f2c1f", M.SmoothPlastic, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.10, 1.48, 1.48), V(0, 0.03, 0), "ffcf56", M.SmoothPlastic, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.12, 1.50, 1.50), V(0, 0.13, 0), P.green, M.SmoothPlastic, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.55, 1.38, 1.38), V(0, 0.42, 0), "e3a354", M.SmoothPlastic, "Cylinder", 0, 0, 90)
+  end
+ elseif itemType == "bot" then
+  vpMakePart(wm, V(1.15, 1.15, 1.15), V(0, 0.1, 0), P.ivory, M.SmoothPlastic, "Ball")
+  vpMakePart(wm, V(0.92, 0.42, 0.5), V(0, 0.12, -0.42), P.ink, M.SmoothPlastic)
+  vpMakePart(wm, V(0.24, 0.16, 0.1), V(-0.22, 0.14, -0.68), P.cyan, M.Neon)
+  vpMakePart(wm, V(0.24, 0.16, 0.1), V(0.22, 0.14, -0.68), P.cyan, M.Neon)
+  vpMakePart(wm, V(0.26, 0.46, 0.46), V(-0.68, -0.05, 0), P.brass, M.Metal, "Cylinder")
+  vpMakePart(wm, V(0.26, 0.46, 0.46), V(0.68, -0.05, 0), P.brass, M.Metal, "Cylinder")
+  vpMakePart(wm, V(0.08, 0.52, 0.08), V(0, 0.85, 0), P.steel, M.Metal)
+  vpMakePart(wm, V(0.20, 0.20, 0.20), V(0, 1.14, 0), P.amber, M.Neon, "Ball")
+ else -- commodity / coffeeGrades
+  if k == "Ore" then
+   vpMakePart(wm, V(1.25, 1.05, 1.15), V(0, -0.1, 0), P.slate, M.Slate)
+   vpMakePart(wm, V(0.42, 0.85, 0.42), V(-0.35, 0.45, -0.18), P.ore, M.Neon, nil, -18, 12, 22)
+   vpMakePart(wm, V(0.36, 0.72, 0.36), V(0.32, 0.38, 0.22), P.cyan, M.Neon, nil, 15, -20, -24)
+   vpMakePart(wm, V(0.32, 0.62, 0.32), V(0.08, 0.55, -0.32), P.ore, M.Neon, nil, 22, 8, -8)
+  elseif k == "RefinedAlloy" then
+   vpMakePart(wm, V(1.55, 0.38, 0.78), V(0, -0.25, 0.18), "92b8cc", M.Metal)
+   vpMakePart(wm, V(1.45, 0.36, 0.72), V(0, -0.25, -0.58), "b4d6e8", M.Metal)
+   vpMakePart(wm, V(1.45, 0.36, 0.72), V(0, 0.14, -0.20), "d6efff", M.Metal)
+   vpMakePart(wm, V(1.30, 0.08, 0.12), V(0, 0.34, -0.20), P.cyan, M.Neon)
+  elseif k == "Coffee" or k == "AlbaRaw" or k == "JavaRaw" then
+   local bagCol = k == "JavaRaw" and "7ea87b" or (k == "AlbaRaw" and "c28c5c" or "b88a5d")
+   local dotCol = k == "JavaRaw" and P.green or (k == "AlbaRaw" and P.amber or "6f4528")
+   vpMakePart(wm, V(1.25, 1.35, 1.05), V(0, -0.1, 0), bagCol, M.Fabric)
+   vpMakePart(wm, V(1.32, 0.18, 1.12), V(0, 0.35, 0), P.brass, M.Metal)
+   for _, off in ipairs({{-0.26, 0.62, -0.15}, {0.22, 0.66, 0.12}, {0.0, 0.72, -0.02}}) do
+    vpMakePart(wm, V(0.34, 0.24, 0.24), V(off[1], off[2], off[3]), dotCol, M.SmoothPlastic, "Ball")
+   end
+  elseif k == "RoastedCoffee" or k == "AlbaRoasted" or k == "JavaRoasted" then
+   local gCol = k == "JavaRoasted" and P.green or (k == "AlbaRoasted" and "ff8a34" or P.amber)
+   vpMakePart(wm, V(1.45, 1.05, 1.05), V(0, -0.05, 0), P.copper, M.Metal, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.38, 1.10, 1.10), V(0, 0.02, 0), gCol, M.Neon, "Cylinder", 0, 0, 90, 0.22)
+   vpMakePart(wm, V(0.22, 1.16, 1.16), V(0, 0.68, 0), P.brass, M.Metal, "Cylinder", 0, 0, 90)
+  elseif k == "GroundCoffee" or k == "AlbaGround" or k == "JavaGround" then
+   local gCol = k == "JavaGround" and "66f5d5" or P.cyan
+   vpMakePart(wm, V(1.35, 1.08, 1.08), V(0, -0.05, 0), P.glass, M.Glass, "Cylinder", 0, 0, 90, 0.28)
+   vpMakePart(wm, V(0.75, 0.92, 0.92), V(0, -0.25, 0), "4e2c1a", M.SmoothPlastic, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.16, 1.12, 1.12), V(0, 0.18, 0), gCol, M.Neon, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.22, 1.14, 1.14), V(0, 0.68, 0), P.ink, M.Metal, "Cylinder", 0, 0, 90)
+  else -- Infused / Super Coffee (InfusedCoffee, AlbaInfused, JavaInfused)
+   local gCol = k == "AlbaInfused" and "ff8a5b" or (k == "JavaInfused" and P.violet or P.violet)
+   vpMakePart(wm, V(1.05, 1.05, 1.05), V(0, -0.15, 0), gCol, M.Neon, "Ball", 0, 0, 0, 0.1)
+   vpMakePart(wm, V(0.45, 0.45, 0.45), V(0, 0.55, 0), P.steel, M.Metal, "Cylinder", 0, 0, 90)
+   vpMakePart(wm, V(0.12, 1.55, 1.55), V(0, -0.12, 0), gCol, M.Neon, "Cylinder", 18, 0, 90, 0.35)
+   vpMakePart(wm, V(0.22, 0.58, 0.58), V(0, 0.85, 0), P.amber, M.Metal, "Cylinder", 0, 0, 90)
+  end
+ end
+ vpFrameCamera(vp, wm, V(0.78, 0.48, -1.05))
 end
 
 return CB

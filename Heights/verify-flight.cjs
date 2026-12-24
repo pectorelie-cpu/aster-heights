@@ -37,13 +37,13 @@ do
 end
 do
  local d=origins.products[8]
- assert(type(d)=="table" and d[1]=="Mining drill" and d[2]==750 and d[3]=="MiningDrills" and d[4]==8 and d[5]==9 and d[6]==4,"Origins.products[8] must be Mining drill requiring ToolTier 4")
+ assert(type(d)=="table" and d[1]=="Mining drill" and d[2]==2800 and d[3]=="MiningDrills" and d[4]==8 and d[5]==9 and d[6]==4,"Origins.products[8] must be Mining drill requiring ToolTier 4")
  assert(#origins.products==16,"Origins.products must have 16 items")
  assert(#origins.handTools==4 and origins.handTools[1].name=="Survey Pickaxe" and origins.handTools[4].unlocksShipDrill,"Origins.handTools must have 4 tiers")
- assert(#origins.commodities==6 and origins.commodities[5].sell==125 and origins.commodities[6].key=="RefinedAlloy" and origins.commodities[6].sell==45,"Origins.commodities must have 6 grades including RefinedAlloy")
+ assert(#origins.commodities==6 and origins.commodities[5].sell==72 and origins.commodities[6].key=="RefinedAlloy" and origins.commodities[6].sell==28,"Origins.commodities must have 6 grades including RefinedAlloy")
  assert(type(origins.station)=="table" and origins.station.name=="AETHERIA" and origins.station.bonus==1.15,"Origins.station AETHERIA missing")
  assert(type(origins.planets)=="table" and #origins.planets==2 and origins.planets[2].name=="JAVA-7","Origins.planets must include NOVA-9 and JAVA-7")
- assert(type(origins.coffeeGrades)=="table" and #origins.coffeeGrades==8 and origins.coffeeGrades[2].sellPerKg==240 and origins.coffeeGrades[6].sellPerKg==440,"Origins.coffeeGrades must have 8 Alba/Java grades (20x roast value)")
+ assert(type(origins.coffeeGrades)=="table" and #origins.coffeeGrades==8 and origins.coffeeGrades[2].sellPerKg==120 and origins.coffeeGrades[6].sellPerKg==220,"Origins.coffeeGrades must have 8 Alba/Java grades (slower economy)")
  assert(#origins.channels==4,"Origins.channels must have 4 wiring channels")
 end
 game.ReplicatedStorage.Origins=origins

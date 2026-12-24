@@ -116,6 +116,7 @@ task.spawn(function()
 end)
 local equippedTool,invOpen,invFrame,digging,lastDigAt="Hands",false,nil,false,0
 local oreFlashUntil,oreFlashText,pickSwingQueued=0,nil,false
+local vState={third=false,invGen=0}
 local closeInv,setEquippedTool,stopDigging,exitEVA,updateHotbar
 local lbOpen,lbFrame,lbRows,lbOnline,lbFooter,closeLb,openLb,refreshLb=false
 local evaActive=false
@@ -1463,15 +1464,21 @@ end
 run:BindToRenderStep("AsterMouseLock",Enum.RenderPriority.Input.Value+1,function()
  local free=isOnFootFree()
  if free then
-  local entered=not wasOnFootFree
-  lockTrueFP(entered)
-  if entered then
-   nextModalSweep=os.clock()+.5
+  if vState.third then
+   if pl.CameraMode~=Enum.CameraMode.Classic then pl.CameraMode=Enum.CameraMode.Classic end
+   if pl.CameraMinZoomDistance~=8 then pl.CameraMinZoomDistance=8 end
+   if pl.CameraMaxZoomDistance~=14 then pl.CameraMaxZoomDistance=14 end
   else
-   local now=os.clock()
-   if now>=nextModalSweep then
-    clearLeakedModals()
-    nextModalSweep=now+.5
+   local entered=not wasOnFootFree
+   lockTrueFP(entered)
+   if entered then
+    nextModalSweep=os.clock()+.5
+   else
+    local now=os.clock()
+    if now>=nextModalSweep then
+     clearLeakedModals()
+     nextModalSweep=now+.5
+    end
    end
   end
   if not prompts.Enabled then prompts.Enabled=true end
@@ -1481,9 +1488,9 @@ end)
 run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function(dt)
  local cam=workspace.CurrentCamera
  local canGaze=available() and prompts.Enabled and not wrist.active() and (cam.CameraType~=Enum.CameraType.Scriptable or planetLookActive())
- if isOnFootFree() then
+ if isOnFootFree() and not vState.third then
   lockTrueFP(false)
- elseif canGaze and not pl:GetAttribute("CommsOpen") then
+ elseif canGaze and not pl:GetAttribute("CommsOpen") and not vState.third then
   if input.MouseIconEnabled then input.MouseIconEnabled=false end
  end
  target=nil
@@ -1607,6 +1614,21 @@ input.InputBegan:Connect(function(k,used)
   elseif k.UserInputType==Enum.UserInputType.MouseButton1 and equippedTool=="HandDrill" and onFoot then
    digging=true
    pickSwingQueued=true
+   return
+  elseif k.KeyCode==Enum.KeyCode.V and isOnFootFree() then
+   vState.third=not vState.third
+   pl:SetAttribute("ThirdPerson",vState.third or nil)
+   if vState.third then
+    pl.CameraMode=Enum.CameraMode.Classic
+    pl.CameraMinZoomDistance=8
+    pl.CameraMaxZoomDistance=14
+    input.MouseBehavior=Enum.MouseBehavior.Default
+    input.MouseIconEnabled=true
+    say("3RD PERSON VIEW   (Press V for First Person)")
+   else
+    lockTrueFP(true)
+    say("FIRST PERSON VIEW   (Press V for 3rd Person)")
+   end
    return
   end
  end
@@ -2366,6 +2388,34 @@ do
 
   local consList=catalog.consumables or {}
   local consCards={}
+  vState.invGen+=1
+  local myInvGen=vState.invGen
+  local invPreviewJobs={}
+  local function queueInvPreviews(jobs)
+   if #jobs==0 then return end
+   task.spawn(function()
+    for i,job in ipairs(jobs) do
+     if not invOpen or vState.invGen~=myInvGen then return end
+     if job.vp and job.vp.Parent and capitalBlocks then
+      if job.blockId and capitalBlocks.renderPreview then
+       pcall(capitalBlocks.renderPreview,job.vp,job.blockId)
+      elseif job.itemType and capitalBlocks.renderItemPreview then
+       pcall(capitalBlocks.renderItemPreview,job.vp,job.itemType,job.itemKey)
+      end
+     end
+     if i%8==0 then task.wait() end
+    end
+   end)
+  end
+  local function makeInvThumb(parent,accHex,sz,px,py)
+   local box=Instance.new("Frame",parent)
+   box.Position=UDim2.fromOffset(px,py) box.Size=UDim2.fromOffset(sz,sz)
+   box.BackgroundColor3=C("0d1924") box.BackgroundTransparency=.12 box.BorderSizePixel=0
+   corner(box,6) hairline(box,accHex or "84f5ed",.45)
+   local vp=Instance.new("ViewportFrame",box)
+   vp.Size=UDim2.fromScale(1,1) vp.BackgroundTransparency=1 vp.BorderSizePixel=0
+   return vp
+  end
   local function refreshConsumables()
    local ownedCount=0
    local totalUnits=0
@@ -2384,14 +2434,17 @@ do
       card.AutoButtonColor=false
       card.Modal=invOpen
       card.Active=true
-      card.BackgroundColor3=C("0d1c29")
-      card.BackgroundTransparency=.18
+      card.BackgroundColor3=C("0f2232")
+      card.BackgroundTransparency=.14
       card.BorderSizePixel=0
-      corner(card,2)
-      hairline(card,acc,.56)
+      corner(card,7)
+      hairline(card,acc,.52)
       accentBar(card,acc,.06,"left")
 
-      local iName=ui(card,item.name,10,4,196,15)
+      local vp=makeInvThumb(card,acc,31,6,4)
+      table.insert(invPreviewJobs,{vp=vp,itemType="consumable",itemKey=item.key})
+
+      local iName=ui(card,item.name,42,4,164,15)
       iName.BackgroundTransparency=1
       iName.Font=Enum.Font.GothamBold
       iName.TextSize=11
@@ -2406,7 +2459,7 @@ do
       iCnt.TextColor3=C(acc)
       iCnt.TextXAlignment=Enum.TextXAlignment.Right
 
-      local iDesc=ui(card,item.desc or "",10,21,232,14)
+      local iDesc=ui(card,item.desc or "",42,21,200,14)
       iDesc.BackgroundTransparency=1
       iDesc.Font=Enum.Font.GothamMedium
       iDesc.TextSize=9
@@ -2571,42 +2624,44 @@ do
     local tile=Instance.new("Frame",modScroll)
     tile.LayoutOrder=k
     tile.Size=UDim2.fromOffset(194,40)
-    tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.32 tile.BorderSizePixel=0
-    corner(tile,2)
-    local st=hairline(tile,acc,.80)
+    tile.BackgroundColor3=C("0e1e2c") tile.BackgroundTransparency=.22 tile.BorderSizePixel=0
+    corner(tile,7)
+    local st=hairline(tile,acc,.72)
     if isDecor then accentBar(tile,"ff9ed2",.14,"left")
     elseif isStorage then accentBar(tile,"d2a97e",.14,"left") end
-    local mName=ui(tile,name,8,3,144,18)
-    mName.BackgroundTransparency=1 mName.Font=Enum.Font.GothamMedium mName.TextSize=11
+    local vp=makeInvThumb(tile,acc,32,5,4)
+    table.insert(invPreviewJobs,{vp=vp,blockId=k})
+    local mName=ui(tile,name,41,3,115,18)
+    mName.BackgroundTransparency=1 mName.Font=Enum.Font.GothamBold mName.TextSize=10
     mName.TextTruncate=Enum.TextTruncate.AtEnd
-    mName.TextColor3=C(isDecor and "ffe6f3" or (isStorage and "fff0de" or "dce6ef")) mName.TextXAlignment=Enum.TextXAlignment.Left
-    local badgeW=#sizeText>=5 and 40 or 30
-    local szBadge=ui(tile,sizeText,8,22,badgeW,14)
-    szBadge.BackgroundColor3=C(badgeCol):Lerp(C("060d14"),.78)
+    mName.TextColor3=C(isDecor and "ffe6f3" or (isStorage and "fff0de" or "eef5fa")) mName.TextXAlignment=Enum.TextXAlignment.Left
+    local badgeW=#sizeText>=5 and 38 or 28
+    local szBadge=ui(tile,sizeText,41,22,badgeW,14)
+    szBadge.BackgroundColor3=C(badgeCol):Lerp(C("060d14"),.76)
     szBadge.BackgroundTransparency=.08
     szBadge.Font=Enum.Font.GothamBold szBadge.TextSize=8
     szBadge.TextColor3=C(badgeCol)
-    corner(szBadge,2)
+    corner(szBadge,4)
     hairline(szBadge,badgeCol,.35)
     if isDecor then
-     local dTag=ui(tile,"DECOR",8+badgeW+4,22,36,14)
+     local dTag=ui(tile,"DECOR",41+badgeW+3,22,34,14)
      dTag.BackgroundColor3=C("ff9ed2"):Lerp(C("060d14"),.80)
      dTag.BackgroundTransparency=.12
      dTag.Font=Enum.Font.GothamBold dTag.TextSize=7
      dTag.TextColor3=C("ff9ed2")
-     corner(dTag,2)
+     corner(dTag,4)
      hairline(dTag,"ff9ed2",.45)
     elseif isStorage then
-     local sTag=ui(tile,"STOR",8+badgeW+4,22,32,14)
+     local sTag=ui(tile,"STOR",41+badgeW+3,22,30,14)
      sTag.BackgroundColor3=C("d2a97e"):Lerp(C("060d14"),.80)
      sTag.BackgroundTransparency=.12
      sTag.Font=Enum.Font.GothamBold sTag.TextSize=7
      sTag.TextColor3=C("d2a97e")
-     corner(sTag,2)
+     corner(sTag,4)
      hairline(sTag,"d2a97e",.45)
     end
-    local mCount=ui(tile,"0",152,0,34,40)
-    mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=13
+    local mCount=ui(tile,"0",156,0,32,40)
+    mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=12
     mCount.TextXAlignment=Enum.TextXAlignment.Right
     entry={tile=tile,st=st,count=mCount,acc=acc}
     modTiles[k]=entry
@@ -2623,6 +2678,7 @@ do
    end))
   end
   updateModHeader()
+  queueInvPreviews(invPreviewJobs)
 
   setGuiModal(frame,true)
   prompts.Enabled=false
@@ -3246,8 +3302,7 @@ do
  end)
 
  -- 5. Hotbar + 4-Tier Hand Tool Render Loop
- local augerAngle,drillKick=0,0
- local swayT=0
+ local drillAnim={a=0,k=0,s=0}
  run:BindToRenderStep("AsterHandDrill",Enum.RenderPriority.Camera.Value+18,function(dt)
   dt=math.clamp(dt,0,.1)
   local showHud=isOnFootHud()
@@ -3269,12 +3324,12 @@ do
   local isPick=style=="pickaxe"
   local cam=workspace.CurrentCamera
   if drillModel.Parent~=workspace then drillModel.Parent=workspace end
-  swayT+=dt
+  drillAnim.s+=dt
   local char=pl.Character
   local root=char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
   local spd=root and math.min(root.AssemblyLinearVelocity.Magnitude/16,1.4) or 0
-  local idleX=math.sin(swayT*1.6)*.014+math.sin(swayT*7.2)*.018*spd
-  local idleY=math.cos(swayT*2.2)*.016+math.abs(math.cos(swayT*7.2))*.016*spd
+  local idleX=math.sin(drillAnim.s*1.6)*.014+math.sin(drillAnim.s*7.2)*.018*spd
+  local idleY=math.cos(drillAnim.s*2.2)*.016+math.abs(math.cos(drillAnim.s*7.2))*.016*spd
 
   if isPick then
    -- Pickaxe swing arc (NO continuous laser beam; spark burst & clank SFX at impact!)
@@ -3343,7 +3398,7 @@ do
    for _,item in staticParts do
     item.part.CFrame=baseCF*item.cf
    end
-   local pulse=.5+.5*math.sin(swayT*(swingActive and 18 or 3))
+   local pulse=.5+.5*math.sin(drillAnim.s*(swingActive and 18 or 3))
    local tipCol=C(spec.accent or "ffb971"):Lerp(C("fff0c8"),swingActive and (.35+.3*pulse) or pulse*.2)
    for _,gp in glowCells do gp.Color=tipCol end
    return
@@ -3352,13 +3407,13 @@ do
   -- Drills (Tier 2 Mk-I Core Drill, Tier 3 Mk-II Plasma Bore, Tier 4 Mk-III Quantum Extractor)
   local jitterAmp=style=="drill3" and .018 or style=="drill2" and .030 or .024
   local jitter=digging and V((math.random()-.5)*jitterAmp,(math.random()-.5)*jitterAmp,(math.random()-.5)*(jitterAmp*.7)) or V()
-  drillKick+=((digging and (style=="drill2" and .07 or .05) or 0)-drillKick)*(1-math.exp(-16*dt))
+  drillAnim.k+=((digging and (style=="drill2" and .07 or .05) or 0)-drillAnim.k)*(1-math.exp(-16*dt))
   local spinRate=style=="drill3" and (digging and 32 or 2.8) or style=="drill2" and (digging and 28 or 2.0) or (digging and 26 or 1.4)
-  augerAngle+=dt*spinRate
+  drillAnim.a+=dt*spinRate
 
-  local baseCF=cam.CFrame*F(.62+idleX+jitter.X,-.44+idleY+jitter.Y,-1.10+drillKick+jitter.Z)*A(.02+(digging and .025 or 0),-.06,.02)
-  local spinCF=A(0,0,augerAngle)
-  local counterCF=A(0,0,-augerAngle*1.25)
+  local baseCF=cam.CFrame*F(.62+idleX+jitter.X,-.44+idleY+jitter.Y,-1.10+drillAnim.k+jitter.Z)*A(.02+(digging and .025 or 0),-.06,.02)
+  local spinCF=A(0,0,drillAnim.a)
+  local counterCF=A(0,0,-drillAnim.a*1.25)
   for _,item in staticParts do
    item.part.CFrame=baseCF*item.cf
   end
@@ -3370,13 +3425,13 @@ do
   end
   for _,ring in ringSpinParts do
    ring.angle+=dt*ring.speed*(digging and 3.4 or 1.0)
-   local rCF=A(ring.tilt*math.sin(swayT*1.6),ring.tilt*math.cos(swayT*1.4),ring.angle)
+   local rCF=A(ring.tilt*math.sin(drillAnim.s*1.6),ring.tilt*math.cos(drillAnim.s*1.4),ring.angle)
    for _,item in ring.parts do
     item.part.CFrame=baseCF*rCF*item.cf
    end
   end
 
-  local pulse=.5+.5*math.sin(swayT*(digging and 24 or 3.5))
+  local pulse=.5+.5*math.sin(drillAnim.s*(digging and 24 or 3.5))
   local accCol=C(spec.accent or "68ede7")
   local altCol=style=="drill3" and C("68ede7") or style=="drill2" and C("fff0b8") or C("ffb95c")
   local glowCol=digging and accCol:Lerp(altCol,.35+.35*pulse) or accCol:Lerp(altCol,pulse*.28)
@@ -3491,6 +3546,7 @@ local last
 local function spawnGuest(char)
  if last==char then return end
  last=char token+=1 local generation=token
+ vState.third=false pl:SetAttribute("ThirdPerson",nil)
  while generation==token and not char.Parent do task.wait() end
  if generation~=token or pl.Character~=char then return end
  local function valid()return generation==token and char.Parent~=nil and char==pl.Character end
@@ -3504,6 +3560,7 @@ local function spawnGuest(char)
  if updateHotbar then updateHotbar() end
  char:GetAttributeChangedSignal("Piloting"):Connect(function()
   if char:GetAttribute("Piloting") then
+   vState.third=false pl:SetAttribute("ThirdPerson",nil)
    if stopDigging then stopDigging() end
    if closeInv then closeInv() end
    if exitEVA then exitEVA() end
@@ -3511,6 +3568,7 @@ local function spawnGuest(char)
  end)
  char:GetAttributeChangedSignal("Flying"):Connect(function()
   if char:GetAttribute("Flying") then
+   vState.third=false pl:SetAttribute("ThirdPerson",nil)
    if stopDigging then stopDigging() end
    if closeInv then closeInv() end
    if exitEVA then exitEVA() end
@@ -3544,7 +3602,7 @@ local function spawnGuest(char)
  local hum=char:WaitForChild("Humanoid",8)
  if not hum or not valid() then return end
  workspace.CurrentCamera.CameraSubject=hum
- body(char,function()return valid() and not waking and not scope and not tablet.active() and not char:GetAttribute("Flying") end,life.drinking,wrist.active)
+ body(char,function()return valid() and not waking and not scope and not tablet.active() and not vState.third and (not char:GetAttribute("Flying") or not pl:GetAttribute("ExternalPilot")) end,life.drinking,wrist.active)
  local start=os.clock()
  while valid() and not char:GetAttribute("CheckedIn") and os.clock()-start<5 do task.wait() end
  if not valid() or complete then return end
