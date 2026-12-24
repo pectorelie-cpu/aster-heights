@@ -100,8 +100,9 @@ local TITAN_Z_OFFSET = -305
 local TITAN_LEASE_FEE = 2500
 local REGISTRY_Z_OFFSET = -115
 local SHUTTLE_CYCLE = 90
-local DOCK_TIME = 15
-local FLIGHT_TIME = 30
+local DOCK_TIME = 18
+local FLIGHT_TIME = 27
+local TICKET_PRICE = 15
 
 -- Build initial metadata before __call so callers can inspect coordinates immediately
 local function makeLandingPadCoords(center)
@@ -151,8 +152,8 @@ M.titanBay = TITAN_BAY_INDEX
 M.titanLeaseFee = TITAN_LEASE_FEE
 M.landingPads = makeLandingPadCoords(DEFAULT_CENTER)
 M.capitalBays = makeCapitalBayMeta(DEFAULT_CENTER)
-M.asterShuttlePos = V(-22, 1600, -396)
-M.aetheriaShuttlePos = V(DEFAULT_CENTER.X, DEFAULT_CENTER.Y, DEFAULT_CENTER.Z + 105)
+M.asterShuttlePos = V(115.0, 1600.6, -46.0)
+M.aetheriaShuttlePos = V(DEFAULT_CENTER.X + 8.0, DEFAULT_CENTER.Y + 0.6, DEFAULT_CENTER.Z + 105.0)
 
 -- Internal state for active server build
 local activeSignal = nil
@@ -215,11 +216,11 @@ function M.quickTransfer(pl, dest)
 	end)
 	local targetCF
 	if dest == "Aetheria" then
-		local pos = M.aetheriaShuttlePos + V(0, 3.8, -22)
+		local pos = V(M.center.X - 6.7, M.center.Y + 3.8, M.center.Z + 92.5)
 		targetCF = cfLook(pos, V(M.center.X, pos.Y, M.center.Z))
 	else
-		local pos = M.asterShuttlePos + V(0, 3.8, 17)
-		targetCF = cfLook(pos, pos + V(0, 0, -1))
+		local pos = V(94.5, 1603.8, -46.0)
+		targetCF = cfLook(pos, pos + V(-1, 0, 0))
 	end
 	char:PivotTo(targetCF)
 	if dest == "Aetheria" then
@@ -1173,67 +1174,311 @@ local function buildCommercialTerminals(root, center)
 end
 
 -- ============================================================
--- 5. Line S1 Shuttle Pads & Sculpted Panoramic Shuttle Bus
+-- 5. Line S1 Classic Skybus, Sakura Dock, Aetheria Dock & Ticket Gates
 -- ============================================================
-local function buildShuttlePad(parent, name, pos, faceDir, destLabel, quickName, quickAction, quickDest, kioskZSign)
+local SKY = {
+	bone   = "d8d2bb",
+	slate  = "394954",
+	navy   = "12202c",
+	brass  = "a26943",
+	glass  = "6ab3c7",
+	amber  = "ffcf87",
+	cyan   = "8fedef",
+	fabric = "436368",
+}
+
+local SEAT_OFFSETS = {}
+do
+	local zRows = { -9.5, -3.5, 3.5, 9.5 }
+	for i = 1, 8 do
+		local side = i <= 4 and -1 or 1
+		local row = ((i - 1) % 4) + 1
+		SEAT_OFFSETS[i] = CF(side * 3.8, 1.55, zRows[row]) * CFA(0, side * math.pi * 0.5, 0)
+	end
+end
+
+local function mkInvisiblePart(parent, cf, size, solid, name)
+	local p = mkPart(parent, cf, size, SKY.navy, solid, Mat.SmoothPlastic, 1, name or "Barrier")
+	p.CastShadow = false
+	p.CanQuery = false
+	return p
+end
+
+local function buildTicketKiosk(parent, name, pos, faceDir)
+	local kCF = cfLook(pos, pos + faceDir)
 	local m = Instance.new("Model")
 	m.Name = name
 	m.Parent = parent
-	local baseCF = cfLook(pos, pos + faceDir)
 
-	-- Solid 22 x 1 x 28 pad platform (top flush at pos.Y)
-	mkPart(m, baseCF * CF(0, -0.5, 0), V(22, 1, 28), PAL.navy, true, Mat.Metal, 0, "ShuttleDeck")
-	mkPart(m, baseCF * CF(0, -2.0, 0), V(18, 2, 24), PAL.slate, false, Mat.Metal, 0, "ShuttleKeel")
+	mkPart(m, kCF * CF(0, 0.2, 0), V(2.8, 0.4, 1.6), SKY.navy, true, Mat.Metal, 0, "KioskPlinth")
+	mkPart(m, kCF * CF(0, 2.4, 0), V(2.4, 4.0, 1.1), SKY.slate, true, Mat.Metal, 0, "KioskBody")
+	mkPart(m, kCF * CF(0, 4.55, 0), V(2.7, 0.35, 1.4), SKY.brass, false, Mat.Metal, 0, "KioskCap")
 
-	-- Glowing boarding chevrons along deck centerline
-	for _, zOff in ipairs({ -8, -4, 0, 4, 8 }) do
-		mkNeon(m, baseCF * CF(-2.2, 0.05, zOff) * CFA(0, math.rad(30), 0), V(3.8, 0.06, 0.3), PAL.cyan, "BoardChevL")
-		mkNeon(m, baseCF * CF(2.2, 0.05, zOff) * CFA(0, math.rad(-30), 0), V(3.8, 0.06, 0.3), PAL.cyan, "BoardChevR")
-	end
-	for _, sx in ipairs({ -10.5, 10.5 }) do
-		mkNeon(m, baseCF * CF(sx, 0.06, 0), V(0.32, 0.08, 26), PAL.amber, "PadEdgeGlow")
-	end
+	local screen = mkPart(m, kCF * CF(0, 2.95, -0.62), V(2.05, 1.9, 0.16), SKY.navy, false, Mat.SmoothPlastic, 0, name)
+	screen:SetAttribute("TicketPrice", TICKET_PRICE)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.LightInfluence = 0.06
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(320, 280)
+	gui.Adornee = screen
+	gui.Parent = screen
 
-	-- Sleek canopy arch spanning the shuttle pad
-	for _, sx in ipairs({ -10.2, 10.2 }) do
-		for _, sz in ipairs({ -9, 9 }) do
-			mkPart(m, baseCF * CF(sx, 6.2, sz), V(1.1, 12.4, 1.1), PAL.bone, true, Mat.Metal, 0, "CanopyPost")
-			mkNeon(m, baseCF * CF(sx * 0.9, 6.2, sz), V(0.18, 10.4, 0.18), PAL.cyan, "CanopyGlow")
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = C(SKY.navy)
+	bg.BorderSizePixel = 0
+	bg.Parent = gui
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = C(SKY.cyan)
+	stroke.Thickness = 4
+	stroke.Transparency = 0.25
+	stroke.Parent = bg
+
+	local hdr = Instance.new("TextLabel")
+	hdr.Size = UDim2.fromScale(0.9, 0.28)
+	hdr.Position = UDim2.fromScale(0.05, 0.12)
+	hdr.BackgroundTransparency = 1
+	hdr.Font = Enum.Font.GothamBold
+	hdr.TextScaled = true
+	hdr.TextColor3 = C(SKY.cyan)
+	hdr.Text = "LINE S1"
+	hdr.Parent = bg
+
+	local priceLbl = Instance.new("TextLabel")
+	priceLbl.Size = UDim2.fromScale(0.9, 0.34)
+	priceLbl.Position = UDim2.fromScale(0.05, 0.42)
+	priceLbl.BackgroundTransparency = 1
+	priceLbl.Font = Enum.Font.GothamBold
+	priceLbl.TextScaled = true
+	priceLbl.TextColor3 = C(SKY.amber)
+	priceLbl.Text = "TICKET  •  15 SC"
+	priceLbl.Parent = bg
+
+	local sub = Instance.new("TextLabel")
+	sub.Size = UDim2.fromScale(0.9, 0.18)
+	sub.Position = UDim2.fromScale(0.05, 0.76)
+	sub.BackgroundTransparency = 1
+	sub.Font = Enum.Font.GothamMedium
+	sub.TextScaled = true
+	sub.TextColor3 = C(SKY.bone)
+	sub.Text = "PRESS [F] TO BUY"
+	sub.Parent = bg
+
+	mkNeon(m, kCF * CF(0, 4.32, -0.58), V(2.0, 0.08, 0.08), SKY.cyan, "KioskTrim")
+	mkLight(screen, SKY.cyan, 0.8, 12)
+
+	local prompt = mkPrompt(screen, "Line S1 Ticket Kiosk", "Buy Ticket (15 SC)", 10, 0.16)
+	prompt.Triggered:Connect(function(pl)
+		if pl:GetAttribute("ShuttleTicket") == true then
+			notifyPlayer(pl, "You already have a valid Line S1 ticket.")
+			return
 		end
-	end
-	mkPart(m, baseCF * CF(0, 12.6, 0), V(22.4, 0.9, 22), PAL.slate, false, Mat.Metal, 0, "CanopyRoof")
-	mkPart(m, baseCF * CF(0, 12.1, 0), V(18, 0.25, 18), PAL.glass, false, Mat.Glass, 0.55, "CanopySkylight")
+		local credits = tonumber(pl:GetAttribute("Credits")) or 0
+		if credits < TICKET_PRICE then
+			notifyPlayer(pl, "Insufficient credits (need 15 SC).")
+			return
+		end
+		pl:SetAttribute("Credits", credits - TICKET_PRICE)
+		pl:SetAttribute("ShuttleTicket", true)
+		notifyPlayer(pl, "Line S1 Ticket purchased (-15 SC)! You may now board.")
+	end)
 
-	-- Live departure board SurfaceGui
-	local _, labels = mkBanner(m, baseCF * CF(0, 14.5, -10.6), 18, 3.4, "LINE S1  •  TO " .. destLabel, "NEXT DEPARTURE  --", PAL.cyan, true)
+	return screen
+end
 
-	-- Quick-transfer kiosk (placed cleanly on arrival corner clear of docked shuttle)
-	local kSign = kioskZSign or 1
-	local kCF = baseCF * CF(-10.8 * kSign, 0, 12.2 * kSign)
-	mkPart(m, kCF * CF(0, 2.2, 0), V(2.6, 4.4, 1.2), PAL.slate, true, Mat.Metal, 0, "QuickKioskBody")
-	mkPart(m, kCF * CF(0, 4.5, 0), V(2.8, 0.4, 1.4), PAL.brass, false, Mat.Metal, 0, "QuickKioskCap")
-	local qScreen = mkPart(m, kCF * CF(0, 3.0, 0.68 * kSign), V(2.1, 2.2, 0.18), PAL.navy, false, Mat.Glass, 0.12, quickName)
+local function buildQuickKiosk(parent, name, pos, faceDir, quickAction, quickDest)
+	local kCF = cfLook(pos, pos + faceDir)
+	mkPart(parent, kCF * CF(0, 2.0, 0), V(2.2, 4.0, 1.0), SKY.slate, true, Mat.Metal, 0, "QuickKioskBody")
+	mkPart(parent, kCF * CF(0, 4.15, 0), V(2.4, 0.3, 1.2), SKY.brass, false, Mat.Metal, 0, "QuickKioskCap")
+	local qScreen = mkPart(parent, kCF * CF(0, 2.8, -0.56), V(1.85, 1.85, 0.16), SKY.navy, false, Mat.Glass, 0.18, name)
 	qScreen:SetAttribute("QuickTransfer", quickDest)
-	local qPrompt = mkPrompt(qScreen, "Line S1 Express", quickAction, 12, 0.16)
+	local qPrompt = mkPrompt(qScreen, "Line S1 Express", quickAction, 10, 0.16)
 	qPrompt.Triggered:Connect(function(pl)
 		M.quickTransfer(pl, quickDest)
 	end)
-	mkLight(qScreen, PAL.amber, 1.0, 14)
-
-	return labels
+	mkLight(qScreen, SKY.amber, 0.7, 10)
+	return qScreen
 end
 
-local function buildShuttleVehicle(parent, startCF)
+local function buildShuttleStop(parent, opts)
+	local m = Instance.new("Model")
+	m.Name = opts.name
+	m.Parent = parent
+
+	local xMin, xMax = opts.xMin, opts.xMax
+	local zMin, zMax = opts.zMin, opts.zMax
+	local yTop = opts.yTop
+	local xMid = (xMin + xMax) * 0.5
+	local zMid = (zMin + zMax) * 0.5
+	local width = xMax - xMin
+	local length = zMax - zMin
+	local curbX = xMax
+	local busCenterX = opts.busPos.X
+	local boardZ = opts.busPos.Z
+
+	-- Solid pier deck (top flush at yTop)
+	mkPart(m, CF(xMid, yTop - 0.5, zMid), V(width, 1.0, length), SKY.bone, true, Mat.SmoothPlastic, 0, "PierDeck")
+	mkPart(m, CF(xMid, yTop - 1.6, zMid), V(width - 0.8, 1.2, length - 0.8), SKY.slate, false, Mat.Metal, 0, "PierSubframe")
+	mkNeon(m, CF(curbX - 0.32, yTop + 0.03, zMid), V(0.18, 0.05, length - 1.2), SKY.amber, "CurbWarningStrip")
+	mkNeon(m, CF(curbX - 1.15, yTop + 0.03, boardZ), V(0.12, 0.05, 9.6), SKY.cyan, "BoardingZoneStrip")
+
+	-- Glass safety walls along outer edges, leaving clean 10-stud boarding gap centered at boardZ
+	if opts.isAster then
+		-- Aster pier: open on -X (Sakura Plaza gateway Z = -55..-37)
+		mkPart(m, CF(xMid, yTop + 2.1, zMin + 0.2), V(width, 4.2, 0.35), SKY.glass, true, Mat.Glass, 0.55, "SafetyGlassN")
+		mkPart(m, CF(xMid, yTop + 2.1, zMax - 0.2), V(width, 4.2, 0.35), SKY.glass, true, Mat.Glass, 0.55, "SafetyGlassS")
+		mkPart(m, CF(xMid, yTop + 4.25, zMin + 0.2), V(width, 0.14, 0.42), SKY.brass, false, Mat.Metal, 0, "RailN")
+		mkPart(m, CF(xMid, yTop + 4.25, zMax - 0.2), V(width, 0.14, 0.42), SKY.brass, false, Mat.Metal, 0, "RailS")
+		-- Short -X flank panels outside the 18-stud Sakura gateway
+		mkPart(m, CF(xMin + 0.2, yTop + 2.1, -57.5), V(0.35, 4.2, 5.0), SKY.glass, true, Mat.Glass, 0.55, "SafetyGlassWN")
+		mkPart(m, CF(xMin + 0.2, yTop + 2.1, -34.5), V(0.35, 4.2, 5.0), SKY.glass, true, Mat.Glass, 0.55, "SafetyGlassWS")
+		-- Ticket gate flank glass outside the 18-stud TicketGateWall (Z = -55..-37)
+		mkPart(m, CF(99.0, yTop + 2.1, -57.5), V(0.32, 4.2, 5.0), SKY.glass, true, Mat.Glass, 0.58, "GateFlankN")
+		mkPart(m, CF(99.0, yTop + 2.1, -34.5), V(0.32, 4.2, 5.0), SKY.glass, true, Mat.Glass, 0.58, "GateFlankS")
+		for _, gz in ipairs({ -55.0, -37.0 }) do
+			mkPart(m, CF(99.0, yTop + 2.1, gz), V(0.5, 4.2, 0.5), SKY.slate, true, Mat.Metal, 0, "GateStanchion")
+			mkNeon(m, CF(99.0, yTop + 4.25, gz), V(0.38, 0.12, 0.38), SKY.cyan, "GateStanchionGlow")
+		end
+	else
+		-- Aetheria pier: open on -Z (AetheriaShuttleBridge)
+		mkPart(m, CF(xMin + 0.2, yTop + 2.1, zMid), V(0.35, 4.2, length), SKY.glass, true, Mat.Glass, 0.55, "SafetyGlassW")
+		mkPart(m, CF(xMid, yTop + 2.1, zMax - 0.2), V(width, 4.2, 0.35), SKY.glass, true, Mat.Glass, 0.55, "SafetyGlassS")
+		mkPart(m, CF(xMin + 0.2, yTop + 4.25, zMid), V(0.42, 0.14, length), SKY.brass, false, Mat.Metal, 0, "RailW")
+		mkPart(m, CF(xMid, yTop + 4.25, zMax - 0.2), V(width, 0.14, 0.42), SKY.brass, false, Mat.Metal, 0, "RailS")
+		for _, gx in ipairs({ xMin + 0.3, xMax - 0.3 }) do
+			mkPart(m, CF(gx, yTop + 2.1, opts.gatePos.Z), V(0.5, 4.2, 0.5), SKY.slate, true, Mat.Metal, 0, "GateStanchion")
+			mkNeon(m, CF(gx, yTop + 4.25, opts.gatePos.Z), V(0.38, 0.12, 0.38), SKY.cyan, "GateStanchionGlow")
+		end
+	end
+
+	-- East (+X) curb glass safety walls split around the 10-stud boarding aperture (boardZ - 5 .. boardZ + 5)
+	local northLen = (boardZ - 5.0) - zMin
+	local southLen = zMax - (boardZ + 5.0)
+	if northLen > 0.2 then
+		mkPart(m, CF(curbX - 0.2, yTop + 2.1, zMin + northLen * 0.5), V(0.35, 4.2, northLen), SKY.glass, true, Mat.Glass, 0.55, "CurbGlassN")
+		mkPart(m, CF(curbX - 0.2, yTop + 4.25, zMin + northLen * 0.5), V(0.42, 0.14, northLen), SKY.brass, false, Mat.Metal, 0, "CurbRailN")
+	end
+	if southLen > 0.2 then
+		mkPart(m, CF(curbX - 0.2, yTop + 2.1, (boardZ + 5.0) + southLen * 0.5), V(0.35, 4.2, southLen), SKY.glass, true, Mat.Glass, 0.55, "CurbGlassS")
+		mkPart(m, CF(curbX - 0.2, yTop + 4.25, (boardZ + 5.0) + southLen * 0.5), V(0.42, 0.14, southLen), SKY.brass, false, Mat.Metal, 0, "CurbRailS")
+	end
+	for _, dz in ipairs({ -5.2, 5.2 }) do
+		mkPart(m, CF(curbX - 0.25, yTop + 4.0, boardZ + dz), V(0.48, 8.0, 0.42), SKY.slate, true, Mat.Metal, 0, "DoorFramePost")
+		mkNeon(m, CF(curbX - 0.25, yTop + 3.8, boardZ + dz * 0.94), V(0.08, 6.2, 0.08), SKY.cyan, "DoorFrameGlow")
+	end
+
+	-- Sliding platform safety barrier across boarding gap (CanCollide toggled open ONLY during boarding)
+	local gate = mkPart(m, CF(curbX - 0.2, yTop + 3.6, boardZ), V(0.3, 7.2, 10.0), SKY.glass, true, Mat.Glass, 0.72, opts.gateName)
+	gate.CastShadow = false
+	gate:SetAttribute("Stop", opts.stopKey)
+
+	-- Sleek minimal overhead canopy + warm lamps
+	for _, pz in ipairs({ zMin + 2.4, zMax - 2.4 }) do
+		mkPart(m, CF(xMid - 4.0, yTop + 5.0, pz), V(0.65, 10.0, 0.65), SKY.slate, true, Mat.Metal, 0, "CanopyPost")
+		mkPart(m, CF(curbX - 0.8, yTop + 5.0, pz), V(0.65, 10.0, 0.65), SKY.slate, true, Mat.Metal, 0, "CanopyPost")
+	end
+	mkPart(m, CF(xMid + 0.2, yTop + 10.1, zMid), V(width + 0.4, 0.55, length - 1.0), SKY.slate, false, Mat.Metal, 0, "CanopyRoof")
+	mkPart(m, CF(xMid + 0.2, yTop + 10.42, zMid), V(width - 2.6, 0.16, length - 5.0), SKY.glass, false, Mat.Glass, 0.52, "CanopySkylight")
+	mkPart(m, CF(curbX + 0.35, yTop + 10.05, zMid), V(0.24, 0.2, length - 1.2), SKY.brass, false, Mat.Metal, 0, "CanopyTrim")
+	for _, lz in ipairs({ boardZ - 8.5, boardZ, boardZ + 8.5 }) do
+		local lamp = mkNeon(m, CF(xMid + 0.4, yTop + 9.75, lz), V(1.6, 0.1, 0.38), SKY.amber, "PlatformLamp")
+		mkLight(lamp, SKY.amber, 0.9, 18)
+	end
+
+	-- Live departure board facing the pier walkway
+	local boardCF = cfLook(V(xMid + 0.4, yTop + 11.4, zMid), V(xMid - 10, yTop + 11.4, zMid))
+	local _, labels = mkBanner(m, boardCF, 14.0, 2.5, "LINE S1  •  TO " .. opts.destLabel, "NEXT DEPARTURE  --", SKY.cyan, true)
+
+	-- Ticket Kiosk (15 SC)
+	buildTicketKiosk(m, opts.ticketKioskName, opts.ticketKioskPos, opts.kioskFaceDir)
+
+	-- Express quick-transfer kiosk tucked on corner
+	buildQuickKiosk(m, opts.quickName, opts.quickPos, opts.kioskFaceDir, opts.quickAction, opts.quickDest)
+
+	-- Invisible Ticket Gate Wall spanning pier entrance
+	local ticketGate = mkInvisiblePart(m, CF(opts.gatePos), opts.gateSize, true, "TicketGateWall")
+	ticketGate:SetAttribute("S1TicketGate", true)
+	ticketGate:SetAttribute("GateStop", opts.stopKey)
+
+	-- Static invisible contact geometry bridging pier curb <-> docked bus cabin ONLY while boarding
+	local stopFloor = mkInvisiblePart(
+		m,
+		CF(busCenterX, opts.busPos.Y, boardZ),
+		V(12.0, 0.9, 32.0),
+		false,
+		opts.stopKey .. "StopFloor"
+	)
+	local rampRise = (opts.busPos.Y + 0.45) - yTop
+	local rampRun = (busCenterX - 6.0) - curbX + 0.4
+	local rampLen = math.sqrt(rampRise * rampRise + rampRun * rampRun)
+	local rampMidX = curbX + rampRun * 0.5 - 0.1
+	local rampMidY = yTop + rampRise * 0.5 - 0.05
+	local rampAngle = math.atan2(rampRise, math.max(0.1, rampRun))
+	local stopRamp = mkInvisiblePart(
+		m,
+		CF(rampMidX, rampMidY, boardZ) * CFA(0, 0, rampAngle),
+		V(rampLen + 0.2, 0.22, 10.0),
+		false,
+		opts.stopKey .. "StopRamp"
+	)
+
+	return {
+		labels = labels,
+		gate = gate,
+		stopFloor = stopFloor,
+		stopRamp = stopRamp,
+	}
+end
+
+local function buildBusDriver(shuttle, chassis)
+	local driver = Instance.new("Model")
+	driver.Name = "BusDriver"
+	driver.Parent = shuttle
+
+	-- Minimal pilot console ahead of driver (-Z)
+	mkShuttlePart(shuttle, chassis, CF(0, 1.35, -13.7), V(3.6, 1.6, 1.1), SKY.slate, Mat.Metal, 0, false, "HelmConsole")
+	mkShuttlePart(shuttle, chassis, CF(0, 2.22, -13.5) * CFA(math.rad(-25), 0, 0), V(2.8, 0.12, 0.8), SKY.navy, Mat.SmoothPlastic, 0, false, "HelmDash")
+	mkShuttlePart(shuttle, chassis, CF(0, 2.28, -13.45) * CFA(math.rad(-25), 0, 0), V(2.1, 0.08, 0.16), SKY.cyan, Mat.Neon, 0, false, "HelmInstrument")
+	mkShuttlePart(shuttle, chassis, CF(0, 2.55, -12.9), V(1.1, 0.18, 0.18), SKY.brass, Mat.Metal, 0, false, "HelmYoke")
+
+	-- Classic pilot droid seated at (0, 1.8, -11.5) facing -Z
+	local baseX, baseY, baseZ = 0, 1.8, -11.5
+	mkShuttlePart(driver, chassis, CF(baseX, 1.0, baseZ), V(1.5, 1.1, 1.4), SKY.navy, Mat.Metal, 0, false, "DriverSeatPedestal")
+	mkShuttlePart(driver, chassis, CF(baseX, 1.75, baseZ + 0.62), V(1.5, 1.8, 0.3), SKY.navy, Mat.Fabric, 0, false, "DriverSeatBack")
+	mkShuttlePart(driver, chassis, CF(baseX, baseY - 0.1, baseZ - 0.15), V(1.25, 0.55, 1.1), SKY.slate, Mat.Metal, 0, false, "DriverHips")
+	mkShuttlePart(driver, chassis, CF(baseX, baseY + 0.9, baseZ), V(1.35, 1.5, 0.85), SKY.slate, Mat.Metal, 0, false, "DriverTorso")
+	-- Subtle navy tie & brass badge on chest
+	mkShuttlePart(driver, chassis, CF(baseX, baseY + 0.9, baseZ - 0.44), V(0.22, 0.95, 0.06), SKY.navy, Mat.Fabric, 0, false, "DriverTie")
+	mkShuttlePart(driver, chassis, CF(baseX + 0.34, baseY + 1.18, baseZ - 0.44), V(0.24, 0.18, 0.06), SKY.brass, Mat.Metal, 0, false, "DriverBadge")
+	-- Head & glowing cyan visor
+	mkShuttlePart(driver, chassis, CF(baseX, baseY + 2.15, baseZ), V(0.95, 0.9, 0.9), SKY.bone, Mat.SmoothPlastic, 0, false, "DriverHead")
+	mkShuttlePart(driver, chassis, CF(baseX, baseY + 2.18, baseZ - 0.46), V(0.76, 0.28, 0.1), SKY.cyan, Mat.Neon, 0, false, "DriverVisor")
+	-- Blue/brass peaked pilot cap
+	mkShuttlePart(driver, chassis, CF(baseX, baseY + 2.74, baseZ), V(1.08, 0.32, 1.05), SKY.navy, Mat.Fabric, 0, false, "DriverCapCrown")
+	mkShuttlePart(driver, chassis, CF(baseX, baseY + 2.58, baseZ), V(1.04, 0.12, 1.0), SKY.brass, Mat.Metal, 0, false, "DriverCapBand")
+	mkShuttlePart(driver, chassis, CF(baseX, baseY + 2.52, baseZ - 0.62), V(0.96, 0.08, 0.36), SKY.navy, Mat.SmoothPlastic, 0, false, "DriverCapBrim")
+	-- Right arm resting toward steering yoke
+	mkShuttlePart(driver, chassis, CF(baseX + 0.88, baseY + 0.78, baseZ - 0.55) * CFA(math.rad(-28), 0, 0), V(0.36, 0.36, 1.35), SKY.slate, Mat.Metal, 0, false, "DriverArmR")
+	-- Left arm raised in a gentle static greeting wave toward the -X boarding door
+	mkShuttlePart(driver, chassis, CF(baseX - 0.92, baseY + 1.42, baseZ - 0.1) * CFA(0, 0, math.rad(34)), V(0.36, 1.25, 0.36), SKY.slate, Mat.Metal, 0, false, "DriverArmL")
+	mkShuttlePart(driver, chassis, CF(baseX - 1.28, baseY + 2.0, baseZ - 0.1), V(0.32, 0.36, 0.22), SKY.bone, Mat.SmoothPlastic, 0, false, "DriverHandWave")
+
+	return driver
+end
+
+local function buildShuttleVehicle(parent, startCF, seatEventRef)
 	local shuttle = Instance.new("Model")
 	shuttle.Name = "LineS1_Shuttle"
 	shuttle.Parent = parent
 
-	-- Anchored PrimaryPart chassis moved smoothly via PivotTo
+	-- Server proxy chassis (~12 x 8 x 32), updated at 4 Hz
 	local chassis = Instance.new("Part")
 	chassis.Name = "Chassis"
-	chassis.Size = V(16, 0.9, 24)
+	chassis.Size = V(12, 0.9, 32)
 	chassis.CFrame = startCF
-	chassis.Color = C(PAL.navy)
+	chassis.Color = C(SKY.navy)
 	chassis.Material = Mat.Metal
 	chassis.Anchored = true
 	chassis.CanCollide = true
@@ -1242,61 +1487,133 @@ local function buildShuttleVehicle(parent, startCF)
 	chassis.Parent = shuttle
 	shuttle.PrimaryPart = chassis
 
-	-- Hull deck & aerodynamic outer shell (~18 x 9 x 28)
-	mkShuttlePart(shuttle, chassis, CF(0, -0.65, 0), V(17.4, 0.45, 26), PAL.slate, Mat.Metal, 0, false, "BellyPan")
-	mkShuttlePart(shuttle, chassis, CF(0, -0.5, 0), V(18, 0.35, 27.6), PAL.brass, Mat.Metal, 0, false, "SkirtTrim")
-	-- Rounded aerodynamic nose (-Z) & tail (+Z)
-	mkShuttlePart(shuttle, chassis, CF(0, 2.2, -13.1) * CFA(math.rad(-22), 0, 0), V(16.6, 5.2, 2.4), PAL.bone, Mat.Metal, 0, true, "NoseCone")
-	mkShuttlePart(shuttle, chassis, CF(0, 4.4, -12.6) * CFA(math.rad(-35), 0, 0), V(15.2, 2.6, 1.4), PAL.glass, Mat.Glass, 0.45, false, "Windshield")
-	mkShuttlePart(shuttle, chassis, CF(0, 1.2, -14.2), V(14, 0.55, 0.35), PAL.amber, Mat.Neon, 0, false, "HeadlightBar")
-	mkShuttlePart(shuttle, chassis, CF(0, 2.8, 12.8), V(16.8, 6.2, 2.0), PAL.bone, Mat.Metal, 0, true, "TailBulkhead")
-
-	-- Roof fairing
-	mkShuttlePart(shuttle, chassis, CF(0, 7.6, 0), V(17.2, 1.1, 25.8), PAL.bone, Mat.Metal, 0, true, "Roof")
-	mkShuttlePart(shuttle, chassis, CF(0, 8.2, 0), V(13.8, 0.45, 21), PAL.brass, Mat.Metal, 0, false, "RoofCrown")
-	mkShuttlePart(shuttle, chassis, CF(0, 8.25, 0), V(9.0, 0.35, 16), PAL.glass, Mat.Glass, 0.42, false, "RoofSkylight")
-	-- Warm interior cabin lights
-	for _, z in ipairs({ -7, 0, 7 }) do
-		local il = mkShuttlePart(shuttle, chassis, CF(0, 6.9, z), V(10.5, 0.2, 1.4), "ffe4be", Mat.Neon, 0, false, "CabinLight")
-		mkLight(il, "ffe4be", 1.2, 24)
+	-- Interior floor & exterior belly skirt
+	mkShuttlePart(shuttle, chassis, CF(0, 0.46, 0), V(11.6, 0.06, 31.2), SKY.slate, Mat.Slate, 0, false, "FloorDeck")
+	mkShuttlePart(shuttle, chassis, CF(0, -0.58, 0), V(11.4, 0.28, 30.8), SKY.slate, Mat.Metal, 0, false, "BellyPan")
+	for _, sx in ipairs({ -5.95, 5.95 }) do
+		mkShuttlePart(shuttle, chassis, CF(sx, -0.2, 0), V(0.18, 0.22, 31.4), SKY.brass, Mat.Metal, 0, false, "SkirtTrim")
 	end
 
-	-- Panoramic glass side walls with structural ribs (open doorway gaps left-rear & right-rear)
-	for _, sx in ipairs({ -8.6, 8.6 }) do
-		mkShuttlePart(shuttle, chassis, CF(sx, 1.2, 0), V(0.55, 2.4, 24.4), PAL.slate, Mat.Metal, 0, true, "LowerSideWall")
-		mkShuttlePart(shuttle, chassis, CF(sx, 4.7, 0), V(0.32, 4.6, 23.6), PAL.glass, Mat.Glass, 0.62, false, "PanoramicWindow")
-		mkShuttlePart(shuttle, chassis, CF(sx * 0.99, 2.5, 0), V(0.68, 0.24, 24.6), PAL.brass, Mat.Metal, 0, false, "BeltTrim")
-		for _, rz in ipairs({ -11.5, -5.8, 0, 5.8, 11.5 }) do
-			mkShuttlePart(shuttle, chassis, CF(sx, 4.7, rz), V(0.65, 5.4, 0.7), PAL.bone, Mat.Metal, 0, false, "WindowRib")
-		end
-	end
-
-	-- Twin cyan thrusters at stern (+Z)
+	-- Gentle tapered nose (-Z) with panoramic windshield & subtle warm headlight strip
+	mkShuttlePart(shuttle, chassis, CF(0, 1.5, -16.2) * CFA(math.rad(-14), 0, 0), V(11.6, 2.3, 1.8), SKY.bone, Mat.Metal, 0, true, "NoseLower")
+	mkShuttlePart(shuttle, chassis, CF(0, 1.0, -17.1) * CFA(math.rad(-20), 0, 0), V(10.4, 1.2, 1.0), SKY.slate, Mat.Metal, 0, false, "NoseTip")
+	local headlight = mkShuttlePart(shuttle, chassis, CF(0, 0.95, -17.55), V(8.8, 0.28, 0.18), SKY.amber, Mat.Neon, 0, false, "HeadlightStrip")
+	mkLight(headlight, SKY.amber, 1.0, 26)
+	mkShuttlePart(shuttle, chassis, CF(0, 4.35, -15.95) * CFA(math.rad(-22), 0, 0), V(11.0, 4.1, 0.28), SKY.glass, Mat.Glass, 0.50, false, "Windshield")
 	for _, sx in ipairs({ -5.6, 5.6 }) do
-		local cowl = mkShuttlePart(shuttle, chassis, CF(sx, 2.2, 14.0) * CFA(0, math.pi / 2, 0), V(2.4, 3.8, 3.8), PAL.slate, Mat.Metal, 0, false, "ThrusterCowl")
-		cowl.Shape = Enum.PartType.Cylinder
-		local glow = mkShuttlePart(shuttle, chassis, CF(sx, 2.2, 15.1) * CFA(0, math.pi / 2, 0), V(0.5, 2.9, 2.9), PAL.cyan, Mat.Neon, 0, false, "ThrusterGlow")
-		glow.Shape = Enum.PartType.Cylinder
-		mkLight(glow, PAL.cyan, 1.5, 28)
+		mkShuttlePart(shuttle, chassis, CF(sx, 4.3, -15.85) * CFA(math.rad(-22), 0, 0), V(0.46, 4.4, 0.42), SKY.slate, Mat.Metal, 0, false, "WindshieldMullion")
 	end
-	mkShuttlePart(shuttle, chassis, CF(0, 7.6, 13.0), V(12, 0.36, 0.28), PAL.cyan, Mat.Neon, 0, false, "TailLightBar")
+	mkShuttlePart(shuttle, chassis, CF(0, 6.75, -15.35) * CFA(math.rad(-12), 0, 0), V(11.8, 1.15, 1.35), SKY.bone, Mat.Metal, 0, true, "NoseBrow")
+	mkShuttlePart(shuttle, chassis, CF(0, 6.8, -16.05) * CFA(math.rad(-12), 0, 0), V(9.6, 0.22, 0.14), SKY.cyan, Mat.Neon, 0, false, "NoseO2Trim")
 
-	-- 8 real passenger Seats (ShuttleSeat1..8) welded to Chassis
+	-- Clean stern bulkhead (+Z)
+	mkShuttlePart(shuttle, chassis, CF(0, 1.75, 15.8), V(11.8, 2.7, 0.8), SKY.slate, Mat.Metal, 0, true, "TailLower")
+	mkShuttlePart(shuttle, chassis, CF(0, 4.85, 15.95), V(10.8, 3.6, 0.24), SKY.glass, Mat.Glass, 0.50, false, "TailGlass")
+	mkShuttlePart(shuttle, chassis, CF(0, 7.2, 15.7), V(11.8, 1.15, 1.0), SKY.bone, Mat.Metal, 0, true, "TailHeader")
+	mkShuttlePart(shuttle, chassis, CF(0, 1.55, 16.24), V(9.2, 0.24, 0.14), SKY.cyan, Mat.Neon, 0, false, "TailLightStrip")
+
+	-- Clean solid roof with soft skylight strip, warm amber interior strips & cyan O2 vents
+	mkShuttlePart(shuttle, chassis, CF(0, 7.65, 0), V(12.0, 0.72, 31.8), SKY.bone, Mat.Metal, 0, true, "Roof")
+	mkShuttlePart(shuttle, chassis, CF(0, 8.12, 0), V(9.2, 0.34, 27.6), SKY.slate, Mat.Metal, 0, false, "RoofCap")
+	mkShuttlePart(shuttle, chassis, CF(0, 8.18, 0), V(5.2, 0.26, 22.0), SKY.glass, Mat.Glass, 0.50, false, "RoofSkylight")
+	for _, sx in ipairs({ -3.1, 3.1 }) do
+		mkShuttlePart(shuttle, chassis, CF(sx, 7.22, 0), V(0.28, 0.1, 26.5), SKY.amber, Mat.Neon, 0, false, "CeilingLightStrip")
+	end
+	for _, lz in ipairs({ -7, 7 }) do
+		local il = mkShuttlePart(shuttle, chassis, CF(0, 7.22, lz), V(1.2, 0.08, 1.2), SKY.amber, Mat.Neon, 0, false, "CabinLightNode")
+		mkLight(il, SKY.amber, 1.0, 22)
+	end
+	for _, vz in ipairs({ -9, -3, 3, 9 }) do
+		mkShuttlePart(shuttle, chassis, CF(0, 7.24, vz), V(1.8, 0.12, 0.65), SKY.navy, Mat.Metal, 0, false, "O2VentHousing")
+		mkShuttlePart(shuttle, chassis, CF(0, 7.17, vz), V(1.5, 0.06, 0.14), SKY.cyan, Mat.Neon, 0, false, "O2VentTrim")
+	end
+
+	-- Interior pressurized cabin signage facing riders (+Z)
+	local signPart = mkShuttlePart(shuttle, chassis, CF(0, 6.55, -14.2), V(7.8, 0.9, 0.14), SKY.navy, Mat.SmoothPlastic, 0, false, "CabinO2Sign")
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Back
+	sg.LightInfluence = 0.08
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	sg.CanvasSize = Vector2.new(640, 80)
+	sg.Adornee = signPart
+	sg.Parent = signPart
+	local sLbl = Instance.new("TextLabel")
+	sLbl.Size = UDim2.fromScale(0.96, 0.84)
+	sLbl.Position = UDim2.fromScale(0.02, 0.08)
+	sLbl.BackgroundTransparency = 1
+	sLbl.Font = Enum.Font.GothamBold
+	sLbl.TextScaled = true
+	sLbl.TextColor3 = C(SKY.cyan)
+	sLbl.Text = "PRESSURIZED CABIN  •  O2 100%"
+	sLbl.Parent = sg
+
+	-- +X side wall: full-length panoramic glass window
+	mkShuttlePart(shuttle, chassis, CF(5.77, 1.35, 0), V(0.46, 1.9, 31.2), SKY.bone, Mat.Metal, 0, true, "LowerWallR")
+	mkShuttlePart(shuttle, chassis, CF(5.79, 4.75, 0), V(0.22, 4.9, 30.8), SKY.glass, Mat.Glass, 0.50, false, "WindowR")
+	mkShuttlePart(shuttle, chassis, CF(5.77, 7.15, 0), V(0.48, 0.6, 31.2), SKY.navy, Mat.Metal, 0, true, "UpperHeaderR")
+	mkShuttlePart(shuttle, chassis, CF(5.96, 2.32, 0), V(0.14, 0.18, 31.2), SKY.brass, Mat.Metal, 0, false, "BeltTrimR")
+	mkShuttlePart(shuttle, chassis, CF(5.96, 1.55, 0), V(0.10, 0.14, 30.8), SKY.cyan, Mat.Neon, 0, false, "O2TrimR")
+	for _, rz in ipairs({ -15.4, -7.8, 0, 7.8, 15.4 }) do
+		mkShuttlePart(shuttle, chassis, CF(5.77, 4.75, rz), V(0.46, 5.1, 0.42), SKY.slate, Mat.Metal, 0, false, "WindowMullionR")
+	end
+
+	-- -X side wall: clean 10-stud-wide open boarding doorway (Z = -5..+5)
+	for _, segZ in ipairs({ -10.3, 10.3 }) do
+		mkShuttlePart(shuttle, chassis, CF(-5.77, 1.35, segZ), V(0.46, 1.9, 10.6), SKY.bone, Mat.Metal, 0, true, "LowerWallL")
+		mkShuttlePart(shuttle, chassis, CF(-5.79, 4.75, segZ), V(0.22, 4.9, 10.4), SKY.glass, Mat.Glass, 0.50, false, "WindowL")
+		mkShuttlePart(shuttle, chassis, CF(-5.96, 2.32, segZ), V(0.14, 0.18, 10.6), SKY.brass, Mat.Metal, 0, false, "BeltTrimL")
+		mkShuttlePart(shuttle, chassis, CF(-5.96, 1.55, segZ), V(0.10, 0.14, 10.4), SKY.cyan, Mat.Neon, 0, false, "O2TrimL")
+	end
+	mkShuttlePart(shuttle, chassis, CF(-5.77, 7.15, 0), V(0.48, 0.6, 31.2), SKY.navy, Mat.Metal, 0, true, "UpperHeaderL")
+	for _, rz in ipairs({ -15.4, 15.4 }) do
+		mkShuttlePart(shuttle, chassis, CF(-5.77, 4.75, rz), V(0.46, 5.1, 0.42), SKY.slate, Mat.Metal, 0, false, "WindowMullionL")
+	end
+	for _, dz in ipairs({ -5.0, 5.0 }) do
+		mkShuttlePart(shuttle, chassis, CF(-5.77, 3.8, dz), V(0.54, 6.7, 0.46), SKY.slate, Mat.Metal, 0, false, "DoorPostL")
+		mkShuttlePart(shuttle, chassis, CF(-6.01, 3.7, dz), V(0.08, 5.8, 0.10), SKY.cyan, Mat.Neon, 0, false, "DoorPostGlow")
+	end
+
+	-- Classic side engine nacelles (+/-7.4, 2.2, +5.0)
+	for _, s in ipairs({ -1, 1 }) do
+		mkShuttlePart(shuttle, chassis, CF(s * 6.55, 2.2, 5.0), V(1.4, 1.1, 4.6), SKY.slate, Mat.Metal, 0, false, "NacellePylon")
+		local body = mkShuttlePart(shuttle, chassis, CF(s * 7.4, 2.2, 5.0) * CFA(0, math.pi / 2, 0), V(9.6, 2.6, 2.6), SKY.bone, Mat.Metal, 0, false, "NacelleBody")
+		body.Shape = Enum.PartType.Cylinder
+		local intake = mkShuttlePart(shuttle, chassis, CF(s * 7.4, 2.2, 0.25) * CFA(0, math.pi / 2, 0), V(0.65, 2.82, 2.82), SKY.brass, Mat.Metal, 0, false, "NacelleIntake")
+		intake.Shape = Enum.PartType.Cylinder
+		local nozzle = mkShuttlePart(shuttle, chassis, CF(s * 7.4, 2.2, 9.85) * CFA(0, math.pi / 2, 0), V(0.85, 2.4, 2.4), SKY.slate, Mat.Metal, 0, false, "NacelleNozzle")
+		nozzle.Shape = Enum.PartType.Cylinder
+		local glow = mkShuttlePart(shuttle, chassis, CF(s * 7.4, 2.2, 10.3) * CFA(0, math.pi / 2, 0), V(0.28, 1.95, 1.95), SKY.cyan, Mat.Neon, 0, false, "NacelleGlow")
+		glow.Shape = Enum.PartType.Cylinder
+		mkLight(glow, SKY.cyan, 1.2, 20)
+	end
+
+	-- Spaceship tail fin / vertical stabilizer (0, 9.6, +12.5) + swept tail winglets
+	mkShuttlePart(shuttle, chassis, CF(0, 9.6, 12.5) * CFA(math.rad(-20), 0, 0), V(0.55, 3.6, 5.2), SKY.bone, Mat.Metal, 0, false, "TailFin")
+	mkShuttlePart(shuttle, chassis, CF(0, 11.2, 13.3) * CFA(math.rad(-20), 0, 0), V(0.60, 0.45, 3.8), SKY.brass, Mat.Metal, 0, false, "TailFinCap")
+	mkShuttlePart(shuttle, chassis, CF(0, 11.4, 14.9), V(0.5, 0.5, 0.5), SKY.amber, Mat.Neon, 0, false, "TailFinBeacon").Shape = Enum.PartType.Ball
+	for _, s in ipairs({ -1, 1 }) do
+		mkShuttlePart(shuttle, chassis, CF(s * 7.1, 6.2, 12.8) * CFA(0, s * math.rad(-18), s * math.rad(16)), V(3.2, 0.35, 3.4), SKY.slate, Mat.Metal, 0, false, "TailWinglet")
+		mkShuttlePart(shuttle, chassis, CF(s * 8.65, 6.75, 13.5) * CFA(math.rad(-16), 0, s * math.rad(12)), V(0.30, 1.15, 2.1), SKY.brass, Mat.Metal, 0, false, "TailWingletTip")
+	end
+
+	-- 8 tidy window seats (ShuttleSeat1..8) welded to Chassis
+	local zRows = { -9.5, -3.5, 3.5, 9.5 }
 	local seats = {}
 	for i = 1, 8 do
 		local side = i <= 4 and -1 or 1
-		local row = (i - 1) % 4
-		local sz = -7.5 + row * 5.0
+		local row = ((i - 1) % 4) + 1
+		local sz = zRows[row]
 		local sPart = Instance.new("Seat")
 		sPart.Name = "ShuttleSeat" .. i
-		sPart.Size = V(2.4, 0.6, 2.2)
-		sPart.CFrame = chassis.CFrame * CF(side * 4.6, 1.35, sz) * CFA(0, side * math.pi * 0.5, 0)
-		sPart.Color = C(PAL.slate)
+		sPart.Size = V(2.2, 0.48, 2.6)
+		sPart.CFrame = chassis.CFrame * SEAT_OFFSETS[i]
+		sPart.Color = C(SKY.fabric)
 		sPart.Material = Mat.Fabric
 		sPart.Anchored = false
 		sPart.Massless = true
 		sPart.CanCollide = false
 		sPart.CanTouch = false
+		sPart:SetAttribute("SeatIndex", i)
 		sPart.Parent = shuttle
 		pcall(function()
 			local w = Instance.new("WeldConstraint")
@@ -1304,29 +1621,29 @@ local function buildShuttleVehicle(parent, startCF)
 			w.Part1 = sPart
 			w.Parent = sPart
 		end)
-		-- Visual seat backrest
-		mkShuttlePart(shuttle, chassis, CF(side * 5.6, 2.3, sz), V(0.4, 2.1, 2.1), PAL.navy, Mat.Fabric, 0, false, "SeatBack" .. i)
+		mkShuttlePart(shuttle, chassis, CF(side * 3.8, 0.92, sz), V(2.1, 0.85, 2.4), SKY.navy, Mat.Metal, 0, false, "SeatBase" .. i)
+		mkShuttlePart(shuttle, chassis, CF(side * 4.82, 2.65, sz), V(0.42, 2.1, 2.5), SKY.fabric, Mat.Fabric, 0, false, "SeatBack" .. i)
+		mkShuttlePart(shuttle, chassis, CF(side * 4.78, 3.88, sz), V(0.46, 0.5, 1.9), SKY.brass, Mat.Fabric, 0, false, "SeatHead" .. i)
 		seats[i] = sPart
 	end
 
-	-- One boarding ProximityPrompt (seats player into first open seat)
-	local boardPrompt = mkPrompt(chassis, "Line S1 Orbital Shuttle", "Board Orbital Shuttle S1", 20, 0.16)
+	-- Friendly static pilot droid up front
+	buildBusDriver(shuttle, chassis)
+
+	-- Boarding prompt routes players through ticket check & server-authoritative S1Seat anchoring
+	local boardPrompt = mkPrompt(chassis, "Line S1 Skybus", "Board Skybus (Ticket Required)", 18, 0.16)
 	boardPrompt.Triggered:Connect(function(pl)
-		local char = pl.Character
-		local hum = char and char:FindFirstChild("Humanoid")
-		if not hum or hum.Health <= 0 or hum.Sit then
+		if pl:GetAttribute("ShuttleTicket") ~= true then
+			notifyPlayer(pl, "Buy a Line S1 ticket (15 SC) at the kiosk first!")
 			return
 		end
-		for _, seat in ipairs(seats) do
-			if seat and seat.Parent and not seat.Occupant then
-				pcall(function()
-					seat:Sit(hum)
-				end)
-				return
-			end
+		if seatEventRef and seatEventRef.seatPlayer then
+			seatEventRef.seatPlayer(pl)
 		end
-		notifyPlayer(pl, "Line S1 Shuttle is full (8/8 seats). Use Quick Transfer kiosk!")
 	end)
+
+	-- Stamp RestPivot for smooth local client cloning (Transit.lua pattern)
+	shuttle:SetAttribute("RestPivot", chassis.CFrame)
 
 	return shuttle, seats
 end
@@ -1360,7 +1677,7 @@ setmetatable(M, {
 		M.center = center
 		M.padRadius = padRad
 		M.bonus = bonus
-		M.aetheriaShuttlePos = V(center.X, center.Y, center.Z + 105)
+		M.aetheriaShuttlePos = V(center.X + 8.0, center.Y + 0.6, center.Z + 105.0)
 
 		-- Clear ONLY previous Workspace.OrbitalStation (never touch Map or Terrain!)
 		local prev = workspace:FindFirstChild("OrbitalStation")
@@ -1389,53 +1706,318 @@ setmetatable(M, {
 		-- 4. 3 Orbital Commercial Terminals
 		local animCommercial = buildCommercialTerminals(root, center)
 
-		-- 5. Line S1 Shuttle Pads, Connector Walkway & Panoramic Shuttle
+		-- 5. Line S1 Classic Skybus, Sakura Dock, Aetheria Dock & Ticket Gates
 		local shuttleFolder = Instance.new("Folder")
 		shuttleFolder.Name = "LineS1_ShuttleSystem"
 		shuttleFolder.Parent = root
 
-		-- Walkway linking Aetheria Concourse South edge (cz + 70) to Aetheria Shuttle Pad (cz + 105)
-		mkPart(shuttleFolder, CF(center.X, center.Y - 1, center.Z + 80.5), V(22, 2, 26), PAL.slate, true, Mat.Metal, 0, "AetheriaShuttleBridge")
-		mkNeon(shuttleFolder, CF(center.X - 9, center.Y + 0.08, center.Z + 80.5), V(0.24, 0.08, 24), PAL.cyan, "ShuttleBridgeGlowL")
-		mkNeon(shuttleFolder, CF(center.X + 9, center.Y + 0.08, center.Z + 80.5), V(0.24, 0.08, 24), PAL.cyan, "ShuttleBridgeGlowR")
+		-- Walkway linking Aetheria Concourse South edge (cz + 70) flush to Aetheria Shuttle Pier (cz + 91)
+		local bridgeMidX = center.X - 6.7
+		mkPart(shuttleFolder, CF(bridgeMidX, center.Y - 1, center.Z + 80.5), V(14.6, 2, 23.0), SKY.slate, true, Mat.Metal, 0, "AetheriaShuttleBridge")
+		mkPart(shuttleFolder, CF(center.X - 13.8, center.Y + 2.0, center.Z + 80.5), V(0.32, 4.0, 22.0), SKY.glass, true, Mat.Glass, 0.55, "ShuttleBridgeRailL")
+		mkPart(shuttleFolder, CF(center.X + 0.4, center.Y + 2.0, center.Z + 80.5), V(0.32, 4.0, 22.0), SKY.glass, true, Mat.Glass, 0.55, "ShuttleBridgeRailR")
+		mkNeon(shuttleFolder, CF(center.X - 13.4, center.Y + 0.06, center.Z + 80.5), V(0.14, 0.06, 22.0), SKY.cyan, "ShuttleBridgeGlowL")
+		mkNeon(shuttleFolder, CF(center.X + 0.0, center.Y + 0.06, center.Z + 80.5), V(0.14, 0.06, 22.0), SKY.cyan, "ShuttleBridgeGlowR")
 
-		local asterLabels = buildShuttlePad(
-			shuttleFolder,
-			"AsterShuttlePad",
-			M.asterShuttlePos,
-			V(0, 0, -1),
-			"AETHERIA",
-			"ShuttleQuick_ToAetheria",
-			"Quick Transfer → Aetheria",
-			"Aetheria",
-			1
-		)
-		local aetheriaLabels = buildShuttlePad(
-			shuttleFolder,
-			"AetheriaShuttlePad",
-			M.aetheriaShuttlePos,
-			V(0, 0, 1),
-			"ASTER HEIGHTS",
-			"ShuttleQuick_ToAster",
-			"Quick Transfer → Aster Heights",
-			"Aster",
-			-1
-		)
-
-		local pAster = M.asterShuttlePos + V(0, 1.35, 0)
-		local pAetheria = M.aetheriaShuttlePos + V(0, 1.35, 0)
+		local pAster = M.asterShuttlePos
+		local pAetheria = M.aetheriaShuttlePos
 		local midArc = vlerp(pAster, pAetheria, 0.5)
 		local peakOut = V(midArc.X + 180, midArc.Y + 420, midArc.Z)
 		local peakRet = V(midArc.X - 180, midArc.Y + 420, midArc.Z)
 		local dockAsterCF = cfLook(pAster, pAster + V(0, 0, -1))
 		local dockAetheriaCF = cfLook(pAetheria, pAetheria + V(0, 0, -1))
+		local epoch = getServerTime()
 
-		local shuttle = buildShuttleVehicle(shuttleFolder, dockAsterCF)
+		-- Shared clock attributes read by TransitView.lua
+		shuttleFolder:SetAttribute("Epoch", epoch)
+		shuttleFolder:SetAttribute("Cycle", SHUTTLE_CYCLE)
+		shuttleFolder:SetAttribute("DockTime", DOCK_TIME)
+		shuttleFolder:SetAttribute("FlightTime", FLIGHT_TIME)
+		shuttleFolder:SetAttribute("AsterPos", M.asterShuttlePos)
+		shuttleFolder:SetAttribute("AetheriaPos", M.aetheriaShuttlePos)
+		shuttleFolder:SetAttribute("PeakOut", peakOut)
+		shuttleFolder:SetAttribute("PeakRet", peakRet)
+		shuttleFolder:SetAttribute("TicketPrice", TICKET_PRICE)
+
+		local asterStop = buildShuttleStop(shuttleFolder, {
+			name = "AsterShuttlePad",
+			stopKey = "Aster",
+			isAster = true,
+			xMin = 93.0,
+			xMax = 107.6,
+			zMin = -60.0,
+			zMax = -32.0,
+			yTop = 1600.0,
+			busPos = M.asterShuttlePos,
+			destLabel = "AETHERIA",
+			gateName = "S1PlatformGate_1",
+			ticketKioskName = "S1TicketKiosk_Aster",
+			ticketKioskPos = V(96.5, 1600.0, -39.5),
+			kioskFaceDir = V(-1, 0, 0),
+			quickName = "ShuttleQuick_ToAetheria",
+			quickPos = V(96.5, 1600.0, -52.5),
+			quickAction = "Quick Transfer → Aetheria",
+			quickDest = "Aetheria",
+			gatePos = V(99.0, 1605.0, -46.0),
+			gateSize = V(0.5, 10, 18),
+		})
+		local aetheriaStop = buildShuttleStop(shuttleFolder, {
+			name = "AetheriaShuttlePad",
+			stopKey = "Aetheria",
+			isAster = false,
+			xMin = center.X - 14.0,
+			xMax = center.X + 0.6,
+			zMin = center.Z + 91.0,
+			zMax = center.Z + 119.0,
+			yTop = center.Y,
+			busPos = M.aetheriaShuttlePos,
+			destLabel = "ASTER HEIGHTS",
+			gateName = "S1PlatformGate_2",
+			ticketKioskName = "S1TicketKiosk_Aetheria",
+			ticketKioskPos = V(center.X - 10.5, center.Y, center.Z + 94.5),
+			kioskFaceDir = V(0, 0, -1),
+			quickName = "ShuttleQuick_ToAster",
+			quickPos = V(center.X - 2.9, center.Y, center.Z + 94.5),
+			quickAction = "Quick Transfer → Aster Heights",
+			quickDest = "Aster",
+			gatePos = V(center.X - 6.7, center.Y + 5.0, center.Z + 96.5),
+			gateSize = V(14.6, 10, 0.5),
+		})
+
+		local seatEvent = Instance.new("RemoteEvent")
+		seatEvent.Name = "S1Seat"
+		seatEvent.Parent = shuttleFolder
+
+		local seatEventRef = {}
+		local shuttle = buildShuttleVehicle(shuttleFolder, dockAsterCF, seatEventRef)
+
+		-- Server-authoritative rider state (Transit.lua pattern)
+		local riders = {}
+		local occupied = {}
+		local closing = DOCK_TIME - 1.5
+
+		local function shuttleStateAt(t)
+			local cyc = t % SHUTTLE_CYCLE
+			if cyc < DOCK_TIME then
+				local left = math.max(1, math.ceil(DOCK_TIME - cyc))
+				local isBoard = cyc >= 1.0 and cyc < closing
+				return dockAsterCF, "Aster", cyc, isBoard,
+					string.format("BOARDING NOW  •  DEP %ds", left),
+					string.format("INBOUND  •  ETA %ds", math.ceil(DOCK_TIME + FLIGHT_TIME - cyc))
+			elseif cyc < DOCK_TIME + FLIGHT_TIME then
+				local s = (cyc - DOCK_TIME) / FLIGHT_TIME
+				local u = s * s * (3 - 2 * s)
+				local pos = bezierQuad(pAster, peakOut, pAetheria, u)
+				local ahead = bezierQuad(pAster, peakOut, pAetheria, math.min(1, u + 0.008))
+				local behind = bezierQuad(pAster, peakOut, pAetheria, math.max(0, u - 0.008))
+				local eta = math.max(1, math.ceil(DOCK_TIME + FLIGHT_TIME - cyc))
+				return cfLook(pos, pos + (ahead - behind)), nil, 0, false,
+					string.format("EN ROUTE TO AETHERIA  •  %ds", eta),
+					string.format("ARRIVING IN %ds", eta)
+			elseif cyc < DOCK_TIME * 2 + FLIGHT_TIME then
+				local sTime = cyc - (DOCK_TIME + FLIGHT_TIME)
+				local left = math.max(1, math.ceil(DOCK_TIME * 2 + FLIGHT_TIME - cyc))
+				local isBoard = sTime >= 1.0 and sTime < closing
+				return dockAetheriaCF, "Aetheria", sTime, isBoard,
+					string.format("INBOUND  •  ETA %ds", math.ceil(SHUTTLE_CYCLE - cyc)),
+					string.format("BOARDING NOW  •  DEP %ds", left)
+			else
+				local s = (cyc - (DOCK_TIME * 2 + FLIGHT_TIME)) / FLIGHT_TIME
+				local u = s * s * (3 - 2 * s)
+				local pos = bezierQuad(pAetheria, peakRet, pAster, u)
+				local ahead = bezierQuad(pAetheria, peakRet, pAster, math.min(1, u + 0.008))
+				local behind = bezierQuad(pAetheria, peakRet, pAster, math.max(0, u - 0.008))
+				local eta = math.max(1, math.ceil(SHUTTLE_CYCLE - cyc))
+				return cfLook(pos, pos + (ahead - behind)), nil, 0, false,
+					string.format("ARRIVING IN %ds", eta),
+					string.format("EN ROUTE TO ASTER  •  %ds", eta)
+			end
+		end
+
+		local function setRiderOffset(pl, r, offset, seatIdx)
+			r.offset = offset
+			r.seat = seatIdx
+			r.h.Sit = seatIdx ~= nil
+			pl:SetAttribute("S1Offset", offset)
+			pl:SetAttribute("S1Riding", true)
+			pl:SetAttribute("S1Seat", seatIdx)
+			pl:SetAttribute("CabinO2State", "PRESSURIZED")
+			pl:SetAttribute("SuitO2", 100)
+			if r.char and r.char.Parent then
+				r.char:SetAttribute("S1Offset", offset)
+				r.char:SetAttribute("S1Riding", true)
+				r.char:SetAttribute("S1Seat", seatIdx)
+			end
+		end
+
+		local function boardRider(pl, rootPart, h, originStop)
+			local r = {
+				root = rootPart,
+				char = pl.Character,
+				h = h,
+				rotate = h.AutoRotate,
+				originStop = originStop,
+				departed = false,
+			}
+			rootPart.Anchored = true
+			h.AutoRotate = false
+			riders[pl] = r
+			return r
+		end
+
+		local function releaseRider(pl, consumeTicket)
+			local r = riders[pl]
+			if not r then
+				return
+			end
+			if r.seat then
+				occupied[r.seat] = nil
+			end
+			riders[pl] = nil
+			pl:SetAttribute("S1Offset", nil)
+			pl:SetAttribute("S1Riding", false)
+			pl:SetAttribute("S1Seat", nil)
+			if r.char and r.char.Parent then
+				r.char:SetAttribute("S1Offset", nil)
+				r.char:SetAttribute("S1Riding", false)
+				r.char:SetAttribute("S1Seat", nil)
+			end
+			if consumeTicket then
+				pl:SetAttribute("ShuttleTicket", false)
+			end
+			if r.root and r.root.Parent then
+				r.h.Sit = false
+				r.h.AutoRotate = r.rotate
+				r.root.Anchored = false
+				r.root.AssemblyLinearVelocity = V(0, 0, 0)
+			end
+		end
+
+		local playersSvc = safeGetService("Players")
+		if playersSvc and playersSvc.PlayerRemoving then
+			pcall(function()
+				playersSvc.PlayerRemoving:Connect(function(pl)
+					releaseRider(pl, false)
+				end)
+			end)
+		end
+
+		local function handleSeatRequest(pl, seatIdx)
+			local t = getServerTime() - epoch
+			local sCF, stopName, sTime = shuttleStateAt(t)
+			local char = pl.Character
+			local rPart = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+			local h = char and char:FindFirstChildOfClass("Humanoid")
+			if not rPart or not h or h.Health <= 0 then
+				return
+			end
+			local r = riders[pl]
+			if r and r.char ~= char then
+				return
+			end
+			-- Toggle stand-up if already seated
+			if r and r.seat then
+				local prevSeat = r.seat
+				occupied[prevSeat] = nil
+				local sp = SEAT_OFFSETS[prevSeat].Position
+				local standSide = sp.X > 0 and 1.2 or -1.2
+				setRiderOffset(pl, r, CF(standSide, 2.8, sp.Z), nil)
+				rPart.CFrame = sCF * r.offset
+				if stopName and sTime < closing then
+					releaseRider(pl, r.departed)
+				end
+				return
+			end
+			-- If not yet riding, validate ticket & boarding window
+			if not r then
+				if pl:GetAttribute("ShuttleTicket") ~= true then
+					notifyPlayer(pl, "Buy a Line S1 ticket (15 SC) at the kiosk first!")
+					return
+				end
+				if not stopName or sTime >= closing or rPart.Anchored or h.Sit then
+					return
+				end
+			end
+			if type(seatIdx) ~= "number" or seatIdx % 1 ~= 0 or seatIdx < 1 or seatIdx > 8 then
+				return
+			end
+			if occupied[seatIdx] then
+				notifyPlayer(pl, "That seat is already occupied.")
+				return
+			end
+			local seatCF = SEAT_OFFSETS[seatIdx]
+			local localPos = sCF:PointToObjectSpace(rPart.Position)
+			if vdist(localPos, seatCF.Position) > 10 or math.abs(localPos.X) > 8.5 then
+				return
+			end
+			occupied[seatIdx] = pl
+			r = r or boardRider(pl, rPart, h, stopName)
+			setRiderOffset(pl, r, seatCF, seatIdx)
+			rPart.CFrame = sCF * seatCF
+		end
+
+		seatEventRef.seatPlayer = function(pl)
+			local char = pl.Character
+			local rPart = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+			if not rPart then
+				return
+			end
+			local sCF = shuttleStateAt(getServerTime() - epoch)
+			local bestIdx, bestDist = nil, math.huge
+			for i = 1, 8 do
+				if not occupied[i] then
+					local d = vdist(rPart.Position, (sCF * SEAT_OFFSETS[i]).Position)
+					if d < bestDist then
+						bestDist = d
+						bestIdx = i
+					end
+				end
+			end
+			if bestIdx then
+				handleSeatRequest(pl, bestIdx)
+			else
+				notifyPlayer(pl, "Line S1 Skybus is full (8/8 seats). Use Quick Transfer kiosk!")
+			end
+		end
+
+		if seatEvent.OnServerEvent then
+			seatEvent.OnServerEvent:Connect(handleSeatRequest)
+		end
+
+		local function collect(dockCF, stopName)
+			if not playersSvc or not playersSvc.GetPlayers then
+				return
+			end
+			for _, pl in ipairs(playersSvc:GetPlayers()) do
+				local char = pl.Character
+				local rPart = char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
+				local h = char and char:FindFirstChildOfClass("Humanoid")
+				if not riders[pl] and rPart and not rPart.Anchored and h and h.Health > 0 and not h.Sit then
+					local v = dockCF:PointToObjectSpace(rPart.Position)
+					if math.abs(v.Z) < 15.5 and v.Y > -0.5 and v.Y < 7.8 and v.X > -8.6 and v.X < 6.0 then
+						if v.X > -6.0 and pl:GetAttribute("ShuttleTicket") == true then
+							local cx = math.clamp(v.X, -4.6, 4.6)
+							local cy = math.clamp(v.Y, 2.6, 5.2)
+							local cz = math.clamp(v.Z, -13.5, 13.5)
+							setRiderOffset(pl, boardRider(pl, rPart, h, stopName), CF(cx, cy, cz), nil)
+						else
+							-- Gently nudge unticketed or doorway-edge players back onto the -X curb
+							rPart.CFrame = CF(dockCF:PointToWorldSpace(V(-9.4, math.max(v.Y, 2.6), v.Z)))
+							if v.X > -6.0 then
+								notifyPlayer(pl, "Driver: Buy a Line S1 ticket (15 SC) at the kiosk!")
+							end
+						end
+					end
+				end
+			end
+		end
 
 		local runService = safeGetService("RunService")
 		if runService and runService.Heartbeat then
 			local lastBoardSec = -1
 			local lastDecorAt = -1
+			local lastPhase = ""
+			local nextPoseAt = 0
 			local elapsed = 0
 			activeHeartbeat = runService.Heartbeat:Connect(function(dt)
 				if not root.Parent or not shuttle.Parent then
@@ -1446,54 +2028,63 @@ setmetatable(M, {
 					return
 				end
 				elapsed += dt
-				local t = getServerTime() % SHUTTLE_CYCLE
+				local t = getServerTime() - epoch
+				local shuttleCF, stopName, sTime, isBoard, asterStatus, aethStatus = shuttleStateAt(t)
 
-				-- Smooth shuttle flight / docking state
-				local shuttleCF
-				local asterStatus, aethStatus
-				if t < DOCK_TIME then
-					shuttleCF = dockAsterCF
-					local left = math.max(1, math.ceil(DOCK_TIME - t))
-					asterStatus = string.format("BOARDING NOW  •  DEP %ds", left)
-					aethStatus = string.format("INBOUND  •  ETA %ds", math.ceil(DOCK_TIME + FLIGHT_TIME - t))
-				elseif t < DOCK_TIME + FLIGHT_TIME then
-					local s = (t - DOCK_TIME) / FLIGHT_TIME
-					local u = s * s * (3 - 2 * s) -- cubic smoothstep ease
-					local pos = bezierQuad(pAster, peakOut, pAetheria, u)
-					local ahead = bezierQuad(pAster, peakOut, pAetheria, math.min(1, u + 0.008))
-					local behind = bezierQuad(pAster, peakOut, pAetheria, math.max(0, u - 0.008))
-					shuttleCF = cfLook(pos, pos + (ahead - behind))
-					local eta = math.max(1, math.ceil(DOCK_TIME + FLIGHT_TIME - t))
-					asterStatus = string.format("EN ROUTE TO AETHERIA  •  %ds", eta)
-					aethStatus = string.format("ARRIVING IN %ds", eta)
-				elseif t < DOCK_TIME * 2 + FLIGHT_TIME then
-					shuttleCF = dockAetheriaCF
-					local left = math.max(1, math.ceil(DOCK_TIME * 2 + FLIGHT_TIME - t))
-					asterStatus = string.format("INBOUND  •  ETA %ds", math.ceil(SHUTTLE_CYCLE - t))
-					aethStatus = string.format("BOARDING NOW  •  DEP %ds", left)
-				else
-					local s = (t - (DOCK_TIME * 2 + FLIGHT_TIME)) / FLIGHT_TIME
-					local u = s * s * (3 - 2 * s)
-					local pos = bezierQuad(pAetheria, peakRet, pAster, u)
-					local ahead = bezierQuad(pAetheria, peakRet, pAster, math.min(1, u + 0.008))
-					local behind = bezierQuad(pAetheria, peakRet, pAster, math.max(0, u - 0.008))
-					shuttleCF = cfLook(pos, pos + (ahead - behind))
-					local eta = math.max(1, math.ceil(SHUTTLE_CYCLE - t))
-					asterStatus = string.format("ARRIVING IN %ds", eta)
-					aethStatus = string.format("EN ROUTE TO ASTER  •  %ds", eta)
+				-- Low-rate 4 Hz server proxy updates; TransitView.lua animates smoothly locally
+				if t >= nextPoseAt then
+					nextPoseAt = t + 0.25
+					shuttle:PivotTo(shuttleCF)
 				end
-				shuttle:PivotTo(shuttleCF)
 
-				-- Update departure boards at 1 Hz (zero per-frame replication churn)
+				-- Toggle platform safety barriers & static stop floor/ramp contact geometry
+				local asterOpen = (stopName == "Aster") and isBoard
+				local aethOpen = (stopName == "Aetheria") and isBoard
+				asterStop.gate.CanCollide = not asterOpen
+				asterStop.stopFloor.CanCollide = asterOpen
+				asterStop.stopRamp.CanCollide = asterOpen
+				aetheriaStop.gate.CanCollide = not aethOpen
+				aetheriaStop.stopFloor.CanCollide = aethOpen
+				aetheriaStop.stopRamp.CanCollide = aethOpen
+
+				-- Door-closing check: collect ticketed standing riders, nudge unticketed to curb
+				local phaseKey = (stopName or "FLY") .. ":" .. (sTime >= closing and "1" or "0")
+				if phaseKey ~= lastPhase then
+					lastPhase = phaseKey
+					if stopName and sTime >= closing and sTime < DOCK_TIME then
+						collect(shuttleCF, stopName)
+					end
+				end
+
+				-- Move anchored riders smoothly every tick
+				for pl, r in pairs(riders) do
+					if r.char ~= pl.Character or not r.h or r.h.Health <= 0 or not r.root or not r.root.Parent then
+						releaseRider(pl, false)
+					else
+						if not stopName then
+							r.departed = true
+						end
+						r.root.CFrame = shuttleCF * r.offset
+						pl:SetAttribute("CabinO2State", "PRESSURIZED")
+						pl:SetAttribute("SuitO2", 100)
+						if not r.seat and r.departed and stopName and isBoard then
+							releaseRider(pl, true)
+						elseif r.seat and not r.h.Sit then
+							r.h.Sit = true
+						end
+					end
+				end
+
+				-- Update departure boards at 1 Hz
 				local sec = math.floor(t)
 				if sec ~= lastBoardSec then
 					lastBoardSec = sec
-					for _, row in ipairs(asterLabels) do
+					for _, row in ipairs(asterStop.labels) do
 						if row.sub then
 							row.sub.Text = asterStatus
 						end
 					end
-					for _, row in ipairs(aetheriaLabels) do
+					for _, row in ipairs(aetheriaStop.labels) do
 						if row.sub then
 							row.sub.Text = aethStatus
 						end
