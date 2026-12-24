@@ -33,7 +33,7 @@ local LEGACY_STARTER={
  Batteries=1,Generators=0,CrewSeats=0,Roasters=0,
  Infusers=0,Spotlights=0,Wings=0,ShieldCaps=0
 }
-local MAX_BLOCK_ID=115
+local MAX_BLOCK_ID=140
 local MAX_CAP_STOCK=9999
 local MAX_SLOTS=4
 local CAPITAL_KIT={
@@ -542,14 +542,18 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    if row.key==n then comm=row break end
   end
   local bonus=catalog.station and catalog.station.bonus or 1.15
+  local titanBonus=p:GetAttribute("TitanLeased")==true or p:GetAttribute("Bay")==17
+  local titanMult=catalog.titanYard and catalog.titanYard.marketBonus or 1.50
+  local bonusNote=(atOrbital and " (+15% ORBITAL BONUS)" or "")..(titanBonus and " (TITAN +50%)" or "")
   if comm then
    local have=number(p:GetAttribute(comm.key))
    local qty=s=="All" and have or s
    if not valid(qty,have) then tell(p,"Nothing to sell") return end
    local earned=atOrbital and math.ceil(qty*comm.sell*bonus) or (qty*comm.sell)
+   if titanBonus then earned=math.ceil(earned*titanMult) end
    p:SetAttribute(comm.key,have-qty)
    p:SetAttribute("Credits",math.min(1000000000,cash+earned))
-   tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." SC"..(atOrbital and " (+15% ORBITAL BONUS)" or ""))
+   tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." SC"..bonusNote)
   else
    local grade
    if catalog.coffeeGrades then
@@ -562,9 +566,10 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    local qty=s=="All" and have or s
    if not valid(qty,have) then tell(p,"Nothing to sell") return end
    local earned=math.ceil((qty/1000)*grade.sellPerKg*(atOrbital and bonus or 1))
+   if titanBonus then earned=math.ceil(earned*titanMult) end
    p:SetAttribute(grade.key,have-qty)
    p:SetAttribute("Credits",math.min(1000000000,cash+earned))
-   tell(p,"Sold "..qty.." g "..grade.name.."   /   +"..earned.." SC"..(atOrbital and " (+15% ORBITAL BONUS)" or ""))
+   tell(p,"Sold "..qty.." g "..grade.name.."   /   +"..earned.." SC"..bonusNote)
   end
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then
@@ -614,7 +619,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
      p:SetAttribute(item.key,math.max(number(p:GetAttribute(item.key)),10))
     end
    end
-   tell(p,"All 115 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
+   tell(p,"All 140 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
   elseif n=="CoffeePack" then
    p:SetAttribute("AlbaRaw",math.min(1000000000,(p:GetAttribute("AlbaRaw") or 0)+2000))
    p:SetAttribute("JavaRaw",math.min(1000000000,(p:GetAttribute("JavaRaw") or 0)+2000))
@@ -636,6 +641,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   end
   if api.release then api.release(p) end
   restore(p,r,{})
+  p:SetAttribute("TitanLeased",nil)
   r.reset=false p:SetAttribute("Resetting",nil)
   if p.Parent then p:LoadCharacterAsync() end
   return

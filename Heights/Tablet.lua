@@ -7,6 +7,10 @@ local prompts=game:GetService("ProximityPromptService")
 local C,F=Color3.fromHex,CFrame.new
 local ivory,ice,gold,ink,glass,hover="f5eddf","84f5ed","ffb971","060d14","0b1822","10202e"
 local emerald,violet,amber,crimson,sakura="66e896","c6a4ff","ffb971","ff6758","ff9ed2"
+local bronze="d2a97e"
+local function isTitanBonusActive()
+ return player:GetAttribute("TitanLeased")==true or player:GetAttribute("Bay")==17
+end
 local ORBITAL_TERMS={CapitalFoundry=true,ArmoryTerminal=true,OrbitalExchange=true}
 local KIOSK_TERMS={SelfOrderKiosk=true,VendingTerminal=true,PizzaTablet=true,BurgerTablet=true}
 local function getKioskMode(part)
@@ -44,6 +48,13 @@ local function footprintBadge(spec,cb)
    lbl=(sx==sy and sy==sz) and (sx.."×"..sz) or (sx.."×"..sy.."×"..sz)
   end
  end
+ if spec.isStorage or spec.role=="cargo" then
+  local sx,sy,sz=spec.sx or 1,spec.sy or 1,spec.sz or 1
+  local mx=math.max(sx,sy,sz)
+  if spec.scale=="micro" then return lbl,"7ec8e3" end
+  local col=mx>=3 and violet or (mx>=2 and amber or bronze)
+  return lbl,col
+ end
  if spec.decorSize then return lbl,amber end
  if spec.scale=="micro" then return lbl,"7ec8e3" end
  local sx,sy,sz=spec.sx or 1,spec.sy or 1,spec.sz or 1
@@ -71,7 +82,7 @@ local function blockStatLine(spec)
  elseif spec.torque then table.insert(bits,"GYRO "..spec.torque)
  elseif spec.shield then table.insert(bits,"SHLD +"..math.floor(spec.shield*100).."%")
  elseif spec.ammo then table.insert(bits,"AMMO +"..spec.ammo)
- elseif spec.cargo then table.insert(bits,"CARGO "..spec.cargo)
+ elseif spec.cargo then table.insert(bits,"CARGO +"..spec.cargo.." kg")
  elseif spec.o2 then table.insert(bits,"O2 +"..spec.o2)
  elseif spec.fuel then table.insert(bits,"FUEL +"..spec.fuel)
  elseif spec.drillYield then table.insert(bits,"YIELD x"..spec.drillYield)
@@ -223,7 +234,7 @@ return function(signal,life,freeze,canResume)
    return
   end
   if ORBITAL_TERMS[part.Name] then
-   local outerCol,midCol,titleTxt,subTxt,btnTxt=ice,gold,"CAPITAL FOUNDRY","115-BLOCK CATALOG   •   PIPES & DECOR","F   /   OPEN FOUNDRY"
+   local outerCol,midCol,titleTxt,subTxt,btnTxt=ice,gold,"CAPITAL FOUNDRY","140-BLOCK CATALOG   •   STORAGE & INTERIOR","F   /   OPEN FOUNDRY"
    if part.Name=="ArmoryTerminal" then
     outerCol,midCol,titleTxt,subTxt,btnTxt=crimson,violet,"ARMORY LAB","WEAPONS   •   TURRETS   •   SHIELDS","F   /   OPEN ARMORY"
    elseif part.Name=="OrbitalExchange" then
@@ -451,6 +462,8 @@ return function(signal,life,freeze,canResume)
    g.Destroying:Connect(function()message:Disconnect() attr:Disconnect()end)
    local function buildMarketRows(parent,px,py,pw,ph,mult,bonusPct)
     local isBonus=bonusPct>0
+    local titanMult=(catalog.titanYard and catalog.titanYard.marketBonus) or 1.50
+    local titanPct=math.floor((titanMult-1)*100+0.5)
     local scroll=Instance.new("ScrollingFrame",parent)
     scroll.Position=UDim2.fromOffset(px,py) scroll.Size=UDim2.fromOffset(pw,ph)
     scroll.ScrollBarThickness=4 scroll.ScrollBarImageColor3=C(isBonus and emerald or ice) scroll.ScrollBarImageTransparency=.35
@@ -465,7 +478,6 @@ return function(signal,life,freeze,canResume)
     local rows={}
     sectionHeader("COMMODITIES  •  ORE, ALLOY & LEGACY STOCK",isBonus and emerald or ice)
     for _,comm in ipairs(catalog.commodities or {}) do
-     local unitPrice=isBonus and math.ceil(comm.sell*mult) or comm.sell
      local row=tile(scroll,4,curY,530,57,"",12,ivory,glass,nil,isBonus and .32 or .34,Enum.Font.GothamMedium,2)
      accent(row,0,2,3,53,comm.color,.12)
      local nameLbl=tile(row,14,5,294,24,comm.name,16,ivory,nil,nil,nil,Enum.Font.GothamBold)
@@ -474,7 +486,7 @@ return function(signal,life,freeze,canResume)
      subLbl.TextXAlignment=Enum.TextXAlignment.Left subLbl.TextTruncate=Enum.TextTruncate.AtEnd
      local s1=tile(row,314,9,96,39,"SELL 1",13,ice,ink,function()remote:FireServer("Sell",comm.key,1)end,isBonus and .24 or .28,Enum.Font.GothamBold,2)
      local sAll=tile(row,418,9,100,39,"SELL ALL",13,gold,ink,function()remote:FireServer("Sell",comm.key,"All")end,isBonus and .22 or .28,Enum.Font.GothamBold,2)
-     table.insert(rows,{item=comm,isGrade=false,unitPrice=unitPrice,sub=subLbl,s1=s1,sAll=sAll})
+     table.insert(rows,{item=comm,isGrade=false,sub=subLbl,s1=s1,sAll=sAll})
      curY+=63
     end
     local grades=catalog.coffeeGrades
@@ -482,7 +494,6 @@ return function(signal,life,freeze,canResume)
      curY+=4
      sectionHeader("ORIGIN COFFEE GRADES  •  NOVA-9 (ALBA) & JAVA-7 (JAVA)",amber)
      for _,grade in ipairs(grades) do
-      local unitPrice=isBonus and math.ceil(grade.sellPerKg*mult) or grade.sellPerKg
       local row=tile(scroll,4,curY,530,57,"",12,ivory,glass,nil,isBonus and .32 or .34,Enum.Font.GothamMedium,2)
       accent(row,0,2,3,53,grade.color,.12)
       local nameLbl=tile(row,14,5,294,24,grade.name,16,ivory,nil,nil,nil,Enum.Font.GothamBold)
@@ -491,33 +502,46 @@ return function(signal,life,freeze,canResume)
       subLbl.TextXAlignment=Enum.TextXAlignment.Left subLbl.TextTruncate=Enum.TextTruncate.AtEnd
       local s1=tile(row,314,9,96,39,"SELL 100g",13,ice,ink,function()remote:FireServer("Sell",grade.key,100)end,isBonus and .24 or .28,Enum.Font.GothamBold,2)
       local sAll=tile(row,418,9,100,39,"SELL ALL",13,gold,ink,function()remote:FireServer("Sell",grade.key,"All")end,isBonus and .22 or .28,Enum.Font.GothamBold,2)
-      table.insert(rows,{item=grade,isGrade=true,unitPrice=unitPrice,sub=subLbl,s1=s1,sAll=sAll})
+      table.insert(rows,{item=grade,isGrade=true,sub=subLbl,s1=s1,sAll=sAll})
       curY+=63
      end
     end
     scroll.CanvasSize=UDim2.fromOffset(0,curY+4)
     return function()
+     local titanOn=isTitanBonusActive()
      local totalVal=0
+     local tag=(isBonus and titanOn) and string.format(" (+%d%% • +%d%%)",bonusPct,titanPct)
+      or (titanOn and string.format(" (+%d%% TITAN)",titanPct))
+      or (isBonus and string.format(" (+%d%%)",bonusPct))
+      or ""
      for _,entry in ipairs(rows) do
       local it=entry.item
       local have=player:GetAttribute(it.key) or 0
       if entry.isGrade then
-       totalVal+=math.ceil((have/1000)*it.sellPerKg*(isBonus and mult or 1))
+       local unitPrice=isBonus and math.ceil(it.sellPerKg*mult) or it.sellPerKg
+       if titanOn then unitPrice=math.ceil(unitPrice*titanMult) end
+       local rowVal=math.ceil((have/1000)*it.sellPerKg*(isBonus and mult or 1))
+       if titanOn then rowVal=math.ceil(rowVal*titanMult) end
+       totalVal+=rowVal
        local origin=it.origin and ("  •  "..it.origin) or ""
-       local tag=isBonus and string.format(" (+%d%%)",bonusPct) or ""
-       entry.sub.Text=string.format("%d SC/kg%s%s  •  %s",entry.unitPrice,tag,origin,fmtGrams(have))
+       entry.sub.Text=string.format("%d SC/kg%s%s  •  %s",unitPrice,tag,origin,fmtGrams(have))
+       entry.sub.TextColor3=C(titanOn and gold or (isBonus and emerald or it.color))
        entry.s1.TextTransparency=have>=100 and 0 or .55
        entry.sAll.TextTransparency=have>0 and 0 or .55
       else
-       totalVal+=isBonus and math.ceil(have*it.sell*mult) or (have*it.sell)
-       local tag=isBonus and string.format(" (+%d%%)",bonusPct) or ""
-       entry.sub.Text=string.format("%d SC/%s%s  •  OWNED: %d %s",entry.unitPrice,it.unit,tag,have,it.unit)
+       local unitPrice=isBonus and math.ceil(it.sell*mult) or it.sell
+       if titanOn then unitPrice=math.ceil(unitPrice*titanMult) end
+       local rowVal=isBonus and math.ceil(have*it.sell*mult) or (have*it.sell)
+       if titanOn then rowVal=math.ceil(rowVal*titanMult) end
+       totalVal+=rowVal
+       entry.sub.Text=string.format("%d SC/%s%s  •  OWNED: %d %s",unitPrice,it.unit,tag,have,it.unit)
+       entry.sub.TextColor3=C(titanOn and gold or (isBonus and emerald or it.color))
        entry.s1.TextTransparency=have>0 and 0 or .55
        entry.sAll.TextTransparency=have>0 and 0 or .55
       end
      end
-     return totalVal
-    end
+     return totalVal,titanOn
+    end,scroll
    end
    if part.Name=="BankTerminal" then
     for j,action in {"Deposit","Withdraw"} do
@@ -542,12 +566,15 @@ return function(signal,life,freeze,canResume)
      end
      table.insert(tabs,{id="__PIPES",label="CONVEYOR PIPES",short="PIPES",color=amber,isPipeTab=true})
      table.insert(tabs,{id="__DECOR",label="DECOR 1×1 & 2×2",short="DECOR",color=sakura,isDecorTab=true})
+     table.insert(tabs,{id="__STORAGE",label="STORAGE & CARGO",short="STORAGE",color=bronze,isStorageTab=true})
      byTab["__PIPES"]={}
      byTab["__DECOR"]={}
+     byTab["__STORAGE"]={}
      for _,spec in ipairs(cb.blocks) do
       if byTab[spec.cat] then table.insert(byTab[spec.cat],spec) end
       if spec.isPipe==true then table.insert(byTab["__PIPES"],spec) end
       if spec.isDecor==true then table.insert(byTab["__DECOR"],spec) end
+      if spec.isStorage==true or spec.role=="cargo" then table.insert(byTab["__STORAGE"],spec) end
      end
      local catBtns,catBars,catPages,blockRows={},{},{},{}
      local subBar=tile(s,32,232,536,24,"",12,ice,nil,nil,nil,Enum.Font.GothamBold)
@@ -570,14 +597,15 @@ return function(signal,life,freeze,canResume)
       end
      end
      for i,cat in ipairs(tabs) do
-      local col=(i-1)%5
-      local row=math.floor((i-1)/5)
-      local bx=30+col*109
+      local cols=6
+      local col=(i-1)%cols
+      local row=math.floor((i-1)/cols)
+      local bx=32+col*90
       local by=144+row*43
       local list=byTab[cat.id] or {}
-      local btn=tile(s,bx,by,104,38,string.format("%s · %d",cat.short,#list),12,ivory,glass,function()setCat(i)end,.42,Enum.Font.GothamBold,2)
+      local btn=tile(s,bx,by,86,38,string.format("%s·%d",cat.short,#list),10,ivory,glass,function()setCat(i)end,.42,Enum.Font.GothamBold,2)
       catBtns[i]=btn
-      catBars[i]=accent(btn,5,34,94,2,cat.color or ice,.78)
+      catBars[i]=accent(btn,4,34,78,2,cat.color or ice,.78)
       local sc=Instance.new("ScrollingFrame",s)
       sc.Position=UDim2.fromOffset(28,260) sc.Size=UDim2.fromOffset(548,354)
       sc.CanvasSize=UDim2.fromOffset(0,#list*66)
@@ -699,16 +727,31 @@ return function(signal,life,freeze,canResume)
     local bonus=(catalog.station and catalog.station.bonus) or 1.15
     local bonusPct=math.floor((bonus-1)*100+0.5)
     local banner=tile(s,32,144,536,42,"",14,emerald,"0b221a",nil,.22,Enum.Font.GothamBold,2)
-    stroke(banner,emerald,.28)
+    local bannerStroke=stroke(banner,emerald,.28)
     accent(banner,0,2,3,38,gold,.08)
     local bLeft=tile(banner,16,0,340,42,string.format("★  +%d%% ORBITAL WHOLESALE BONUS",bonusPct),15,emerald,nil,nil,nil,Enum.Font.GothamBold)
     bLeft.TextXAlignment=Enum.TextXAlignment.Left
+    local titanBadge=tile(banner,16,22,340,17,"★  +50% TITAN BONUS ACTIVE",11,gold,nil,nil,nil,Enum.Font.GothamBold)
+    titanBadge.TextXAlignment=Enum.TextXAlignment.Left
+    titanBadge.Visible=false
     local bVal=tile(banner,356,0,164,42,"",14,gold,nil,nil,nil,Enum.Font.GothamBold)
     bVal.TextXAlignment=Enum.TextXAlignment.Right
     local refreshMarket=buildMarketRows(s,28,194,548,418,bonus,bonusPct)
     extraRefresh=function()
-     local totalVal=refreshMarket()
+     local totalVal,titanOn=refreshMarket()
      bVal.Text="CARGO: "..totalVal.." SC"
+     titanBadge.Visible=titanOn
+     if titanOn then
+      bLeft.Position=UDim2.fromOffset(16,3)
+      bLeft.Size=UDim2.fromOffset(340,19)
+      bLeft.TextSize=12
+      bannerStroke.Color=C(gold)
+     else
+      bLeft.Position=UDim2.fromOffset(16,0)
+      bLeft.Size=UDim2.fromOffset(340,42)
+      bLeft.TextSize=15
+      bannerStroke.Color=C(emerald)
+     end
     end
     extraRefresh()
    elseif isKiosk then
@@ -775,24 +818,26 @@ return function(signal,life,freeze,canResume)
       }
      end
     else
-     local d1,d2,pipes,hull,pwr,wpn={},{},{},{},{},{}
+     local d1,d2,pipes,storage,hull,pwr,wpn={},{},{},{},{},{},{}
      if cb and cb.blocks then
       for _,spec in ipairs(cb.blocks) do
        if spec.isDecor and spec.decorSize=="1×1" then table.insert(d1,spec) end
        if spec.isDecor and spec.decorSize=="2×2" then table.insert(d2,spec) end
        if spec.isPipe==true then table.insert(pipes,spec) end
+       if spec.isStorage==true or spec.role=="cargo" then table.insert(storage,spec) end
        if spec.cat=="Structure" then table.insert(hull,spec) end
        if spec.cat=="Power" then table.insert(pwr,spec) end
        if spec.cat=="Weapons" then table.insert(wpn,spec) end
       end
       local byIdAsc=function(a,b) return a.id<b.id end
-      table.sort(d1,byIdAsc) table.sort(d2,byIdAsc) table.sort(pipes,byIdAsc)
+      table.sort(d1,byIdAsc) table.sort(d2,byIdAsc) table.sort(pipes,byIdAsc) table.sort(storage,byIdAsc)
       table.sort(hull,byIdAsc) table.sort(pwr,byIdAsc) table.sort(wpn,byIdAsc)
      end
      kioskTabs={
       {label="DECOR 1×1",color=sakura,kind="block",items=d1},
       {label="DECOR 2×2",color=sakura,kind="block",items=d2},
       {label="PIPES",color=amber,kind="block",items=pipes},
+      {label="STORAGE",color=bronze,kind="block",items=storage},
       {label="HULL",color=ice,kind="block",items=hull},
       {label="PWR",color=emerald,kind="block",items=pwr},
       {label="WPN",color=crimson,kind="block",items=wpn},
@@ -1133,10 +1178,18 @@ return function(signal,life,freeze,canResume)
 
       if tab.kind=="block" then
        local fpTxt,fpCol=footprintBadge(raw,cb)
-       local badge=tile(row,13,33,58,19,fpTxt,10,fpCol,ink,nil,.16,Enum.Font.GothamBold,3)
+       local isCargo=(raw.isStorage==true or raw.role=="cargo") and raw.cargo~=nil
+       local fpW=isCargo and 46 or 58
+       local badge=tile(row,13,33,fpW,19,fpTxt,10,fpCol,ink,nil,.16,Enum.Font.GothamBold,3)
        stroke(badge,fpCol,.42)
+       local descX=13+fpW+5
+       if isCargo then
+        local cBadge=tile(row,descX,33,52,19,"+"..raw.cargo.."kg",10,bronze,ink,nil,.16,Enum.Font.GothamBold,3)
+        stroke(cBadge,bronze,.42)
+        descX+=57
+       end
        local statTxt=raw.desc or blockStatLine(raw)
-       local descLbl=tile(row,76,33,222,19,statTxt,10,"c6d2dc",nil,nil,nil,Enum.Font.GothamMedium)
+       local descLbl=tile(row,descX,33,298-descX,19,statTxt,10,"c6d2dc",nil,nil,nil,Enum.Font.GothamMedium)
        descLbl.TextXAlignment=Enum.TextXAlignment.Left
        descLbl.TextTruncate=Enum.TextTruncate.AtEnd
        descLbl.TextTransparency=.18
@@ -1170,11 +1223,11 @@ return function(signal,life,freeze,canResume)
     end
 
     local tabCount=#kioskTabs
-    local tabGap=5
+    local tabGap=tabCount>=7 and 4 or 5
     local tabW=math.floor((552-(tabCount-1)*tabGap)/tabCount)
     for i,t in ipairs(kioskTabs) do
      local bx=24+(i-1)*(tabW+tabGap)
-     local btn=tile(s,bx,118,tabW,30,t.label,tabCount>=6 and 10 or 12,ivory,glass,function()
+     local btn=tile(s,bx,118,tabW,30,t.label,tabCount>=7 and 9 or (tabCount>=6 and 10 or 12),ivory,glass,function()
       setKioskTab(i)
      end,.44,Enum.Font.GothamBold,3)
      btn:SetAttribute("DynamicStyle",true)
@@ -1280,7 +1333,11 @@ return function(signal,life,freeze,canResume)
     end
 
     -- Tab 3: Sell Market (all 6 commodities + all 8 origin coffee grades in ScrollingFrame)
-    local refreshMarket=buildMarketRows(pages[3],28,2,548,388,1,0)
+    local titanBanner=tile(pages[3],32,2,536,30,"★  +50% TITAN BONUS ACTIVE",12,gold,"261d0a",nil,.18,Enum.Font.GothamBold,2)
+    stroke(titanBanner,gold,.32)
+    accent(titanBanner,0,2,3,26,gold,.08)
+    titanBanner.Visible=false
+    local refreshMarket,marketScroll=buildMarketRows(pages[3],28,2,548,388,1,0)
 
     extraRefresh=function()
      local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
@@ -1341,7 +1398,15 @@ return function(signal,life,freeze,canResume)
        entry.price.TextColor3=C(credits>=item[2] and gold or "b8a48c")
       end
      end
-     refreshMarket()
+     local _,titanOn=refreshMarket()
+     titanBanner.Visible=titanOn
+     if titanOn then
+      marketScroll.Position=UDim2.fromOffset(28,38)
+      marketScroll.Size=UDim2.fromOffset(548,352)
+     else
+      marketScroll.Position=UDim2.fromOffset(28,2)
+      marketScroll.Size=UDim2.fromOffset(548,388)
+     end
     end
     extraRefresh()
     setTab(1)

@@ -1,5 +1,5 @@
 -- Aetheria Orbital Yard, 6 Landing Pads, 4 Mega Capital Drydocks (Bays 13..16),
--- 3 Orbital Commercial Terminals, and Line S1 Panoramic Shuttle (Aster <-> Aetheria).
+-- Titan Mega-Yard (Bay 17), 3 Orbital Commercial Terminals, and Line S1 Panoramic Shuttle.
 -- Zero HttpService dependency; uses explicit vector math helpers throughout.
 
 local V = Vector3.new
@@ -84,6 +84,7 @@ local PAL = {
 	brass   = "b57444",
 	cyan    = "68ede7",
 	amber   = "ffb971",
+	gold    = "ffd166",
 	emerald = "5ae6a0",
 	crimson = "ff6b57",
 	glass   = "7ec9d8",
@@ -94,6 +95,9 @@ local PAD_RADIUS = 135
 local PAD_ANGLES_DEG = { -20, 20, 60, 120, 160, 200 }
 local BAY_Z_OFFSET = -175
 local BAY_X_OFFSETS = { -135, -45, 45, 135 }
+local TITAN_BAY_INDEX = 17
+local TITAN_Z_OFFSET = -305
+local TITAN_LEASE_FEE = 2500
 local REGISTRY_Z_OFFSET = -115
 local SHUTTLE_CYCLE = 90
 local DOCK_TIME = 15
@@ -125,6 +129,17 @@ local function makeCapitalBayMeta(center)
 			gridLimits = { 7, 10, 10 },
 		}
 	end
+	local tbx = center.X
+	local tby = center.Y + 0.4
+	local tbz = center.Z + TITAN_Z_OFFSET
+	out[TITAN_BAY_INDEX] = {
+		center = V(tbx, tby, tbz),
+		gridY = tby,
+		panel = nil,
+		panelPos = V(tbx + 22, center.Y + 4.4, tbz + 56),
+		gridLimits = { 12, 14, 17 },
+		isTitan = true,
+	}
 	return out
 end
 
@@ -132,6 +147,8 @@ local M = {}
 M.center = DEFAULT_CENTER
 M.padRadius = DEFAULT_PAD_RADIUS
 M.bonus = DEFAULT_BONUS
+M.titanBay = TITAN_BAY_INDEX
+M.titanLeaseFee = TITAN_LEASE_FEE
 M.landingPads = makeLandingPadCoords(DEFAULT_CENTER)
 M.capitalBays = makeCapitalBayMeta(DEFAULT_CENTER)
 M.asterShuttlePos = V(-22, 1600, -396)
@@ -355,13 +372,14 @@ local function mkRing(parent, centerCF, radius, segments, thickness, height, hex
 end
 
 -- Build a DockPanel terminal consistent with Heights/Bays.lua
-local function buildDockPanel(parent, baseCF, index, title, actionText, signal)
+local function buildDockPanel(parent, baseCF, index, title, actionText, signal, accentHex)
+	local accent = accentHex or PAL.cyan
 	local m = Instance.new("Model")
 	m.Name = "DockTerminal_" .. tostring(index)
 	m.Parent = parent
 	mkPart(m, baseCF * CF(0, 1.15, -0.22), V(2.4, 2.3, 1.05), PAL.steel, true, Mat.Metal, 0, "Pedestal")
 	mkPart(m, baseCF * CF(0, 0.2, 0), V(3.6, 0.4, 2.2), PAL.navy, true, Mat.Metal, 0, "Plinth")
-	mkNeon(m, baseCF * CF(0, 0.44, 0.96), V(3.2, 0.08, 0.1), PAL.cyan, "BaseGlow")
+	mkNeon(m, baseCF * CF(0, 0.44, 0.96), V(3.2, 0.08, 0.1), accent, "BaseGlow")
 	mkPart(m, baseCF * CF(0, 4.4, 0), V(3.7, 4.7, 0.72), PAL.brass, true, Mat.Metal, 0, "Frame")
 	local screen = mkPart(m, baseCF * CF(0, 4.4, 0.46), V(3.22, 4.26, 0.34), PAL.navy, true, Mat.SmoothPlastic, 0, "DockPanel")
 	screen:SetAttribute("Dock", title)
@@ -378,7 +396,7 @@ local function buildDockPanel(parent, baseCF, index, title, actionText, signal)
 			end
 		end)
 	end
-	mkLight(screen, PAL.cyan, 1.1, 14)
+	mkLight(screen, accent, 1.1, 14)
 	return screen, q
 end
 
@@ -722,7 +740,7 @@ local function buildCapitalDrydocks(root, center, signal)
 		26,
 		4.4,
 		"AETHERIA CAPITAL REGISTRY",
-		"MEGA-BAYS 13 – 16  •  CAPITAL DRYDOCKS",
+		"CAPITAL BAYS 13–16  •  TITAN MEGA-YARD 17 (25×15×35)",
 		PAL.cyan,
 		true
 	)
@@ -861,6 +879,193 @@ local function buildCapitalDrydocks(root, center, signal)
 		}
 	end
 
+	-- ============================================================
+	-- 3b. Titan Mega-Yard (Bay 17) & Ceremonial Causeway Bridge
+	-- ============================================================
+	-- Grand ceremonial causeway bridge (width = 24) from Capital Promenade (cz - 115)
+	-- straight down the 34-stud central avenue between Bay 14 (east edge cx - 17) and
+	-- Bay 15 (west edge cx + 17) to Titan Bay 17 south deck edge (cz - 243).
+	local tbz = cz + TITAN_Z_OFFSET
+	local tby = cy + 0.4
+	local causewayStartZ = cz + REGISTRY_Z_OFFSET -- cz - 115
+	local causewayEndZ = tbz + 62 -- cz - 243 (31 studs clear north of Bays 13..16 at cz - 212)
+	local causewayMidZ = (causewayStartZ + causewayEndZ) * 0.5
+	local causewayLen = causewayStartZ - causewayEndZ -- 128 studs
+	mkPart(f, CF(cx, cy - 1.02, causewayMidZ), V(24, 2, causewayLen), PAL.navy, true, Mat.Metal, 0, "TitanCauseway")
+	local openStartZ = cz - 127.5
+	local openLen = openStartZ - causewayEndZ -- 115.5 studs north of Registry platform
+	local openMidZ = (openStartZ + causewayEndZ) * 0.5
+	mkPart(f, CF(cx, cy + 0.02, openMidZ), V(16, 0.06, openLen), PAL.slate, false, Mat.Concrete, 0, "CausewayInlay")
+	mkPart(f, CF(cx, cy + 0.04, openMidZ), V(0.9, 0.06, openLen - 2), PAL.gold, false, Mat.Metal, 0, "CausewayCenterGold")
+	for _, s in ipairs({ -1, 1 }) do
+		mkPart(f, CF(cx + s * 11.55, cy + 1.8, openMidZ), V(0.9, 3.6, openLen), PAL.navy, true, Mat.Metal, 0, "CausewayRail")
+		mkPart(f, CF(cx + s * 11.55, cy + 3.7, openMidZ), V(1.1, 0.24, openLen), PAL.gold, true, Mat.Metal, 0, "CausewayRailCap")
+		mkNeon(f, CF(cx + s * 10.6, cy + 0.08, openMidZ), V(0.3, 0.08, openLen - 1), PAL.gold, "CausewayGoldStrip")
+		mkNeon(f, CF(cx + s * 9.8, cy + 0.08, openMidZ), V(0.24, 0.08, openLen - 1), PAL.cyan, "CausewayCyanStrip")
+	end
+	-- Ceremonial guide arches along the open avenue leading to Titan Mega-Yard 17
+	for _, az in ipairs({ cz - 150, cz - 175, cz - 200, cz - 225 }) do
+		for _, s in ipairs({ -1, 1 }) do
+			mkPart(f, CF(cx + s * 11.4, cy + 9, az), V(1.1, 18, 1.4), PAL.bone, true, Mat.Metal, 0, "CausewayArchPost")
+			mkNeon(f, CF(cx + s * 10.8, cy + 9.5, az), V(0.18, 14, 0.28), PAL.gold, "CausewayArchGlow")
+		end
+		mkPart(f, CF(cx, cy + 18.2, az), V(24.0, 1.2, 1.6), PAL.slate, false, Mat.Metal, 0, "CausewayArchBeam")
+		mkNeon(f, CF(cx, cy + 17.55, az), V(21.4, 0.2, 0.36), PAL.cyan, "CausewayArchTrim")
+	end
+
+	-- Titan Mega-Yard 17 Model (25 x 15 x 35 cells x 3 studs = 75 x 45 x 105 interior)
+	local tm = Instance.new("Model")
+	tm.Name = "CapitalBay_17"
+	tm.Parent = f
+
+	-- Colossal 92 x 2.5 x 124 deck slab (top flush at cy) + heavy underslung keel
+	mkPart(tm, CF(cx, cy - 1.25, tbz), V(92, 2.5, 124), PAL.navy, true, Mat.Metal, 0, "BayDeckSlab")
+	mkPart(tm, CF(cx, cy - 6.5, tbz), V(82, 8, 114), PAL.slate, false, Mat.Metal, 0, "BayKeel")
+	mkPart(tm, CF(cx, cy - 13.5, tbz), V(58, 6, 96), PAL.navy, false, Mat.Metal, 0, "TitanLowerKeel")
+	for _, s in ipairs({ -1, 1 }) do
+		mkPart(tm, CF(cx + s * 42.5, cy - 2.6, tbz), V(2.0, 1.2, 120), PAL.gold, false, Mat.Metal, 0, "DeckGoldTrim")
+		mkNeon(tm, CF(cx + s * 45.6, cy - 0.9, tbz), V(0.32, 0.28, 118), PAL.gold, "DeckSideBeacon")
+	end
+
+	-- BuildGrid 75 x 0.4 x 105 (25 x 35 cells x 3 studs, X in [-12,12], Y in [0,14], Z in [-17,17])
+	local tGrid = mkPart(tm, CF(cx, cy + 0.2, tbz), V(75, 0.4, 105), PAL.navy, true, Mat.Metal, 0, "BuildGrid")
+	tGrid:SetAttribute("CapitalBay", TITAN_BAY_INDEX)
+	tGrid:SetAttribute("BayIndex", TITAN_BAY_INDEX)
+	tGrid:SetAttribute("Bay", TITAN_BAY_INDEX)
+	tGrid:SetAttribute("GridBay", TITAN_BAY_INDEX)
+	tGrid:SetAttribute("GridX", 12)
+	tGrid:SetAttribute("GridY", 14)
+	tGrid:SetAttribute("GridZ", 17)
+	tGrid:SetAttribute("CenterOffsetY", 1.7)
+
+	-- Crisp glowing gold/cyan grid lines (step 1 on outer border, step 2 interior)
+	local gxLines = { -12.5, -11.5, -9.5, -7.5, -5.5, -3.5, -1.5, 1.5, 3.5, 5.5, 7.5, 9.5, 11.5, 12.5 }
+	for _, gx in ipairs(gxLines) do
+		local isEdge = (gx == -12.5 or gx == 12.5)
+		local isBorder = (gx == -11.5 or gx == 11.5)
+		local col = isEdge and PAL.gold or (isBorder and PAL.cyan or "2f7f8c")
+		local w = isEdge and 0.22 or (isBorder and 0.1 or 0.07)
+		mkNeon(tm, CF(cx + gx * 3, cy + 0.42, tbz), V(w, 0.04, 105), col, "GridLineZ")
+	end
+	local gzLines = { -17.5, -16.5, -15.5, -13.5, -11.5, -9.5, -7.5, -5.5, -3.5, -1.5, 1.5, 3.5, 5.5, 7.5, 9.5, 11.5, 13.5, 15.5, 16.5, 17.5 }
+	for _, gz in ipairs(gzLines) do
+		local isEdge = (gz == -17.5 or gz == 17.5)
+		local isBorder = (gz == -16.5 or gz == 16.5)
+		local col = isEdge and PAL.gold or (isBorder and PAL.cyan or "2f7f8c")
+		local w = isEdge and 0.22 or (isBorder and 0.1 or 0.07)
+		mkNeon(tm, CF(cx, cy + 0.42, tbz + gz * 3), V(75, 0.04, w), col, "GridLineX")
+	end
+
+	-- Colossal gold/titanium cathedral gantry arches (height = 58 studs)
+	for _, s in ipairs({ -1, 1 }) do
+		local gx = cx + s * 43.5
+		for k = 0, 5 do
+			local gz = tbz - 55 + k * 22
+			mkPart(tm, CF(gx, cy + 29, gz), V(4.0, 58, 3.8), PAL.bone, true, Mat.Metal, 0, "GantryPillar")
+			mkPart(tm, CF(gx, cy + 16, gz), V(4.5, 18, 4.3), PAL.slate, false, Mat.Metal, 0, "GantryButtress")
+			mkPart(tm, CF(gx, cy + 5, gz), V(4.8, 10, 4.6), PAL.gold, true, Mat.Metal, 0, "GantryFoot")
+			mkPart(tm, CF(gx - s * 2.2, cy + 49, gz) * CFA(0, 0, s * math.rad(34)), V(2.6, 16, 2.4), PAL.gold, false, Mat.Metal, 0, "GantryBrace")
+			mkNeon(tm, CF(gx - s * 2.15, cy + 26, gz), V(0.24, 38, 0.6), k % 2 == 0 and PAL.gold or PAL.cyan, "GantryGlow")
+		end
+		-- Upper longitudinal crane rail
+		mkPart(tm, CF(gx, cy + 57.5, tbz), V(4.6, 3.0, 122), PAL.navy, true, Mat.Metal, 0, "CraneRail")
+		mkNeon(tm, CF(gx - s * 2.38, cy + 57.5, tbz), V(0.22, 0.45, 118), PAL.gold, "CraneRailGlow")
+		-- Floodlights with PointLight
+		for _, fz in ipairs({ tbz - 36, tbz, tbz + 36 }) do
+			local fl = mkNeon(tm, CF(cx + s * 39.2, cy + 53.5, fz), V(2.0, 0.65, 14), "fff4dc", "Floodlight")
+			mkLight(fl, "ffe8c8", 2.4, 95)
+		end
+		-- Hazard chevrons along deck sides (between BuildGrid ±37.5 and gantry feet ±41.1)
+		for j = 0, 14 do
+			local hz = tbz - 49 + j * 7.0
+			mkPart(tm, CF(cx + s * 39.3, cy + 0.08, hz) * CFA(0, s * math.rad(28), 0), V(2.1, 0.08, 1.3), PAL.gold, false, Mat.Metal, 0, "HazardChevron")
+		end
+	end
+
+	-- 4 overhead crane beams & suspended mega-trolley crane
+	for _, bzBeam in ipairs({ tbz - 40, tbz - 14, tbz + 14, tbz + 40 }) do
+		mkPart(tm, CF(cx, cy + 58, bzBeam), V(90, 3.2, 3.4), PAL.gold, false, Mat.Metal, 0, "OverheadBeam")
+		mkNeon(tm, CF(cx, cy + 56.3, bzBeam), V(82, 0.24, 0.42), PAL.cyan, "BeamGlow")
+	end
+	mkPart(tm, CF(cx - 12, cy + 55.0, tbz - 6), V(11, 3.2, 7.0), PAL.slate, false, Mat.Metal, 0, "CraneTrolley")
+	mkPart(tm, CF(cx - 12, cy + 53.2, tbz - 6), V(11.6, 0.8, 7.6), PAL.gold, false, Mat.Metal, 0, "CraneCollar")
+	for _, ox in ipairs({ -2.4, 2.4 }) do
+		mkPart(tm, CF(cx - 12 + ox, cy + 47.4, tbz - 6), V(0.45, 11, 0.45), PAL.bone, false, Mat.Metal, 0, "CraneCable")
+	end
+	mkPart(tm, CF(cx - 12, cy + 41.2, tbz - 6), V(6.8, 1.8, 2.8), PAL.gold, false, Mat.Metal, 0, "CraneHook")
+	mkNeon(tm, CF(cx - 12, cy + 40.2, tbz - 6), V(5.2, 0.25, 0.8), PAL.amber, "CraneHookLight")
+
+	-- Massive north portal arch (78 x 54 opening frame) at gateZ = tbz - 61.2
+	local tGateZ = tbz - 61.2
+	mkPart(tm, CF(cx, cy + 55.0, tGateZ), V(86, 6.0, 4.8), PAL.bone, true, Mat.Metal, 0, "GateHeader")
+	mkPart(tm, CF(cx, cy + 58.3, tGateZ), V(87, 0.9, 5.2), PAL.gold, false, Mat.Metal, 0, "GateHeaderTrim")
+	mkPart(tm, CF(cx - 40.0, cy + 29, tGateZ), V(6.0, 58, 5.2), PAL.bone, true, Mat.Metal, 0, "GateJambL")
+	mkPart(tm, CF(cx + 40.0, cy + 29, tGateZ), V(6.0, 58, 5.2), PAL.bone, true, Mat.Metal, 0, "GateJambR")
+	for _, s in ipairs({ -1, 1 }) do
+		mkNeon(tm, CF(cx + s * 36.8, cy + 26, tGateZ - 2.65), V(0.32, 48, 0.24), PAL.gold, "GateJambGlow")
+	end
+
+	local tShield = mkPart(tm, CF(cx, cy + 26, tGateZ + 0.8), V(74, 52, 0.34), PAL.cyan, true, Mat.Glass, 0.88, "ShieldGlass")
+	tShield:SetAttribute("ShieldBay", TITAN_BAY_INDEX)
+
+	local tLeaves = {}
+	for _, dir in ipairs({ -1, 1 }) do
+		local leafY = cy + 26 + dir * 13.0
+		local door = mkPart(tm, CF(cx, leafY, tGateZ - 0.1), V(74, 26, 1.1), PAL.steel, true, Mat.Metal, 0, "GateLeaf")
+		door:SetAttribute("GateBay", TITAN_BAY_INDEX)
+		door:SetAttribute("Direction", dir)
+		door:SetAttribute("GateTravel", 52)
+		local edge = mkNeon(tm, CF(cx, leafY - dir * 12.6, tGateZ - 0.1), V(73.2, 0.48, 1.38), PAL.gold, "GateEdge")
+		edge:SetAttribute("GateBay", TITAN_BAY_INDEX)
+		edge:SetAttribute("Direction", dir)
+		edge:SetAttribute("GateTravel", 52)
+		edge:SetAttribute("Edge", true)
+		table.insert(tLeaves, { door, edge, dir })
+		for j = 1, 3 do
+			local stripe = mkPart(tm, CF(cx, leafY + (j - 2) * 6.5, tGateZ - 0.1), V(73.2, 0.3, 1.24), PAL.navy, false, Mat.Metal, 0, "GateStripe")
+			stripe:SetAttribute("GateBay", TITAN_BAY_INDEX)
+			stripe:SetAttribute("Direction", dir)
+			stripe:SetAttribute("GateTravel", 52)
+			table.insert(tLeaves, { stripe, nil, dir })
+		end
+	end
+
+	-- Colossal glowing gold signage (North outer arch, South inner arch & dynamic status label)
+	mkSign(tm, CF(cx, cy + 55.2, tGateZ - 2.6), 44, 4.6, "AETHERIA  /  TITAN MEGA-YARD 17", Enum.NormalId.Front, PAL.gold, PAL.navy)
+	for _, s in ipairs({ -1, 1 }) do
+		mkPart(tm, CF(cx + s * 28, cy + 20, tbz + 61.2), V(2.4, 40, 2.4), PAL.slate, true, Mat.Metal, 0, "SouthArchPost")
+		mkNeon(tm, CF(cx + s * 26.6, cy + 20, tbz + 61.2), V(0.28, 36, 0.38), PAL.gold, "SouthArchGlow")
+	end
+	mkPart(tm, CF(cx, cy + 40.5, tbz + 61.2), V(58, 12.5, 1.2), PAL.slate, false, Mat.Metal, 0, "SouthArchHeader")
+	mkPart(tm, CF(cx, cy + 47.0, tbz + 61.2), V(59, 0.8, 1.6), PAL.gold, false, Mat.Metal, 0, "SouthArchCrown")
+	mkSign(tm, CF(cx, cy + 43.2, tbz + 61.9), 42, 5.2, "TITAN 17", Enum.NormalId.Back, PAL.gold, PAL.navy)
+	mkSign(tm, CF(cx, cy + 38.4, tbz + 61.9), 48, 2.8, "25×15×35 SUPER-CAPITAL  •  3× PAYOUTS", Enum.NormalId.Back, PAL.cyan, PAL.navy)
+	local tStatusLbl = mkSign(tm, CF(cx, cy + 34.4, tbz + 61.9), 34, 3.4, "LEASE: 2,500 SC", Enum.NormalId.Back, PAL.gold, PAL.navy)
+	tStatusLbl:SetAttribute("LabelBay", TITAN_BAY_INDEX)
+
+	-- Titan DockPanel terminal on south deck edge facing incoming pilot (+Z)
+	local tTermPart = buildDockPanel(
+		tm,
+		CF(cx + 22, cy, tbz + 56),
+		TITAN_BAY_INDEX,
+		"TITAN MEGA-YARD 17",
+		"Access Titan Terminal",
+		signal,
+		PAL.gold
+	)
+
+	bayMeta[TITAN_BAY_INDEX] = {
+		center = V(cx, tby, tbz),
+		gridY = tby,
+		panel = tTermPart,
+		panelPos = tTermPart.Position,
+		gridLimits = { 12, 14, 17 },
+		isTitan = true,
+		shield = tShield,
+		leaves = tLeaves,
+		label = tStatusLbl,
+	}
+
 	return bayMeta, regPanel
 end
 
@@ -901,7 +1106,7 @@ local function buildCommercialTerminals(root, center)
 	-- 4a. CapitalFoundry (center + (-32, 4.5, -18))
 	do
 		local pos = center + V(-32, 4.5, -18)
-		local m, bCF = boothShell("CapitalFoundryBooth", pos, center, PAL.cyan, "CAPITAL PARTS FOUNDRY", "100-BLOCK SHIPYARD CATALOG")
+		local m, bCF = boothShell("CapitalFoundryBooth", pos, center, PAL.cyan, "CAPITAL PARTS FOUNDRY", "140-BLOCK SHIPYARD CATALOG")
 		local screen = mkPart(m, CF(pos), V(4.2, 4.8, 0.28), "0c1824", false, Mat.Glass, 0.1, "CapitalFoundry")
 		screen.CFrame = bCF * CF(0, 4.5, 0)
 		screen:SetAttribute("Commerce", "CAPITAL PARTS FOUNDRY")
@@ -1175,9 +1380,11 @@ setmetatable(M, {
 		-- 2. 6 Radial Open Ship Landing Pads
 		M.landingPads = buildLandingPads(root, center)
 
-		-- 3. 4 Mega Capital Drydocks (13..16) + Aetheria Registry (100)
+		-- 3. 4 Mega Capital Drydocks (13..16) + Titan Mega-Yard (17) + Aetheria Registry (100)
 		local bayMeta = buildCapitalDrydocks(root, center, signal)
 		M.capitalBays = bayMeta
+		root:SetAttribute("BayCenter17", V(center.X, center.Y + 0.4, center.Z + TITAN_Z_OFFSET))
+		root:SetAttribute("BaySpawn17", V(center.X + 22, center.Y + 3.8, center.Z + TITAN_Z_OFFSET + 60))
 
 		-- 4. 3 Orbital Commercial Terminals
 		local animCommercial = buildCommercialTerminals(root, center)
@@ -1326,7 +1533,7 @@ setmetatable(M, {
 			end)
 		end
 
-		print("[OrbitalStation] Built Aetheria Orbital Yard (6 pads, Bays 13..16, 3 terminals, Line S1 shuttle)")
+		print("[OrbitalStation] Built Aetheria Orbital Yard (6 pads, Bays 13..16 + Titan Bay 17, 3 terminals, Line S1 shuttle)")
 		return root
 	end,
 })

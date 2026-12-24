@@ -121,9 +121,9 @@ handler(back,"Sell","JavaRoasted",100)
 assert(back.JavaRoasted==0 and back.Credits==jb+math.ceil(0.1*440*1.15),"JavaRoasted 100g orbital sell failed")
 atOrbital=false
 handler(back,"DevTool","AllBlocks9999")
-assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.ToolTier==4,"AllBlocks9999 failed")
+assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.ToolTier==4,"AllBlocks9999 failed")
 assert((back.CyberEspresso or 0)>=10 and (back.CoffeePizza or 0)>=10 and (back.CoffeeBurger or 0)>=10,"AllBlocks9999 consumables failed")
--- Test BuyItem and atomic BuyCart (decor 1x1 #106, decor 2x2 #111, CoffeePizza, CyberEspresso)
+-- Test BuyItem, atomic BuyCart (decor + new storage/bath/plant 120/122/123/128), and Titan +50% sell bonus
 local buyer=guest(88) register(buyer)
 handler(buyer,1,2,1)
 buyer:SetAttribute("Credits",500)
@@ -143,17 +143,27 @@ handler(buyer,"BuyCart",{
  {type="item",id="CoffeePizza",qty=1},
 })
 assert(buyer.Credits==beforeCred and (buyer.Stock106 or 0)==0 and (buyer.Stock111 or 0)==0 and (buyer.CoffeePizza or 0)==0,"BuyCart should roll back atomically when underfunded")
--- Fund and commit BuyCart
-buyer:SetAttribute("Credits",buyer.Credits+1000)
+-- Fund and commit BuyCart (includes 120 Titan Freight Hold, 122 Shower, 123 Toilet, 128 Fern)
+buyer:SetAttribute("Credits",buyer.Credits+6000)
 local preCartCred=buyer.Credits
 handler(buyer,"BuyCart",{
  {type="block",id=106,qty=1},
  {type="block",id=111,qty=1},
+ {type="block",id=120,qty=1},
+ {type="block",id=122,qty=1},
+ {type="block",id=123,qty=1},
+ {type="block",id=128,qty=1},
  {type="item",id="CoffeePizza",qty=2},
  {type="item",id="CyberEspresso",qty=1},
 })
-local expectedCost=140+650+2*25+12
-assert(buyer.Credits==preCartCred-expectedCost and buyer.Stock106==1 and buyer.Stock111==1 and buyer.CoffeePizza==2 and buyer.CyberEspresso==3,"BuyCart atomic commit failed")
+local expectedCost=140+650+4200+240+190+150+2*25+12
+assert(buyer.Credits==preCartCred-expectedCost and buyer.Stock106==1 and buyer.Stock111==1 and buyer.Stock120==1 and buyer.Stock122==1 and buyer.Stock123==1 and buyer.Stock128==1 and buyer.CoffeePizza==2 and buyer.CyberEspresso==3,"BuyCart atomic commit failed")
+-- Titan +50% Sell Market bonus
+buyer:SetAttribute("TitanLeased",true)
+buyer:SetAttribute("Ore",10)
+local tb=buyer.Credits
+handler(buyer,"Sell","Ore",10)
+assert(buyer.Ore==0 and buyer.Credits==tb+math.ceil(10*14*1.50),"Titan +50% sell bonus failed")
 workspace.FindFirstChild=_origFFC2
 handler(back,"Reset") assert(not back.respawn) handler(back,"Reset") assert(back.respawn and not back.Faction)
 close(back)

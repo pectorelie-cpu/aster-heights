@@ -45,11 +45,11 @@ local OS=(function()
 ${load('OrbitalStation')}
 end)()
 
--- 1. Verify exact 115 unique blocks across 8 categories (incl. 5 Conveyor Pipes 101..105 + 10 Decor 106..115)
+-- 1. Verify exact 140 unique blocks across 8 categories (incl. Pipes 101..105, Decor 106..115, Storage 116..121, Interior/Bath/Plants 122..140)
 assert(#CB.categories==8,"expected 8 categories")
-assert(#CB.blocks==115,"expected EXACTLY 115 blocks, got "..#CB.blocks)
+assert(#CB.blocks==140,"expected EXACTLY 140 blocks, got "..#CB.blocks)
 local seenCats={}
-for i=1,115 do
+for i=1,140 do
  local sp=CB.get(i)
  assert(sp and sp.id==i and type(sp.name)=="string" and sp.price>0,"invalid block "..i)
  seenCats[sp.cat]=true
@@ -71,6 +71,27 @@ for i=106,115 do
  CB.sculpt(i,0,0,0,0,partFn)
  assert(count>=1,"decor block "..i.." did not sculpt any parts")
 end
+for i=116,121 do
+ local sp=CB.get(i)
+ assert(sp.isStorage and sp.role=="cargo" and sp.conveyor and (sp.cargo or 0)>=20,"storage block "..i.." missing flags/cargo")
+ for r=0,3 do
+  local count=0
+  local function partFn() count+=1 return Instance.new("Part") end
+  CB.sculpt(i,r,0,0,0,partFn)
+  assert(count>=4,"storage block "..i.." rot "..r.." did not sculpt cleanly")
+ end
+end
+for i=122,140 do
+ local sp=CB.get(i)
+ assert(sp.isDecor and sp.role=="decor","interior block "..i.." missing decor flags")
+ for r=0,3 do
+  local count=0
+  local function partFn() count+=1 return Instance.new("Part") end
+  CB.sculpt(i,r,0,0,0,partFn)
+  assert(count>=4,"interior block "..i.." rot "..r.." did not sculpt cleanly")
+ end
+end
+assert(CB.get(139).airtight==true,"Panoramic Glass Wall 139 must be airtight")
 for _,cat in CB.categories do assert(seenCats[cat.id],"empty category "..cat.id) end
 -- 1b. Verify pure-Luau Conveyor Graph BFS
 do
@@ -135,6 +156,12 @@ assert(station,"Workspace.OrbitalStation missing")
 assert(#OS.landingPads==6,"expected 6 Aetheria landing pads")
 local bayCount=0 for k=13,16 do if OS.capitalBays[k] then bayCount+=1 end end
 assert(bayCount==4,"expected 4 Aetheria mega-bays 13..16")
+assert(OS.titanBay==17 and OS.titanLeaseFee==2500 and OS.capitalBays[17],"expected Titan Mega-Yard Bay 17")
+local tlim=OS.capitalBays[17].gridLimits
+assert(tlim[1]==12 and tlim[2]==14 and tlim[3]==17,"Titan Bay 17 gridLimits mismatch")
+local foundBay17=false
+for _,d in station:GetDescendants() do if d.Name=="CapitalBay_17" then foundBay17=true break end end
+assert(foundBay17,"expected CapitalBay_17 model")
 local foundTerms={}
 for _,d in station:GetDescendants() do
  if d.Name=="CapitalFoundry" or d.Name=="ArmoryTerminal" or d.Name=="OrbitalExchange" then foundTerms[d.Name]=true end
@@ -174,6 +201,6 @@ assert((shipPl:GetAttribute("RefinedAlloy") or 0)>=1,"Refinery should produce Re
 assert((shipPl:GetAttribute("JavaRoasted") or 0)==100 and (shipPl:GetAttribute("JavaRaw") or 0)==0,"XL Roaster should roast 1000g JavaRaw -> 100g JavaRoasted")
 assert((shipPl:GetAttribute("AlbaRoasted") or 0)==100 and (shipPl:GetAttribute("AlbaRaw") or 0)==0,"XL Roaster should roast 1000g AlbaRaw -> 100g AlbaRoasted")
 
-print("Capital: 115 blocks (incl. 5 pipes + 10 1x1/2x2 decor), conveyor BFS, relaxed Airframe, 3D flood-fill pressurization, Aetheria, ShipWeapons & 1000g->100g Alba/Java coffee OK")
+print("Capital: 140 blocks (pipes + decor + storage + interior/bath/plants), Titan Bay 17 (25x15x35), conveyor BFS, relaxed Airframe, 3D flood-fill pressurization, Aetheria, ShipWeapons & 1000g->100g Alba/Java coffee OK")
 `)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}

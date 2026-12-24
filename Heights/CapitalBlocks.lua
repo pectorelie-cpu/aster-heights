@@ -1,5 +1,5 @@
 -- CapitalBlocks.lua
--- Shared 115-block catalog, pure-Luau spatial, 3D flood-fill pressurization & conveyor network helpers,
+-- Shared 140-block catalog, pure-Luau spatial, 3D flood-fill pressurization & conveyor network helpers,
 -- and parametric Star-Citizen-grade multi-part 3D sculptor for Aster Heights.
 -- Compatible with both Roblox Studio and standalone Luau (tools/luau.exe).
 -- Zero HttpService dependency. Zero raw .Magnitude / .Unit / :Dot() / :Lerp() calls.
@@ -43,7 +43,7 @@ CB.palette = {
 
 local P = CB.palette
 
--- 8 ordered categories covering all 115 blocks (Pipes 101..105 live in Industry with isPipe=true; Decor 106..115 live in Command with isDecor=true)
+-- 8 ordered categories covering all 140 blocks (Pipes 101..105 live in Industry with isPipe=true; Decor 106..140 span Command/Life/Structure with isDecor=true; Storage 116..121 live in Industry with isStorage=true)
 CB.categories = {
  {id = "Structure", label = "HULL & DOORS", short = "HULL", color = "84f5ed"},
  {id = "Power", label = "POWER & REACTORS", short = "PWR", color = "66e896"},
@@ -55,7 +55,7 @@ CB.categories = {
  {id = "Logic", label = "LOGIC & ALARMS", short = "LOG", color = "c6a4ff"},
 }
 
--- Complete 115-block catalog (IDs 1..115, unique, no gaps).
+-- Complete 140-block catalog (IDs 1..140, unique, no gaps).
 -- IDs 1..17 preserve 100% backward compatibility with original Bays/Origins/Dock IDs.
 CB.blocks = {
  -- === 1..17 ORIGINAL CORE BLOCKS ===
@@ -196,6 +196,39 @@ CB.blocks = {
  {id=113, name="Zen Sakura Bio-Dome",       cat="Command",  sx=2,sy=2,sz=2, hp=260, price=1450, mass=48, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.sakura, desc="2×2 full-height indoor sakura sanctuary & water planter."},
  {id=114, name="Espresso Lounge Bar",       cat="Command",  sx=2,sy=1,sz=2, hp=220, price=1100, mass=38, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 shipboard coffee bar counter with neon espresso rig."},
  {id=115, name="Starlight Deck Rug",        cat="Command",  sx=2,sy=1,sz=2, hp=140, price=540,  mass=10, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="2×2", accent=P.violet, desc="2×2 illuminated lounge carpet & recessed deck lighting."},
+
+ -- === 116..121 STORAGE & CARGO (Industry + isStorage=true) ===
+ {id=116, name="Modular Storage Crate",     cat="Industry", sx=1,sy=1,sz=1, hp=120, price=160,  mass=16,  max=9999, scale="standard", role="cargo", cargo=20,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.cargo, desc="1×1 industrial stackable storage crate (+20 kg cargo, pipe-ready)."},
+ {id=117, name="Overhead Cargo Rack",       cat="Industry", sx=1,sy=1,sz=1, hp=110, price=220,  mass=18,  max=9999, scale="standard", role="cargo", cargo=25,  airtight=false, conveyor=true, isStorage=true, decorSize="1×1", accent=P.amber, desc="1×1 illuminated cargo shelving rack (+25 kg cargo, pipe-ready)."},
+ {id=118, name="Heavy Vault Container",     cat="Industry", sx=2,sy=1,sz=2, hp=240, price=780,  mass=48,  max=9999, scale="large",    role="cargo", cargo=90,  airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.amber, desc="2×2 armored titanium cargo vault (+90 kg cargo, pipe-ready)."},
+ {id=119, name="Mega Bulk Cargo Silo",      cat="Industry", sx=2,sy=2,sz=2, hp=340, price=1850, mass=95,  max=9999, scale="large",    role="cargo", cargo=220, airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.cargo, desc="2×2×2 tall pressurized bulk freight silo (+220 kg cargo)."},
+ {id=120, name="Titan Freight Hold",        cat="Industry", sx=3,sy=2,sz=3, hp=480, price=4200, mass=180, max=9999, scale="large",    role="cargo", cargo=520, airtight=true,  conveyor=true, isStorage=true, decorSize="3×3", accent=P.cyan,  desc="3×2×3 colossal Titan-class freight bay (+520 kg cargo)."},
+ {id=121, name="Cryo Coffee Vault",         cat="Industry", sx=1,sy=1,sz=1, hp=140, price=340,  mass=20,  max=9999, scale="standard", role="cargo", cargo=35,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.o2,    desc="1×1 climate-sealed Alba/Java bean vault (+35 kg cargo)."},
+
+ -- === 122..127 BATHROOMS & CREW QUARTERS (Command + isDecor=true) ===
+ {id=122, name="Space Shower Cabin",        cat="Command",  sx=1,sy=1,sz=1, hp=100, price=240,  mass=14, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.glass,  desc="1×1 glass shipboard shower stall with rainfall emitter & drain."},
+ {id=123, name="Zero-G Vacuum Toilet",      cat="Command",  sx=1,sy=1,sz=1, hp=95,  price=190,  mass=10, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.o2,     desc="1×1 zero-gravity vacuum toilet with privacy screen & flush panel."},
+ {id=124, name="Vanity Sink & Mirror",      cat="Command",  sx=1,sy=1,sz=1, hp=95,  price=210,  mass=11, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.white,  desc="1×1 backlit LED bathroom vanity sink & mirror unit."},
+ {id=125, name="Luxury Spa Jacuzzi",        cat="Command",  sx=2,sy=1,sz=2, hp=220, price=1250, mass=42, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.water,  desc="2×2 heated zero-G spa jacuzzi with glowing cyan hydro-jets."},
+ {id=126, name="Crew Bunk Bed",             cat="Command",  sx=1,sy=1,sz=1, hp=125, price=310,  mass=18, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.amber,  desc="1×1 double-tier crew bunk pod with reading strips & ladder."},
+ {id=127, name="Captain's Queen Bed",       cat="Command",  sx=2,sy=1,sz=2, hp=190, price=890,  mass=34, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.sakura, desc="2×2 luxury captain's bed suite with glowing headboard & lamps."},
+
+ -- === 128..133 PLANTS & BOTANICAL GARDENS (Life + isDecor=true) ===
+ {id=128, name="Potted Tropical Fern",      cat="Life",     sx=1,sy=1,sz=1, hp=75,  price=150,  mass=6,  max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 ceramic planter with layered lush tropical fern fronds."},
+ {id=129, name="Vertical Hydro-Herb Wall",  cat="Life",     sx=1,sy=1,sz=1, hp=90,  price=260,  mass=9,  max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 illuminated vertical hydroponic herb & moss garden wall."},
+ {id=130, name="Bamboo Zen Planter",        cat="Life",     sx=1,sy=1,sz=1, hp=85,  price=210,  mass=9,  max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 stone zen trough with tall bamboo stalks & warm lantern."},
+ {id=131, name="Botanical Garden Bed",      cat="Life",     sx=2,sy=1,sz=2, hp=175, price=760,  mass=28, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.green,  desc="2×2 indoor garden bed with ferns, sakura shrubs & water edge."},
+ {id=132, name="Shipboard Cypress Tree",    cat="Life",     sx=2,sy=2,sz=2, hp=250, price=1550, mass=46, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.green,  desc="2×2×2 tall indoor living tree with circular lounge bench."},
+ {id=133, name="Bonsai Glass Terrarium",    cat="Life",     sx=1,sy=1,sz=1, hp=90,  price=280,  mass=10, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.sakura, desc="1×1 glowing glass botanical terrarium with mini sakura bonsai."},
+
+ -- === 134..140 LIVING INTERIOR, KITCHEN, ENTERTAINMENT & MULTI-DECK ===
+ {id=134, name="Galley Kitchenette",        cat="Command",   sx=2,sy=1,sz=2, hp=190, price=840,  mass=36, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 ship kitchen counter with induction stove, sink & espresso pot."},
+ {id=135, name="Crew Dining Table",         cat="Command",   sx=1,sy=1,sz=1, hp=115, price=320,  mass=16, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.ivory,  desc="1×1 illuminated shipboard café table with twin bolted stools."},
+ {id=136, name="Holo Cinema Screen",        cat="Command",   sx=2,sy=1,sz=2, hp=170, price=1150, mass=26, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.violet, desc="2×2 panoramic curved holographic theater screen & soundbar."},
+ {id=137, name="Holo-Chess Arcade",         cat="Command",   sx=1,sy=1,sz=1, hp=130, price=420,  mass=18, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.violet, desc="1×1 retro-cyberpunk arcade & holo-chess cabinet."},
+ {id=138, name="Medical Cryo-Pod",          cat="Life",      sx=1,sy=1,sz=1, hp=160, price=560,  mass=24, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 glowing emerald shipboard medbay healing pod & monitor."},
+ {id=139, name="Panoramic Glass Wall",      cat="Structure", sx=1,sy=1,sz=1, hp=150, price=290,  mass=12, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", airtight=true, accent=P.glass, desc="1×1 airtight floor-to-ceiling viewport glass wall (rotatable)."},
+ {id=140, name="Interior Deck Staircase",   cat="Structure", sx=2,sy=1,sz=2, hp=210, price=640,  mass=30, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 walkable multi-step staircase for multi-deck capital ships."},
 }
 
 -- Fast lookup map by block ID
@@ -762,7 +795,7 @@ local function makeCornerWedge(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, ry
  return cw
 end
 
--- Parametric multi-part 3D sculptor for all 115 blocks.
+-- Parametric multi-part 3D sculptor for all 140 blocks.
 -- (cx, cy, cz) is the world center of the block's full rotated bounding box.
 -- partFn(dx, dy, dz, w, h, d, hexColor, material, solid?) places a part at (cx+dx, cy+dy, cz+dz).
 -- CB.sculpt handles rotating local offsets (dx, dz) and dimensions (w, d) by rot * 90° around +Y.
@@ -2323,6 +2356,589 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   -- Symmetrical recessed constellation pips
   for _, pt in ipairs({{-1.76, -1.76}, {1.76, -1.76}, {-1.76, 1.76}, {1.76, 1.76}, {0, -2.02}, {0, 2.02}, {-2.02, 0}, {2.02, 0}}) do
    neon(pt[1], -1.17, pt[2], 0.16, 0.04, 0.16, P.white)
+  end
+
+ -- === 116..121 STORAGE & CARGO ===
+ elseif kind == 116 then -- Modular Storage Crate (1x1x1 stackable industrial crate + pipe port)
+  basePad(2.82, 2.82, -1.32, 0.30, P.slate)
+  p(0, -0.02, 0, 2.48, 2.28, 2.48, P.cargo, M.Metal, true)
+  -- Vertical & horizontal ribbed armor bands
+  for _, s in ipairs({-1, 1}) do
+   p(s * 1.24, -0.02, s * 1.24, 0.28, 2.38, 0.28, P.slate, M.Metal, true)
+   p(s * 1.24, -0.02, -s * 1.24, 0.28, 2.38, 0.28, P.slate, M.Metal, true)
+   p(0, s * 0.72, 0, 2.60, 0.20, 2.60, P.brass, M.Metal, false)
+  end
+  -- Top interlocking stack rim + lock bar + status LED
+  p(0, 1.24, 0, 2.68, 0.24, 2.68, P.slate, M.Metal, true)
+  p(0, 1.38, 0, 2.12, 0.12, 2.12, P.ink, M.Metal, false)
+  p(0, 0.02, -1.28, 0.86, 0.24, 0.12, P.ivory, M.Metal, false)
+  neon(0, 0.34, -1.28, 0.64, 0.10, 0.06, P.amber)
+  neon(-0.78, 0.96, -1.28, 0.22, 0.10, 0.06, P.green)
+  conveyorPort(0, 0, 1.28, "+Z", 0.56)
+
+ elseif kind == 117 then -- Overhead Cargo Rack (1x1x1 illuminated shelving rack + crates)
+  p(0, -1.34, 0, 2.78, 0.24, 2.52, P.slate, M.Metal, true)
+  -- Four corner uprights
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 1.24, 0.04, sz * 1.08, 0.20, 2.72, 0.20, hull, M.Metal, true)
+   end
+  end
+  -- Three shelf tiers with warm strip lights
+  for _, sy in ipairs({-0.58, 0.38, 1.28}) do
+   p(0, sy, 0, 2.68, 0.12, 2.34, P.slate, M.Metal, true)
+   p(0, sy + 0.06, -1.16, 2.58, 0.08, 0.08, P.brass, M.Metal, false)
+  end
+  neon(0, 1.18, -1.08, 2.24, 0.06, 0.06, P.amber)
+  neon(0, 0.28, -1.08, 2.24, 0.06, 0.06, P.cyan)
+  -- Stored crates & canisters on lower/middle shelves
+  p(-0.56, -0.96, 0.04, 1.04, 0.62, 1.48, P.cargo, M.Metal, true)
+  p(0.62, -0.96, -0.06, 0.94, 0.58, 1.24, P.brass, M.Metal, true)
+  p(0.0, -0.14, 0.08, 1.26, 0.68, 1.38, P.ivory, M.SmoothPlastic, true)
+  p(-0.82, -0.18, -0.12, 0.42, 0.58, 0.88, P.o2, M.Metal, false)
+  cyl(0.82, -0.16, 0.0, 0.58, 0.42, P.amber, M.Metal, "Y", false)
+  p(-0.42, 0.78, 0.0, 1.12, 0.64, 1.28, P.cargo, M.Metal, true)
+  p(0.64, 0.74, 0.02, 0.78, 0.54, 1.08, P.slate, M.Metal, true)
+  neon(0.64, 0.80, -0.54, 0.44, 0.08, 0.05, P.green)
+  conveyorPort(0, -0.18, 1.18, "+Z", 0.50)
+
+ elseif kind == 118 then -- Heavy Vault Container (2x1x2 armored titanium vault)
+  basePad(5.76, 5.76, -1.30, 0.34, P.ink)
+  p(0, 0.02, 0, 5.34, 2.38, 5.34, P.slate, M.Metal, true)
+  p(0, 1.28, 0, 5.56, 0.32, 5.56, hull, M.Metal, true)
+  -- Heavy corner armor bumpers & brass tie-downs
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 2.58, 0.04, sz * 2.58, 0.52, 2.56, 0.52, P.brass, M.Metal, true)
+    neon(sx * 2.66, 0.88, sz * 2.66, 0.14, 0.52, 0.14, P.amber)
+   end
+  end
+  -- Recessed armored vault door on -Z with locking wheel & bolts
+  p(0, 0.04, -2.66, 2.84, 2.02, 0.18, P.ink, M.Metal, true)
+  p(0, 0.04, -2.74, 2.42, 1.68, 0.14, hull, M.Metal, true)
+  cyl(0, 0.04, -2.86, 0.14, 1.12, P.brass, M.Metal, "Z", false)
+  p(0, 0.04, -2.92, 1.06, 0.12, 0.10, P.amber, M.Metal, false)
+  p(0, 0.04, -2.92, 0.12, 1.06, 0.10, P.amber, M.Metal, false)
+  neon(0, 0.94, -2.78, 1.84, 0.10, 0.06, P.amber)
+  neon(0, -0.82, -2.78, 1.84, 0.08, 0.06, P.green)
+  -- Side rib armor & roof hatch
+  for _, sx in ipairs({-1, 1}) do
+   for _, ox in ipairs({-1.1, 0, 1.1}) do
+    p(sx * 2.72, 0.04, ox, 0.14, 1.92, 0.28, hull, M.Metal, false)
+   end
+  end
+  p(0, 1.46, 0, 2.24, 0.12, 2.24, P.brass, M.Metal, false)
+  conveyorPort(0, 0.04, 2.70, "+Z", 0.92)
+  conveyorPort(2.70, 0.04, 0, "+X", 0.72)
+
+ elseif kind == 119 then -- Mega Bulk Cargo Silo (2x2x2 tall pressurized freight silo)
+  basePad(5.72, 5.72, -2.74, 0.48, P.slate)
+  -- Twin vertical pressurized storage drums side-by-side in armored cradle
+  for _, sx in ipairs({-1, 1}) do
+   cyl(sx * 1.38, -0.02, 0, 4.96, 2.52, P.cargo, M.Metal, "Y", true)
+   for _, ry in ipairs({-1.8, -0.6, 0.6, 1.8}) do
+    cyl(sx * 1.38, ry, 0, 0.22, 2.68, P.brass, M.Metal, "Y", false)
+   end
+   cyl(sx * 1.38, 2.54, 0, 0.34, 2.18, P.slate, M.Metal, "Y", true)
+   ball(sx * 1.38, 2.72, 0, 1.42, hull, M.Metal, true)
+   neon(sx * 1.38, 0.0, -1.32, 0.20, 3.68, 0.08, P.amber)
+  end
+  -- Cross gantry frame & catwalk collar
+  for _, ry in ipairs({-1.18, 1.18, 2.28}) do
+   p(0, ry, 0, 5.64, 0.24, 2.94, P.ink, M.Metal, true)
+  end
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 2.66, 0.0, sz * 1.42, 0.32, 5.24, 0.32, hull, M.Metal, true)
+   end
+  end
+  -- Front gauge glass window + readout
+  glassBox(0, 0.0, -1.48, 0.72, 3.12, 0.14, P.glass, 0.46, false)
+  neon(0, -0.58, -1.48, 0.48, 1.82, 0.06, P.green)
+  p(0, 2.48, -1.52, 1.92, 0.28, 0.18, P.amber, M.Metal, false)
+  conveyorPort(0, -1.82, 1.56, "+Z", 0.92)
+  conveyorPort(0, -1.82, -1.56, "-Z", 0.68)
+
+ elseif kind == 120 then -- Titan Freight Hold (3x2x3 colossal Titan-class freight bay)
+  basePad(8.76, 8.76, -2.72, 0.52, P.ink)
+  -- Massive structural outer frame & roof ribs
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 4.14, 0.04, sz * 4.14, 0.56, 5.36, 0.56, hull, M.Metal, true)
+    neon(sx * 4.44, 0.48, sz * 4.44, 0.08, 3.64, 0.08, P.cyan)
+   end
+  end
+  p(0, 2.68, 0, 8.82, 0.44, 8.82, P.slate, M.Metal, true)
+  p(0, 2.92, 0, 6.96, 0.18, 6.96, P.brass, M.Metal, false)
+  -- Rear armored bulkhead & side cargo pods
+  p(0, 0.04, 4.14, 8.24, 5.04, 0.52, P.slate, M.Metal, true)
+  for _, sx in ipairs({-1, 1}) do
+   p(sx * 4.14, 0.04, 0.0, 0.48, 5.04, 7.72, P.slate, M.Metal, true)
+   for _, oz in ipairs({-2.2, 0, 2.2}) do
+    p(sx * 3.84, 0.04, oz, 0.24, 4.62, 0.36, P.brass, M.Metal, false)
+   end
+  end
+  -- Stacked interior mega-containers visible through front bay arch
+  p(-2.12, -1.24, 0.84, 2.86, 2.24, 4.86, P.cargo, M.Metal, true)
+  p(1.48, -1.24, 1.12, 3.42, 2.24, 4.42, P.ivory, M.Metal, true)
+  p(-1.92, 1.04, 1.32, 2.82, 2.12, 3.86, P.amber, M.Metal, true)
+  p(1.62, 1.04, 1.48, 3.12, 2.12, 3.62, hull, M.Metal, true)
+  -- Overhead yellow crane gantry rail + hazard bar
+  p(0, 2.34, -2.24, 7.82, 0.28, 0.42, P.amber, M.Metal, true)
+  p(0, 2.02, -2.24, 1.12, 0.34, 0.64, P.ink, M.Metal, false)
+  neon(0, 2.48, -4.42, 7.24, 0.14, 0.08, P.cyan)
+  neon(-3.62, -2.38, -4.24, 1.12, 0.10, 0.10, P.amber)
+  neon(3.62, -2.38, -4.24, 1.12, 0.10, 0.10, P.amber)
+  conveyorPort(0, -1.18, 4.42, "+Z", 1.10)
+  conveyorPort(-4.42, -1.18, 0, "-X", 0.90)
+  conveyorPort(4.42, -1.18, 0, "+X", 0.90)
+
+ elseif kind == 121 then -- Cryo Coffee Vault (1x1x1 climate-sealed Alba/Java bean vault)
+  basePad(2.74, 2.74, -1.32, 0.28, P.slate)
+  p(0, 0.04, 0, 2.44, 2.36, 2.44, hull, M.Metal, true)
+  p(0, 1.28, 0, 2.62, 0.24, 2.62, P.o2, M.Metal, true)
+  -- Frost-trimmed insulated door & glass viewport showing golden beans
+  p(0, 0.06, -1.24, 1.92, 1.92, 0.14, P.ivory, M.SmoothPlastic, true)
+  glassBox(0, 0.22, -1.32, 1.32, 1.12, 0.08, P.glass, 0.44, false)
+  p(0, -0.02, -1.26, 1.08, 0.56, 0.10, P.bark, M.Granite, false) -- dark roasted beans level
+  neon(0, 0.92, -1.32, 1.44, 0.10, 0.06, P.cyan)
+  neon(0, -0.78, -1.32, 1.12, 0.08, 0.06, P.amber)
+  -- Cryo cooling fins on both sides
+  for _, sx in ipairs({-1, 1}) do
+   for _, fy in ipairs({-0.56, -0.16, 0.24, 0.64}) do
+    p(sx * 1.28, fy, 0, 0.14, 0.18, 1.82, P.o2, M.Metal, false)
+   end
+   neon(sx * 1.30, 0.04, -0.94, 0.06, 1.62, 0.06, P.cyan)
+  end
+  conveyorPort(0, 0.0, 1.26, "+Z", 0.56)
+
+ -- === 122..127 BATHROOMS & CREW QUARTERS ===
+ elseif kind == 122 then -- Space Shower Cabin (1x1x1 glass stall + rainfall showerhead + drain)
+  -- Tiled shower tray with recessed drain
+  p(0, -1.34, 0, 2.86, 0.26, 2.86, "e4ecee", M.Marble, true)
+  p(0, -1.19, 0, 2.52, 0.06, 2.52, "cfdce0", M.SmoothPlastic, false)
+  cyl(0, -1.15, 0.08, 0.06, 0.44, P.slate, M.Metal, "Y", false)
+  -- Rear ceramic accent wall & chrome plumbing column
+  p(0, 0.06, 1.28, 2.82, 2.68, 0.24, "d8e4e8", M.SmoothPlastic, true)
+  p(0, 0.06, 1.12, 0.26, 2.38, 0.14, P.ivory, M.Metal, false)
+  -- Mixer knob & handheld hose dock
+  cyl(-0.34, -0.18, 1.04, 0.14, 0.20, P.brass, M.Metal, "Z", false)
+  cyl(0.34, -0.18, 1.04, 0.14, 0.20, P.cyan, M.Neon, "Z", false)
+  -- Rainfall showerhead + subtle water mist glow
+  p(0, 1.22, 0.62, 0.14, 0.10, 1.04, P.ivory, M.Metal, false)
+  p(0, 1.14, 0.16, 1.02, 0.08, 1.02, P.ivory, M.Metal, false)
+  neon(0, 1.08, 0.16, 0.84, 0.04, 0.84, P.water)
+  -- Framed tempered glass side walls & partial entry door
+  for _, sx in ipairs({-1, 1}) do
+   glassBox(sx * 1.32, 0.04, 0.04, 0.10, 2.56, 2.48, P.glass, 0.68, true)
+   p(sx * 1.32, 1.36, 0.04, 0.16, 0.10, 2.62, P.slate, M.Metal, false)
+  end
+  glassBox(-0.62, 0.04, -1.24, 1.26, 2.52, 0.08, P.glass, 0.72, false)
+  p(0.0, 0.04, -1.24, 0.10, 2.56, 0.12, P.ivory, M.Metal, false)
+  p(-0.18, -0.06, -1.32, 0.06, 0.42, 0.08, P.brass, M.Metal, false)
+  neon(0, 1.34, -1.16, 2.42, 0.06, 0.06, P.o2)
+
+ elseif kind == 123 then -- Zero-G Vacuum Toilet (1x1x1 ceramic bowl + privacy screen + flush panel)
+  -- Clean tiled floor plinth & privacy rear wall
+  p(0, -1.36, 0, 2.82, 0.22, 2.82, "dde6e8", M.Marble, true)
+  p(0, 0.04, 1.24, 2.68, 2.72, 0.26, "eef4f5", M.SmoothPlastic, true)
+  -- Privacy side wing screen (frosted glass)
+  glassBox(-1.26, 0.02, 0.16, 0.12, 2.42, 2.02, P.glass, 0.56, true)
+  p(-1.26, 1.26, 0.16, 0.16, 0.10, 2.10, P.slate, M.Metal, false)
+  -- Cistern / vacuum flush unit & glowing flush panel
+  p(0, 0.14, 0.84, 1.28, 1.32, 0.58, "f2f6f7", M.SmoothPlastic, true)
+  p(0, 0.36, 0.52, 0.62, 0.36, 0.06, P.slate, M.Metal, false)
+  neon(-0.14, 0.36, 0.48, 0.20, 0.18, 0.04, P.o2)
+  neon(0.14, 0.36, 0.48, 0.16, 0.18, 0.04, P.cyan)
+  -- Sculpted porcelain pedestal, bowl & seat ring
+  cyl(0, -0.92, 0.02, 0.72, 0.86, "e8eef0", M.SmoothPlastic, "Y", true)
+  cyl(0, -0.46, -0.14, 0.38, 1.28, "f4f8f9", M.SmoothPlastic, "Y", true)
+  cyl(0, -0.26, -0.14, 0.08, 1.18, P.slate, M.SmoothPlastic, "Y", false)
+  cyl(0, -0.30, -0.14, 0.08, 0.82, P.water, M.Neon, "Y", false)
+  -- Raised open lid & grab rails
+  tp(0, 0.26, 0.44, 1.12, 0.96, 0.12, "f2f6f7", M.SmoothPlastic, false, -8, 0, 0)
+  p(0.84, -0.14, 0.88, 0.36, 0.10, 0.36, P.ivory, M.Metal, false)
+  cyl(0.84, -0.02, 0.88, 0.28, 0.32, P.white, M.Fabric, "Y", false) -- tissue roll
+  neon(0, -1.24, -1.32, 1.92, 0.05, 0.06, P.o2)
+
+ elseif kind == 124 then -- Vanity Sink & Mirror (1x1x1 backlit LED mirror + basin + faucet)
+  -- Wall panel & lower vanity cabinet
+  p(0, 0.02, 1.28, 2.76, 2.78, 0.24, "e2eaed", M.SmoothPlastic, true)
+  p(0, -0.78, 0.62, 2.38, 1.18, 1.18, P.slate, M.Metal, true)
+  p(0, -0.78, 0.02, 2.18, 0.92, 0.08, hull, M.Metal, false)
+  p(0, -0.78, -0.04, 0.72, 0.08, 0.06, P.brass, M.Metal, false)
+  -- Marble countertop & recessed ceramic sink basin
+  p(0, -0.14, 0.56, 2.52, 0.18, 1.38, "f0f4f5", M.Marble, true)
+  cyl(0, -0.06, 0.48, 0.18, 1.18, "ffffff", M.SmoothPlastic, "Y", false)
+  cyl(0, 0.02, 0.48, 0.08, 0.94, P.water, M.Glass, "Y", false)
+  -- Chrome faucet arch & soap dispenser
+  p(0, 0.20, 0.96, 0.14, 0.46, 0.14, P.ivory, M.Metal, false)
+  p(0, 0.42, 0.74, 0.12, 0.10, 0.48, P.ivory, M.Metal, false)
+  cyl(0.76, 0.10, 0.66, 0.28, 0.22, P.o2, M.SmoothPlastic, "Y", false)
+  cyl(-0.78, 0.08, 0.62, 0.24, 0.24, P.ivory, M.SmoothPlastic, "Y", false)
+  -- Backlit LED floating vanity mirror
+  neon(0, 0.74, 1.14, 2.08, 1.18, 0.06, P.white)
+  p(0, 0.74, 1.08, 1.88, 1.02, 0.08, "b8dce8", M.Glass, false)
+  p(0, 0.74, 1.11, 1.72, 0.88, 0.04, "d8f0f8", M.SmoothPlastic, false)
+  neon(0, 1.34, 1.04, 1.92, 0.06, 0.08, P.cyan)
+
+ elseif kind == 125 then -- Luxury Spa Jacuzzi (2x1x2 heated spa tub + glowing cyan hydro-jets)
+  -- Stepped cedar/teak wood outer deck surround
+  p(0, -1.26, 0, 5.76, 0.36, 5.76, P.bark, M.Wood, true)
+  p(0, -0.78, 0, 5.18, 0.72, 5.18, "7c5338", M.Wood, true)
+  -- Sculpted ivory ceramic rim walls forming hollow basin
+  p(0, -0.32, 2.28, 5.04, 0.68, 0.56, "eef4f5", M.Marble, true)
+  p(0, -0.32, -2.28, 5.04, 0.68, 0.56, "eef4f5", M.Marble, true)
+  p(2.28, -0.32, 0, 0.56, 0.68, 4.12, "eef4f5", M.Marble, true)
+  p(-2.28, -0.32, 0, 0.56, 0.68, 4.12, "eef4f5", M.Marble, true)
+  -- Glowing heated cyan water surface & submerged hydro-jets
+  neon(0, -0.44, 0, 3.92, 0.08, 3.92, P.water)
+  glassBox(0, -0.22, 0, 4.12, 0.16, 4.12, P.water, 0.36, false)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    ball(sx * 1.48, -0.14, sz * 1.48, 0.28, P.cyan, M.Neon, false)
+    p(sx * 2.58, -0.78, sz * 2.58, 0.42, 0.72, 0.42, P.brass, M.Metal, false)
+   end
+  end
+  -- Corner headrest pillows & champagne/espresso tray
+  tp(-1.42, 0.12, 2.24, 0.96, 0.24, 0.42, P.slate, M.Fabric, false, 18, 0, 0)
+  tp(1.42, 0.12, 2.24, 0.96, 0.24, 0.42, P.slate, M.Fabric, false, 18, 0, 0)
+  p(2.28, 0.08, -1.62, 0.96, 0.10, 0.96, P.brass, M.Metal, false)
+  cyl(2.14, 0.26, -1.62, 0.28, 0.18, P.ivory, M.SmoothPlastic, "Y", false)
+  cyl(2.44, 0.26, -1.62, 0.28, 0.18, P.amber, M.SmoothPlastic, "Y", false)
+  -- Entry step with warm toe-kick neon
+  p(0, -1.04, -2.76, 2.18, 0.22, 0.48, P.bark, M.Wood, true)
+  neon(0, -1.16, -2.92, 5.24, 0.06, 0.08, P.cyan)
+  neon(0, -0.02, 2.56, 4.42, 0.06, 0.08, P.amber)
+
+ elseif kind == 126 then -- Crew Bunk Bed (1x1x1 double-tier bunk pod + reading strips + ladder)
+  -- Outer structural bunk cabin frame
+  p(0, -1.36, 0, 2.86, 0.20, 2.56, P.slate, M.Metal, true)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 1.32, 0.0, sz * 1.18, 0.20, 2.78, 0.20, hull, M.Metal, true)
+   end
+   p(sx * 1.32, 0.0, 0.0, 0.16, 2.68, 2.24, P.slate, M.Metal, true)
+  end
+  p(0, 0.0, 1.18, 2.72, 2.68, 0.16, P.slate, M.Metal, true)
+  p(0, 1.34, 0, 2.86, 0.18, 2.56, hull, M.Metal, true)
+  -- Lower bunk mattress, blanket & pillow
+  p(0, -1.06, 0.04, 2.46, 0.28, 2.02, P.ivory, M.Fabric, true)
+  p(-0.28, -0.88, 0.04, 1.78, 0.16, 1.92, "2f5e8c", M.Fabric, false)
+  p(0.92, -0.82, 0.04, 0.56, 0.22, 1.32, P.white, M.Fabric, false)
+  neon(-0.78, -0.24, 1.06, 0.72, 0.08, 0.06, P.amber)
+  -- Upper bunk deck, mattress, blanket & pillow
+  p(0, 0.10, 0.04, 2.56, 0.18, 2.18, P.slate, M.Metal, true)
+  p(0, 0.30, 0.04, 2.46, 0.26, 2.02, P.ivory, M.Fabric, true)
+  p(-0.28, 0.46, 0.04, 1.78, 0.16, 1.92, P.rose, M.Fabric, false)
+  p(0.92, 0.52, 0.04, 0.56, 0.22, 1.32, P.white, M.Fabric, false)
+  neon(-0.78, 1.12, 1.06, 0.72, 0.08, 0.06, P.amber)
+  -- Upper safety rail & front access ladder
+  p(-0.34, 0.72, -1.08, 1.74, 0.10, 0.08, P.brass, M.Metal, false)
+  for _, lx in ipairs({0.66, 1.14}) do
+   p(lx, -0.18, -1.24, 0.08, 2.26, 0.08, P.brass, M.Metal, false)
+  end
+  for _, ry in ipairs({-0.88, -0.44, 0.0, 0.44, 0.88}) do
+   p(0.90, ry, -1.24, 0.52, 0.07, 0.07, P.amber, M.Metal, false)
+  end
+
+ elseif kind == 127 then -- Captain's Queen Bed (2x1x2 luxury suite + glowing headboard + lamps)
+  -- Base floating plinth with warm under-bed glow
+  p(0, -1.30, 0, 5.68, 0.28, 5.68, P.slate, M.Metal, true)
+  neon(0, -1.16, -2.14, 3.82, 0.08, 0.08, P.amber)
+  neon(-2.06, -1.16, -0.12, 0.08, 0.08, 3.92, P.amber)
+  neon(2.06, -1.16, -0.12, 0.08, 0.08, 3.92, P.amber)
+  -- Wide queen bed frame & plush mattress
+  p(0, -0.82, -0.08, 3.96, 0.62, 4.18, P.bark, M.Wood, true)
+  p(0, -0.34, -0.08, 3.74, 0.42, 3.96, P.white, M.Fabric, true)
+  -- Folded luxury duvet & sakura accent throw
+  p(0, -0.06, -0.62, 3.82, 0.22, 2.86, "284664", M.Fabric, false)
+  p(0, 0.06, -1.48, 3.86, 0.14, 0.86, P.sakura, M.Fabric, false)
+  -- Four plush layered pillows
+  for _, px in ipairs({-0.96, 0.96}) do
+   tp(px, 0.08, 1.18, 1.48, 0.34, 0.86, P.white, M.Fabric, false, -14, 0, 0)
+   tp(px, 0.04, 0.72, 1.12, 0.28, 0.62, P.sakura, M.Fabric, false, -18, 0, 0)
+  end
+  -- Statement backlit headboard along +Z
+  p(0, 0.38, 2.28, 5.42, 2.08, 0.38, hull, M.Metal, true)
+  p(0, 0.42, 2.04, 4.82, 1.62, 0.20, P.leather, M.Fabric, true)
+  neon(0, 1.38, 2.08, 4.92, 0.08, 0.08, P.amber)
+  neon(0, 0.42, 2.12, 5.46, 0.08, 0.08, P.sakura)
+  -- Twin bedside nightstands & glowing cylindrical lamps
+  for _, sx in ipairs({-1, 1}) do
+   p(sx * 2.42, -0.78, 1.38, 0.88, 0.86, 1.04, P.slate, M.Metal, true)
+   p(sx * 2.42, -0.32, 1.38, 0.96, 0.12, 1.12, P.brass, M.Metal, false)
+   cyl(sx * 2.42, -0.02, 1.38, 0.46, 0.16, P.brass, M.Metal, "Y", false)
+   cyl(sx * 2.42, 0.32, 1.38, 0.38, 0.46, P.white, M.Neon, "Y", false)
+  end
+
+ -- === 128..133 PLANTS & BOTANICAL GARDENS ===
+ elseif kind == 128 then -- Potted Tropical Fern (1x1x1 ceramic planter + layered fern fronds)
+  -- Ribbed ceramic planter pot & soil
+  cyl(0, -1.24, 0, 0.44, 1.56, "d9cfc1", M.SmoothPlastic, "Y", true)
+  cyl(0, -0.72, 0, 0.72, 1.88, "ede5d8", M.SmoothPlastic, "Y", true)
+  cyl(0, -0.32, 0, 0.14, 2.02, P.brass, M.Metal, "Y", false)
+  cyl(0, -0.26, 0, 0.10, 1.66, P.bark, M.Ground, "Y", true)
+  -- Central fern crown + radiating layered fronds
+  ball(0, 0.02, 0, 0.68, "2d6a3e", M.Grass, false)
+  for j = 0, 7 do
+   local ang = j * 45
+   local rad = math.rad(ang)
+   local fx, fz = math.cos(rad) * 0.66, math.sin(rad) * 0.66
+   tp(fx, 0.24, fz, 1.18, 0.10, 0.44, (j % 2 == 0) and "3f9a52" or "52b864", M.Grass, false, 0, -ang, 28)
+   local fx2, fz2 = math.cos(rad + 0.38) * 0.44, math.sin(rad + 0.38) * 0.44
+   tp(fx2, 0.68, fz2, 0.92, 0.09, 0.34, "68d474", M.Grass, false, 0, -(ang + 22), 54)
+  end
+  neon(0, -1.04, 0, 1.62, 0.06, 1.62, P.green)
+
+ elseif kind == 129 then -- Vertical Hydro-Herb Wall (1x1x1 illuminated vertical herb & moss wall)
+  -- Wall-mounted brushed frame along +Z
+  p(0, 0, 1.18, 2.82, 2.86, 0.56, P.slate, M.Metal, true)
+  p(0, 0, 0.88, 2.48, 2.52, 0.12, P.ink, M.Metal, true)
+  -- Horizontal drip troughs + recessed moss backing
+  p(0, 0, 0.82, 2.38, 2.38, 0.14, "2c5f34", M.Grass, false)
+  for _, sy in ipairs({-0.82, -0.02, 0.78}) do
+   p(0, sy, 0.66, 2.42, 0.24, 0.34, P.ivory, M.Metal, true)
+   p(0, sy + 0.14, 0.66, 2.28, 0.08, 0.26, P.bark, M.Ground, false)
+   neon(0, sy + 0.38, 0.48, 2.26, 0.05, 0.06, P.white)
+   -- Dense alternating herb & moss tufts
+   for _, hx in ipairs({-0.82, -0.28, 0.28, 0.82}) do
+    ball(hx, sy + 0.30, 0.62, 0.46, (hx > 0) and "44a858" or "62c46c", M.Grass, false)
+   end
+  end
+  neon(0, 1.32, 0.54, 2.58, 0.08, 0.10, P.green)
+  neon(0, -1.32, 0.54, 2.58, 0.06, 0.08, P.cyan)
+
+ elseif kind == 130 then -- Bamboo Zen Planter (1x1x1 stone trough + tall bamboo + warm lantern)
+  -- Low stone zen trough filled with pebbles
+  p(0, -1.16, 0, 2.68, 0.62, 2.24, "6d7478", M.Slate, true)
+  p(0, -0.82, 0, 2.76, 0.12, 2.32, "8f9699", M.Slate, false)
+  p(0, -0.78, 0, 2.36, 0.10, 1.92, "b8bec0", M.Pebble, true)
+  -- Tall segmented bamboo stalks
+  local stalks = {{-0.72, 0.22, 2.18}, {-0.26, -0.18, 2.48}, {0.16, 0.24, 1.96}, {0.68, -0.06, 2.32}, {0.36, -0.34, 1.72}}
+  for i, st in ipairs(stalks) do
+   cyl(st[1], -0.72 + st[3] * 0.5, st[2], st[3], 0.20, (i % 2 == 0) and "6db34a" or "549638", M.SmoothPlastic, "Y", false)
+   cyl(st[1], -0.72 + st[3] * 0.35, st[2], 0.06, 0.24, "8fd060", M.SmoothPlastic, "Y", false)
+   cyl(st[1], -0.72 + st[3] * 0.70, st[2], 0.06, 0.24, "8fd060", M.SmoothPlastic, "Y", false)
+   tp(st[1] + 0.18, -0.72 + st[3] * 0.90, st[2], 0.62, 0.07, 0.28, "78cc54", M.Grass, false, 0, i * 48, 22)
+  end
+  -- Compact glowing warm zen stone lantern
+  p(-0.88, -0.58, -0.56, 0.42, 0.36, 0.42, "a8afb2", M.Slate, true)
+  neon(-0.88, -0.32, -0.56, 0.28, 0.22, 0.28, P.amber)
+  p(-0.88, -0.16, -0.56, 0.52, 0.10, 0.52, "6d7478", M.Slate, false)
+
+ elseif kind == 131 then -- Botanical Garden Bed (2x1x2 raised bed with ferns, sakura shrubs & water edge)
+  -- Raised stone & brass perimeter planter
+  p(0, -1.24, 0, 5.76, 0.42, 5.76, P.slate, M.Metal, true)
+  p(0, -0.82, 0, 5.42, 0.48, 5.42, "636d70", M.Slate, true)
+  p(0, -0.54, 0, 5.56, 0.12, 5.56, P.brass, M.Metal, false)
+  -- Soil bed & illuminated curved water channel edge on -Z
+  p(0, -0.56, 0.58, 4.92, 0.16, 3.82, P.bark, M.Ground, true)
+  neon(0, -0.56, -1.96, 4.92, 0.08, 0.96, P.water)
+  glassBox(0, -0.48, -1.96, 5.02, 0.12, 1.04, P.water, 0.38, false)
+  -- Stepping stones across bed edge
+  for _, sx in ipairs({-1.6, 0, 1.6}) do
+   cyl(sx, -0.44, -1.96, 0.12, 0.68, "bfc5c7", M.Slate, "Y", false)
+  end
+  -- Layered ferns, shrubs & blooming sakura bushes
+  local bushes = {{-1.68, 1.24, 1.48, "348042"}, {0.12, 1.42, 1.68, "44a052"}, {1.76, 1.12, 1.38, "2d6b38"}, {-0.92, 0.12, 1.18, "56ba62"}, {1.06, -0.02, 1.26, P.sakura}, {-1.94, -0.34, 1.02, P.rose}}
+  for _, b in ipairs(bushes) do
+   ball(b[1], -0.14 + b[3] * 0.25, b[2], b[3], b[4], M.Grass, false)
+  end
+  -- Accent low garden bollards with warm LED tips
+  for _, sx in ipairs({-2.54, 2.54}) do
+   p(sx, -0.22, -2.54, 0.24, 0.68, 0.24, P.slate, M.Metal, true)
+   neon(sx, 0.16, -2.54, 0.18, 0.14, 0.18, P.amber)
+  end
+
+ elseif kind == 132 then -- Shipboard Cypress Tree (2x2x2 tall living tree + circular lounge bench)
+  -- Circular base planter & soil mound
+  cyl(0, -2.68, 0, 0.56, 5.28, P.slate, M.Metal, "Y", true)
+  cyl(0, -2.36, 0, 0.14, 5.42, P.brass, M.Metal, "Y", false)
+  cyl(0, -2.30, 0, 0.16, 4.18, P.bark, M.Ground, "Y", true)
+  -- Circular wrap-around timber lounge bench segments around base
+  for j = 0, 7 do
+   local ang = j * 45
+   local rad = math.rad(ang)
+   tp(math.cos(rad) * 2.18, -2.12, math.sin(rad) * 2.18, 0.96, 0.22, 1.72, "8a5e3c", M.Wood, true, 0, -ang, 0)
+   tp(math.cos(rad) * 2.18, -2.42, math.sin(rad) * 2.18, 0.72, 0.42, 0.32, P.ink, M.Metal, true, 0, -ang, 0)
+  end
+  -- Tall tapered living cypress trunk & upper branches
+  cyl(0, -0.92, 0, 2.86, 0.84, P.bark, M.Wood, "Y", true)
+  cyl(0, 0.86, 0, 1.92, 0.56, P.bark, M.Wood, "Y", true)
+  -- Multi-tiered lush cypress foliage canopy reaching top of 2×2×2 cell
+  local tiers = {{0.0, -0.04, 0.0, 2.58, "245e32"}, {-0.62, 0.62, 0.42, 1.96, "2e7840"}, {0.68, 0.74, -0.38, 1.88, "348846"}, {0.0, 1.48, 0.0, 2.02, "3ea052"}, {-0.34, 2.08, -0.24, 1.38, "52b862"}, {0.12, 2.48, 0.12, 0.98, "6ed072"}}
+  for _, tr in ipairs(tiers) do
+   ball(tr[1], tr[2], tr[3], tr[4], tr[5], M.Grass, false)
+  end
+  -- Overhead subtle uplight ring around trunk base
+  neon(0, -2.22, -2.74, 1.82, 0.06, 0.08, P.green)
+  neon(0, -2.22, 2.74, 1.82, 0.06, 0.08, P.green)
+
+ elseif kind == 133 then -- Bonsai Glass Terrarium (1x1x1 glowing glass terrarium + mini sakura bonsai)
+  -- Sleek cylindrical dark metal pedestal & brass collar
+  cyl(0, -1.24, 0, 0.44, 2.08, P.slate, M.Metal, "Y", true)
+  cyl(0, -0.98, 0, 0.14, 2.22, P.brass, M.Metal, "Y", false)
+  cyl(0, -0.88, 0, 0.14, 1.92, "34703c", M.Grass, "Y", true)
+  -- Mini bent sakura bonsai inside
+  tp(-0.08, -0.52, 0.04, 0.24, 0.72, 0.24, P.bark, M.Wood, false, 14, 0, 18)
+  tp(0.14, -0.06, -0.08, 0.18, 0.56, 0.18, P.bark, M.Wood, false, -16, 12, -26)
+  ball(0.12, 0.26, -0.06, 0.88, P.sakura, M.Fabric, false)
+  ball(-0.36, 0.18, 0.18, 0.66, P.rose, M.Fabric, false)
+  ball(0.38, 0.04, 0.22, 0.56, P.white, M.Fabric, false)
+  -- Glowing glass bell dome & brass halo grow-light lid
+  glassBox(0, 0.06, 0, 1.96, 1.84, 1.96, P.glass, 0.70, true)
+  p(0, 1.04, 0, 2.12, 0.18, 2.12, P.slate, M.Metal, true)
+  neon(0, 0.92, 0, 1.72, 0.06, 1.72, P.sakura)
+  neon(0, -0.90, 0, 2.04, 0.06, 2.04, P.cyan)
+
+ -- === 134..140 LIVING INTERIOR, KITCHEN, ENTERTAINMENT & MULTI-DECK ===
+ elseif kind == 134 then -- Galley Kitchenette (2x1x2 induction stove, sink, hood & espresso pot)
+  basePad(5.76, 5.76, -1.32, 0.28, P.slate)
+  -- L-shaped kitchen lower cabinetry along +Z and -X
+  p(0, -0.58, 1.48, 5.42, 1.24, 2.04, P.slate, M.Metal, true)
+  p(-1.68, -0.58, -0.82, 2.04, 1.24, 2.68, P.slate, M.Metal, true)
+  -- Marble countertop slabs
+  p(0, 0.12, 1.44, 5.56, 0.20, 2.24, "f0f3f4", M.Marble, true)
+  p(-1.68, 0.12, -0.86, 2.24, 0.20, 2.76, "f0f3f4", M.Marble, true)
+  -- Induction stove with glowing heating rings
+  p(0.86, 0.24, 1.38, 2.12, 0.06, 1.42, P.ink, M.Glass, false)
+  for _, rx in ipairs({0.36, 1.36}) do
+   for _, rz in ipairs({1.02, 1.72}) do
+    cyl(rx, 0.28, rz, 0.04, 0.48, P.red, M.Neon, "Y", false)
+   end
+  end
+  -- Stainless sink & arched faucet on left wing
+  p(-1.68, 0.22, -0.78, 1.18, 0.08, 1.48, P.ivory, M.Metal, false)
+  p(-1.68, 0.26, -0.78, 0.96, 0.06, 1.24, P.water, M.Glass, false)
+  p(-2.36, 0.48, -0.78, 0.12, 0.56, 0.12, P.ivory, M.Metal, false)
+  p(-2.12, 0.74, -0.78, 0.52, 0.10, 0.12, P.ivory, M.Metal, false)
+  -- Copper espresso pot & mug on rear counter
+  cyl(-1.42, 0.54, 1.34, 0.62, 0.44, P.copper, M.Metal, "Y", false)
+  cyl(-0.82, 0.40, 1.26, 0.34, 0.26, P.ivory, M.SmoothPlastic, "Y", false)
+  -- Overhead range hood & warm under-cabinet LED strip
+  p(0.86, 1.28, 1.68, 2.42, 0.36, 1.48, hull, M.Metal, true)
+  p(0.86, 1.54, 2.02, 0.96, 0.36, 0.76, P.slate, M.Metal, false)
+  neon(0.86, 1.08, 1.48, 2.04, 0.06, 0.10, P.amber)
+  neon(0, 0.02, 0.34, 5.24, 0.06, 0.06, P.amber)
+
+ elseif kind == 135 then -- Crew Dining Table (1x1x1 café table + twin bolted stools)
+  -- Heavy bolted deck pedestal & glowing tabletop
+  cyl(0, -1.32, 0, 0.28, 1.18, P.slate, M.Metal, "Y", true)
+  cyl(0, -0.72, 0, 1.02, 0.34, hull, M.Metal, "Y", true)
+  p(0, -0.14, 0, 1.98, 0.18, 1.42, P.ivory, M.Metal, true)
+  neon(0, -0.24, 0, 1.88, 0.06, 1.32, P.amber)
+  -- Two tiny coffee mugs & table napkin pad
+  cyl(-0.46, 0.08, -0.18, 0.24, 0.22, P.amber, M.SmoothPlastic, "Y", false)
+  cyl(0.48, 0.08, 0.16, 0.24, 0.22, P.cyan, M.SmoothPlastic, "Y", false)
+  p(0, -0.02, 0, 0.56, 0.04, 0.42, P.brass, M.Metal, false)
+  -- Twin bolted café stools on -Z and +Z
+  for _, sz in ipairs({-1.12, 1.12}) do
+   cyl(0, -1.30, sz, 0.24, 0.72, P.slate, M.Metal, "Y", true)
+   cyl(0, -0.96, sz, 0.62, 0.20, P.brass, M.Metal, "Y", true)
+   cyl(0, -0.58, sz, 0.18, 0.78, P.leather, M.Fabric, "Y", true)
+  end
+
+ elseif kind == 136 then -- Holo Cinema Screen (2x1x2 panoramic curved theater screen + soundbar)
+  -- Base media console & subwoofer soundbar
+  p(0, -1.26, 1.38, 5.42, 0.38, 1.62, P.slate, M.Metal, true)
+  p(0, -0.96, 1.32, 4.92, 0.24, 0.78, P.ink, M.Metal, true)
+  neon(0, -0.82, 0.92, 4.62, 0.08, 0.08, P.cyan)
+  -- Triple-panel curved panoramic holographic screen
+  p(0, 0.34, 1.72, 2.72, 2.28, 0.18, P.ink, M.Metal, true)
+  neon(0, 0.34, 1.58, 2.52, 2.02, 0.06, "1b2448")
+  tp(-1.92, 0.34, 1.36, 1.48, 2.24, 0.18, P.ink, M.Metal, true, 0, 26, 0)
+  tp(1.92, 0.34, 1.36, 1.48, 2.24, 0.18, P.ink, M.Metal, true, 0, -26, 0)
+  -- Vivid cinema nebula projection glow bands
+  neon(-0.42, 0.56, 1.54, 1.42, 0.78, 0.05, P.violet)
+  neon(0.68, 0.18, 1.54, 1.18, 0.52, 0.05, P.cyan)
+  tp(-1.88, 0.34, 1.24, 1.24, 1.96, 0.05, P.sakura, M.Neon, false, 0, 26, 0)
+  tp(1.88, 0.34, 1.24, 1.24, 1.96, 0.05, P.amber, M.Neon, false, 0, -26, 0)
+  -- Theater perimeter LED strip & twin front floor speakers
+  neon(0, 1.48, 1.62, 2.68, 0.08, 0.08, P.violet)
+  for _, sx in ipairs({-2.36, 2.36}) do
+   p(sx, -0.78, 0.88, 0.58, 1.12, 0.62, P.ink, M.Metal, true)
+   cyl(sx, -0.58, 0.56, 0.08, 0.38, P.amber, M.Neon, "Z", false)
+  end
+
+ elseif kind == 137 then -- Holo-Chess Arcade (1x1x1 retro-cyberpunk arcade & holo-chess cabinet)
+  -- Upright retro arcade cabinet body
+  p(0, -0.22, 0.42, 2.18, 2.48, 1.72, P.slate, M.Metal, true)
+  p(0, 1.18, 0.38, 2.24, 0.42, 1.88, hull, M.Metal, true)
+  neon(0, 1.18, -0.58, 1.92, 0.24, 0.06, P.violet) -- glowing marquee
+  -- Recessed CRT / holo screen + angled neon chessboard deck
+  neon(0, 0.42, -0.44, 1.68, 1.02, 0.08, P.cyan)
+  p(0, 0.42, -0.48, 1.48, 0.82, 0.05, P.ink, M.Glass, false)
+  -- Control deck with glowing holo-chess grid, joysticks & buttons
+  p(0, -0.26, -0.58, 2.08, 0.24, 0.92, P.ink, M.Metal, true)
+  for _, gx in ipairs({-0.54, -0.18, 0.18, 0.54}) do
+   neon(gx, -0.12, -0.62, 0.28, 0.04, 0.58, (gx > 0) and P.cyan or P.violet)
+  end
+  cyl(-0.78, -0.02, -0.68, 0.28, 0.10, P.ivory, M.Metal, "Y", false)
+  ball(-0.78, 0.14, -0.68, 0.20, P.red, M.Neon, false)
+  ball(0.78, -0.08, -0.58, 0.16, P.amber, M.Neon, false)
+  -- Side neon trim rails
+  for _, sx in ipairs({-1, 1}) do
+   neon(sx * 1.10, -0.14, 0.32, 0.05, 2.32, 0.08, (sx < 0) and P.violet or P.cyan)
+  end
+
+ elseif kind == 138 then -- Medical Cryo-Pod (1x1x1 glowing emerald medbay healing pod + monitor)
+  -- Sterile white armored base & top cap
+  p(0, -1.28, 0, 2.68, 0.34, 2.68, "eef4f5", M.SmoothPlastic, true)
+  p(0, 1.24, 0, 2.68, 0.36, 2.68, "eef4f5", M.SmoothPlastic, true)
+  -- Vertical rear medical spine & glowing emerald cross beacon
+  p(0, 0.0, 1.06, 2.28, 2.28, 0.52, hull, M.Metal, true)
+  neon(0, 0.62, -0.02, 0.62, 0.16, 0.06, P.green)
+  neon(0, 0.62, -0.02, 0.16, 0.62, 0.06, P.green)
+  -- Cylindrical emerald healing chamber glass & warm core glow
+  cyl(0, -0.02, 0.02, 2.18, 1.88, P.glass, M.Glass, "Y", true)
+  local podGlow = cyl(0, -0.02, 0.02, 2.02, 1.18, P.green, M.Neon, "Y", false)
+  setTrans(podGlow, 0.55)
+  -- Top & bottom glowing containment rings
+  cyl(0, -1.04, 0.02, 0.12, 2.02, P.green, M.Neon, "Y", false)
+  cyl(0, 1.02, 0.02, 0.12, 2.02, P.green, M.Neon, "Y", false)
+  -- Side diagnostic vitals monitor arm
+  p(1.18, 0.24, -0.46, 0.12, 0.82, 0.68, P.slate, M.Metal, false)
+  neon(1.12, 0.24, -0.48, 0.06, 0.58, 0.48, P.cyan)
+
+ elseif kind == 139 then -- Panoramic Glass Wall (1x1x1 airtight floor-to-ceiling viewport wall)
+  -- Top and bottom heavy armored airtight mullions along +Z plane
+  p(0, -1.32, 0, 2.98, 0.34, 0.68, hull, M.Metal, true)
+  p(0, 1.32, 0, 2.98, 0.34, 0.68, hull, M.Metal, true)
+  -- Left and right slim reinforced side pillars
+  for _, sx in ipairs({-1, 1}) do
+   p(sx * 1.34, 0, 0, 0.30, 2.34, 0.58, P.slate, M.Metal, true)
+   p(sx * 1.34, 0, -0.30, 0.14, 2.16, 0.08, P.brass, M.Metal, false)
+  end
+  -- Crystal-clear airtight armored viewport pane
+  glassBox(0, 0, 0, 2.42, 2.34, 0.18, P.glass, 0.64, true)
+  -- Subtle cyan airtight seal indicator strips
+  neon(0, -1.12, -0.32, 2.38, 0.06, 0.06, P.cyan)
+  neon(0, 1.12, -0.32, 2.38, 0.06, 0.06, P.cyan)
+
+ elseif kind == 140 then -- Interior Deck Staircase (2x1x2 walkable multi-step staircase for multi-deck ships)
+  -- Heavy under-stair steel base framing
+  p(0, -1.38, 0, 5.76, 0.22, 5.76, P.ink, M.Metal, true)
+  -- 6 crisp walkable wide treads ascending from -Z (bottom) to +Z (top)
+  local steps = 6
+  for s = 0, steps - 1 do
+   local h = (s + 1) * (2.86 / steps)
+   local d = 5.64 / steps
+   local czStep = -2.82 + (s + 0.5) * d
+   local cyStep = -1.42 + h * 0.5
+   p(0, cyStep, czStep, 5.12, h, d + 0.04, P.slate, M.Metal, true)
+   -- Non-slip brass tread edge + subtle amber LED step light
+   p(0, -1.42 + h + 0.03, czStep - d * 0.44, 5.04, 0.06, 0.16, P.brass, M.Metal, false)
+   neon(0, -1.42 + h + 0.02, czStep - d * 0.48, 4.42, 0.04, 0.05, P.amber)
+  end
+  -- Twin angled steel & cyan glass handrails on left and right
+  for _, sx in ipairs({-1, 1}) do
+   tp(sx * 2.66, 0.56, 0, 0.18, 0.18, 6.24, hull, M.Metal, true, 26, 0, 0)
+   neon(sx * 2.66, 0.44, 0, 0.06, 0.06, 5.86, P.cyan)
+   for _, sz in ipairs({-2.2, 0.0, 2.2}) do
+    local postH = 1.65 + (sz + 2.2) * 0.36
+    p(sx * 2.66, -1.36 + postH * 0.5, sz, 0.18, postH, 0.18, P.brass, M.Metal, true)
+   end
   end
 
  else

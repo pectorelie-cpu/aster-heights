@@ -67,11 +67,28 @@ wall(44,9,-370,52,21,.5) wall(23,9,-416,10,21,.5) wall(55,9,-416,32,21,.5)
 end
 local bays,owned,panels,busy={},{},{},{}
 local boundPrompts={}
-local function makeBayState()
+local MAX_BLOCK_ID=140
+local TITAN_FEE=2500
+do
+ local ok,org=pcall(function()
+  local rs=game:GetService("ReplicatedStorage")
+  local mod=rs and rs.FindFirstChild and rs:FindFirstChild("Origins")
+  return mod and require(mod)
+ end)
+ if ok and type(org)=="table" and type(org.titanYard)=="table" and type(org.titanYard.leaseFee)=="number" then
+  TITAN_FEE=org.titanYard.leaseFee
+ end
+end
+local knownPlayers={}
+local playerPlacedCache={}
+local playerLastWritten={}
+local function makeBayState(idx)
  return {
-  blocks={},leaves={},links={},crewSeats={},
+  bayIndex=idx or 0,isTitan=(idx==17),
+  blocks={},contribs={},leaves={},links={},crewSeats={},
   doors={},doorStates={},landingGears={},turrets={},
   buttons={},buttonStates={},placedCache={},lastWrittenStock={},shipCargo={},
+  invited={},builders={},allowGuestRemoveAny=false,lastContribUsers={},
  }
 end
 local function panel(x,y,z,n,title)
@@ -85,6 +102,7 @@ local function panel(x,y,z,n,title)
 end
 local function center(i)return (i-6.5)*56 end
 local function gridLimits(i)
+ if i==17 then return {12,14,17} end
  if i and i>=13 then return {7,10,10} end
  return {4,8,5}
 end
@@ -119,7 +137,17 @@ local function bayCenterPos(i)
    end
   end
  end
+ if i==17 then return V(2200,2650.4,-3505) end
  return V((i-14.5)*90,2140,-1400)
+end
+local function nearDeckBay(root,i)
+ if not root or not i or not bays[i] then return false end
+ local d=root.Position-bayCenterPos(i)
+ local rx,ry,rz
+ if i==17 then rx,ry,rz=64,60,82
+ elseif i>=13 then rx,ry,rz=44,46,58
+ else rx,ry,rz=24,28,38 end
+ return math.abs(d.X)<=rx and math.abs(d.Z)<=rz and math.abs(d.Y)<=ry
 end
 local function registryForBay(i)
  if i and i>=13 and panels[100] then return 100 end
@@ -152,7 +180,7 @@ return function(signal)
  local function bindGate(i,glass,leaves)
   if not bays[i] then return end
   local ratio=0
-  local travel=(i>=13) and 36 or 19.3
+  local travel=(i==17) and 52 or ((i>=13) and 36 or 19.3)
   bays[i].moveGate=function(u)
    if math.abs(u-ratio)<.00001 then return end
    local du=u-ratio
@@ -192,8 +220,10 @@ return function(signal)
  local function bindOrbitalStation(orb)
   if not orb or not orb.GetDescendants or boundOrbital[orb] then return end
   boundOrbital[orb]=true
-  for i=13,16 do
-   if not bays[i] then bays[i]=makeBayState() end
+  for i=13,17 do
+   if not bays[i] then bays[i]=makeBayState(i) end
+   bays[i].bayIndex=i
+   bays[i].isTitan=(i==17)
    bays[i].leaves={}
    if orb.GetAttribute then
     local bc=orb:GetAttribute("BayCenter"..i)
@@ -206,36 +236,36 @@ return function(signal)
    local si=a:GetAttribute("ShieldBay")
    local li=a:GetAttribute("LabelBay")
    local bi=a:GetAttribute("GridBay") or a:GetAttribute("CenterBay") or (a.Name=="BuildGrid" and a:GetAttribute("Bay"))
-   if gi and gi>=13 and gi<=16 then
+   if gi and gi>=13 and gi<=17 then
     table.insert(bays[gi].leaves,{a,nil,a:GetAttribute("Direction") or 1})
-   elseif si and si>=13 and si<=16 then
+   elseif si and si>=13 and si<=17 then
     bays[si].shield=a
-   elseif li and li>=13 and li<=16 then
+   elseif li and li>=13 and li<=17 then
     bays[li].label=a
-    if bays[li].owner then a.Text=bays[li].owner.Name else a.Text="VACANT" end
-   elseif bi and bi>=13 and bi<=16 then
+    if bays[li].owner then a.Text=bays[li].owner.Name else a.Text=(li==17) and "LEASE: 2,500 SC" or "VACANT" end
+   elseif bi and bi>=13 and bi<=17 then
     local oy=a:GetAttribute("CenterOffsetY") or 1.7
     bays[bi].center=a.Position+V(0,oy,0)
    elseif a.Name=="DockPanel" then
     local n=a:GetAttribute("Index")
-    if n==100 or (n and n>=13 and n<=16) then
+    if n==100 or (n and n>=13 and n<=17) then
      panels[n]=a
      local q=a:FindFirstChildOfClass("ProximityPrompt")
      if q then bindTerminal(n,q) end
     end
    end
   end
-  for i=13,16 do
+  for i=13,17 do
    if bays[i].owner and panels[100] then panels[100]:SetAttribute("Bay"..i,bays[i].owner.Name) end
    bindGate(i,bays[i].shield,bays[i].leaves)
   end
  end
- for i=13,16 do
-  bays[i]=makeBayState()
+ for i=13,17 do
+  bays[i]=makeBayState(i)
   bindGate(i,nil,{})
  end
  if map then
-  for i=1,12 do bays[i]=makeBayState() end
+  for i=1,12 do bays[i]=makeBayState(i) end
   for _,a in yard:GetDescendants() do
    local i=a:GetAttribute("GateBay")
    if i then table.insert(bays[i].leaves,{a,nil,a:GetAttribute("Direction")})
@@ -284,7 +314,7 @@ return function(signal)
   local tag=string.format("%02d",i)
   sign(x,-62,-463,14,9,tag)
   local accent=i%2==0 and cyan or amber
-  bays[i]=makeBayState()
+  bays[i]=makeBayState(i)
   p(x,-72,-520,56,8,106,steel,true)
   if i==7 then
    p(x,-27,-527,56,6,92,ink,true)
@@ -425,11 +455,49 @@ return function(signal)
   end
   return kg+(grams/1000)
  end
- local function capTotalOwned(pl,b,k)
+ local function findOnlinePlayer(userId)
+  if type(userId)~="number" then return nil end
+  if game.Players and game.Players.GetPlayers then
+   local ok,list=pcall(function() return game.Players:GetPlayers() end)
+   if ok and type(list)=="table" then
+    for _,pObj in list do
+     if pObj and pObj.UserId==userId then return pObj end
+    end
+   end
+  end
+  for _,bay in bays do
+   if bay.owner and bay.owner.UserId==userId then return bay.owner end
+  end
+  local kp=knownPlayers[userId]
+  if kp and kp.Parent then return kp end
+  return nil
+ end
+ local function countPlacedByUser(userId,excludeBayIdx)
+  local counts={}
+  if not userId then return counts end
+  for bi=1,17 do
+   if bi~=excludeBayIdx then
+    local bay=bays[bi]
+    if bay and bay.blocks then
+     for j,blk in bay.blocks do
+      local k=blk[4]
+      if k and k>=1 then
+       local uid=(bay.contribs and bay.contribs[j]) or (bay.owner and bay.owner.UserId)
+       if uid==userId then counts[k]=(counts[k] or 0)+1 end
+      end
+     end
+    end
+   end
+  end
+  return counts
+ end
+ local function capTotalOwnedPlayer(pl,k)
   local cur=pl:GetAttribute("Stock"..k)
   if cur==nil then cur=STARTER_CAP[k] or 0 end
-  local last=b and b.lastWrittenStock and b.lastWrittenStock[k]
-  local old=b and b.placedCache and b.placedCache[k] or 0
+  local lastTbl=playerLastWritten[pl]
+  local cacheTbl=playerPlacedCache[pl]
+  local last=lastTbl and lastTbl[k]
+  local old=cacheTbl and cacheTbl[k] or 0
   if last~=nil and cur==last then return cur+old end
   return cur
  end
@@ -441,7 +509,7 @@ return function(signal)
   end
   return counts
  end
- local function remaining(pl,blocks,b)
+ local function remainingForPlayer(pl,extraBlocks,excludeBayIdx)
   local left={
    2+(pl:GetAttribute("Plates") or 0),
    1+(pl:GetAttribute("Cockpits") or 0),
@@ -461,26 +529,82 @@ return function(signal)
    pl:GetAttribute("Wings") or 0,
    pl:GetAttribute("ShieldCaps") or 0,
   }
-  local used=countBlocks(blocks)
+  local used=countPlacedByUser(pl.UserId,excludeBayIdx)
+  if extraBlocks then
+   for k,n in countBlocks(extraBlocks) do
+    used[k]=(used[k] or 0)+n
+   end
+  end
   for k=1,17 do
    if used[k] then left[k]-=used[k] end
   end
-  -- Check any capital blocks (18..115) referenced in blocks or placedCache, plus starter pipes (101..104)
   local seenCap={[101]=true,[102]=true,[103]=true,[104]=true}
-  for k in used do if k>=18 and k<=115 then seenCap[k]=true end end
-  if b and b.placedCache then
-   for k in b.placedCache do if k>=18 and k<=115 then seenCap[k]=true end end
+  for k in used do if k>=18 and k<=MAX_BLOCK_ID then seenCap[k]=true end end
+  local cacheTbl=playerPlacedCache[pl]
+  if cacheTbl then
+   for k in cacheTbl do if k>=18 and k<=MAX_BLOCK_ID then seenCap[k]=true end end
   end
   for k in seenCap do
-   left[k]=capTotalOwned(pl,b,k)-(used[k] or 0)
+   left[k]=capTotalOwnedPlayer(pl,k)-(used[k] or 0)
   end
   return left,used
  end
- local function remainingForKind(pl,blocks,b,k)
-  if k<=17 then return remaining(pl,blocks,b)[k] or 0 end
-  local used=0
-  for _,v in blocks do if v[4]==k then used+=1 end end
-  return capTotalOwned(pl,b,k)-used
+ local function remainingKindForPlayer(pl,k)
+  if k<=17 then return remainingForPlayer(pl)[k] or 0 end
+  local used=countPlacedByUser(pl.UserId)[k] or 0
+  return capTotalOwnedPlayer(pl,k)-used
+ end
+ local function syncPlayerStock(pl)
+  if not pl or not pl.Parent then return end
+  local left,used=remainingForPlayer(pl)
+  for k=1,17 do
+   if left[k]~=nil then pl:SetAttribute("Stock"..k,left[k]) end
+  end
+  local newCache={}
+  local newLast={}
+  for k=18,MAX_BLOCK_ID do
+   if left[k]~=nil then
+    local rem=math.max(0,left[k])
+    pl:SetAttribute("Stock"..k,rem)
+    if (used[k] or 0)>0 then
+     newCache[k]=used[k]
+     newLast[k]=rem
+    end
+   end
+  end
+  playerPlacedCache[pl]=newCache
+  playerLastWritten[pl]=newLast
+ end
+ local function sortedIdCsv(tbl)
+  local ids={}
+  if tbl then
+   for uid,flag in tbl do
+    if flag and type(uid)=="number" then table.insert(ids,uid) end
+   end
+  end
+  table.sort(ids)
+  local out={}
+  for idx,uid in ids do out[idx]=tostring(uid) end
+  return table.concat(out,",")
+ end
+ local function syncCoopAttrs(i)
+  local panelPart=panels[i]
+  local b=bays[i]
+  if not panelPart or not panelPart.SetAttribute or not b then return end
+  local ownerId=b.owner and b.owner.UserId or nil
+  panelPart:SetAttribute("CoopOwner",ownerId)
+  panelPart:SetAttribute("CoopOwnerName",b.owner and b.owner.Name or nil)
+  panelPart:SetAttribute("CoopBuilders",sortedIdCsv(b.builders))
+  panelPart:SetAttribute("CoopInvited",sortedIdCsv(b.invited))
+  panelPart:SetAttribute("CoopRemoveAny",b.allowGuestRemoveAny==true)
+  local contribCount=0
+  if b.blocks and b.contribs and ownerId then
+   for j=1,#b.blocks do
+    local cid=b.contribs[j]
+    if cid~=nil and cid~=ownerId then contribCount+=1 end
+   end
+  end
+  panelPart:SetAttribute("CoopContribCount",contribCount)
  end
  local function isHelm(kind)
   local cb=getCB()
@@ -656,29 +780,39 @@ return function(signal)
   b.doors={} b.doorStates={} b.landingGears={} b.turrets={}
   b.buttons={} b.buttonStates={}
   b.links=b.links or {}
+  b.contribs=b.contribs or {}
   if b.owner then
    b.owner:SetAttribute("Assembled",b.assembled==true)
    b.owner:SetAttribute("Used",#b.blocks)
-   local left,used=remaining(b.owner,b.blocks,b)
-   for k=1,17 do
-    if left[k]~=nil then b.owner:SetAttribute("Stock"..k,left[k]) end
-   end
-   -- Delta-tracked Stock18..115 without double-subtraction
-   local newCache={}
-   local newLast={}
-   for k=18,115 do
-    if left[k]~=nil then
-     local rem=math.max(0,left[k])
-     b.owner:SetAttribute("Stock"..k,rem)
-     if (used[k] or 0)>0 then
-      newCache[k]=used[k]
-      newLast[k]=rem
-     end
-    end
-   end
-   b.placedCache=newCache
-   b.lastWrittenStock=newLast
   end
+  local involved={}
+  if b.owner then involved[b.owner.UserId]=b.owner end
+  if b.builders then
+   for uid in b.builders do
+    local u=findOnlinePlayer(uid)
+    if u then involved[uid]=u end
+   end
+  end
+  local nextContrib={}
+  for j=1,#b.blocks do
+   local uid=b.contribs[j]
+   if uid then
+    nextContrib[uid]=true
+    local u=findOnlinePlayer(uid)
+    if u then involved[uid]=u end
+   end
+  end
+  if b.lastContribUsers then
+   for uid in b.lastContribUsers do
+    local u=findOnlinePlayer(uid)
+    if u then involved[uid]=u end
+   end
+  end
+  b.lastContribUsers=nextContrib
+  for _,u in involved do
+   syncPlayerStock(u)
+  end
+  syncCoopAttrs(i)
   if #b.blocks==0 then
    b.links={}
    if b.build then b.build:Destroy() b.build=nil end
@@ -720,6 +854,8 @@ return function(signal)
    else
     wx,wy,wz=baseCenter.X+v[1]*3,baseCenter.Y+v[2]*3,baseCenter.Z+v[3]*3
    end
+   local legacyParts=(kind>=3 and kind<=17) and {} or nil
+   local legacyRotated=false
    local function part(dx,dy,dz,w,h,d,c,m,solid)
     local a=Instance.new("Part")
     a.Anchored=true a.Size=V(w,h,d) a.Position=V(wx+dx,wy+dy,wz+dz)
@@ -730,7 +866,22 @@ return function(signal)
     a:SetAttribute("Module",index)
     a:SetAttribute("ModuleKind",kind)
     if rot~=0 then a:SetAttribute("ModuleRot",rot) end
+    if legacyParts then legacyParts[#legacyParts+1]=a end
     return a
+   end
+   local function rotateLegacy()
+    if legacyRotated or not legacyParts or rot==0 or not CFrame.Angles then return end
+    legacyRotated=true
+    pcall(function()
+     local pivot=F(wx,wy,wz)
+     local inv=pivot:Inverse()
+     local turn=CFrame.Angles(0,rot*math.pi*0.5,0)
+     for _,lp in legacyParts do
+      if lp and lp.Parent and lp.CFrame then
+       lp.CFrame=pivot*turn*inv*lp.CFrame
+      end
+     end
+    end)
    end
    if kind==1 then
     if cb and cb.sculpt then
@@ -830,6 +981,7 @@ return function(signal)
     part(0,-.48,-1.24,2.52,.62,.28,ink)
     part(0,-.24,-1.39,2.1,.12,.06,cyan,M.Neon)
     if b.assembled then
+     rotateLegacy()
      Cockpit.fitCrewSeat(b,index,v,base,"Crew",signal,rot)
     end
    elseif kind==13 then
@@ -1077,25 +1229,66 @@ return function(signal)
      a.Shape=Enum.PartType.Cylinder a.Orientation=V(0,90,0)
     end
    end
+   rotateLegacy()
   end
  end
  local function free(pl)
   local i=owned[pl] if not i then return end
-  if bays[i].moveGate then bays[i].moveGate(0) end
+  local b=bays[i]
+  if b.moveGate then b.moveGate(0) end
+  local refundUsers=b.lastContribUsers or {}
+  if b.contribs then
+   for _,uid in b.contribs do if uid then refundUsers[uid]=true end end
+  end
+  if b.builders then
+   for uid in b.builders do
+    refundUsers[uid]=true
+    local u=findOnlinePlayer(uid)
+    if u then
+     if u:GetAttribute("CoopBay")==i then
+      u:SetAttribute("CoopBay",nil)
+      u:SetAttribute("CoopOwnerId",nil)
+     end
+     if u:GetAttribute("CoopVisitBay")==i then u:SetAttribute("CoopVisitBay",nil) end
+     signal:FireClient(u,"","CoopRevoked",i)
+    end
+   end
+  end
+  b.lastContribUsers=refundUsers
   owned[pl]=nil
-  bays[i].assembled=false bays[i].pilot=nil bays[i].blocks={} bays[i].links={} bays[i].crewSeats={}
-  bays[i].doors={} bays[i].doorStates={} bays[i].landingGears={} bays[i].turrets={}
-  bays[i].buttons={} bays[i].buttonStates={}
+  b.assembled=false b.pilot=nil b.blocks={} b.contribs={} b.links={} b.crewSeats={}
+  b.doors={} b.doorStates={} b.landingGears={} b.turrets={}
+  b.buttons={} b.buttonStates={}
+  b.invited={} b.builders={} b.allowGuestRemoveAny=false
   draw(i)
-  bays[i].placedCache={} bays[i].lastWrittenStock={} bays[i].shipCargo={}
-  bays[i].owner=nil
-  setBayLabel(i,"VACANT") setRegistryBayAttr(i,nil) pl:SetAttribute("Bay",nil)
+  b.placedCache={} b.lastWrittenStock={} b.shipCargo={}
+  b.owner=nil
+  syncCoopAttrs(i)
+  setBayLabel(i,(i==17) and "LEASE: 2,500 SC" or "VACANT") setRegistryBayAttr(i,nil) pl:SetAttribute("Bay",nil)
  end
  local function say(pl,msg) signal:FireClient(pl,msg,"Chime") end
- profiles.release=function(pl)free(pl) busy[pl]=nil end
+ profiles.release=function(pl)
+  free(pl)
+  busy[pl]=nil
+  playerPlacedCache[pl]=nil
+  playerLastWritten[pl]=nil
+  local uid=pl and pl.UserId
+  if uid then
+   knownPlayers[uid]=nil
+   for bi=1,17 do
+    local b=bays[bi]
+    if b and ((b.invited and b.invited[uid]) or (b.builders and b.builders[uid])) then
+     b.invited[uid]=nil
+     b.builders[uid]=nil
+     syncCoopAttrs(bi)
+    end
+   end
+  end
+ end
  game.Players.PlayerRemoving:Connect(profiles.release)
  signal.OnServerEvent:Connect(function(pl,key,action,n,v)
   if busy[pl] or pl:GetAttribute("Resetting") or not pl:GetAttribute("RegistryReady") then return end
+  if pl.UserId then knownPlayers[pl.UserId]=pl end
   if key=="RegistryTP" then
    local c=pl.Character local r=c and c.PrimaryPart
    if r and not r.Anchored and not c:GetAttribute("TransitOffset") and not c:GetAttribute("Flying") then
@@ -1114,21 +1307,145 @@ return function(signal)
   if action=="Exit" and not char:GetAttribute("Piloting") and char:GetAttribute("CrewShip") then
    exitCrewChar(pl,char,root) return
   end
+  if action=="AcceptInvite" then
+   if type(n)=="number" and bays[n] and bays[n].owner and bays[n].invited and bays[n].invited[pl.UserId]==true then
+    root.AssemblyLinearVelocity=V(0,0,0)
+    root.CFrame=F(baySpawnPos(n))
+    pl:SetAttribute("CoopVisitBay",n)
+    say(pl,"Joined "..bays[n].owner.Name.."'s Bay "..n.."!")
+   end
+   return
+  end
+  if action=="Edit" or action=="Wire" then
+   local targetIdx=(type(n)=="number" and n>=1 and n<=17) and n or owned[pl]
+   if not targetIdx or not bays[targetIdx] or not bays[targetIdx].owner then return end
+   local tb=bays[targetIdx]
+   local isOwner=(pl==tb.owner)
+   local isBuilder=(tb.builders and tb.builders[pl.UserId]==true)
+   if not isOwner and not isBuilder then return end
+   if tb.assembled then
+    say(pl,"Assembly locked. Clear deck to recover your modules.") return
+   end
+   if not nearDeckBay(root,targetIdx) then return end
+   tb.contribs=tb.contribs or {}
+   if action=="Edit" then
+    if type(v)~="table" then return end
+    local lim=gridLimits(targetIdx)
+    for j,k in {lim[1],lim[2],lim[3],MAX_BLOCK_ID} do
+     local a=v[j]
+     if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end
+    end
+    local rot=v[5]
+    if rot~=nil and (type(rot)~="number" or rot%1~=0 or rot<0 or rot>3) then return end
+    rot=rot or 0
+    for j,a in tb.blocks do
+     if frame.distance(a,v)==0 then
+      if v[4]==0 then
+       local contribId=tb.contribs[j] or (tb.owner and tb.owner.UserId)
+       if not isOwner and not tb.allowGuestRemoveAny and contribId~=pl.UserId then
+        say(pl,"You can only delete your own blocks (Owner can enable Delete Any in Co-op Settings).")
+        return
+       end
+       table.remove(tb.blocks,j)
+       local prevId=tb.contribs[j]
+       table.remove(tb.contribs,j)
+       if prevId then
+        tb.lastContribUsers=tb.lastContribUsers or {}
+        tb.lastContribUsers[prevId]=true
+       end
+       if tb.links then
+        local kept={}
+        for _,l in tb.links do
+         if l[1]~=j and l[2]~=j then
+          table.insert(kept,{l[1]>j and l[1]-1 or l[1],l[2]>j and l[2]-1 or l[2],l[3]})
+         end
+        end
+        tb.links=kept
+       end
+       draw(targetIdx)
+      end
+      return
+     end
+    end
+    if v[4]==0 then return end
+    local entry=(rot~=0) and {v[1],v[2],v[3],v[4],rot} or {v[1],v[2],v[3],v[4]}
+    local bx0,bx1,by0,by1,bz0,bz1=frame.bounds(entry)
+    if bx0<-lim[1] or bx1>lim[1] or by0<0 or by1>lim[2] or bz0<-lim[3] or bz1>lim[3] then
+     say(pl,"Module exceeds drydock grid bounds.") return
+    end
+    for _,a in tb.blocks do
+     if frame.distance(a,entry)==0 then return end
+    end
+    if remainingKindForPlayer(pl,v[4])<=0 then say(pl,"Out of stock.") return end
+    local supported=by0==0
+    if not supported then
+     for _,a in tb.blocks do if frame.distance(a,entry)==1 then supported=true break end end
+    end
+    if not supported then return end
+    table.insert(tb.blocks,entry)
+    tb.contribs[#tb.blocks]=pl.UserId
+    autoLink(tb,#tb.blocks)
+    draw(targetIdx) return
+   end
+   if action=="Wire" then
+    if type(v)~="table" then return end
+    local srcIdx,dstIdx,ch=v[1],v[2],v[3]
+    if type(srcIdx)~="number" or type(dstIdx)~="number" or type(ch)~="number" then return end
+    if srcIdx%1~=0 or dstIdx%1~=0 or ch%1~=0 then return end
+    if srcIdx<1 or srcIdx>#tb.blocks or dstIdx<1 or dstIdx>#tb.blocks or ch<1 or ch>4 then return end
+    if not isController(tb.blocks[srcIdx][4]) or not isControllable(tb.blocks[dstIdx][4]) then
+     say(pl,"Select a controller (Helm/Seat/Button/Sensor) and a controllable module.") return
+    end
+    tb.links=tb.links or {}
+    local existing=hasLink(tb.links,srcIdx,dstIdx)
+    if existing then
+     if tb.links[existing][3]==ch then
+      table.remove(tb.links,existing)
+      say(pl,"Wire removed.")
+     else
+      tb.links[existing][3]=ch
+      say(pl,"Wire updated to CH "..ch..".")
+     end
+    else
+     table.insert(tb.links,{srcIdx,dstIdx,ch})
+     say(pl,"Wired module #"..srcIdx.." → #"..dstIdx.." (CH "..ch..").")
+    end
+    draw(targetIdx) return
+   end
+  end
   local atAsterReg=near(0)
   local atOrbReg=near(100)
   if atAsterReg or atOrbReg then
    if action=="Claim" and not i and type(n)=="number" and bays[n] and not bays[n].owner then
-    local okReg=(atAsterReg and n>=1 and n<=12) or (atOrbReg and n>=13 and n<=16)
+    local okReg=(atAsterReg and n>=1 and n<=12) or (atOrbReg and n>=13 and n<=17)
     if okReg then
-     bays[n].owner=pl owned[pl]=n pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
-     setBayLabel(n,pl.Name) setRegistryBayAttr(n,pl.Name)
-     say(pl,(n>=13 and "Capital Drydock " or "Bay ")..n.." assigned. Select Transfer to depart.")
+     if n==17 and pl:GetAttribute("TitanLeased")~=true then
+      local cred=pl:GetAttribute("Credits") or 0
+      if cred<TITAN_FEE then
+       say(pl,"Titan Mega-Yard lease requires 2,500 SC.") return
+      end
+      pl:SetAttribute("Credits",cred-TITAN_FEE)
+      pl:SetAttribute("TitanLeased",true)
+      bays[n].owner=pl owned[pl]=n bays[n].bayIndex=n bays[n].isTitan=true
+      pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
+      setBayLabel(n,pl.Name) setRegistryBayAttr(n,pl.Name) syncCoopAttrs(n)
+      say(pl,"TITAN MEGA-YARD 17 LEASED (-2,500 SC)! 25×15×35 grid & 3× payouts active!")
+     else
+      bays[n].owner=pl owned[pl]=n bays[n].bayIndex=n bays[n].isTitan=(n==17)
+      pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
+      setBayLabel(n,pl.Name) setRegistryBayAttr(n,pl.Name) syncCoopAttrs(n)
+      if n==17 then
+       say(pl,"TITAN MEGA-YARD 17 assigned.")
+      else
+       say(pl,(n>=13 and "Capital Drydock " or "Bay ")..n.." assigned. Select Transfer to depart.")
+      end
+     end
     end
    elseif action=="Release" and i then free(pl) say(pl,"Bay released.") end
   end
   if action=="Return" and type(n)=="number" and bays[n] and near(n) then i=n end
   if action=="Visit" and type(n)=="number" and bays[n] and bays[n].owner then
-   local okReg=(atAsterReg and n>=1 and n<=12) or (atOrbReg and n>=13 and n<=16)
+   local okReg=(atAsterReg and n>=1 and n<=12) or (atOrbReg and n>=13 and n<=17)
    if okReg then i=n action="Go" end
   end
   if not i then return end
@@ -1164,6 +1481,7 @@ return function(signal)
      local dst=back and registrySpawnPos(regIdx) or baySpawnPos(i)
      root.CFrame=F(dst)
      root.AssemblyLinearVelocity=V(0,0,0) root.Anchored=false
+     if back then pl:SetAttribute("CoopVisitBay",nil) end
     end
     busy[pl]=nil return
    end
@@ -1174,6 +1492,75 @@ return function(signal)
   if action=="Exit" and b.pilot==char then
    Cockpit.exit(b,char)
    root.CFrame=F(exitPos)
+   return
+  end
+  if (action=="InvitePlayer" or action=="ToggleBuilder" or action=="ToggleRemoveAny" or action=="KickGuest") and near(i) and b.owner==pl then
+   if action=="InvitePlayer" then
+    if type(n)~="number" or n==pl.UserId then return end
+    local targetPl=findOnlinePlayer(n)
+    if not targetPl then say(pl,"Player is not online.") return end
+    b.invited[n]=true
+    syncCoopAttrs(i)
+    signal:FireClient(targetPl,"","CoopInvite",{bay=i,ownerName=pl.Name,ownerId=pl.UserId,isTitan=(i==17)})
+    say(pl,"Invited "..targetPl.Name.." to Bay "..i..".")
+   elseif action=="ToggleBuilder" then
+    if type(n)~="number" or n==pl.UserId then return end
+    local targetPl=findOnlinePlayer(n)
+    if b.builders[n] then
+     b.builders[n]=nil
+     if targetPl then
+      if targetPl:GetAttribute("CoopBay")==i then
+       targetPl:SetAttribute("CoopBay",nil)
+       targetPl:SetAttribute("CoopOwnerId",nil)
+      end
+      signal:FireClient(targetPl,"","CoopRevoked",i)
+      say(targetPl,"Builder access revoked for Bay "..i..".")
+     end
+     say(pl,"Revoked builder access.")
+    else
+     b.builders[n]=true
+     b.invited[n]=true
+     if targetPl then
+      targetPl:SetAttribute("CoopBay",i)
+      targetPl:SetAttribute("CoopOwnerId",pl.UserId)
+      say(targetPl,"Granted builder access for "..pl.Name.."'s Bay "..i.."!")
+      say(pl,"Granted builder access to "..targetPl.Name..".")
+     else
+      say(pl,"Granted builder access.")
+     end
+    end
+    syncCoopAttrs(i)
+   elseif action=="ToggleRemoveAny" then
+    b.allowGuestRemoveAny=not b.allowGuestRemoveAny
+    syncCoopAttrs(i)
+    say(pl,"Guests can delete any block: "..(b.allowGuestRemoveAny and "ON" or "OFF"))
+   elseif action=="KickGuest" then
+    if type(n)~="number" or n==pl.UserId then return end
+    b.invited[n]=nil
+    b.builders[n]=nil
+    local targetPl=findOnlinePlayer(n)
+    if targetPl then
+     if targetPl:GetAttribute("CoopBay")==i then
+      targetPl:SetAttribute("CoopBay",nil)
+      targetPl:SetAttribute("CoopOwnerId",nil)
+     end
+     if targetPl:GetAttribute("CoopVisitBay")==i then
+      targetPl:SetAttribute("CoopVisitBay",nil)
+     end
+     signal:FireClient(targetPl,"","CoopRevoked",i)
+     local tChar=targetPl.Character
+     local tRoot=tChar and tChar.PrimaryPart
+     if tRoot and nearDeckBay(tRoot,i) then
+      tRoot.AssemblyLinearVelocity=V(0,0,0)
+      tRoot.CFrame=F(registrySpawnPos(registryForBay(i)))
+     end
+     say(targetPl,"You were removed from "..pl.Name.."'s Bay "..i..".")
+     say(pl,"Removed "..targetPl.Name.." from Bay "..i..".")
+    else
+     say(pl,"Removed guest from Bay "..i..".")
+    end
+    syncCoopAttrs(i)
+   end
    return
   end
   if action=="Assemble" and near(i) and not b.assembled then
@@ -1192,9 +1579,7 @@ return function(signal)
   end
   if action=="TransferCargo" then
    local isPiloting=(b.pilot==char or char:GetAttribute("Piloting")==true)
-   local rx,ry,rz=(i>=13 and 44 or 24),(i>=13 and 46 or 28),(i>=13 and 58 or 38)
-   local d=root.Position-bCenter
-   local atBay=near(i) or (math.abs(d.X)<=rx and math.abs(d.Z)<=rz and math.abs(d.Y)<=ry)
+   local atBay=near(i) or nearDeckBay(root,i)
    if not isPiloting and not atBay then return end
    b.shipCargo=b.shipCargo or {}
    local maxKg=calcCargoMaxKg(b.blocks)
@@ -1235,6 +1620,9 @@ return function(signal)
    if not b.assembled or not b.seat or b.pilot~=char or b.seat.Occupant~=char:FindFirstChild("Humanoid") then
     say(pl,"Assemble at the terminal, then press F at your helm.") return
    end
+   b.bayIndex=i
+   b.isTitan=(i==17)
+   b.center=bayCenterPos(i)
    busy[pl]=true
    local ok,err=pcall(function()require(script.Parent.Sortie)(pl,b,x,signal,say)end)
    if b.owner==pl and b.moveGate then b.moveGate(0) end
@@ -1247,90 +1635,24 @@ return function(signal)
    if pl.Parent and owned[pl]==i then draw(i) end
    return
   end
-  local function nearDeck()
-   local d=root.Position-bCenter
-   local rx,ry,rz=(i>=13 and 44 or 24),(i>=13 and 46 or 28),(i>=13 and 58 or 38)
-   return math.abs(d.X)<=rx and math.abs(d.Z)<=rz and math.abs(d.Y)<=ry
-  end
-  if action=="Edit" then
-   if not nearDeck() or type(v)~="table" then return end
-   local lim=gridLimits(i)
-   for j,k in {lim[1],lim[2],lim[3],115} do
-    local a=v[j]
-    if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end
-   end
-   local rot=v[5]
-   if rot~=nil and (type(rot)~="number" or rot%1~=0 or rot<0 or rot>3) then return end
-   rot=rot or 0
-   for j,a in b.blocks do
-    if frame.distance(a,v)==0 then
-     if v[4]==0 then
-      table.remove(b.blocks,j)
-      if b.links then
-       local kept={}
-       for _,l in b.links do
-        if l[1]~=j and l[2]~=j then
-         table.insert(kept,{l[1]>j and l[1]-1 or l[1],l[2]>j and l[2]-1 or l[2],l[3]})
-        end
-       end
-       b.links=kept
-      end
-      draw(i)
-     end
-     return
-    end
-   end
-   if v[4]==0 then return end
-   local entry=(rot~=0) and {v[1],v[2],v[3],v[4],rot} or {v[1],v[2],v[3],v[4]}
-   local bx0,bx1,by0,by1,bz0,bz1=frame.bounds(entry)
-   if bx0<-lim[1] or bx1>lim[1] or by0<0 or by1>lim[2] or bz0<-lim[3] or bz1>lim[3] then
-    say(pl,"Module exceeds drydock grid bounds.") return
-   end
-   for _,a in b.blocks do
-    if frame.distance(a,entry)==0 then return end
-   end
-   if remainingForKind(pl,b.blocks,b,v[4])<=0 then say(pl,"Out of stock.") return end
-   local supported=by0==0
-   if not supported then
-    for _,a in b.blocks do if frame.distance(a,entry)==1 then supported=true break end end
-   end
-   if not supported then return end
-   table.insert(b.blocks,entry)
-   autoLink(b,#b.blocks)
-   draw(i) return
-  end
-  if action=="Wire" then
-   if not nearDeck() or type(v)~="table" then return end
-   local srcIdx,dstIdx,ch=v[1],v[2],v[3]
-   if type(srcIdx)~="number" or type(dstIdx)~="number" or type(ch)~="number" then return end
-   if srcIdx%1~=0 or dstIdx%1~=0 or ch%1~=0 then return end
-   if srcIdx<1 or srcIdx>#b.blocks or dstIdx<1 or dstIdx>#b.blocks or ch<1 or ch>4 then return end
-   if not isController(b.blocks[srcIdx][4]) or not isControllable(b.blocks[dstIdx][4]) then
-    say(pl,"Select a controller (Helm/Seat/Button/Sensor) and a controllable module.") return
-   end
-   b.links=b.links or {}
-   local existing=hasLink(b.links,srcIdx,dstIdx)
-   if existing then
-    if b.links[existing][3]==ch then
-     table.remove(b.links,existing)
-     say(pl,"Wire removed.")
-    else
-     b.links[existing][3]=ch
-     say(pl,"Wire updated to CH "..ch..".")
-    end
-   else
-    table.insert(b.links,{srcIdx,dstIdx,ch})
-    say(pl,"Wired module #"..srcIdx.." → #"..dstIdx.." (CH "..ch..").")
-   end
-   draw(i) return
-  end
   if not near(i) then return end
   if action=="Purchase" then
    say(pl,"Take T1 to the ship parts exchange.") return
   elseif action=="Example" then
+   if b.contribs then
+    b.lastContribUsers=b.lastContribUsers or {}
+    for _,uid in b.contribs do if uid then b.lastContribUsers[uid]=true end end
+   end
    b.blocks={{0,0,-1,2},{0,0,0,4},{0,0,1,3},{1,0,0,1},{-1,0,0,1},{0,0,-2,5}}
+   b.contribs={}
+   for j=1,#b.blocks do b.contribs[j]=b.owner and b.owner.UserId end
    b.links=sanitizeLinks(b.blocks,nil)
-  elseif action=="Clear" then b.blocks={} b.links={} b.assembled=false
+  elseif action=="Clear" then
+   if b.contribs then
+    b.lastContribUsers=b.lastContribUsers or {}
+    for _,uid in b.contribs do if uid then b.lastContribUsers[uid]=true end end
+   end
+   b.blocks={} b.contribs={} b.links={} b.assembled=false
   elseif action=="Save" or action=="Load" then
    busy[pl]=true
    local save=action=="Save"
@@ -1345,7 +1667,7 @@ return function(signal)
    local cleanPlan={}
    for _,block in plan do
     if type(block)~="table" or (#block~=4 and #block~=5) then return end
-    for j,max in {lim[1],lim[2],lim[3],115} do
+    for j,max in {lim[1],lim[2],lim[3],MAX_BLOCK_ID} do
      local a=block[j]
      if type(a)~="number" or a%1~=0 or math.abs(a)>max or (j==2 and a<0) or (j==4 and a<=0) then return end
     end
@@ -1358,10 +1680,16 @@ return function(signal)
     end
     cleanPlan[#cleanPlan+1]=entry
    end
-   local checkLeft=remaining(pl,cleanPlan,b)
+   local checkLeft=remainingForPlayer(pl,cleanPlan,i)
    for _,left in checkLeft do if left<0 then say(pl,"Blueprint exceeds current stock.") return end end
    for j,a in cleanPlan do for k=1,j-1 do if frame.distance(a,cleanPlan[k])==0 then say(pl,"Blueprint overlaps existing modules.") return end end end
+   if b.contribs then
+    b.lastContribUsers=b.lastContribUsers or {}
+    for _,uid in b.contribs do if uid then b.lastContribUsers[uid]=true end end
+   end
    b.blocks=cleanPlan
+   b.contribs={}
+   for j=1,#b.blocks do b.contribs[j]=b.owner and b.owner.UserId end
    b.links=sanitizeLinks(b.blocks,links)
    draw(i) say(pl,"Slot "..slot.." loaded. Press B to edit.") return
   else return end

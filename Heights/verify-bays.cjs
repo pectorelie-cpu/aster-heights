@@ -36,6 +36,14 @@ Color3.fromHex=function(c)assert(c:match("^%x+$") and #c==6) return c end
 local setup=(function()
 ${source}
 end)()
+local orb=Instance.new("Folder",workspace) orb.Name="OrbitalStation"
+function orb:GetDescendants() return self.children or {} end
+local reg100=Instance.new("Part",orb) reg100.Name="DockPanel" reg100.Position=V(2200,2654,-3315)
+reg100:SetAttribute("Index",100)
+local g17=Instance.new("Part",orb) g17.Name="BuildGrid" g17.Position=V(2200,2650.2,-3505)
+g17:SetAttribute("GridBay",17) g17:SetAttribute("CenterOffsetY",1.7)
+local p17=Instance.new("Part",orb) p17.Name="DockPanel" p17.Position=V(2222,2654.4,-3448.5)
+p17:SetAttribute("Index",17)
 local signal=Instance.new("RemoteEvent")
 setup(signal)
 local main=workspace:FindFirstChild("Dry docks")
@@ -154,7 +162,80 @@ for n=1,12 do
  send(pl,"Return") assert(r.CFrame.Position.Y>1600)
  r.Position=r.CFrame.Position send(pl,"Release") assert(not pl.attrs.Bay)
  send(second,"Claim",n) assert(second.attrs.Bay==n)
+ send(second,"Release") assert(not second.attrs.Bay)
 end
 print("12 bays: occupancy, return, transfer, blocks 1-17, Scrap Mechanic wiring, CrewSeat boarding/exit, save/load, assembly lock, double-height collision, pilot access and refund OK")
+-- Co-op multiplayer shipyard (own inventory, zero-duplication, delete protection, KickGuest) & R rotation
+do
+ local host,hr=guest(201)
+ local buddy,br=guest(202)
+ local origGetPlayers=game.Players.GetPlayers
+ game.Players.GetPlayers=function() return {host,buddy} end
+ local regPos=V(46,1604,-398)
+ hr.Position=regPos br.Position=regPos
+ send(host,"Claim",1) assert(host.attrs.Bay==1)
+ send(host,"Go")
+ hr.Position=V((1-6.5)*56+12,1536,-488)
+ host:SetAttribute("Roasters",1)
+ send(host,"Edit",1,{0,0,0,2,0})
+ send(host,"Edit",1,{0,0,1,13,1}) -- legacy block rotated with R!
+ assert(host.attrs.Used==2,"expected host used==2, got "..tostring(host.attrs.Used))
+ -- Invite & authorize buddy
+ send(host,"InvitePlayer",202)
+ send(buddy,"AcceptInvite",1)
+ assert(buddy.attrs.CoopVisitBay==1)
+ send(host,"ToggleBuilder",202)
+ assert(buddy.attrs.CoopBay==1 and buddy.attrs.CoopOwnerId==201)
+ br.Position=V((1-6.5)*56+12,1536,-488)
+ local hostPlatesBefore=host.attrs.Stock1
+ local buddyPlatesBefore=buddy.attrs.Stock1 or 2
+ -- Buddy places rotated 1x1 shower (122) & plate (1) using buddy's OWN stock
+ buddy:SetAttribute("Stock122",2)
+ buddy:SetAttribute("Stock123",2)
+ buddy:SetAttribute("Stock140",1)
+ send(buddy,"Edit",1,{1,0,0,1,0})
+ assert(buddy.attrs.Stock1==buddyPlatesBefore-1,"buddy stock1 must decrement")
+ assert(host.attrs.Stock1==hostPlatesBefore,"host stock1 must remain untouched")
+ send(buddy,"Edit",1,{1,0,1,122,2}) -- Space Shower rotated 180 deg
+ send(buddy,"Edit",1,{-1,0,0,123,3}) -- Zero-G Toilet rotated 270 deg
+ assert(buddy.attrs.Stock122==1 and buddy.attrs.Stock123==1)
+ -- Delete protection: buddy cannot delete host block {0,0,1} when allowGuestRemoveAny=false
+ send(buddy,"Edit",1,{0,0,1,0})
+ assert(host.attrs.Used==5,"buddy must not delete host block when RemoveAny is OFF")
+ -- Buddy deletes own block {1,0,0} -> refunded strictly to buddy!
+ send(buddy,"Edit",1,{1,0,0,0})
+ assert(buddy.attrs.Stock1==buddyPlatesBefore and host.attrs.Stock1==hostPlatesBefore,"refund must go to buddy only")
+ -- Owner enables ToggleRemoveAny -> buddy can delete host block {0,0,1}, refunding strictly to host!
+ send(host,"ToggleRemoveAny")
+ local hostRoastBefore=host.attrs.Stock13
+ send(buddy,"Edit",1,{0,0,1,0})
+ assert(host.attrs.Stock13==hostRoastBefore+1,"deleted host block must refund to host")
+ -- KickGuest revokes access cleanly
+ send(host,"KickGuest",202)
+ assert(not buddy.attrs.CoopBay and not buddy.attrs.CoopOwnerId)
+ send(host,"Clear")
+ assert(buddy.attrs.Stock122==2 and buddy.attrs.Stock123==2,"Clear must refund remaining buddy blocks")
+ hr.Position=V((1-6.5)*56+12,1536,-488)
+ send(host,"Return",1)
+ send(host,"Release")
+ game.Players.GetPlayers=origGetPlayers
+end
+-- Paid Titan Mega-Yard Bay 17 lease & 25x15x35 grid
+do
+ local tycoon,tr=guest(303)
+ tr.Position=V(2200,2654,-3312)
+ tycoon:SetAttribute("Credits",2499)
+ send(tycoon,"Claim",17)
+ assert(not tycoon.attrs.Bay and not tycoon.attrs.TitanLeased,"Bay 17 must require 2,500 SC")
+ tycoon:SetAttribute("Credits",3000)
+ send(tycoon,"Claim",17)
+ assert(tycoon.attrs.Bay==17 and tycoon.attrs.TitanLeased and tycoon.attrs.Credits==500,"Bay 17 paid lease failed")
+ tr.Position=V(2200,2654,-3505)
+ tycoon:SetAttribute("Stock120",1)
+ send(tycoon,"Edit",17,{8,0,12,2,0})
+ send(tycoon,"Edit",17,{8,0,14,120,1}) -- 3x2x3 Titan Freight Hold at far edge of 25x15x35 grid!
+ assert(tycoon.attrs.Used==2 and tycoon.attrs.Stock120==0,"Titan Bay 17 large-grid edit failed")
+end
+print("Co-op building (own stock, zero-dupe, delete protection, KickGuest), universal R rotation & paid Titan Bay 17 OK")
 `)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}

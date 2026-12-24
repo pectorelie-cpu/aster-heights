@@ -9,6 +9,7 @@ local function vdot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
 local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME=V(0,2200,-10000),560,1500,720,"NOVA-9"
 local J_CENTER,J_RAD,J_SOI,J_ATMO,J_NAME=V(-6500,2400,-6800),500,1400,680,"JAVA-7"
 local A_CENTER,A_NAME,A_PAD_RAD=V(2200,2650,-3200),"AETHERIA",240
+local TITAN_SORTIE_BASE,TITAN_SORTIE_PER_BLOCK,TITAN_SORTIE_CAP,TITAN_COOP_BONUS,TITAN_MINING_MULT=450,15,2500,0.50,2.5
 do
  local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)
  if ok and type(cat)=="table" then
@@ -35,6 +36,14 @@ do
    A_CENTER=V(s.center[1],s.center[2],s.center[3])
    A_NAME=s.name or A_NAME
    A_PAD_RAD=s.padRadius or A_PAD_RAD
+  end
+  if type(cat.titanYard)=="table" then
+   local ty=cat.titanYard
+   TITAN_SORTIE_BASE=ty.sortieBase or TITAN_SORTIE_BASE
+   TITAN_SORTIE_PER_BLOCK=ty.sortiePerBlock or TITAN_SORTIE_PER_BLOCK
+   TITAN_SORTIE_CAP=ty.sortieCap or TITAN_SORTIE_CAP
+   TITAN_COOP_BONUS=ty.coopBonus or TITAN_COOP_BONUS
+   TITAN_MINING_MULT=ty.miningMult or TITAN_MINING_MULT
   end
  end
 end
@@ -153,12 +162,32 @@ return function(pl,b,x,signal,say)
   if isHelm(v[4]) then cockpit=i elseif isEngine(v[4]) then engine=i elseif isGyro(v[4]) then gyro=i end
  end
  if not cockpit or not engine or not gyro then say(pl,"Fit a cockpit, gyroscope and reactor before launch.") return end
- local origin=V(x,1533.9,-521)+cell(b.blocks[cockpit])*3
+ local isTitan=(b.isTitan==true) or (b.bayIndex==17)
+ local bayCenter,entry,gateHalfW,gateHalfH,bayHalfZ
+ if b.bayIndex and b.bayIndex>=13 and b.center then
+  bayCenter=b.center
+  local gateDist=isTitan and 62 or 36.2
+  gateHalfW=isTitan and 38 or 23
+  gateHalfH=isTitan and 27 or 18
+  bayHalfZ=gateDist
+  entry=bayCenter+V(0,gateHalfH,-gateDist)
+ else
+  bayCenter=V(x,1533.9,-521)
+  entry=V(x,1551,-569)
+  gateHalfW=21
+  gateHalfH=19
+  bayHalfZ=48
+ end
+ local bayMidZ=bayCenter.Z
+ local gateZ=entry.Z
+ local bayBackZ=bayMidZ+bayHalfZ
+ local origin=bayCenter+cell(b.blocks[cockpit])*3
  if (root.Position-origin).Magnitude>12 then say(pl,"Move within 12 studs of your cockpit.") return end
  local valid,reason=require(script.Parent.Airframe).validate(b.blocks)
  if not valid then say(pl,reason) return end
  local c=b.blocks[cockpit]
- local entry=V(x,1551,-569)
+ local sawCrew=false
+ local coopUserIds={}
  local hp={} local pieces={} local spotLights={}
  for i,v in b.blocks do hp[i]=blockMaxHp(v[4]) pieces[i]={} end
  for _,a in b.build:GetChildren() do
@@ -305,7 +334,7 @@ return function(pl,b,x,signal,say)
  end
  local function atmosphere(p)
   if p.Y>=1588 and (p.X*p.X+p.Z*p.Z)/540^2+((p.Y-1588)/379)^2<=1 then return "DOME" end
-  if gate==0 and not cleared and math.abs(p.X-x)<=22 and math.abs(p.Y-1551)<=19 and math.abs(p.Z+521)<=48 then return "BAY" end
+  if gate==0 and not cleared and math.abs(p.X-entry.X)<=(gateHalfW+1) and math.abs(p.Y-entry.Y)<=gateHalfH and math.abs(p.Z-bayMidZ)<=bayHalfZ then return "BAY" end
   if mag(p-P_CENTER)<=P_ATMO then return P_NAME end
   if mag(p-J_CENTER)<=J_ATMO then return J_NAME end
   if mag(p-A_CENTER)<=130 then return A_NAME end
@@ -509,6 +538,11 @@ return function(pl,b,x,signal,say)
       table.insert(ignored,occChar)
       addedCrew=true
      end
+     local crewPl=getCrewPlayer(cs)
+     if crewPl and crewPl~=pl then
+      sawCrew=true
+      coopUserIds[crewPl.UserId]=true
+     end
     end
     if addedCrew then
      filter.FilterDescendantsInstances=ignored
@@ -580,10 +614,12 @@ return function(pl,b,x,signal,say)
        pcall(function() workspace.Terrain:FillBall(hp0,9,Enum.Material.Air) end)
        local dy=math.min(12,activeDrillYield>0 and activeDrillYield or drillYieldSum)
        local yield=3*dy
+       if isTitan then yield=math.ceil(yield*TITAN_MINING_MULT) end
        pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
        if inNova or inJava then
         local beanKey=inNova and "AlbaRaw" or "JavaRaw"
         local beans=math.floor(math.random(350,700)*dy)
+        if isTitan then beans=math.ceil(beans*TITAN_MINING_MULT) end
         local _,cargoMax=totals(bins[3])
         local usedG=0
         b.shipCargo=b.shipCargo or {}
@@ -684,7 +720,7 @@ return function(pl,b,x,signal,say)
       notify("APPROACH NOVA-9, JAVA-7 OR AETHERIA")
      end
     end
-    local inDoor=math.abs(cf.Position.Z+569)<radius+1 and math.abs(cf.Position.X-x)<22+radius and math.abs(cf.Position.Y-1551)<19+radius
+    local inDoor=math.abs(cf.Position.Z-gateZ)<radius+1 and math.abs(cf.Position.X-entry.X)<(gateHalfW+1)+radius and math.abs(cf.Position.Y-entry.Y)<gateHalfH+radius
     if st.request then
      st.request=false
      if not live then notify("LINK LOST")
@@ -797,7 +833,7 @@ return function(pl,b,x,signal,say)
      end
      if live and st.brake and brakes==0 then notify("NO RETRO") end
     end
-    local inside=not releasing and hp[cockpit]>0 and cf.Position.Z> -569 and cf.Position.Z< -473
+    local inside=not releasing and hp[cockpit]>0 and cf.Position.Z> gateZ and cf.Position.Z< bayBackZ
     if inside then
      for i,box in boxes do
       if hp[i]<=0 then continue end
@@ -806,8 +842,8 @@ return function(pl,b,x,signal,say)
       local function extent(axis)
        return math.abs(cf.RightVector[axis])*half.X+math.abs(cf.UpVector[axis])*half.Y+math.abs(cf.LookVector[axis])*half.Z
       end
-      if math.abs(center.Z+521)+extent("Z")>47.9 or math.abs(center.X-x)+extent("X")>22.1
-       or math.abs(center.Y-1551)+extent("Y")>19.1 then inside=false break end
+      if math.abs(center.Z-bayMidZ)+extent("Z")>(bayHalfZ-0.1) or math.abs(center.X-entry.X)+extent("X")>(gateHalfW+1.1)
+       or math.abs(center.Y-entry.Y)+extent("Y")>(gateHalfH+0.1) then inside=false break end
      end
     end
     st.inside=inside
@@ -847,8 +883,8 @@ return function(pl,b,x,signal,say)
      else
       vel=V()
       local startPose=cf
-      local hub=F(V(x,1551,-521))
-      local approachPose=F(origin+V(0,math.min(7,1551-origin.Y),0))
+      local hub=F(V(entry.X,entry.Y,bayMidZ))
+      local approachPose=F(origin+V(0,math.min(7,entry.Y-origin.Y),0))
       local elapsed=0
       local initialGate=gate
       while elapsed<3 and seated() and b.owner==pl and pl.Character==char and char.Humanoid.Health>0 do
@@ -970,12 +1006,12 @@ return function(pl,b,x,signal,say)
       local before=cf.Position
       local after=before+travel
       -- The pressure field only spans this doorway. Other bays have their own solid shields.
-      local outbound=before.Z>=-569 and after.Z< -569
-      local inbound=before.Z< -569 and after.Z>=-569
+      local outbound=before.Z>=gateZ and after.Z< gateZ
+      local inbound=before.Z< gateZ and after.Z>=gateZ
       local blocked=false
       if outbound or inbound then
-       local at=before:Lerp(after,(-569-before.Z)/travel.Z)
-       if math.abs(at.X-x)<=21 and math.abs(at.Y-1551)<=19 then
+       local at=before:Lerp(after,(gateZ-before.Z)/travel.Z)
+       if math.abs(at.X-entry.X)<=gateHalfW and math.abs(at.Y-entry.Y)<=gateHalfH then
         if gate<.999 or not cleared then
          blocked=true vel=V(vel.X,vel.Y,0)
          notify(outbound and "OPEN GATE" or "ACCESS DENIED")
@@ -984,7 +1020,7 @@ return function(pl,b,x,signal,say)
        end
       end
       if not blocked then cf+=travel end
-      if cf.Position.Z< -570 then crossed=false end
+      if cf.Position.Z< gateZ-1 then crossed=false end
      end
     end
    end
@@ -1060,7 +1096,11 @@ return function(pl,b,x,signal,say)
     if cRoot and cRoot.Parent then
      pcall(function()
       cRoot.Anchored=false
-      cRoot.CFrame=F(x+4,1536,-498)
+      if b.bayIndex and b.bayIndex>=13 then
+       cRoot.CFrame=F(bayCenter.X+4,bayCenter.Y+2.1,bayCenter.Z+(isTitan and 56 or 34))
+      else
+       cRoot.CFrame=F(x+4,1536,-498)
+      end
      end)
     end
    end
@@ -1075,14 +1115,53 @@ return function(pl,b,x,signal,say)
  char:SetAttribute("Flying",nil)
  if root.Parent then root.Anchored=false end
  if pl.Parent and b.owner==pl then
-  for i=#hp,1,-1 do if hp[i]<=0 then table.remove(b.blocks,i) end end
+  if type(b.contribs)=="table" then
+   for _,uid in b.contribs do
+    if type(uid)=="number" and uid~=pl.UserId then coopUserIds[uid]=true end
+   end
+  end
+  local hasCoop=sawCrew or next(coopUserIds)~=nil
+  for i=#hp,1,-1 do
+   if hp[i]<=0 then
+    table.remove(b.blocks,i)
+    if type(b.contribs)=="table" and b.contribs[i]~=nil then
+     table.remove(b.contribs,i)
+    end
+   end
+  end
   if depleted then say(pl,"Oxygen depleted. Emergency return to bay.")
-  elseif landed and departed then pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+25) say(pl,"Manual landing complete   /   +25 SC")
+  elseif landed and departed then
+   if isTitan then
+    local base=math.min(TITAN_SORTIE_CAP,TITAN_SORTIE_BASE+#b.blocks*TITAN_SORTIE_PER_BLOCK)
+    if hasCoop then base=math.floor(base*(1+TITAN_COOP_BONUS)) end
+    pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+base)
+    say(pl,"TITAN CONTRACT COMPLETE  /  +"..base.." SC"..(hasCoop and " (CO-OP +50%!)" or ""))
+    if hasCoop and game.Players and game.Players.GetPlayers then
+     local okP,list=pcall(function() return game.Players:GetPlayers() end)
+     if okP and type(list)=="table" then
+      local share=math.floor(base*TITAN_COOP_BONUS)
+      for _,cPl in list do
+       if cPl and cPl~=pl and cPl.Parent and coopUserIds[cPl.UserId] then
+        cPl:SetAttribute("Credits",(cPl:GetAttribute("Credits") or 0)+share)
+        say(cPl,"TITAN CO-OP PAYOUT  /  +"..share.." SC")
+       end
+      end
+     end
+    end
+   else
+    pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+25)
+    say(pl,"Manual landing complete   /   +25 SC")
+   end
   elseif not landed and st.home then
    local msg="Emergency return to your bay."
    if departed and t>6 and hp[cockpit]>0 then
-    pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+15)
-    msg=msg.."   /   +15 SC"
+    if isTitan then
+     pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+180)
+     msg="TITAN SORTIE RETURN  /  +180 SC"
+    else
+     pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+15)
+     msg=msg.."   /   +15 SC"
+    end
    end
    say(pl,msg)
   end

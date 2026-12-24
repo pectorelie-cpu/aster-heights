@@ -61,6 +61,17 @@ channels={
   {key="JavaInfused",name="Java Bio-Crystal Reserve",origin="JAVA-7",sellPerKg=1760,unit="g",color="c6a4ff"}
  },
  station={name="AETHERIA",center={2200,2650,-3200},padRadius=240,bonus=1.15},
+ titanYard={
+  bay=17,
+  leaseFee=2500,
+  gridLimits={12,14,17},
+  sortieBase=450,
+  sortiePerBlock=15,
+  sortieCap=2500,
+  coopBonus=0.50,
+  marketBonus=1.50,
+  miningMult=2.5,
+ },
  consumables={
   {key="CyberEspresso",name="Cyber-Espresso Can",price=12,max=20,heal=15,speed=22,jump=nil,dur=25,tag="Vending",accent="84f5ed",desc="+15 HP • +Speed Boost (25s)"},
   {key="MedGelCoffee",name="Aster Med-Latte Shot",price=18,max=20,heal=45,speed=nil,jump=nil,dur=0,tag="Vending",accent="66e896",desc="+45 HP Instant Heal"},

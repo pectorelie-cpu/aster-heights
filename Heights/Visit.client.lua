@@ -792,7 +792,7 @@ local function profileMenu(dev)
      local b=ui(body,q[1],q[2],32,q[3],28,q[6])
      b.Font=Enum.Font.GothamBold b.TextSize=10 corner(b,2) glassBtn(b,q[5],q[4],q[5] and "fff1d6" or nil)
     end
-    local all9999Btn=ui(body,"ALL 115 BLOCKS → 9999 + CONSUMABLES",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
+    local all9999Btn=ui(body,"ALL 140 BLOCKS → 9999 + CONSUMABLES",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
     all9999Btn.Font=Enum.Font.GothamBold all9999Btn.TextSize=10 corner(all9999Btn,2)
     glassBtn(all9999Btn,true,"ffd46a","fff4d4")
     all9999Btn.BackgroundColor3=C("2c220a") all9999Btn.BackgroundTransparency=.12
@@ -808,6 +808,7 @@ local function profileMenu(dev)
      {"WPN","Weapons","ff6758"},
      {"LIFE","Life","7ec8e3"},
      {"IND","Industry","d2a97e"},
+     {"STORAGE","Storage","d2a97e"},
      {"PIPES","Pipes","ffb967"},
      {"DECOR","Decor","ff9ed2"},
      {"LOG","Logic","c6a4ff"},
@@ -844,9 +845,11 @@ local function profileMenu(dev)
      if capitalBlocks and capitalBlocks.blocks then
       for _,spec in ipairs(capitalBlocks.blocks) do
        local isPipeSpec=(spec.isPipe==true) or (spec.id>=101 and spec.id<=105)
-       local isDecorSpec=(spec.isDecor==true) or (spec.id>=106 and spec.id<=115)
-       if not catId or (catId=="Pipes" and isPipeSpec) or (catId=="Decor" and isDecorSpec) or (catId~="Pipes" and catId~="Decor" and spec.cat==catId) then
-        table.insert(list,{id=spec.id,name=spec.name,accent=isDecorSpec and "ff9ed2" or (spec.accent or "84f5ed")})
+       local isDecorSpec=(spec.isDecor==true) or (spec.id>=106 and spec.id<=115) or (spec.id>=122 and spec.id<=140)
+       local isStorageSpec=(spec.isStorage==true) or (spec.role=="cargo") or (spec.id>=116 and spec.id<=121)
+       if not catId or (catId=="Pipes" and isPipeSpec) or (catId=="Decor" and isDecorSpec) or (catId=="Storage" and isStorageSpec) or (catId~="Pipes" and catId~="Decor" and catId~="Storage" and spec.cat==catId) then
+        local accent=isDecorSpec and "ff9ed2" or (isStorageSpec and "d2a97e" or (spec.accent or "84f5ed"))
+        table.insert(list,{id=spec.id,name=spec.name,accent=accent})
        end
       end
      else
@@ -875,7 +878,7 @@ local function profileMenu(dev)
       table.insert(scrollHooks,pl:GetAttributeChangedSignal(attr):Connect(stock))
      end
     end
-    local pillGap=3
+    local pillGap=2
     local pillW=math.floor((592-pillGap*(#CAT_PILLS-1))/#CAT_PILLS)
     for i,p in CAT_PILLS do
      local pb=ui(body,p[1],(i-1)*(pillW+pillGap),97,pillW,22,function()populateBlocks(p[2])end)
@@ -937,6 +940,7 @@ local function profileMenu(dev)
      {"NOVA-9 PLANET (NORTH)",V(0,2772,-10000),false,"ffb971"},{"NOVA-9 PLANET (SOUTH)",V(0,1628,-10000),false,"ffb971"},
      {"JAVA-7 PLANET (NORTH)",V(-6500,2915,-6800),false,"66e896"},{"AETHERIA ORBITAL YARD",V(2200,2655,-3150),false,accentHex},
      {"LINE S1 SHUTTLE PAD",V(-22,1605,-382),false,accentHex},
+     {"TITAN MEGA-YARD (BAY 17)",V(2200,2655,-3455),false,"ffd46a"},
     }
     for i,sp in ipairs(spots) do
      local col=(i-1)%2 local row=math.floor((i-1)/2)
@@ -2165,9 +2169,10 @@ do
   end
   refreshConsumables()
 
-  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital, Pipe & Decor Blocks 18..115 + Companion Bots)
-  local modHead=secHead("SHIPYARD MODULES (17 CORE)",24,448,368)
-  local botReadout=secHead("COMPANION BOTS   0 / 3",396,448,240,Enum.TextXAlignment.Right)
+  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital, Storage, Pipe & Decor Blocks 18..140 + Companion Bots)
+  local modHead=secHead("SHIPYARD MODULES (17 CORE)",24,448,436)
+  modHead.TextTruncate=Enum.TextTruncate.AtEnd
+  local botReadout=secHead("COMPANION BOTS   0 / 3",464,448,172,Enum.TextXAlignment.Right)
   botReadout.TextColor3=C("9ab8c9")
   local function syncBots()
    local n=tonumber(pl:GetAttribute("CompanionBots")) or 0
@@ -2195,7 +2200,8 @@ do
   modPad.PaddingBottom=UDim.new(0,4)
 
   local function getModuleSizeBadge(k,spec)
-   local isDecor=(spec and spec.isDecor==true) or (k>=106 and k<=115)
+   local isDecor=(spec and spec.isDecor==true) or (k>=106 and k<=115) or (k>=122 and k<=140)
+   local isStorage=(spec and spec.isStorage==true) or (spec and spec.role=="cargo") or (k>=116 and k<=121)
    local label
    if capitalBlocks and capitalBlocks.sizeLabel then
     label=capitalBlocks.sizeLabel(spec or k)
@@ -2214,28 +2220,32 @@ do
     label="1×1"
    end
    local badgeCol
-   if isDecor then
-    badgeCol="ff9ed2"
-   elseif label=="MICRO" then
+   if label=="MICRO" then
     badgeCol="68ede7"
    elseif string.find(label,"3×") then
     badgeCol="c6a4ff"
    elseif string.find(label,"2×") then
     badgeCol="ffb971"
+   elseif isDecor then
+    badgeCol="ff9ed2"
+   elseif isStorage then
+    badgeCol="d2a97e"
    else
     badgeCol="84f5ed"
    end
-   return label,badgeCol,isDecor
+   return label,badgeCol,isDecor,isStorage
   end
 
   local modTiles={}
   local function updateModHeader()
-   local capOwned,pipeOwned,decorOwned=0,0,0
-   for k=18,115 do
+   local capOwned,storageOwned,pipeOwned,decorOwned=0,0,0,0
+   for k=18,140 do
     if (tonumber(pl:GetAttribute("Stock"..k)) or 0)>0 then
      local spec=getBlockSpec(k)
-     if (spec and spec.isDecor==true) or (k>=106 and k<=115) then
+     if (spec and spec.isDecor==true) or (k>=106 and k<=115) or (k>=122 and k<=140) then
       decorOwned+=1
+     elseif (spec and spec.isStorage==true) or (spec and spec.role=="cargo") or (k>=116 and k<=121) then
+      storageOwned+=1
      elseif (spec and spec.isPipe==true) or (k>=101 and k<=105) then
       pipeOwned+=1
      else
@@ -2245,9 +2255,10 @@ do
    end
    local parts={"17 CORE"}
    if capOwned>0 then table.insert(parts,capOwned.." CAP") end
+   if storageOwned>0 then table.insert(parts,storageOwned.." STOR") end
    if pipeOwned>0 then table.insert(parts,pipeOwned.." PIPES") end
    if decorOwned>0 then table.insert(parts,decorOwned.." DECOR") end
-   modHead.Text=#parts>1 and ("SHIPYARD MODULES  •  "..table.concat(parts," + ")) or "SHIPYARD MODULES (17 CORE)"
+   modHead.Text=#parts>1 and ("MODULES  •  "..table.concat(parts," + ")) or "SHIPYARD MODULES (17 CORE)"
   end
   local function ensureModTile(k)
    local entry=modTiles[k]
@@ -2263,19 +2274,20 @@ do
    if not entry then
     local spec=getBlockSpec(k)
     local name=(spec and spec.name) or (MODULES[k] and MODULES[k][1]) or ("Block #"..k)
-    local sizeText,badgeCol,isDecor=getModuleSizeBadge(k,spec)
-    local acc=isDecor and "ff9ed2" or ((spec and spec.accent) or "84f5ed")
+    local sizeText,badgeCol,isDecor,isStorage=getModuleSizeBadge(k,spec)
+    local acc=isDecor and "ff9ed2" or (isStorage and "d2a97e" or ((spec and spec.accent) or "84f5ed"))
     local tile=Instance.new("Frame",modScroll)
     tile.LayoutOrder=k
     tile.Size=UDim2.fromOffset(194,40)
     tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.32 tile.BorderSizePixel=0
     corner(tile,2)
     local st=hairline(tile,acc,.80)
-    if isDecor then accentBar(tile,"ff9ed2",.14,"left") end
+    if isDecor then accentBar(tile,"ff9ed2",.14,"left")
+    elseif isStorage then accentBar(tile,"d2a97e",.14,"left") end
     local mName=ui(tile,name,8,3,144,18)
     mName.BackgroundTransparency=1 mName.Font=Enum.Font.GothamMedium mName.TextSize=11
     mName.TextTruncate=Enum.TextTruncate.AtEnd
-    mName.TextColor3=C(isDecor and "ffe6f3" or "dce6ef") mName.TextXAlignment=Enum.TextXAlignment.Left
+    mName.TextColor3=C(isDecor and "ffe6f3" or (isStorage and "fff0de" or "dce6ef")) mName.TextXAlignment=Enum.TextXAlignment.Left
     local badgeW=#sizeText>=5 and 40 or 30
     local szBadge=ui(tile,sizeText,8,22,badgeW,14)
     szBadge.BackgroundColor3=C(badgeCol):Lerp(C("060d14"),.78)
@@ -2292,6 +2304,14 @@ do
      dTag.TextColor3=C("ff9ed2")
      corner(dTag,2)
      hairline(dTag,"ff9ed2",.45)
+    elseif isStorage then
+     local sTag=ui(tile,"STOR",8+badgeW+4,22,32,14)
+     sTag.BackgroundColor3=C("d2a97e"):Lerp(C("060d14"),.80)
+     sTag.BackgroundTransparency=.12
+     sTag.Font=Enum.Font.GothamBold sTag.TextSize=7
+     sTag.TextColor3=C("d2a97e")
+     corner(sTag,2)
+     hairline(sTag,"d2a97e",.45)
     end
     local mCount=ui(tile,"0",152,0,34,40)
     mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=13
@@ -2303,7 +2323,7 @@ do
    entry.count.TextColor3=C(n>0 and entry.acc or "5c7282")
    entry.st.Transparency=n>0 and .60 or .84
   end
-  for k=1,115 do
+  for k=1,140 do
    ensureModTile(k)
    table.insert(hooks,pl:GetAttributeChangedSignal("Stock"..k):Connect(function()
     ensureModTile(k)
