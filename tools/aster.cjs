@@ -9,7 +9,9 @@ function run(cmd,args,out=false){
 }
 const git=(...args)=>run('git',args,true)
 const main=path.dirname(path.resolve(git('rev-parse','--git-common-dir')))
-const rojo=path.join(process.env.USERPROFILE,'.aftman/tool-storage/rojo-rbx/rojo/7.7.0-rc.1/rojo.exe')
+const rojo781=path.join(process.env.USERPROFILE,'.aftman/tool-storage/rojo-rbx/rojo/7.8.1/rojo.exe')
+const rojo770=path.join(process.env.USERPROFILE,'.aftman/tool-storage/rojo-rbx/rojo/7.7.0-rc.1/rojo.exe')
+const rojo=fs.existsSync(rojo781)?rojo781:rojo770
 const gh=path.join(process.env.LOCALAPPDATA,'AsterDev/gh/bin/gh.exe')
 const remote=()=>git('remote').split('\n').includes('origin')
 function clean(){check(!git('status','--porcelain'),'Uncommitted changes. Inspect git status.')}
@@ -57,8 +59,55 @@ function test(){
  run('tools/luau-compile.exe',['--null',...Object.values(nodes)])
  for(const file of fs.readdirSync('Heights').filter(x=>x.endsWith('.cjs')))run(process.execPath,['Heights/'+file])
 }
+function decodeMsgpack(buf){
+ let pos=0
+ const view=new DataView(buf.buffer,buf.byteOffset,buf.byteLength)
+ const readStr=n=>{const s=buf.subarray(pos,pos+n).toString('utf8');pos+=n;return s}
+ const readBin=n=>{const b=buf.subarray(pos,pos+n);pos+=n;return b}
+ const readArr=n=>{const a=new Array(n);for(let i=0;i<n;i++)a[i]=dec();return a}
+ const readMap=n=>{const o={};for(let i=0;i<n;i++){const k=dec();o[k]=dec()}return o}
+ function dec(){
+  const b=buf[pos++]
+  if(b<=0x7f)return b
+  if(b>=0xe0)return b-0x100
+  if((b&0xe0)===0xa0)return readStr(b&0x1f)
+  if((b&0xf0)===0x90)return readArr(b&0x0f)
+  if((b&0xf0)===0x80)return readMap(b&0x0f)
+  if(b===0xc0)return null
+  if(b===0xc2)return false
+  if(b===0xc3)return true
+  if(b===0xc4)return readBin(buf[pos++])
+  if(b===0xc5){const n=view.getUint16(pos);pos+=2;return readBin(n)}
+  if(b===0xc6){const n=view.getUint32(pos);pos+=4;return readBin(n)}
+  if(b===0xca){const v=view.getFloat32(pos);pos+=4;return v}
+  if(b===0xcb){const v=view.getFloat64(pos);pos+=8;return v}
+  if(b===0xcc)return buf[pos++]
+  if(b===0xcd){const v=view.getUint16(pos);pos+=2;return v}
+  if(b===0xce){const v=view.getUint32(pos);pos+=4;return v}
+  if(b===0xcf){const v=Number(view.getBigUint64(pos));pos+=8;return v}
+  if(b===0xd0){const v=view.getInt8(pos);pos+=1;return v}
+  if(b===0xd1){const v=view.getInt16(pos);pos+=2;return v}
+  if(b===0xd2){const v=view.getInt32(pos);pos+=4;return v}
+  if(b===0xd3){const v=Number(view.getBigInt64(pos));pos+=8;return v}
+  if(b===0xd9)return readStr(buf[pos++])
+  if(b===0xda){const n=view.getUint16(pos);pos+=2;return readStr(n)}
+  if(b===0xdb){const n=view.getUint32(pos);pos+=4;return readStr(n)}
+  if(b===0xdc){const n=view.getUint16(pos);pos+=2;return readArr(n)}
+  if(b===0xdd){const n=view.getUint32(pos);pos+=4;return readArr(n)}
+  if(b===0xde){const n=view.getUint16(pos);pos+=2;return readMap(n)}
+  if(b===0xdf){const n=view.getUint32(pos);pos+=4;return readMap(n)}
+  throw Error('Unsupported msgpack byte 0x'+b.toString(16)+' at '+(pos-1))
+ }
+ return dec()
+}
 async function audit(){
- const read=async s=>{const r=await fetch('http://127.0.0.1:34872/api/'+s,{signal:AbortSignal.timeout(3000)});check(r.ok,'Rojo unavailable');return r.json()}
+ const read=async s=>{
+  const r=await fetch('http://127.0.0.1:34872/api/'+s,{signal:AbortSignal.timeout(3000)})
+  check(r.ok,'Rojo unavailable')
+  const ct=r.headers.get('content-type')||''
+  if(ct.includes('msgpack'))return decodeMsgpack(Buffer.from(await r.arrayBuffer()))
+  return r.json()
+ }
  const info=await read('rojo')
  check(info.protocolVersion===5 && info.projectName==='Aster Live','Other Rojo server detected')
  const {instances}=await read('read/'+info.rootInstanceId)
@@ -67,7 +116,8 @@ async function audit(){
   let n=instances[id]
   check(n.Metadata?.ignoreUnknownInstances,'Unsafe node '+key)
   if(n.Properties?.Source){
-   let src=n.Properties.Source.String
+   let raw=n.Properties.Source
+   let src=typeof raw==='string'?raw:(raw.String??'')
    const norm=s=>s.replace(/^\uFEFF/,'').replaceAll('\r','')
    check(nodes[key]&&norm(src)===norm(fs.readFileSync(nodes[key],'utf8')),'Drift '+key)
    delete nodes[key]
@@ -86,7 +136,7 @@ async function cli(){
   primary();mapping()
   try{return await audit()}catch(e){if(e.cause?.code!=='ECONNREFUSED')throw e}
   clean()
-  check(fs.existsSync(rojo),'Install matching Rojo 7.7.0-rc.1 first')
+  check(fs.existsSync(rojo),'Install matching Rojo 7.8.1 or 7.7.0-rc.1 first')
   return run(rojo,['serve','live.project.json','--address','127.0.0.1','--port','34872'])
  }
  if(cmd==='github'){
