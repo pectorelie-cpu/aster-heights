@@ -389,6 +389,8 @@ pcall(function()
  end
  if not line2 then return end
  local t2Count=T2.trains or 2
+ local t2Offset=T2.trainOffset or F(0,-0.47,0)
+ local t2Rot=T2.trainRot or A(0,0,0)
  local function makeEspressoCar(name,u0)
   local m=Instance.new("Model")
   m.Name=name
@@ -423,8 +425,9 @@ pcall(function()
  end
  local t2Cars={}
  for id=1,t2Count do
-  local name="Espresso "..id
+  local name="T2_Meridian "..id
   local body=line2:FindFirstChild(name)
+  if not body then body=line2:FindFirstChild("Espresso "..id) end
   if not body and id==1 then body=line2:FindFirstChild("Espresso") end
   if not body and isRealStudio then
    body=makeEspressoCar(name,id-1)
@@ -438,7 +441,7 @@ pcall(function()
    local sc=T2.schedule(0,id,t2Count)
    local cf0=T2.frame(sc.u)
    if body.PrimaryPart then
-    body:PivotTo(cf0*F(0,-0.47,0))
+    body:PivotTo(cf0*t2Offset*t2Rot)
     body:SetAttribute("RestPivot",body.PrimaryPart.CFrame)
    end
    t2Cars[id]=body
@@ -515,7 +518,7 @@ pcall(function()
   if body.PrimaryPart and not body.PrimaryPart:FindFirstChildOfClass("ProximityPrompt") then
    local prompt=Instance.new("ProximityPrompt")
    prompt.Name="BoardEspressoPrompt"
-   prompt.ActionText="Board Espresso "..id
+   prompt.ActionText="Board "..body.Name
    prompt.ObjectText="Aster T2 Express"
    prompt.KeyboardKeyCode=Enum.KeyCode.F
    prompt.MaxActivationDistance=11
@@ -555,7 +558,7 @@ pcall(function()
     if body and body.PrimaryPart then
      local sc=T2.schedule(t,id,t2Count)
      local cf=T2.frame(sc.u)
-     body.PrimaryPart.CFrame=cf*F(0,-0.47,0)
+     body.PrimaryPart.CFrame=cf*t2Offset*t2Rot
     end
    end
   end

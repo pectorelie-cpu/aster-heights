@@ -111,7 +111,7 @@ function W.mount(watch)
   end
   p.Font=font or Enum.Font.GothamMedium p.Text=txt p.TextSize=size p.TextColor3=C(color)
   if fn then
-   p.Modal=true p.AutoButtonColor=false p.Activated:Connect(fn)
+   p.Modal=false p.AutoButtonColor=false p.Activated:Connect(fn)
    local baseBg=bg and C(bg)
    p.MouseEnter:Connect(function()
     if bg then p.BackgroundColor3=C("10202e") p.BackgroundTransparency=.18 end

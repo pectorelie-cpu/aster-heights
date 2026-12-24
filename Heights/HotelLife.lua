@@ -506,7 +506,7 @@ if not server then
    hdr.TextSize=11
    hdr.TextXAlignment=Enum.TextXAlignment.Left
    hdr.TextColor3=C("85efe5")
-   hdr.Text="PIP  •  FLIGHT CREW"
+   hdr.Text="PIP  •  YOUR HELPER"
    local txt=Instance.new("TextLabel",frame)
    txt.Name="Line"
    txt.BackgroundTransparency=1
@@ -517,7 +517,7 @@ if not server then
    txt.TextWrapped=true
    txt.TextXAlignment=Enum.TextXAlignment.Left
    txt.TextYAlignment=Enum.TextYAlignment.Top
-   txt.TextColor3=C("e9f0ea")
+   txt.TextColor3=C("f2f6fa")
    txt.Text=""
    bb.Parent=body
    return {bb=bb,label=txt,lastText=""}
@@ -525,20 +525,46 @@ if not server then
   return ok and gui or nil
  end
 
- local function recordPart(rig,name,initBase)
-  local inst=rig:FindFirstChild(name,true)
+ local PIP_GROUP_BY_NAME={
+  PipBody="body",BodyChest="body",BodyCore="body",BodyCoreBezel="body",
+  BodyNeck="body",BodyCollar="body",BodyPack="body",BodyPackGlow="body",
+  BodyPelvis="body",BodyThruster="body",
+  PipHead="head",PipVisor="head",PipEyeL="head",PipEyeR="head",
+  HeadCrest="head",HeadStripe="head",HeadCupL="head",HeadCupR="head",
+  HeadCupRingL="head",HeadCupRingR="head",HeadCupGlowL="head",HeadCupGlowR="head",
+  PipAnt1="ant1",PipAnt1TipNew="ant1",
+  PipAnt2="ant2",PipAnt2TipNew="ant2",
+  PipArmL="armL",ArmLCowl="armL",ArmLTool="armL",
+  PipArmR="armR",ArmRCowl="armR",ArmRPalm="armR",
+  PipHolo="holo",HoloFrame="holo",HoloFrameB="holo",
+  PipRing="ring",RingOuter="ring",RingCoreGlow="ring",
+ }
+
+ local function recordPipPart(inst,initBase)
   if not inst then return nil end
   local okCF,cf=pcall(function() return inst.IsA and inst:IsA("BasePart") and inst.CFrame or nil end)
   if not okCF or not cf then return nil end
   local rel=initBase:ToObjectSpace(cf)
-  local sz=inst.Size or V(1,1,1)
+  local okS,sz=pcall(function() return inst.Size end)
+  local baseSize=(okS and sz) or V(1,1,1)
   local okT,tr=pcall(function() return inst.Transparency end)
+  local okN,nm=pcall(function() return inst.Name end)
   return {
    part=inst,
+   name=(okN and type(nm)=="string") and nm or "",
    rel=rel,
-   size=sz,
+   offset=rel,
+   size=baseSize,
+   baseSize=baseSize,
    baseTrans=(okT and type(tr)=="number") and tr or 0,
   }
+ end
+
+ local function findPrimaryInGroup(list,preferredName)
+  for _,e in ipairs(list) do
+   if e.name==preferredName then return e end
+  end
+  return list[1]
  end
 
  local function discoverPipBots()
@@ -554,58 +580,134 @@ if not server then
       local body=yard:FindFirstChild("Guide "..i,true)
       if body and rig then
        local okPos,origin=pcall(function() return body.Position end)
+       if not (okPos and origin) then
+        local pipBody=rig:FindFirstChild("PipBody",true)
+        if pipBody then okPos,origin=pcall(function() return pipBody.Position end) end
+       end
        if okPos and origin then
         local initBase=F(origin)
-        local torso=recordPart(rig,"PipTorso",initBase)
-        local head=recordPart(rig,"PipHead",initBase)
-        local armL=recordPart(rig,"PipArmL",initBase)
-        local armR=recordPart(rig,"PipArmR",initBase)
-        local ant1=recordPart(rig,"PipAnt1",initBase)
-        local ant2=recordPart(rig,"PipAnt2",initBase)
-        local ring=recordPart(rig,"PipRing",initBase)
-        local holo=recordPart(rig,"PipHolo",initBase)
-        local shoulderL,shoulderR,headPivot,ant1Pivot,ant2Pivot
-        if armL then
-         local sp=armL.rel.Position+V(0,armL.size.Y*.42,0)
-         shoulderL={pivot=F(sp),offset=F(sp):ToObjectSpace(armL.rel)}
-        end
-        if armR then
-         local sp=armR.rel.Position+V(0,armR.size.Y*.42,0)
-         shoulderR={pivot=F(sp),offset=F(sp):ToObjectSpace(armR.rel)}
-        end
-        if head then
-         local hp=head.rel.Position+V(0,-head.size.Y*.35,0)
-         headPivot={pivot=F(hp),offset=F(hp):ToObjectSpace(head.rel)}
-         if ant1 then
-          local ap=ant1.rel.Position+V(0,-ant1.size.Y*.45,0)
-          ant1Pivot={pivotFromHead=F(hp):ToObjectSpace(F(ap)),offset=F(ap):ToObjectSpace(ant1.rel)}
-         end
-         if ant2 then
-          local ap=ant2.rel.Position+V(0,-ant2.size.Y*.45,0)
-          ant2Pivot={pivotFromHead=F(hp):ToObjectSpace(F(ap)),offset=F(ap):ToObjectSpace(ant2.rel)}
+        local groups={
+         body={},head={},ant1={},ant2={},armL={},armR={},holo={},ring={},
+        }
+        local seen={}
+        local okDesc,descList=pcall(function() return rig:GetDescendants() end)
+        if okDesc and type(descList)=="table" then
+         for _,inst in ipairs(descList) do
+          if inst and not seen[inst] then
+           seen[inst]=true
+           local entry=recordPipPart(inst,initBase)
+           if entry then
+            local gName=PIP_GROUP_BY_NAME[entry.name] or "body"
+            table.insert(groups[gName],entry)
+           end
+          end
          end
         end
+
+        local headPrimary=findPrimaryInGroup(groups.head,"PipHead")
+        local ant1Primary=findPrimaryInGroup(groups.ant1,"PipAnt1")
+        local ant2Primary=findPrimaryInGroup(groups.ant2,"PipAnt2")
+        local armLPrimary=findPrimaryInGroup(groups.armL,"PipArmL")
+        local armRPrimary=findPrimaryInGroup(groups.armR,"PipArmR")
+        local holoPrimary=findPrimaryInGroup(groups.holo,"PipHolo")
+
+        local headPivot,ant1PivotFromHead,ant2PivotFromHead,shoulderL,shoulderR,holoPivot
+        local eyeParts={}
+        local holoGlowParts={}
+        local ringGlowParts={}
+
+        if headPrimary then
+         local hp=headPrimary.rel.Position+V(0,-headPrimary.baseSize.Y*.35,0)
+         headPivot=F(hp)
+         for _,e in ipairs(groups.head) do
+          e.offset=headPivot:ToObjectSpace(e.rel)
+          if e.name=="PipEyeL" or e.name=="PipEyeR" then
+           table.insert(eyeParts,e)
+          end
+         end
+         if ant1Primary then
+          local ap=ant1Primary.rel.Position+V(0,-ant1Primary.baseSize.Y*.45,0)
+          local apF=F(ap)
+          ant1PivotFromHead=headPivot:ToObjectSpace(apF)
+          for _,e in ipairs(groups.ant1) do
+           e.offset=apF:ToObjectSpace(e.rel)
+          end
+         end
+         if ant2Primary then
+          local ap=ant2Primary.rel.Position+V(0,-ant2Primary.baseSize.Y*.45,0)
+          local apF=F(ap)
+          ant2PivotFromHead=headPivot:ToObjectSpace(apF)
+          for _,e in ipairs(groups.ant2) do
+           e.offset=apF:ToObjectSpace(e.rel)
+          end
+         end
+        else
+         -- No PipHead found: keep head & antenna parts locked rigidly to body so nothing detaches.
+         for _,e in ipairs(groups.head) do table.insert(groups.body,e) end
+         for _,e in ipairs(groups.ant1) do table.insert(groups.body,e) end
+         for _,e in ipairs(groups.ant2) do table.insert(groups.body,e) end
+         table.clear(groups.head) table.clear(groups.ant1) table.clear(groups.ant2)
+        end
+
+        if armLPrimary then
+         local sp=armLPrimary.rel.Position+V(0,armLPrimary.baseSize.Y*.42,0)
+         shoulderL=F(sp)
+         for _,e in ipairs(groups.armL) do
+          e.offset=shoulderL:ToObjectSpace(e.rel)
+         end
+        end
+        if armRPrimary then
+         local sp=armRPrimary.rel.Position+V(0,armRPrimary.baseSize.Y*.42,0)
+         shoulderR=F(sp)
+         for _,e in ipairs(groups.armR) do
+          e.offset=shoulderR:ToObjectSpace(e.rel)
+         end
+        end
+        if holoPrimary then
+         holoPivot=F(holoPrimary.rel.Position)
+         for _,e in ipairs(groups.holo) do
+          e.offset=holoPivot:ToObjectSpace(e.rel)
+          if e.name=="PipHolo" then
+           table.insert(holoGlowParts,e)
+          end
+         end
+        end
+        for _,e in ipairs(groups.ring) do
+         if e.name=="PipRing" or e.name=="RingCoreGlow" then
+          table.insert(ringGlowParts,e)
+         end
+        end
+
         local bubble=makePipBubble(body)
         pipBots[i]={
          body=body,
          rig=rig,
          origin=origin,
          seed=i*1.37,
-         torso=torso,
-         head=head,
+         bodyParts=groups.body,
+         headParts=groups.head,
          headPivot=headPivot,
-         armL=armL,
-         armR=armR,
+         eyeParts=eyeParts,
+         ant1Parts=groups.ant1,
+         ant1PivotFromHead=ant1PivotFromHead,
+         ant2Parts=groups.ant2,
+         ant2PivotFromHead=ant2PivotFromHead,
+         armLParts=groups.armL,
          shoulderL=shoulderL,
+         armRParts=groups.armR,
          shoulderR=shoulderR,
-         ant1=ant1,
-         ant2=ant2,
-         ant1Pivot=ant1Pivot,
-         ant2Pivot=ant2Pivot,
-         ring=ring,
-         holo=holo,
+         holoParts=groups.holo,
+         holoPivot=holoPivot,
+         holoGlowParts=holoGlowParts,
+         ringParts=groups.ring,
+         ringGlowParts=ringGlowParts,
          bubble=bubble,
          curYaw=0,
+         curPitch=0,
+         curRoll=0,
+         rxL=0,ryL=0,rzL=0,
+         rxR=0,ryR=0,rzR=0,
+         blinking=false,
         }
        end
       end
@@ -619,6 +721,15 @@ if not server then
   end
  end
 
+ local function applyPipGroup(parts,parentCF,useOffset)
+  if not parts or #parts==0 then return end
+  for _,e in ipairs(parts) do
+   if e.part and e.part.Parent then
+    e.part.CFrame=parentCF*(useOffset and e.offset or e.rel)
+   end
+  end
+ end
+
  local function stepPipBots(localRoot,dt)
   if not next(pipBots) then return end
   dt=math.min(dt or (1/60),.1)
@@ -629,7 +740,8 @@ if not server then
   local allPlayers
   local okP,list=pcall(function() return game.Players:GetPlayers() end)
   allPlayers=(okP and type(list)=="table") and list or {pl}
-  local lerpA=1-math.exp(-dt*6.5)
+  local headLerp=1-math.exp(-dt*6.0)
+  local armLerp=1-math.exp(-dt*8.0)
 
   for _,bot in pipBots do
    if bot and bot.body and bot.body.Parent then
@@ -643,7 +755,7 @@ if not server then
     else
      local dist=math.sqrt(distSq)
      local seed=bot.seed
-     -- Nearest player within 24 studs for head tracking & wave proximity.
+     -- Nearest player within 24 studs for head tracking & friendly wave proximity.
      local nearDist=24.001
      local nearPos=nil
      for _,p in allPlayers do
@@ -668,97 +780,145 @@ if not server then
       emote="Wave"
      end
 
-     -- Strictly stationary at post: only local hover bob ±0.24 studs.
-     local bob=math.sin(now*2.3+seed)*.24
-     local baseCF=F(origin.X,origin.Y+bob,origin.Z)
-     if bot.torso and bot.torso.part.Parent then
-      pcall(function() bot.torso.part.CFrame=baseCF*bot.torso.rel end)
-     end
+     -- Gentle damped hover bob (±0.16 studs) + subtle friendly tilt (±0.03 rad).
+     local bob=math.sin(now*2.1+seed)*.16
+     local basePitch=math.cos(now*1.05+seed)*.022
+     local baseRoll=math.sin(now*1.35+seed)*.03
+     local baseCF=F(origin.X,origin.Y+bob,origin.Z)*A(basePitch,0,baseRoll)
+     pcall(applyPipGroup,bot.bodyParts,baseCF,false)
 
-     -- Smooth head tracking toward nearest player within 24 studs.
+     -- Smooth damped head tracking (yaw + subtle curious pitch/roll) moving all 12 head parts rigidly.
      local targetYaw=0
+     local targetPitch=.04*math.sin(now*(chatActive and 3.8 or 1.3)+seed)
+     local targetRoll=.045*math.sin(now*1.1+seed)
      if nearPos then
       targetYaw=math.clamp(math.atan2(nearPos.X-origin.X,nearPos.Z-origin.Z),-1.15,1.15)
+      if not chatActive then targetRoll+=.05*math.sin(now*.9+seed) end
+      local dyEye=nearPos.Y-(origin.Y+2.0)
+      local flat=math.max(2,math.sqrt((nearPos.X-origin.X)^2+(nearPos.Z-origin.Z)^2))
+      targetPitch=math.clamp(math.atan2(dyEye,flat)*.45,-.24,.24)+targetPitch*.45
      else
-      targetYaw=.14*math.sin(now*.7+seed)
+      targetYaw=.16*math.sin(now*.65+seed)
      end
-     bot.curYaw+=(targetYaw-bot.curYaw)*lerpA
-     local headPitch=.05*math.sin(now*(chatActive and 4.2 or 1.4)+seed)
-     local headRot=A(headPitch,bot.curYaw,0)
-     if bot.head and bot.headPivot and bot.head.part.Parent then
-      local headCF=baseCF*bot.headPivot.pivot*headRot
-      pcall(function() bot.head.part.CFrame=headCF*bot.headPivot.offset end)
-      -- Antennas wiggle atop the tracked head.
-      local wAmp=chatActive and .26 or .11
-      if bot.ant1 and bot.ant1Pivot and bot.ant1.part.Parent then
-       local a1=A(math.sin(now*4.5+seed)*wAmp,0,math.cos(now*3.9+seed)*wAmp)
-       pcall(function() bot.ant1.part.CFrame=headCF*bot.ant1Pivot.pivotFromHead*a1*bot.ant1Pivot.offset end)
+     bot.curYaw+=(targetYaw-bot.curYaw)*headLerp
+     bot.curPitch+=(targetPitch-bot.curPitch)*headLerp
+     bot.curRoll+=(targetRoll-bot.curRoll)*headLerp
+     local headRot=A(bot.curPitch,bot.curYaw,bot.curRoll)
+
+     if bot.headPivot and #bot.headParts>0 then
+      local headCF=baseCF*bot.headPivot*headRot
+      pcall(applyPipGroup,bot.headParts,headCF,true)
+
+      -- Cute periodic eye blink every ~3.8s (subtle vertical squish + transparency restored cleanly).
+      if #bot.eyeParts>0 then
+       local blinkPhase=(now+seed*1.7)%3.8
+       if blinkPhase<.14 then
+        local b=math.sin((blinkPhase/.14)*math.pi)
+        bot.blinking=true
+        for _,e in ipairs(bot.eyeParts) do
+         if e.part and e.part.Parent then
+          pcall(function()
+           local bs=e.baseSize
+           e.part.Size=V(bs.X,math.max(.02,bs.Y*(1-.85*b)),bs.Z)
+           e.part.Transparency=math.clamp(e.baseTrans+(.65-e.baseTrans)*b,0,1)
+          end)
+         end
+        end
+       elseif bot.blinking then
+        bot.blinking=false
+        for _,e in ipairs(bot.eyeParts) do
+         if e.part and e.part.Parent then
+          pcall(function()
+           e.part.Size=e.baseSize
+           e.part.Transparency=e.baseTrans
+          end)
+         end
+        end
+       end
       end
-      if bot.ant2 and bot.ant2Pivot and bot.ant2.part.Parent then
-       local a2=A(-math.sin(now*5.1+seed+.8)*wAmp,0,-math.cos(now*4.3+seed)*wAmp)
-       pcall(function() bot.ant2.part.CFrame=headCF*bot.ant2Pivot.pivotFromHead*a2*bot.ant2Pivot.offset end)
+
+      -- Expressive antenna wiggle attached rigidly to headCF (shaft + tip move together).
+      local wAmp=chatActive and .22 or .10
+      if bot.ant1PivotFromHead and #bot.ant1Parts>0 then
+       local a1=A(math.sin(now*4.4+seed)*wAmp,0,math.cos(now*3.7+seed)*wAmp)
+       local ant1CF=headCF*bot.ant1PivotFromHead*a1
+       pcall(applyPipGroup,bot.ant1Parts,ant1CF,true)
+      end
+      if bot.ant2PivotFromHead and #bot.ant2Parts>0 then
+       local a2=A(-math.sin(now*4.9+seed+.8)*wAmp,0,-math.cos(now*4.1+seed)*wAmp)
+       local ant2CF=headCF*bot.ant2PivotFromHead*a2
+       pcall(applyPipGroup,bot.ant2Parts,ant2CF,true)
       end
      end
 
-     -- Articulated arms: Idle sway / Wave / Point / Explain.
-     local rxL,ryL,rzL=0,0,0
-     local rxR,ryR,rzR=0,0,0
+     -- Natural, charming shoulder-pivoted arm animations (smoothed transitions).
+     local tRxL,tRyL,tRzL=0,0,0
+     local tRxR,tRyR,tRzR=0,0,0
      if emote=="Wave" then
-      rxL=-.16*math.sin(now*2.1+seed)
-      rzL=.06+.04*math.sin(now*1.8+seed)
-      rxR=-2.32+.08*math.sin(now*3.2+seed)
-      rzR=-.34+.38*math.sin(now*7.2+seed)
+      tRxL=-.14*math.sin(now*2.0+seed)
+      tRzL=.07+.04*math.sin(now*1.8+seed)
+      tRxR=-2.28+.09*math.sin(now*3.1+seed)
+      tRzR=-.30+.36*math.sin(now*6.8+seed)
      elseif emote=="Point" then
-      rxL=-.32+.08*math.sin(now*2.4+seed)
-      rzL=.12
-      rxR=-1.52+.07*math.sin(now*2.8+seed)
-      ryR=bot.curYaw*.6
-      rzR=-.08
+      tRxL=-.28+.07*math.sin(now*2.2+seed)
+      tRzL=.10
+      tRxR=-1.50+.06*math.sin(now*2.6+seed)
+      tRyR=bot.curYaw*.55
+      tRzR=-.08
      elseif emote=="Explain" then
-      rxL=-.95+.28*math.sin(now*4.2+seed)
-      rzL=.28+.18*math.cos(now*3.6+seed)
-      rxR=-1.05+.28*math.sin(now*4.6+seed+1.4)
-      rzR=-.28-.18*math.cos(now*3.9+seed+1.1)
+      tRxL=-.92+.24*math.sin(now*4.0+seed)
+      tRzL=.24+.16*math.cos(now*3.4+seed)
+      tRxR=-1.02+.24*math.sin(now*4.4+seed+1.3)
+      tRzR=-.24-.16*math.cos(now*3.7+seed+1.0)
      else
-      rxL=.11*math.sin(now*1.7+seed)
-      rzL=.05*math.cos(now*1.3+seed)
-      rxR=-.11*math.sin(now*1.7+seed)
-      rzR=-.05*math.cos(now*1.3+seed)
+      tRxL=.10*math.sin(now*1.6+seed)
+      tRzL=.05+.03*math.cos(now*1.2+seed)
+      tRxR=-.10*math.sin(now*1.6+seed)
+      tRzR=-.05-.03*math.cos(now*1.2+seed)
      end
-     if bot.armL and bot.shoulderL and bot.armL.part.Parent then
-      pcall(function()
-       bot.armL.part.CFrame=baseCF*bot.shoulderL.pivot*A(rxL,ryL,rzL)*bot.shoulderL.offset
-      end)
+     bot.rxL+=(tRxL-bot.rxL)*armLerp
+     bot.ryL+=(tRyL-bot.ryL)*armLerp
+     bot.rzL+=(tRzL-bot.rzL)*armLerp
+     bot.rxR+=(tRxR-bot.rxR)*armLerp
+     bot.ryR+=(tRyR-bot.ryR)*armLerp
+     bot.rzR+=(tRzR-bot.rzR)*armLerp
+
+     if bot.shoulderL and #bot.armLParts>0 then
+      local armLCF=baseCF*bot.shoulderL*A(bot.rxL,bot.ryL,bot.rzL)
+      pcall(applyPipGroup,bot.armLParts,armLCF,true)
      end
-     if bot.armR and bot.shoulderR and bot.armR.part.Parent then
-      pcall(function()
-       bot.armR.part.CFrame=baseCF*bot.shoulderR.pivot*A(rxR,ryR,rzR)*bot.shoulderR.offset
-      end)
+     if bot.shoulderR and #bot.armRParts>0 then
+      local armRCF=baseCF*bot.shoulderR*A(bot.rxR,bot.ryR,bot.rzR)
+      pcall(applyPipGroup,bot.armRParts,armRCF,true)
      end
 
-     -- Glow ring pulse beneath droid.
-     if bot.ring and bot.ring.part.Parent then
-      pcall(function()
-       bot.ring.part.CFrame=baseCF*bot.ring.rel
-       if chatActive then
-        bot.ring.part.Transparency=math.clamp(.06+.12*math.sin(now*8.2+seed),0,1)
-       else
-        bot.ring.part.Transparency=math.clamp(.24+.16*math.sin(now*3.0+seed),0,1)
+     -- Hover ring assembly moves rigidly beneath pelvis with subtle glow pulse.
+     if #bot.ringParts>0 then
+      pcall(applyPipGroup,bot.ringParts,baseCF,false)
+      if #bot.ringGlowParts>0 then
+       local pulse=chatActive and math.clamp(.06+.12*math.sin(now*7.8+seed),0,1) or math.clamp(.22+.14*math.sin(now*2.8+seed),0,1)
+       for _,e in ipairs(bot.ringGlowParts) do
+        if e.part and e.part.Parent then
+         pcall(function() e.part.Transparency=pulse end)
+        end
        end
-      end)
+      end
      end
 
-     -- Hologram panel pulse bright when chatting, subtle when idle.
-     if bot.holo and bot.holo.part.Parent then
-      pcall(function()
-       local hBob=math.sin(now*3.1+seed)*.09
-       bot.holo.part.CFrame=baseCF*F(0,hBob,0)*bot.holo.rel*A(0,math.sin(now*1.6+seed)*.22,0)
-       if chatActive then
-        bot.holo.part.Transparency=math.clamp(.18+.14*math.sin(now*6.8+seed),0,1)
-       else
-        bot.holo.part.Transparency=math.clamp(.86+.06*math.sin(now*2.0+seed),0,1)
+     -- Hologram assembly (PipHolo + HoloFrame + HoloFrameB) moves as ONE rigid unit gently swaying near right hand.
+     if bot.holoPivot and #bot.holoParts>0 then
+      local hBob=math.sin(now*2.8+seed)*.09
+      local hSwayX=math.cos(now*1.5+seed)*.04
+      local holoCF=baseCF*F(hSwayX,hBob,0)*bot.holoPivot*A(math.sin(now*1.9+seed)*.05,math.sin(now*1.4+seed)*.18,math.cos(now*1.7+seed)*.04)
+      pcall(applyPipGroup,bot.holoParts,holoCF,true)
+      if #bot.holoGlowParts>0 then
+       local hTrans=chatActive and math.clamp(.18+.12*math.sin(now*6.4+seed),0,1) or math.clamp(.80+.08*math.sin(now*1.9+seed),0,1)
+       for _,e in ipairs(bot.holoGlowParts) do
+        if e.part and e.part.Parent then
+         pcall(function() e.part.Transparency=hTrans end)
+        end
        end
-      end)
+      end
      end
 
      -- Dark-glass BillboardGui speech bubble while ChatUntil active and player < 45 studs.

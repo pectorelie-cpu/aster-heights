@@ -1163,46 +1163,50 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
  end
 
- -- Helper: crisp 1x1 brass/amber conveyor port flange accent on any block face
+ -- Helper: crisp flush brass/amber conveyor port flange centered on a grid-cell face.
+ -- Outer face sits strictly inside ±(s*1.5) (at ±1.489 / ±2.989 / ±4.489 for center ±1.44 / ±2.94 / ±4.44).
  local function conveyorPort(dx, dy, dz, face, scale)
   local sc = scale or 1
+  if sc < 0.78 then sc = 0.78 elseif sc > 1.05 then sc = 1.05 end
+  if ctx and ctx.onPort then
+   ctx.onPort(kind, dx, dy, dz, face, spec and spec.sx or 1, spec and spec.sy or 1, spec and spec.sz or 1)
+  end
   local outer = 1.92 * sc
   local inner = 1.44 * sc
   local bore = 0.96 * sc
-  local thick = 0.14 * sc
   local bolt = 0.18 * sc
   local bo = outer * 0.39
   if face == "+X" or face == "-X" then
    local s = (face == "+X") and 1 or -1
-   p(dx, dy, dz, thick, outer, outer, P.brass, M.Metal, false)
-   p(dx + s * 0.04 * sc, dy, dz, thick * 0.7, inner, inner, P.ink, M.Metal, false)
-   neon(dx + s * 0.06 * sc, dy, dz, 0.06 * sc, bore + 0.14 * sc, bore + 0.14 * sc, P.amber)
-   p(dx + s * 0.08 * sc, dy, dz, 0.05 * sc, bore * 0.72, bore * 0.72, P.slate, M.Metal, false)
+   p(dx - s * 0.006, dy, dz, 0.088, outer, outer, P.brass, M.Metal, false)
+   p(dx + s * 0.006, dy, dz, 0.076, inner, inner, P.ink, M.Metal, false)
+   neon(dx + s * 0.016, dy, dz, 0.062, bore + 0.14 * sc, bore + 0.14 * sc, P.amber)
+   p(dx + s * 0.022, dy, dz, 0.054, bore * 0.72, bore * 0.72, P.slate, M.Metal, false)
    for _, sy in ipairs({-1, 1}) do
     for _, sz in ipairs({-1, 1}) do
-     p(dx + s * 0.07 * sc, dy + sy * bo, dz + sz * bo, 0.08 * sc, bolt, bolt, P.ivory, M.Metal, false)
+     p(dx + s * 0.012, dy + sy * bo, dz + sz * bo, 0.064, bolt, bolt, P.ivory, M.Metal, false)
     end
    end
   elseif face == "+Y" or face == "-Y" then
    local s = (face == "+Y") and 1 or -1
-   p(dx, dy, dz, outer, thick, outer, P.brass, M.Metal, false)
-   p(dx, dy + s * 0.04 * sc, dz, inner, thick * 0.7, inner, P.ink, M.Metal, false)
-   neon(dx, dy + s * 0.06 * sc, dz, bore + 0.14 * sc, 0.06 * sc, bore + 0.14 * sc, P.amber)
-   p(dx, dy + s * 0.08 * sc, dz, bore * 0.72, 0.05 * sc, bore * 0.72, P.slate, M.Metal, false)
+   p(dx, dy - s * 0.006, dz, outer, 0.088, outer, P.brass, M.Metal, false)
+   p(dx, dy + s * 0.006, dz, inner, 0.076, inner, P.ink, M.Metal, false)
+   neon(dx, dy + s * 0.016, dz, bore + 0.14 * sc, 0.062, bore + 0.14 * sc, P.amber)
+   p(dx, dy + s * 0.022, dz, bore * 0.72, 0.054, bore * 0.72, P.slate, M.Metal, false)
    for _, sx in ipairs({-1, 1}) do
     for _, sz in ipairs({-1, 1}) do
-     p(dx + sx * bo, dy + s * 0.07 * sc, dz + sz * bo, bolt, 0.08 * sc, bolt, P.ivory, M.Metal, false)
+     p(dx + sx * bo, dy + s * 0.012, dz + sz * bo, bolt, 0.064, bolt, P.ivory, M.Metal, false)
     end
    end
   else
    local s = (face == "+Z") and 1 or -1
-   p(dx, dy, dz, outer, outer, thick, P.brass, M.Metal, false)
-   p(dx, dy, dz + s * 0.04 * sc, inner, inner, thick * 0.7, P.ink, M.Metal, false)
-   neon(dx, dy, dz + s * 0.06 * sc, bore + 0.14 * sc, bore + 0.14 * sc, 0.06 * sc, P.amber)
-   p(dx, dy, dz + s * 0.08 * sc, bore * 0.72, bore * 0.72, 0.05 * sc, P.slate, M.Metal, false)
+   p(dx, dy, dz - s * 0.006, outer, outer, 0.088, P.brass, M.Metal, false)
+   p(dx, dy, dz + s * 0.006, inner, inner, 0.076, P.ink, M.Metal, false)
+   neon(dx, dy, dz + s * 0.016, bore + 0.14 * sc, bore + 0.14 * sc, 0.062, P.amber)
+   p(dx, dy, dz + s * 0.022, bore * 0.72, bore * 0.72, 0.054, P.slate, M.Metal, false)
    for _, sx in ipairs({-1, 1}) do
     for _, sy in ipairs({-1, 1}) do
-     p(dx + sx * bo, dy + sy * bo, dz + s * 0.07 * sc, bolt, bolt, 0.08 * sc, P.ivory, M.Metal, false)
+     p(dx + sx * bo, dy + sy * bo, dz + s * 0.012, bolt, bolt, 0.064, P.ivory, M.Metal, false)
     end
    end
   end
@@ -1212,8 +1216,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
  local function pipeArm(face, glowHex)
   local gHex = glowHex or P.amber
   local tubeD = 1.24
-  local armLen = 1.38
-  local mid = 0.69
+  local armLen = 1.44
+  local mid = 0.72
   if face == "+X" or face == "-X" then
    local s = (face == "+X") and 1 or -1
    cyl(s * mid, 0, 0, armLen, tubeD, P.slate, M.Metal, "X", true)
@@ -1221,7 +1225,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    neon(s * mid, 0.48, 0, armLen * 0.62, 0.08, 0.24, gHex)
    neon(s * mid, 0, 0.58, armLen * 0.62, 0.12, 0.08, gHex)
    neon(s * mid, 0, -0.58, armLen * 0.62, 0.12, 0.08, gHex)
-   conveyorPort(s * 1.40, 0, 0, face, 1.0)
+   conveyorPort(s * 1.44, 0, 0, face, 1.0)
   elseif face == "+Y" or face == "-Y" then
    local s = (face == "+Y") and 1 or -1
    cyl(0, s * mid, 0, armLen, tubeD, P.slate, M.Metal, "Y", true)
@@ -1229,7 +1233,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    neon(0, s * mid, -0.48, 0.24, armLen * 0.62, 0.08, gHex)
    neon(0.58, s * mid, 0, 0.08, armLen * 0.62, 0.12, gHex)
    neon(-0.58, s * mid, 0, 0.08, armLen * 0.62, 0.12, gHex)
-   conveyorPort(0, s * 1.40, 0, face, 1.0)
+   conveyorPort(0, s * 1.44, 0, face, 1.0)
   else
    local s = (face == "+Z") and 1 or -1
    cyl(0, 0, s * mid, armLen, tubeD, P.slate, M.Metal, "Z", true)
@@ -1237,7 +1241,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    neon(0, 0.48, s * mid, 0.24, 0.08, armLen * 0.62, gHex)
    neon(0.58, 0, s * mid, 0.08, 0.12, armLen * 0.62, gHex)
    neon(-0.58, 0, s * mid, 0.08, 0.12, armLen * 0.62, gHex)
-   conveyorPort(0, 0, s * 1.40, face, 1.0)
+   conveyorPort(0, 0, s * 1.44, face, 1.0)
   end
  end
 
@@ -1273,10 +1277,14 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   p(0, -0.85, -1.24, 2.76, 2.6, 0.48, P.slate, M.Metal, true)
   neon(0, -0.1, -0.96, 2.1, 0.14, 0.08, P.cyan)
   buildSeat(0, -2.42, P.ink, P.cyan, true, false)
+  conveyorPort(0, -1.5, 1.44, "+Z", 0.86)
+  conveyorPort(0, -2.94, 0, "-Y", 0.86)
 
  -- 3: Reactor (original 1x1x1 main engine)
  elseif kind == 3 then
   thrusterCluster(1, 1, 1, P.cyan, false, true)
+  cyl(0, 0, -1.32, 0.24, 1.24, P.slate, M.Metal, "Z", true)
+  conveyorPort(0, 0, -1.44, "-Z", 0.90)
 
  -- 4: Gyroscope
  elseif kind == 4 then
@@ -1303,6 +1311,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    end
    cyl(s * 0.68, 0, 0, 0.52, 1.27, P.o2, M.Metal, "Y", false)
   end
+  p(0, 0, 0, 1.96, 1.04, 1.18, P.slate, M.Metal, true)
+  cyl(0, 0, 0, 2.88, 1.06, P.slate, M.Metal, "Z", true)
+  conveyorPort(0, 0, 1.44, "+Z", 0.88)
+  conveyorPort(0, 0, -1.44, "-Z", 0.88)
 
  -- 7: Fuel tank
  elseif kind == 7 then
@@ -1314,6 +1326,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    end
    cyl(s * 0.68, 0, 0, 0.52, 1.27, P.amber, M.Metal, "Y", false)
   end
+  p(0, 0, 0, 1.96, 1.04, 1.18, P.slate, M.Metal, true)
+  cyl(0, 0, 0, 2.88, 1.06, P.slate, M.Metal, "Z", true)
+  conveyorPort(0, 0, 1.44, "+Z", 0.88)
+  conveyorPort(0, 0, -1.44, "-Z", 0.88)
 
  -- 8: Cargo pod
  elseif kind == 8 then
@@ -1323,9 +1339,11 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    p(0, 0, s * 1.39, 1.56, 1.31, 0.1, P.cargo, M.Metal, false)
    p(0, 0, s * 1.46, 1.08, 0.12, 0.04, P.ivory, M.Metal, false)
   end
-  conveyorPort(0, 0, 1.40, "+Z", 0.86)
-  conveyorPort(1.40, 0, 0, "+X", 0.82)
-  conveyorPort(-1.40, 0, 0, "-X", 0.82)
+  cyl(1.36, 0, 0, 0.16, 1.06, P.slate, M.Metal, "X", false)
+  cyl(-1.36, 0, 0, 0.16, 1.06, P.slate, M.Metal, "X", false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.86)
+  conveyorPort(1.44, 0, 0, "+X", 0.82)
+  conveyorPort(-1.44, 0, 0, "-X", 0.82)
 
  -- 9: Mining drill
  elseif kind == 9 then
@@ -1341,6 +1359,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   local tip = cyl(0, 0, -1.74, 0.28, 0.44, P.cyan, M.Neon, "Z", false)
   setAttr(tip, "DrillTip", true)
+  conveyorPort(0, 0, 1.44, "+Z", 0.88)
 
  -- 10: Battery pack
  elseif kind == 10 then
@@ -1390,8 +1409,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   p(0, 1.22, -0.08, 1.68, 0.3, 1.68, P.brass, M.Metal, true)
   cyl(0, 0.42, 1.04, 1.98, 0.54, P.ink, M.Metal, "Y", true)
   neon(0, -0.14, -1.04, 1.12, 0.22, 0.36, P.amber)
-  conveyorPort(0, -0.18, 1.40, "+Z", 0.82)
-  conveyorPort(1.40, -0.18, 0, "+X", 0.72)
+  cyl(0, 0, 1.14, 0.60, 1.04, P.slate, M.Metal, "Z", false)
+  cyl(1.10, 0, 0, 0.68, 1.02, P.slate, M.Metal, "X", false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.86)
+  conveyorPort(1.44, 0, 0, "+X", 0.82)
 
  -- 14: Grinder & infuser
  elseif kind == 14 then
@@ -1403,8 +1424,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   cyl(0, -0.24, -0.12, 0.72, 0.92, P.violet, M.Neon, "Y", false)
   cyl(0, -0.52, -1.04, 0.84, 0.34, P.brass, M.Metal, "Z", false)
   cyl(0, -0.62, -1.44, 0.16, 0.44, P.cyan, M.Neon, "Z", false)
-  conveyorPort(0, -0.14, 1.36, "+Z", 0.82)
-  conveyorPort(-1.38, -0.14, 0, "-X", 0.72)
+  cyl(0, 0, 1.32, 0.24, 1.04, P.slate, M.Metal, "Z", false)
+  cyl(-1.02, 0, 0, 0.84, 1.00, P.slate, M.Metal, "X", false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.86)
+  conveyorPort(-1.44, 0, 0, "-X", 0.82)
 
  -- 15: Spotlight array (with ShipSpotLight)
  elseif kind == 15 then
@@ -1764,21 +1787,37 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
  -- === 47..58 PROPULSION ===
  elseif kind == 47 then -- Micro Ion Thruster (1x1x1 micro)
   thrusterCluster(0.68, 0.68, 0.78, P.cyan, false, true)
+  cyl(0, 0, -1.20, 0.48, 1.02, P.slate, M.Metal, "Z", true)
+  conveyorPort(0, 0, -1.44, "-Z", 0.84)
 
  elseif kind == 48 then -- Standard Ion Thruster (1x1x1)
   thrusterCluster(1, 1, 1, P.cyan, false, true)
+  cyl(0, 0, -1.32, 0.24, 1.24, P.slate, M.Metal, "Z", true)
+  conveyorPort(0, 0, -1.44, "-Z", 0.90)
 
  elseif kind == 49 then -- Large Ion Engine (2x2x2)
   thrusterCluster(2, 2, 2, P.cyan, false, true)
+  for _, sx in ipairs({-1.5, 1.5}) do
+   cyl(sx, -1.5, -2.74, 0.40, 1.18, P.slate, M.Metal, "Z", true)
+   conveyorPort(sx, -1.5, -2.94, "-Z", 0.92)
+  end
 
  elseif kind == 50 then -- Medium Plasma Drive (1x1x2)
   thrusterCluster(1, 1, 2, P.amber, false, false)
+  cyl(0, 0, -2.74, 0.40, 1.24, P.slate, M.Metal, "Z", true)
+  conveyorPort(0, 0, -2.94, "-Z", 0.90)
 
  elseif kind == 51 then -- Large Plasma Thruster (2x2x2)
   thrusterCluster(2, 2, 2, P.amber, false, false)
+  for _, sx in ipairs({-1.5, 1.5}) do
+   cyl(sx, -1.5, -2.74, 0.40, 1.18, P.slate, M.Metal, "Z", true)
+   conveyorPort(sx, -1.5, -2.94, "-Z", 0.92)
+  end
 
  elseif kind == 52 then -- Capital Plasma Drive XL (3x3x3)
   thrusterCluster(3, 3, 3, P.amber, false, false)
+  cyl(0, 0, -4.12, 0.64, 1.48, P.slate, M.Metal, "Z", true)
+  conveyorPort(0, 0, -4.44, "-Z", 1.0)
 
  elseif kind == 53 then -- Micro Retro Nozzle (1x1x1 micro)
   thrusterCluster(0.64, 0.64, 0.72, P.amber, true, false)
@@ -1849,8 +1888,9 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    tp(s * 1.06, -0.45, -1.06, 0.88, 0.16, 0.62, P.ink, M.Metal, true, -24, s * 28, 0)
    tp(s * 1.06, -0.36, -1.06, 0.76, 0.05, 0.48, P.cyan, M.Neon, false, -24, s * 28, 0)
   end
-  conveyorPort(0, -1.5, 1.38, "+Z", 0.78)
-  conveyorPort(0, -2.92, 0, "-Y", 0.82)
+  cyl(0, -1.5, 0.76, 1.36, 0.94, P.slate, M.Metal, "Z", false)
+  conveyorPort(0, -1.5, 1.44, "+Z", 0.82)
+  conveyorPort(0, -2.94, 0, "-Y", 0.84)
 
  elseif kind == 60 then -- Armored Bridge Cockpit (2x2x2!)
   p(0, -2.72, 0, 5.92, 0.56, 5.92, hull, M.Metal, true)
@@ -1870,7 +1910,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
   conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
-  conveyorPort(0, -2.96, 1.5, "-Y", 0.92)
+  conveyorPort(-1.5, -2.94, 1.5, "-Y", 0.92)
+  conveyorPort(1.5, -2.94, 1.5, "-Y", 0.92)
 
  elseif kind == 61 then -- Gunner Control Seat
   basePad(2.82, 2.82, -1.22, 0.32, hull)
@@ -1943,6 +1984,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   cyl(0, -0.12, -1.32, 0.14, 0.68, P.brass, M.Metal, "Z", false)
   neon(0, 0.44, 0.24, 0.46, 0.10, 0.42, P.amber)
+  conveyorPort(0, -1.44, 0, "-Y", 0.82)
 
  elseif kind == 70 then -- Fixed Autocannon
   p(0, -0.88, 0.56, 2.34, 1.06, 1.72, hull, M.Metal, true)
@@ -1950,6 +1992,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   cyl(0, 0.08, -0.82, 1.72, 0.34, P.ink, M.Metal, "Z", false)
   cyl(0, 0.08, -1.48, 0.22, 0.44, P.brass, M.Metal, "Z", false)
   neon(0, 0.64, 0.24, 0.56, 0.10, 0.52, P.red)
+  conveyorPort(0, -1.44, 0, "-Y", 0.82)
 
  elseif kind == 71 then -- Heavy Railgun (1x1x3!)
   p(0, -0.92, 1.8, 2.66, 1.06, 5.1, hull, M.Metal, true)
@@ -1959,6 +2002,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    p(0, sy, -1.1, 0.80, 0.12, 5.8, P.brass, M.Metal, false)
   end
   neon(0, 0.05, -1.1, 0.28, 0.30, 5.8, P.cyan)
+  conveyorPort(0, 0, 4.44, "+Z", 0.84)
+  conveyorPort(0, -1.44, 3.0, "-Y", 0.84)
 
  elseif kind == 72 then -- Plasma Cannon (1x1x2)
   p(0, -0.92, 0.8, 2.48, 0.98, 4.1, hull, M.Metal, true)
@@ -1967,6 +2012,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   for _, rz in ipairs({-0.6, -1.2, -1.8}) do
    cyl(0, 0.06, rz, 0.16, 0.92, P.violet, M.Neon, "Z", false)
   end
+  conveyorPort(0, -1.44, 1.5, "-Y", 0.84)
 
  elseif kind == 73 then -- Guided Missile Pod (1x1x2)
   p(0, 0, 0, 2.68, 2.42, 5.4, hull, M.Metal, true)
@@ -1978,18 +2024,22 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    end
   end
   p(0, 1.24, 0, 2.4, 0.14, 4.8, P.brass, M.Metal, false)
+  cyl(0, 0, 2.80, 0.28, 1.16, P.slate, M.Metal, "Z", false)
+  conveyorPort(0, 0, 2.94, "+Z", 0.88)
 
  elseif kind == 74 then -- Gatling Ball Turret
   buildTurret(1, "gatling", 1, P.amber)
-  conveyorPort(0, -1.40, 0, "-Y", 0.88)
+  conveyorPort(0, -1.44, 0, "-Y", 0.88)
 
  elseif kind == 75 then -- Twin Autocannon Turret (2x1x2)
   buildTurret(2, "autocannon", 2, P.red)
-  conveyorPort(0, -1.42, 0, "-Y", 1.0)
+  conveyorPort(-1.5, -1.44, 1.5, "-Y", 0.92)
+  conveyorPort(1.5, -1.44, 1.5, "-Y", 0.92)
 
  elseif kind == 76 then -- Capital Railgun Turret (2x2x2)
   buildTurret(2, "railgun", 2, P.cyan)
-  conveyorPort(0, -2.92, 0, "-Y", 1.0)
+  conveyorPort(-1.5, -2.94, 1.5, "-Y", 0.94)
+  conveyorPort(1.5, -2.94, 1.5, "-Y", 0.94)
 
  elseif kind == 77 then -- Point-Defense Laser
   buildTurret(1, "laser", 1, P.red)
@@ -2001,10 +2051,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    p(sx * 1.46, 0.56, 0, 0.08, 0.34, 1.84, P.brass, M.Metal, false)
   end
   neon(0, 0.88, -1.45, 1.2, 0.14, 0.06, P.red)
-  conveyorPort(0, 0, 1.42, "+Z", 0.90)
-  conveyorPort(0, 1.42, 0, "+Y", 0.88)
-  conveyorPort(1.42, 0, 0, "+X", 0.82)
-  conveyorPort(-1.42, 0, 0, "-X", 0.82)
+  conveyorPort(0, 0, 1.44, "+Z", 0.90)
+  conveyorPort(0, 1.44, 0, "+Y", 0.88)
+  conveyorPort(1.44, 0, 0, "+X", 0.82)
+  conveyorPort(-1.44, 0, 0, "-X", 0.82)
 
  elseif kind == 79 then -- Targeting Radar & Flares
   basePad(2.44, 2.44, -1.22, 0.36, hull)
@@ -2049,6 +2099,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   local led = neon(0, 1.02, 0.82, 0.96, 0.14, 0.08, P.o2)
   setName(led, "VentLed")
   setAttr(led, "VentIndex", idx)
+  conveyorPort(0, 0, 1.44, "+Z", 0.86)
 
  elseif kind == 83 then -- O2/H2 Ice Generator
   p(0, 0, 0, 2.86, 2.86, 2.86, hull, M.Metal, true)
@@ -2056,11 +2107,18 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   cyl(-0.56, 0.1, -0.96, 1.32, 0.56, P.o2, M.Neon, "Y", false)
   cyl(0.56, 0.1, -0.96, 1.32, 0.56, P.amber, M.Neon, "Y", false)
   p(0, 1.46, 0, 2.4, 0.18, 2.4, P.brass, M.Metal, false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.88)
+  conveyorPort(1.44, 0, 0, "+X", 0.84)
+  conveyorPort(-1.44, 0, 0, "-X", 0.84)
 
  elseif kind == 84 then -- Compact O2 Canister
   cyl(0, 0, 0, 2.28, 1.42, P.ivory, M.Metal, "Y", true)
   cyl(0, 0.56, 0, 0.24, 1.50, P.o2, M.Neon, "Y", false)
   cyl(0, -0.56, 0, 0.24, 1.50, P.brass, M.Metal, "Y", false)
+  cyl(0, 0, 0.92, 1.04, 0.96, P.slate, M.Metal, "Z", false)
+  cyl(0, -1.26, 0, 0.36, 0.96, P.slate, M.Metal, "Y", false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.80)
+  conveyorPort(0, -1.44, 0, "-Y", 0.80)
 
  elseif kind == 85 then -- Large O2 Tank (2x2x1)
   p(0, 0, 0, 5.76, 5.76, 2.76, hull, M.Metal, true)
@@ -2070,11 +2128,19 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
     cyl(ox, ry, 0, 0.26, 2.30, P.o2, M.Neon, "Y", false)
    end
   end
+  conveyorPort(-1.5, -1.5, 1.44, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 1.44, "+Z", 0.92)
+  conveyorPort(2.94, -1.5, 0, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 0, "-X", 0.88)
 
  elseif kind == 86 then -- Compact Fuel Cell
   cyl(0, 0, 0, 2.28, 1.42, P.ivory, M.Metal, "Y", true)
   cyl(0, 0.56, 0, 0.24, 1.50, P.amber, M.Neon, "Y", false)
   cyl(0, -0.56, 0, 0.24, 1.50, P.brass, M.Metal, "Y", false)
+  cyl(0, 0, 0.92, 1.04, 0.96, P.slate, M.Metal, "Z", false)
+  cyl(0, -1.26, 0, 0.36, 0.96, P.slate, M.Metal, "Y", false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.80)
+  conveyorPort(0, -1.44, 0, "-Y", 0.80)
 
  elseif kind == 87 then -- Large Fuel Tank (2x2x1)
   p(0, 0, 0, 5.76, 5.76, 2.76, hull, M.Metal, true)
@@ -2084,6 +2150,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
     cyl(ox, ry, 0, 0.26, 2.30, P.amber, M.Neon, "Y", false)
    end
   end
+  conveyorPort(-1.5, -1.5, 1.44, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 1.44, "+Z", 0.92)
+  conveyorPort(2.94, -1.5, 0, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 0, "-X", 0.88)
 
  elseif kind == 88 then -- Breach Alarm Sensor (AlarmLed)
   p(0, 0, 1.16, 1.42, 1.84, 0.48, P.slate, M.Metal, true)
@@ -2101,6 +2171,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    cyl(sx, 0, -1.72, 0.62, 1.34, hull, M.Metal, "Z", true)
    setAttr(cyl(sx, 0, -2.28, 0.48, 0.68, P.cyan, M.Neon, "Z", false), "DrillTip", true)
   end
+  cyl(-1.5, 0, 2.86, 0.16, 1.18, P.slate, M.Metal, "Z", false)
+  cyl(1.5, 0, 2.86, 0.16, 1.18, P.slate, M.Metal, "Z", false)
+  conveyorPort(-1.5, 0, 2.94, "+Z", 0.90)
+  conveyorPort(1.5, 0, 2.94, "+Z", 0.90)
 
  elseif kind == 90 then -- Orbital Extraction Laser (2x2x2)
   p(0, 0, 1.8, 5.6, 5.6, 2.1, hull, M.Metal, true)
@@ -2112,6 +2186,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    local t = math.rad(j * 90 + 45)
    p(math.cos(t) * 2.1, math.sin(t) * 2.1, -1.1, 0.56, 0.56, 2.4, P.ivory, M.Metal, true)
   end
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(2.94, -1.5, 1.5, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 1.5, "-X", 0.88)
 
  elseif kind == 91 then -- Ore Refinery (2x2x1)
   p(0, 0, 0, 5.76, 5.76, 2.76, hull, M.Metal, true)
@@ -2121,17 +2199,19 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   p(0, -1.8, -1.42, 4.6, 0.68, 0.16, P.brass, M.Metal, false)
   neon(0, 2.1, -1.42, 3.8, 0.16, 0.08, P.ore)
-  conveyorPort(-1.5, -1.5, 1.40, "+Z", 0.92)
-  conveyorPort(1.5, -1.5, 1.40, "+Z", 0.92)
-  conveyorPort(2.90, -1.5, 0, "+X", 0.86)
-  conveyorPort(-2.90, -1.5, 0, "-X", 0.86)
+  conveyorPort(-1.5, -1.5, 1.44, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 1.44, "+Z", 0.92)
+  conveyorPort(2.94, -1.5, 0, "+X", 0.86)
+  conveyorPort(-2.94, -1.5, 0, "-X", 0.86)
 
  elseif kind == 92 then -- Compact Cargo Box
   p(0, -0.58, 0, 2.04, 1.72, 2.04, P.cargo, M.Metal, true)
   p(0, -0.58, 0, 2.14, 0.24, 2.14, P.brass, M.Metal, false)
   p(0, -1.32, 0, 2.18, 0.26, 2.18, hull, M.Metal, true)
-  conveyorPort(0, -0.58, 1.06, "+Z", 0.62)
-  conveyorPort(0, -0.58, -1.06, "-Z", 0.62)
+  cyl(0, 0, 0, 2.88, 1.04, P.slate, M.Metal, "Z", false)
+  p(0, 0.02, 0, 1.32, 0.88, 2.24, P.slate, M.Metal, false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.80)
+  conveyorPort(0, 0, -1.44, "-Z", 0.80)
 
  elseif kind == 93 then -- Capital Cargo Container XL (2x2x2)
   p(0, 0, 0, 5.76, 5.76, 5.76, hull, M.Metal, true)
@@ -2140,10 +2220,12 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    p(0, 0, sx * 2.90, 4.6, 4.2, 0.12, P.cargo, M.Metal, false)
    p(sx * 2.0, 0, 0, 0.26, 5.88, 5.88, P.brass, M.Metal, false)
   end
-  conveyorPort(0, -1.5, 2.94, "+Z", 0.94)
-  conveyorPort(0, -1.5, -2.94, "-Z", 0.94)
-  conveyorPort(2.94, -1.5, 0, "+X", 0.94)
-  conveyorPort(-2.94, -1.5, 0, "-X", 0.94)
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.94)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.94)
+  conveyorPort(-1.5, -1.5, -2.94, "-Z", 0.94)
+  conveyorPort(1.5, -1.5, -2.94, "-Z", 0.94)
+  conveyorPort(2.94, -1.5, 1.5, "+X", 0.94)
+  conveyorPort(-2.94, -1.5, 1.5, "-X", 0.94)
 
  elseif kind == 94 then -- Industrial Coffee Roaster L (2x2x1)
   p(0, -2.52, 0, 5.72, 0.72, 2.76, hull, M.Metal, true)
@@ -2153,9 +2235,12 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   p(0, 2.12, -0.06, 3.2, 1.12, 2.1, hull, M.Metal, true)
   neon(0, -1.52, -1.38, 4.2, 0.24, 0.10, P.amber)
-  conveyorPort(-1.5, -1.5, 1.40, "+Z", 0.90)
-  conveyorPort(1.5, -1.5, 1.40, "+Z", 0.90)
-  conveyorPort(2.88, -1.5, 0, "+X", 0.82)
+  cyl(2.40, -1.5, 0, 1.08, 1.04, P.slate, M.Metal, "X", false)
+  cyl(-1.5, -1.5, 0.72, 1.44, 1.04, P.slate, M.Metal, "Z", false)
+  cyl(1.5, -1.5, 0.72, 1.44, 1.04, P.slate, M.Metal, "Z", false)
+  conveyorPort(-1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(2.94, -1.5, 0, "+X", 0.84)
 
  elseif kind == 95 then -- Capital Grinder & Infuser XL (2x2x1)
   p(0, -2.52, 0, 5.72, 0.72, 2.76, hull, M.Metal, true)
@@ -2166,9 +2251,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   p(0, 2.28, -0.1, 5.2, 0.84, 2.4, P.brass, M.Metal, true)
   neon(0, -1.8, -1.38, 4.2, 0.18, 0.10, P.cyan)
-  conveyorPort(-1.5, -1.5, 1.34, "+Z", 0.90)
-  conveyorPort(1.5, -1.5, 1.34, "+Z", 0.90)
-  conveyorPort(-2.88, -1.5, 0, "-X", 0.82)
+  cyl(-2.60, -1.5, 0, 0.68, 1.04, P.slate, M.Metal, "X", false)
+  conveyorPort(-1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(-2.94, -1.5, 0, "-X", 0.84)
 
  elseif kind == 96 then -- Ship Docking Connector
   p(0, 0, 0.86, 2.86, 2.86, 1.16, hull, M.Metal, true)
@@ -2179,6 +2265,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    local t = math.rad(j * 90)
    neon(math.cos(t) * 1.12, math.sin(t) * 1.12, -1.10, 0.22, 0.22, 0.12, P.amber)
   end
+  conveyorPort(0, 0, 1.44, "+Z", 0.94)
 
  -- === 97..100 LOGIC ===
  elseif kind == 97 then -- Wall Push Button
@@ -2543,7 +2630,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   p(0, 0.02, -1.28, 0.86, 0.24, 0.12, P.ivory, M.Metal, false)
   neon(0, 0.34, -1.28, 0.64, 0.10, 0.06, P.amber)
   neon(-0.78, 0.96, -1.28, 0.22, 0.10, 0.06, P.green)
-  conveyorPort(0, 0, 1.28, "+Z", 0.56)
+  cyl(0, 0, 1.32, 0.24, 1.02, P.slate, M.Metal, "Z", false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.80)
 
  elseif kind == 117 then -- Overhead Cargo Rack (1x1x1 illuminated shelving rack + crates)
   p(0, -1.34, 0, 2.78, 0.24, 2.52, P.slate, M.Metal, true)
@@ -2569,7 +2657,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   p(-0.42, 0.78, 0.0, 1.12, 0.64, 1.28, P.cargo, M.Metal, true)
   p(0.64, 0.74, 0.02, 0.78, 0.54, 1.08, P.slate, M.Metal, true)
   neon(0.64, 0.80, -0.54, 0.44, 0.08, 0.05, P.green)
-  conveyorPort(0, -0.18, 1.18, "+Z", 0.50)
+  cyl(0, 0, 1.26, 0.36, 1.02, P.slate, M.Metal, "Z", false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.80)
 
  elseif kind == 118 then -- Heavy Vault Container (2x1x2 armored titanium vault)
   basePad(5.76, 5.76, -1.30, 0.34, P.ink)
@@ -2597,8 +2686,12 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    end
   end
   p(0, 1.46, 0, 2.24, 0.12, 2.24, P.brass, M.Metal, false)
-  conveyorPort(0, 0.04, 2.70, "+Z", 0.92)
-  conveyorPort(2.70, 0.04, 0, "+X", 0.72)
+  cyl(-1.5, 0, 2.76, 0.36, 1.16, P.slate, M.Metal, "Z", false)
+  cyl(1.5, 0, 2.76, 0.36, 1.16, P.slate, M.Metal, "Z", false)
+  cyl(2.76, 0, 1.5, 0.36, 1.16, P.slate, M.Metal, "X", false)
+  conveyorPort(-1.5, 0, 2.94, "+Z", 0.90)
+  conveyorPort(1.5, 0, 2.94, "+Z", 0.90)
+  conveyorPort(2.94, 0, 1.5, "+X", 0.86)
 
  elseif kind == 119 then -- Mega Bulk Cargo Silo (2x2x2 tall pressurized freight silo)
   basePad(5.72, 5.72, -2.74, 0.48, P.slate)
@@ -2625,8 +2718,14 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   glassBox(0, 0.0, -1.48, 0.72, 3.12, 0.14, P.glass, 0.46, false)
   neon(0, -0.58, -1.48, 0.48, 1.82, 0.06, P.green)
   p(0, 2.48, -1.52, 1.92, 0.28, 0.18, P.amber, M.Metal, false)
-  conveyorPort(0, -1.82, 1.56, "+Z", 0.92)
-  conveyorPort(0, -1.82, -1.56, "-Z", 0.68)
+  for _, sx in ipairs({-1.5, 1.5}) do
+   cyl(sx, -1.5, 2.04, 1.80, 1.12, P.slate, M.Metal, "Z", true)
+   cyl(sx, -1.5, -2.04, 1.80, 1.12, P.slate, M.Metal, "Z", true)
+  end
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(-1.5, -1.5, -2.94, "-Z", 0.86)
+  conveyorPort(1.5, -1.5, -2.94, "-Z", 0.86)
 
  elseif kind == 120 then -- Titan Freight Hold (3x2x3 colossal Titan-class freight bay)
   basePad(8.76, 8.76, -2.72, 0.52, P.ink)
@@ -2658,9 +2757,9 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   neon(0, 2.48, -4.42, 7.24, 0.14, 0.08, P.cyan)
   neon(-3.62, -2.38, -4.24, 1.12, 0.10, 0.10, P.amber)
   neon(3.62, -2.38, -4.24, 1.12, 0.10, 0.10, P.amber)
-  conveyorPort(0, -1.18, 4.42, "+Z", 1.10)
-  conveyorPort(-4.42, -1.18, 0, "-X", 0.90)
-  conveyorPort(4.42, -1.18, 0, "+X", 0.90)
+  conveyorPort(0, -1.5, 4.44, "+Z", 1.04)
+  conveyorPort(-4.44, -1.5, 0, "-X", 0.94)
+  conveyorPort(4.44, -1.5, 0, "+X", 0.94)
 
  elseif kind == 121 then -- Cryo Coffee Vault (1x1x1 climate-sealed Alba/Java bean vault)
   basePad(2.74, 2.74, -1.32, 0.28, P.slate)
@@ -2679,7 +2778,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    end
    neon(sx * 1.30, 0.04, -0.94, 0.06, 1.62, 0.06, P.cyan)
   end
-  conveyorPort(0, 0.0, 1.26, "+Z", 0.56)
+  cyl(0, 0, 1.32, 0.24, 1.02, P.slate, M.Metal, "Z", false)
+  conveyorPort(0, 0, 1.44, "+Z", 0.80)
 
  -- === 122..127 BATHROOMS & CREW QUARTERS ===
  elseif kind == 122 then -- Space Shower Cabin (1x1x1 glass stall + rainfall showerhead + drain)
@@ -3293,10 +3393,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   local tip = cyl(0, 0, -2.62, 0.52, 1.48, P.amber, M.Neon, "Z", false)
   setAttr(tip, "DrillTip", true)
-  conveyorPort(-1.5, -1.5, 2.98, "+Z", 0.94)
-  conveyorPort(1.5, -1.5, 2.98, "+Z", 0.94)
-  conveyorPort(2.94, 0, 1.5, "+X", 0.88)
-  conveyorPort(-2.94, 0, 1.5, "-X", 0.88)
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.94)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.94)
+  conveyorPort(2.94, -1.5, 1.5, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 1.5, "-X", 0.88)
 
  elseif kind == 147 then -- Quantum Singularity Extractor (2x2x3)
   -- Deep containment housing
@@ -3323,10 +3423,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   local tip = cyl(0, 0, -4.08, 0.74, 1.72, P.violet, M.Neon, "Z", false)
   setAttr(tip, "DrillTip", true)
-  conveyorPort(-1.5, -1.5, 4.46, "+Z", 0.94)
-  conveyorPort(1.5, -1.5, 4.46, "+Z", 0.94)
-  conveyorPort(2.94, 0, 2.8, "+X", 0.90)
-  conveyorPort(-2.94, 0, 2.8, "-X", 0.90)
+  conveyorPort(-1.5, -1.5, 4.44, "+Z", 0.94)
+  conveyorPort(1.5, -1.5, 4.44, "+Z", 0.94)
+  conveyorPort(2.94, -1.5, 3.0, "+X", 0.90)
+  conveyorPort(-2.94, -1.5, 3.0, "-X", 0.90)
 
  elseif kind == 148 then -- Hyper-Ion Drive (2x2x2)
   thrusterCluster(2, 2, 2, P.cyan, false, true)
@@ -3339,8 +3439,12 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    p(sx * 2.74, 0, -0.18, 0.36, 2.42, 4.86, hull, M.Metal, true)
    neon(sx * 2.94, 0, 0.56, 0.08, 0.32, 3.24, P.cyan)
   end
-  conveyorPort(0, 0, -2.94, "-Z", 0.96)
-  conveyorPort(0, 2.94, -0.5, "+Y", 0.88)
+  for _, sx in ipairs({-1.5, 1.5}) do
+   cyl(sx, -1.5, -2.74, 0.40, 1.18, P.slate, M.Metal, "Z", true)
+   conveyorPort(sx, -1.5, -2.94, "-Z", 0.92)
+   cyl(sx, 2.54, -1.5, 0.80, 1.12, P.slate, M.Metal, "Y", true)
+   conveyorPort(sx, 2.94, -1.5, "+Y", 0.88)
+  end
 
  elseif kind == 149 then -- Nova Antimatter Thruster (3x3x3)
   thrusterCluster(3, 3, 3, P.violet, false, true)
@@ -3355,10 +3459,14 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    setName(fin, "AntimatterRing")
    neon(fx * 1.04, fy * 1.04, 1.38, 0.16, 0.26, 4.12, P.violet)
   end
-  conveyorPort(0, 0, -4.44, "-Z", 1.12)
-  conveyorPort(0, 4.44, -1.2, "+Y", 0.98)
-  conveyorPort(4.44, 0, -1.2, "+X", 0.98)
-  conveyorPort(-4.44, 0, -1.2, "-X", 0.98)
+  cyl(0, 0, -4.12, 0.64, 1.52, P.slate, M.Metal, "Z", true)
+  conveyorPort(0, 0, -4.44, "-Z", 1.04)
+  cyl(0, 4.14, 0, 0.60, 1.28, P.slate, M.Metal, "Y", true)
+  conveyorPort(0, 4.44, 0, "+Y", 0.98)
+  cyl(4.14, 0, 0, 0.60, 1.28, P.slate, M.Metal, "X", true)
+  conveyorPort(4.44, 0, 0, "+X", 0.98)
+  cyl(-4.14, 0, 0, 0.60, 1.28, P.slate, M.Metal, "X", true)
+  conveyorPort(-4.44, 0, 0, "-X", 0.98)
 
  else
   -- Safe fallback for any unexpected ID

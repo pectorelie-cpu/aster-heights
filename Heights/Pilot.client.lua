@@ -160,14 +160,22 @@ local function holoBadge(x,y,w,h,strokeHex)
  Instance.new("UITextSizeConstraint",a).MaxTextSize=12
  return a,stroke
 end
-local perfBadge,perfStroke=holoBadge(.018,.03,.152,.044,"ffb971")
-perfBadge.Text="MAX 65 SU/s\nMASS 0.0t • ACC 0"
+local perfBadge,perfStroke=holoBadge(.018,.03,.158,.044,"ffb971")
+perfBadge.Text="MAX 65\nWEIGHT 0.0t • BOOST 0"
 perfBadge.TextColor3=Color3.fromHex("eef1e8")
-local o2Badge,o2Stroke=holoBadge(.830,.03,.152,.044,"84f5ed")
-o2Badge.Text="SHIP O2 PROTECTED"
-local pipeWarnPill,pipeWarnStroke=holoBadge(.018,.080,.152,.032,"ffb971")
+local o2Badge,o2Stroke=holoBadge(.824,.03,.158,.044,"84f5ed")
+o2Badge.Text="AIR: SHIP SAFE"
+local pipeWarnPill,pipeWarnStroke=holoBadge(.018,.080,.158,.034,"ffb971")
 pipeWarnPill.TextColor3=Color3.fromHex("ffb971")
 pipeWarnPill.Visible=false
+local function friendlyPilotPipeWarn(raw)
+ local s=string.upper(tostring(raw or ""))
+ if string.find(s,"DRILL") then return "PIPE: DRILL → CARGO"
+ elseif string.find(s,"FUEL") then return "PIPE: FUEL → ENGINE"
+ elseif string.find(s,"O2") or string.find(s,"OXYGEN") then return "PIPE: O2 → COCKPIT"
+ end
+ return "PIPE: CHECK PIPES!"
+end
 local function updateHoloBadges(s18)
  if not s18 then return end
  local s15=s18[15]
@@ -176,33 +184,34 @@ local function updateHoloBadges(s18)
   local mass=tonumber(s15[1]) or 0
   local maxS=math.round(tonumber(s15[2]) or 65)
   local acc=math.round(tonumber(s15[3]) or 0)
-  perfBadge.Text=string.format("MAX %d SU/s\nMASS %.1ft • ACC %d",maxS,mass,acc)
+  perfBadge.Text=string.format("MAX %d\nWEIGHT %.1ft • BOOST %d",maxS,mass,acc)
   perfStroke.Color=Color3.fromHex(maxS>=450 and "66e896" or "ffb971")
   local code=tostring(s15[4] or "PROTECTED")
   if code=="JAVA-7" or code=="BREATHABLE" then
-   o2Badge.Text="JAVA-7 O2 SCOOP"
+   o2Badge.Text="JAVA-7: FRESH AIR!"
    o2Badge.TextColor3=Color3.fromHex("66e896")
    o2Stroke.Color=Color3.fromHex("66e896")
   elseif code=="NO_O2" or code=="NOVA-9" or code=="TOXIC_NO_O2" then
-   o2Badge.Text="NOVA-9 NO O2"
+   o2Badge.Text="NOVA-9: NO AIR!"
    o2Badge.TextColor3=Color3.fromHex("ffb971")
    o2Stroke.Color=Color3.fromHex("ffb971")
   elseif code=="VACUUM" then
-   o2Badge.Text="VACUUM"
+   o2Badge.Text="SPACE: NO AIR"
    o2Badge.TextColor3=Color3.fromHex("ff6758")
    o2Stroke.Color=Color3.fromHex("ff6758")
   else
-   o2Badge.Text="SHIP O2 PROTECTED"
+   o2Badge.Text="AIR: SHIP SAFE"
    o2Badge.TextColor3=Color3.fromHex("84f5ed")
    o2Stroke.Color=Color3.fromHex("84f5ed")
   end
-  local bad={}
-  if s15[5]==false then table.insert(bad,"DRILL") end
-  if s15[6]==false then table.insert(bad,"FUEL") end
-  if s15[7]==false then table.insert(bad,"O2") end
-  if #bad==0 and type(s14)=="table" and s14[7]==false then table.insert(bad,"CHECK") end
-  if #bad>0 then
-   pipeWarnPill.Text="PIPE: "..table.concat(bad,"/")
+  local pMsg
+  if s15[5]==false then pMsg="PIPE: DRILL → CARGO"
+  elseif s15[6]==false then pMsg="PIPE: FUEL → ENGINE"
+  elseif s15[7]==false then pMsg="PIPE: O2 → COCKPIT"
+  elseif type(s14)=="table" and s14[7]==false then pMsg=friendlyPilotPipeWarn(s14[8])
+  end
+  if pMsg then
+   pipeWarnPill.Text=pMsg
    pipeWarnPill.TextColor3=Color3.fromHex("ffb971")
    pipeWarnStroke.Color=Color3.fromHex("ffb971")
    pipeWarnPill.Visible=not turretCamOn
@@ -211,7 +220,7 @@ local function updateHoloBadges(s18)
   end
  else
   pipeWarnPill.Visible=type(s14)=="table" and s14[7]==false and not turretCamOn
-  if pipeWarnPill.Visible then pipeWarnPill.Text="PIPE: CHECK" end
+  if pipeWarnPill.Visible then pipeWarnPill.Text=friendlyPilotPipeWarn(s14[8]) end
  end
 end
 local cockpit=false
@@ -1032,7 +1041,7 @@ local function step(dt)
  local now=os.clock()
  pipeBanner.Visible=not turretCamOn and pipeWarnUntil>now and pipeWarnText~=""
  if pipeBanner.Visible then
-  pipeBanner.Text="PIPES: "..pipeWarnText
+  pipeBanner.Text=friendlyPilotPipeWarn(pipeWarnText)
  end
  if ready and starting>0 and now>retryAt then
   if now-starting>2 then starting=0 else signal:FireServer("Dock","Launch") retryAt=now+.4 end

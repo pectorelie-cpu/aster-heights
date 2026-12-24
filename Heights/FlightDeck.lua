@@ -115,8 +115,8 @@ function D.manifest(gui)
  local sysStrip=box(panel,.02,.826,.96,.038,"08131d")
  sysStrip.BackgroundTransparency=.42
  stroke(sysStrip,"7ef2eb",.7)
- local sysLabel=box(sysStrip,.012,.08,.50,.84,"7ef2eb","CABIN: VAC   •   AMMO: 0/0   •   GEAR: DOWN")
- local pipeLabel=box(sysStrip,.52,.08,.195,.84,"66e896","PIPES: OK")
+ local sysLabel=box(sysStrip,.012,.08,.48,.84,"7ef2eb","CABIN: NO AIR   •   AMMO: 0/0   •   GEAR: DOWN")
+ local pipeLabel=box(sysStrip,.50,.08,.215,.84,"66e896","PIPES: ALL GOOD!")
  local function cargoBtn(x,bg,accent,label,cargoAction)
   local okB,btn=pcall(Instance.new,"TextButton")
   if not okB or not btn then return nil end
@@ -143,8 +143,8 @@ function D.manifest(gui)
  local statsStrip=box(panel,.02,.869,.96,.034,"07111a")
  statsStrip.BackgroundTransparency=.38
  stroke(statsStrip,"ffb971",.74)
- local statsLabel=box(statsStrip,.015,.08,.60,.84,"e6f0f5","MASS 0.0t  •  MAX 65 SU/s  •  ACC 0  •  PIPES OK")
- local atmoLabel=box(statsStrip,.625,.08,.36,.84,"84f5ed","O2: SHIP PROTECTED")
+ local statsLabel=box(statsStrip,.015,.08,.595,.84,"e6f0f5","WEIGHT 0.0t  •  MAX 65  •  BOOST 0")
+ local atmoLabel=box(statsStrip,.625,.08,.36,.84,"84f5ed","AIR: SHIP SAFE")
  local pwrStrip=box(panel,.02,.908,.96,.038,"0a1622")
  pwrStrip.BackgroundTransparency=.42
  stroke(pwrStrip,"68ede7",.68)
@@ -215,27 +215,31 @@ function D.manifest(gui)
     local ammoLoaded=math.floor(s14[9] or ammoTotal)
     local ammoReserve=math.floor(s14[11] or 0)
     local cabPct=(type(s14[12])=="number") and math.clamp(math.floor(s14[12]+.5),0,100) or (sealed and 100 or 0)
-    local cabText=sealed and string.format("SEALED %d%%",cabPct) or (cabPct>0 and string.format("LEAK %d%%",cabPct) or "VAC")
+    local cabText=sealed and string.format("SAFE %d%%",cabPct) or (cabPct>0 and string.format("LEAK %d%%",cabPct) or "NO AIR")
     local hasCoPilot=s14[13]==true
-    sysLabel.Text=string.format("CABIN: %s   •   AMMO: %d/%d   •   GEAR: %s%s",cabText,ammoLoaded,ammoReserve,gear and "DOWN" or "UP",hasCoPilot and "   •   DUAL HELM" or "")
+    sysLabel.Text=string.format("CABIN: %s   •   AMMO: %d/%d   •   GEAR: %s%s",cabText,ammoLoaded,ammoReserve,gear and "DOWN" or "UP",hasCoPilot and "   •   2 PILOTS" or "")
    else
-    sysLabel.Text=string.format("CABIN: %s   •   GRAV: %s   •   GEAR: %s   •   AMMO: %d",sealed and "SEALED" or "VAC",grav and "ON" or "OFF",gear and "DOWN" or "UP",ammoTotal)
+    sysLabel.Text=string.format("CABIN: %s   •   GRAV: %s   •   GEAR: %s   •   AMMO: %d",sealed and "SAFE" or "NO AIR",grav and "ON" or "OFF",gear and "DOWN" or "UP",ammoTotal)
    end
    sysLabel.TextColor3=C(sealed and "66e896" or "f5b864")
    local pipeOk=s14[7]~=false
-   local pipeWarn=(type(s14[8])=="string" and s14[8]~="") and s14[8] or ""
+   local pipeWarn=(type(s14[8])=="string" and s14[8]~="") and string.upper(s14[8]) or ""
    if pipeOk then
-    pipeLabel.Text="PIPES: OK"
+    pipeLabel.Text="PIPES: ALL GOOD!"
     pipeLabel.TextColor3=C("66e896")
    else
-    local brief=pipeWarn~="" and (" • "..string.sub(pipeWarn,1,24)) or ""
-    pipeLabel.Text="PIPES: CHECK"..brief
+    local brief="CHECK PIPES!"
+    if string.find(pipeWarn,"DRILL") then brief="DRILL → CARGO"
+    elseif string.find(pipeWarn,"FUEL") then brief="FUEL → ENGINE"
+    elseif string.find(pipeWarn,"O2") or string.find(pipeWarn,"OXYGEN") then brief="O2 → COCKPIT"
+    end
+    pipeLabel.Text="PIPE: "..brief
     pipeLabel.TextColor3=C("f5b864")
    end
   else
-   sysLabel.Text="CABIN: VAC   •   GRAV: OFF   •   GEAR: DOWN   •   AMMO: 0"
+   sysLabel.Text="CABIN: NO AIR   •   GRAV: OFF   •   GEAR: DOWN   •   AMMO: 0"
    sysLabel.TextColor3=C("6f8d9c")
-   pipeLabel.Text="PIPES: OK"
+   pipeLabel.Text="PIPES: ALL GOOD!"
    pipeLabel.TextColor3=C("6f8d9c")
   end
   local s15=summary[15]
@@ -247,30 +251,31 @@ function D.manifest(gui)
    local dOk=s15[5]~=false
    local fOk=s15[6]~=false
    local oOk=s15[7]~=false
-   local bad={}
-   if not dOk then table.insert(bad,"DRILL") end
-   if not fOk then table.insert(bad,"FUEL") end
-   if not oOk then table.insert(bad,"O2") end
-   local pTxt=#bad==0 and "PIPES OK" or ("PIPE WARN: "..table.concat(bad,"/"))
-   statsLabel.Text=string.format("MASS %.1ft  •  MAX %d SU/s  •  ACC %d  •  %s",mass,maxS,acc,pTxt)
-   statsLabel.TextColor3=C(#bad==0 and "e6f0f5" or "ffb971")
+   local pTxt="PIPES: ALL GOOD!"
+   if not dOk then pTxt="PIPE: DRILL → CARGO"
+   elseif not fOk then pTxt="PIPE: FUEL → ENGINE"
+   elseif not oOk then pTxt="PIPE: O2 → COCKPIT"
+   end
+   local allOk=dOk and fOk and oOk
+   statsLabel.Text=string.format("WEIGHT %.1ft  •  MAX %d  •  BOOST %d  •  %s",mass,maxS,acc,pTxt)
+   statsLabel.TextColor3=C(allOk and "e6f0f5" or "ffb971")
    if o2Code=="JAVA-7" or o2Code=="BREATHABLE" then
-    atmoLabel.Text="O2: JAVA-7 SCOOP"
+    atmoLabel.Text="AIR: JAVA-7 FRESH!"
     atmoLabel.TextColor3=C("66e896")
    elseif o2Code=="NO_O2" or o2Code=="NOVA-9" or o2Code=="TOXIC_NO_O2" then
-    atmoLabel.Text="O2: NOVA-9 NO O2"
+    atmoLabel.Text="AIR: NOVA-9 NO AIR!"
     atmoLabel.TextColor3=C("ffb971")
    elseif o2Code=="VACUUM" then
-    atmoLabel.Text="O2: VACUUM"
+    atmoLabel.Text="AIR: SPACE NO AIR"
     atmoLabel.TextColor3=C("ff6758")
    else
-    atmoLabel.Text="O2: SHIP PROTECTED"
+    atmoLabel.Text="AIR: SHIP SAFE"
     atmoLabel.TextColor3=C("84f5ed")
    end
   else
-   statsLabel.Text="MASS --  •  MAX -- SU/s  •  ACC --  •  PIPES OK"
+   statsLabel.Text="WEIGHT --  •  MAX --  •  BOOST --"
    statsLabel.TextColor3=C("6f8d9c")
-   atmoLabel.Text="O2: SHIP PROTECTED"
+   atmoLabel.Text="AIR: SHIP SAFE"
    atmoLabel.TextColor3=C("84f5ed")
   end
   for k,cp in chPills do

@@ -302,10 +302,10 @@ do
   return math.sqrt(d.X*d.X+d.Y*d.Y+d.Z*d.Z)
  end
  local knots={
-  {V(34,1606,-155),V(60,0,0)},
-  {V(115,1628,-98),V(70,22,18)},
-  {V(240,1678,-98),V(75,22,12)},
-  {V(342,1706,-60),V(60,0,0)},
+  {V(42,1600,-153),V(65,0,0)},
+  {V(120,1624,-98),V(75,24,15)},
+  {V(235,1676,-98),V(75,24,15)},
+  {V(324,1700,-60),V(65,0,0)},
  }
  local nSeg=#knots-1
  local function basePoint(s)
@@ -336,10 +336,11 @@ do
   dwell=8,
   trains=2,
   knots=knots,
+  trainOffset=F(0,-0.47,0),
+  trainRot=A(0,0,0),
  }
- -- Station T2-02 Coffee Exchange platform sits at X=328 (track ends at X=342),
- -- so dock the arriving tram centered beside the platform at s=0.96 (~X=328).
- local DOCK_END_S=0.96
+ -- Trains dock straight at T2-01 (s=0) and T2-02 (s=1).
+ local DOCK_END_S=1.0
  local function pointByS(s)
   s=math.clamp(s,0,1)
   local d=s*totalLen

@@ -388,6 +388,8 @@ task.spawn(function()
   end
   if not epoch2 then return end
   local t2Count=line2:GetAttribute("Trains") or T2.trains or 2
+  local t2Offset=T2.trainOffset or F(0,-0.47,0)
+  local t2Rot=T2.trainRot or CFrame.Angles(0,0,0)
   local localFolder=workspace:FindFirstChild("T2 local trains")
   if not localFolder then
    localFolder=Instance.new("Folder")
@@ -396,19 +398,34 @@ task.spawn(function()
   end
   local t2Visuals={}
   for id=1,t2Count do
-   local name="Espresso "..id
+   local name="T2_Meridian "..id
    local body=line2:FindFirstChild(name)
+   if not body then body=line2:FindFirstChild("Espresso "..id) end
    if not body and id==1 then body=line2:FindFirstChild("Espresso") end
    if body then
-    local primary=body.PrimaryPart or body:WaitForChild("Floor",3) or body:FindFirstChildWhichIsA("BasePart")
+    local primary=body.PrimaryPart or body:FindFirstChild("Floor") or body:FindFirstChildWhichIsA("BasePart")
+    if not primary then
+     local pDeadline=os.clock()+2
+     while not primary and os.clock()<pDeadline do
+      task.wait(0.1)
+      primary=body.PrimaryPart or body:FindFirstChild("Floor") or body:FindFirstChildWhichIsA("BasePart")
+     end
+    end
     if primary then
      body.PrimaryPart=primary
+     local rest=body:GetAttribute("RestPivot")
+     if rest==nil then
+      local rDeadline=os.clock()+2
+      while rest==nil and os.clock()<rDeadline do
+       task.wait()
+       rest=body:GetAttribute("RestPivot")
+      end
+     end
      local copy=body:Clone()
-     copy.Name=name
+     copy.Name=body.Name
      local root=copy.PrimaryPart or copy:FindFirstChildWhichIsA("BasePart")
      if root then
       copy.PrimaryPart=root
-      local rest=body:GetAttribute("RestPivot")
       root.CFrame=rest or primary.CFrame
       for _,part in copy:GetDescendants() do
        if part:IsA("BasePart") then
@@ -445,33 +462,50 @@ task.spawn(function()
     if not gui then
      gui=Instance.new("SurfaceGui")
      gui.Name="T2EtaGui"
+     -- RouteT2_1 faces South (+Z), which is NormalId.Back on an unrotated Roblox part.
      gui.Face=idx==1 and Enum.NormalId.Back or Enum.NormalId.Front
      gui.LightInfluence=0.1
-     gui.CanvasSize=Vector2.new(860,210)
-     gui.MaxDistance=180
+     gui.CanvasSize=Vector2.new(1140,190)
+     gui.MaxDistance=200
      gui.Parent=board
     else
+     gui.CanvasSize=Vector2.new(1140,190)
+     gui.MaxDistance=200
      gui:ClearAllChildren()
     end
-    local bg=rect(gui,0,0,860,210,glass,14) bg.BackgroundTransparency=0.16
-    stroke(bg,amber,2,0.55)
-    rect(gui,16,22,126,166,amber,18)
-    text(gui,16,22,126,166,64,ink).Text="T2"
+    local bg=rect(gui,0,0,1140,190,glass,16) bg.BackgroundTransparency=0.14
+    stroke(bg,amber,2.5,0.45)
+    rect(gui,14,18,134,154,amber,20)
+    text(gui,14,18,134,154,72,ink).Text="T2"
     local destName=T2.stations[(idx%2)+1]
-    local titleLbl=text(gui,162,22,430,66,38,white)
+    local kicker=text(gui,168,16,350,26,20,amber)
+    kicker.TextXAlignment=Enum.TextXAlignment.Left
+    kicker.Text="NEXT STOP"
+    local titleLbl=text(gui,168,40,480,54,42,white)
     titleLbl.TextXAlignment=Enum.TextXAlignment.Left
-    titleLbl.Text="TO "..destName
-    local stateLbl=text(gui,162,98,420,48,26,ice)
-    stateLbl.TextXAlignment=Enum.TextXAlignment.Left
-    stateLbl.Text="ESPRESSO EXPRESS"
-    local etaLbl=text(gui,590,26,250,158,48,amber)
+    titleLbl.Text=destName
+    local stateLbl=text(gui,518,16,288,42,26,ice)
+    stateLbl.TextXAlignment=Enum.TextXAlignment.Right
+    stateLbl.Text="IN TRANSIT"
+    local etaLbl=text(gui,828,18,296,154,54,amber)
+    etaLbl.TextWrapped=true
     etaLbl.Text="NEXT: --s"
-    t2Boards[idx]={eta=etaLbl,state=stateLbl,lastText="",lastState=""}
+    -- T1-style animated mini-train progress bar
+    rect(gui,174,134,628,8,"41627a",4)
+    local fill=rect(gui,174,134,0,8,amber,4)
+    rect(gui,168,126,22,22,white,11)
+    rect(gui,792,126,22,22,amber,11)
+    local train=rect(gui,178,94,108,36,amber,12)
+    local trainParts={train}
+    for k=0,3 do table.insert(trainParts,rect(train,9+23*k,6,17,14,ink,4)) end
+    table.insert(trainParts,rect(train,8,26,92,3,ink))
+    t2Boards[idx]={eta=etaLbl,state=stateLbl,train=train,fill=fill,parts=trainParts,lastText="",lastState="",lastColor="",lastBar=-1,lastAlpha=-1}
    end
   end
   local stepEvent=run.RenderStepped or run.Heartbeat
   if not stepEvent then return end
   local t2Frames={}
+  local travelDur=math.max(1,T2.cycle*0.5-T2.dwell)
   stepEvent:Connect(function()
    local t=workspace:GetServerTimeNow()-epoch2
    table.clear(t2Frames)
@@ -480,22 +514,64 @@ task.spawn(function()
     local cf=T2.frame(sc.u)
     t2Frames[id]=cf
     if vis.root and vis.root.Parent then
-     vis.root.CFrame=cf*F(0,-0.47,0)
+     vis.root.CFrame=cf*t2Offset*t2Rot
     end
    end
    for idx,b in t2Boards do
     local eta,isBoarding,state=T2.arrival(t,idx,t2Count)
     local etaSec=math.ceil(eta)
-    local nextStr=isBoarding and string.format("BOARD • %ds",etaSec) or string.format("NEXT: %ds",etaSec)
+    local nextStr
+    local colHex
+    local stStr
+    local barFrac
+    if isBoarding then
+     if state=="OPENING" then
+      nextStr="ARRIVING"
+      colHex=amber
+      stStr="DOORS OPENING"
+      barFrac=1
+     elseif state=="CLOSING" then
+      nextStr="DEPARTING"
+      colHex=amber
+      stStr="DOORS CLOSING"
+      barFrac=1
+     else
+      nextStr="BOARD NOW!"
+      colHex="66e896"
+      stStr=string.format("DEPARTS IN %ds",etaSec)
+      barFrac=1
+     end
+    else
+     nextStr=string.format("NEXT: %02ds",etaSec)
+     local approaching=etaSec<=5
+     colHex=approaching and amber or ice
+     stStr=approaching and "APPROACHING" or "IN TRANSIT"
+     barFrac=math.clamp(1-(eta/travelDur),0,1)
+    end
     if b.lastText~=nextStr then
      b.lastText=nextStr
      b.eta.Text=nextStr
-     b.eta.TextColor3=C(isBoarding and "66e896" or (etaSec<=5 and amber or ice))
     end
-    local stStr=(state=="BOARDING" and "BOARD NOW") or (state=="OPENING" and "DOORS OPENING") or (state=="CLOSING" and "DOORS CLOSING") or (state=="APPROACHING" and "APPROACHING") or "IN TRANSIT"
+    if b.lastColor~=colHex then
+     b.lastColor=colHex
+     b.eta.TextColor3=C(colHex)
+    end
     if b.lastState~=stStr then
      b.lastState=stStr
      b.state.Text=stStr
+    end
+    local eased=0.5-0.5*math.cos(barFrac*math.pi)
+    if math.abs(b.lastBar-eased)>0.002 then
+     b.lastBar=eased
+     b.train.Position=UDim2.fromOffset(178+math.floor(506*eased+0.5),94)
+     b.fill.Size=UDim2.fromOffset(math.floor(628*eased+0.5),8)
+    end
+    local fade=isBoarding and math.clamp(eta/0.55,0,1) or math.clamp(barFrac/0.08,0,1)
+    local alpha=fade*fade*(3-2*fade)
+    if math.abs(b.lastAlpha-alpha)>0.005 then
+     b.lastAlpha=alpha
+     local tr=1-alpha
+     for _,part in b.parts do part.BackgroundTransparency=tr end
     end
    end
    for _,pl in players:GetPlayers() do

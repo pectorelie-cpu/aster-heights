@@ -483,10 +483,42 @@ local body=require(script.Parent:WaitForChild("Body"))
 local life=require(script.Parent:WaitForChild("HotelLife"))
 local findShip
 task.spawn(function()findShip=require(script.Parent:WaitForChild("Traffic"))end)
+local function setGuiModal(root,on)
+ if not root then return end
+ local flag=on==true
+ for _,d in root:GetDescendants() do
+  if d:IsA("GuiButton") then d.Modal=flag end
+ end
+end
+local function clearLeakedModals()
+ local pg=pl:FindFirstChild("PlayerGui")
+ if not pg then return end
+ for _,d in pg:GetDescendants() do
+  if d:IsA("GuiButton") and d.Modal then
+   local kill=false
+   local cur=d.Parent
+   while cur and cur~=pg do
+    if cur:IsA("SurfaceGui") then
+     kill=true
+     break
+    elseif cur:IsA("ScreenGui") then
+     if not cur.Enabled then kill=true break end
+    elseif cur:IsA("GuiObject") then
+     if not cur.Visible then kill=true break end
+    end
+    cur=cur.Parent
+   end
+   if kill then d.Modal=false end
+  end
+ end
+end
 local function lockTrueFP(forceCycle)
  if pl.CameraMinZoomDistance~=.5 then pl.CameraMinZoomDistance=.5 end
  if pl.CameraMaxZoomDistance~=.5 then pl.CameraMaxZoomDistance=.5 end
- if forceCycle then pl.CameraMode=Enum.CameraMode.Classic end
+ if forceCycle then
+  clearLeakedModals()
+  pl.CameraMode=Enum.CameraMode.Classic
+ end
  if pl.CameraMode~=Enum.CameraMode.LockFirstPerson then pl.CameraMode=Enum.CameraMode.LockFirstPerson end
  if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
  if input.MouseIconEnabled then input.MouseIconEnabled=false end
@@ -934,6 +966,7 @@ end)
 local menu
 local function closeMenu()
  if not menu then return end
+ setGuiModal(menu,false)
  menu:Destroy() menu=nil
  context:UnbindAction("ProfilePanel")
  prompts.Enabled=not waking
@@ -960,7 +993,7 @@ local function profileMenu(dev)
  local divider=Instance.new("Frame",menu)
  divider.Size=UDim2.new(1,-48,0,1) divider.Position=UDim2.fromOffset(24,58)
  divider.BackgroundColor3=C(accentHex) divider.BackgroundTransparency=.8 divider.BorderSizePixel=0
- local exit=ui(menu,"X",576,18,40,34,closeMenu) exit.Modal=true
+ local exit=ui(menu,"X",576,18,40,34,closeMenu) exit.Modal=false
  exit.Font=Enum.Font.GothamBold exit.TextSize=13 exit.TextColor3=C("dce6ef")
  exit.BackgroundColor3=C("0f1d29") exit.BackgroundTransparency=.28
  corner(exit,2) hairline(exit,accentHex,.7)
@@ -1207,6 +1240,7 @@ local function profileMenu(dev)
   glassBtn(applyBtn,true,accentHex,"f2f6fa")
   show()
  end
+ setGuiModal(menu,true)
  prompts.Enabled=false freeze("ProfilePanel")
  pl.CameraMode=Enum.CameraMode.Classic input.MouseBehavior=Enum.MouseBehavior.Default input.MouseIconEnabled=true
 end
@@ -1414,6 +1448,7 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
  end
 end)
 local wasOnFootFree=false
+local nextModalSweep=0
 local function isOnFootFree()
  local char=pl.Character
  local hum=char and char:FindFirstChildOfClass("Humanoid")
@@ -1427,7 +1462,17 @@ end
 run:BindToRenderStep("AsterMouseLock",Enum.RenderPriority.Input.Value+1,function()
  local free=isOnFootFree()
  if free then
-  lockTrueFP(not wasOnFootFree)
+  local entered=not wasOnFootFree
+  lockTrueFP(entered)
+  if entered then
+   nextModalSweep=os.clock()+.5
+  else
+   local now=os.clock()
+   if now>=nextModalSweep then
+    clearLeakedModals()
+    nextModalSweep=now+.5
+   end
+  end
   if not prompts.Enabled then prompts.Enabled=true end
  end
  wasOnFootFree=free
@@ -2075,7 +2120,10 @@ do
   if not invOpen then return end
   invOpen=false
   invRefreshTools=nil
-  if invFrame then invFrame:Destroy() invFrame=nil end
+  if invFrame then
+   setGuiModal(invFrame,false)
+   invFrame:Destroy() invFrame=nil
+  end
   context:UnbindAction("InventoryPanel")
   prompts.Enabled=not waking
   local char=pl.Character
@@ -2121,7 +2169,7 @@ do
   div.Size=UDim2.new(1,-48,0,1) div.Position=UDim2.fromOffset(24,52)
   div.BackgroundColor3=C("84f5ed") div.BackgroundTransparency=.78 div.BorderSizePixel=0
   local xBtn=ui(frame,"X",600,15,36,32,closeInv)
-  xBtn.Modal=true xBtn.Font=Enum.Font.GothamBold xBtn.TextSize=13
+  xBtn.Modal=false xBtn.Font=Enum.Font.GothamBold xBtn.TextSize=13
   xBtn.TextColor3=C("dce6ef") xBtn.BackgroundColor3=C("0f1d29") xBtn.BackgroundTransparency=.28
   corner(xBtn,2) hairline(xBtn,"84f5ed",.7)
 
@@ -2154,7 +2202,7 @@ do
   local eqBtn=ui(toolCard,"EQUIP",486,11,110,36,function()
    setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill")
   end)
-  eqBtn.Modal=true eqBtn.Font=Enum.Font.GothamBold eqBtn.TextSize=12
+  eqBtn.Modal=false eqBtn.Font=Enum.Font.GothamBold eqBtn.TextSize=12
   corner(eqBtn,2)
   local footer=ui(frame,"",24,664,612,16)
   footer.BackgroundTransparency=1 footer.Font=Enum.Font.GothamMedium footer.TextSize=10
@@ -2272,12 +2320,12 @@ do
   local depBtn=ui(frame,"DEPOSIT ALL TO SHIP",24,297,301,26,function()
    signal:FireServer("Dock","TransferCargo",0,"DepositAll")
   end)
-  depBtn.Modal=true depBtn.Font=Enum.Font.GothamBold depBtn.TextSize=10 corner(depBtn,2)
+  depBtn.Modal=false depBtn.Font=Enum.Font.GothamBold depBtn.TextSize=10 corner(depBtn,2)
   glassBtn(depBtn,false,"66e896","a8f5c4")
   local wdBtn=ui(frame,"WITHDRAW ALL",335,297,301,26,function()
    signal:FireServer("Dock","TransferCargo",0,"WithdrawAll")
   end)
-  wdBtn.Modal=true wdBtn.Font=Enum.Font.GothamBold wdBtn.TextSize=10 corner(wdBtn,2)
+  wdBtn.Modal=false wdBtn.Font=Enum.Font.GothamBold wdBtn.TextSize=10 corner(wdBtn,2)
   glassBtn(wdBtn,false,"ffb971","ffe0b2")
 
   -- Section 2C: CONSUMABLES (Right-Click or click USE to consume)
@@ -2333,7 +2381,7 @@ do
       card.Size=UDim2.fromOffset(296,39)
       card.Text=""
       card.AutoButtonColor=false
-      card.Modal=true
+      card.Modal=invOpen
       card.Active=true
       card.BackgroundColor3=C("0d1c29")
       card.BackgroundTransparency=.18
@@ -2383,7 +2431,7 @@ do
       useBtn.BackgroundColor3=C(acc)
       useBtn.BackgroundTransparency=.12
       useBtn.BorderSizePixel=0
-      useBtn.Modal=true
+      useBtn.Modal=invOpen
       useBtn.AutoButtonColor=true
       useBtn.ZIndex=2
       corner(useBtn,2)
@@ -2575,6 +2623,7 @@ do
   end
   updateModHeader()
 
+  setGuiModal(frame,true)
   prompts.Enabled=false
   freeze("InventoryPanel")
   pl.CameraMode=Enum.CameraMode.Classic
@@ -2583,7 +2632,10 @@ do
   end)
   if not ok then
    warn("Inventory open error:",err)
-   if invFrame then invFrame:Destroy() invFrame=nil end
+   if invFrame then
+    setGuiModal(invFrame,false)
+    invFrame:Destroy() invFrame=nil
+   end
    invOpen=false
    invRefreshTools=nil
    context:UnbindAction("InventoryPanel")
@@ -3413,14 +3465,14 @@ run:BindToRenderStep("AtmoO2Pill",Enum.RenderPriority.Camera.Value+12,function()
   atmoStroke.Color=C("66e896")
   atmoDot.BackgroundColor3=C("66e896")
   atmoTxt.TextColor3=C("66e896")
-  atmoTxt.Text="JAVA-7 • BREATHABLE O2 — REFILLING"
+  atmoTxt.Text="JAVA-7  •  FRESH AIR (O2 FULL!)"
  elseif st=="TOXIC_NO_O2" then
   atmoPill.Visible=true
   atmoPill.BackgroundColor3=C("24150d")
   atmoStroke.Color=C("ff6758")
   atmoDot.BackgroundColor3=C("ffb971")
   atmoTxt.TextColor3=C("ffb971")
-  atmoTxt.Text="NOVA-9 • TOXIC ATMO — NO O2"
+  atmoTxt.Text="NOVA-9  •  NO AIR (USING SUIT O2)"
  else
   atmoPill.Visible=false
  end
@@ -3484,6 +3536,7 @@ local function spawnGuest(char)
   workspace.CurrentCamera.CameraType=Enum.CameraType.Custom
   prompts.Enabled=true life.ready(true)
   lockTrueFP(true)
+  clearLeakedModals()
   say("SUITE "..(pl:GetAttribute("Suite") or "").."    /    Look at the door and press F. Lift to the right. K for wrist link.")
  end
  task.delay(14,finish)

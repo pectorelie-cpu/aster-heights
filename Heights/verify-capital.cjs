@@ -63,6 +63,43 @@ for i=1,149 do
  assert(type(CB.mass(i))=="number" and CB.mass(i)>0,"block "..i.." must have strictly positive CB.mass")
  seenCats[sp.cat]=true
 end
+-- Verify all 149 blocks conveyorPort grid-cell center alignment
+do
+ local portCount,badPorts=0,0
+ local convPortCounts={}
+ local function validCenters(s)
+  if s==1 then return {0} elseif s==2 then return {-1.5,1.5} else return {-3,0,3} end
+ end
+ local function nearAny(val,list)
+  for _,c in list do if math.abs(val-c)<=0.001 then return true end end
+  return false
+ end
+ for i=1,149 do
+  local sp=CB.get(i)
+  convPortCounts[i]=0
+  CB.sculpt(i,0,0,0,0,function() return Instance.new("Part") end,{
+   onPort=function(kind,dx,dy,dz,face,sx,sy,sz)
+    portCount+=1
+    convPortCounts[kind]=(convPortCounts[kind] or 0)+1
+    local expectedN
+    if face=="+X" or face=="-X" then
+     expectedN=(face=="+X" and 1 or -1)*(sx*1.5-0.06)
+     if math.abs(dx-expectedN)>0.001 or not nearAny(dy,validCenters(sy)) or not nearAny(dz,validCenters(sz)) then badPorts+=1 end
+    elseif face=="+Y" or face=="-Y" then
+     expectedN=(face=="+Y" and 1 or -1)*(sy*1.5-0.06)
+     if math.abs(dy-expectedN)>0.001 or not nearAny(dx,validCenters(sx)) or not nearAny(dz,validCenters(sz)) then badPorts+=1 end
+    else
+     expectedN=(face=="+Z" and 1 or -1)*(sz*1.5-0.06)
+     if math.abs(dz-expectedN)>0.001 or not nearAny(dx,validCenters(sx)) or not nearAny(dy,validCenters(sy)) then badPorts+=1 end
+    end
+   end
+  })
+  if sp.conveyor then
+   assert((convPortCounts[i] or 0)>=1,"conveyor block "..i.." ("..sp.name..") has 0 conveyorPorts")
+  end
+ end
+ assert(portCount>=100 and badPorts==0,"conveyorPort grid-center audit failed: ports="..portCount.." bad="..badPorts)
+end
 -- Verify engine maxSpeed progression (300 -> 340 -> 400 -> 450 -> 500 -> 520 SU/s)
 assert(CB.maxSpeed(3)==300 and CB.maxSpeed(47)==300 and CB.maxSpeed(48)==340,"starter/ion maxSpeed mismatch")
 assert(CB.maxSpeed(49)==400 and CB.maxSpeed(50)==400,"upgraded thruster 400 SU/s mismatch")

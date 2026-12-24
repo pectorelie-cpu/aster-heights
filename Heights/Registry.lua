@@ -40,6 +40,7 @@ local VAULT_KEYS={"Ore","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee",
 local VAULT_KEY_SET={}
 for _,k in VAULT_KEYS do VAULT_KEY_SET[k]=true end
 local GRAM_KEYS={AlbaRaw=true,AlbaRoasted=true,AlbaGround=true,AlbaInfused=true,JavaRaw=true,JavaRoasted=true,JavaGround=true,JavaInfused=true}
+local PROCESS_ALL_PERSONAL_KEYS={"Coffee","RoastedCoffee","GroundCoffee","AlbaRaw","AlbaRoasted","AlbaGround","JavaRaw","JavaRoasted","JavaGround"}
 local EXCHANGE_CENTER=Vector3.new(400,1700,-60)
 local EXCHANGE_BONUS=1.25
 local ROAST_STAGES={
@@ -384,8 +385,7 @@ function api.sellVault(p,mode)
  local cash=number(p:GetAttribute("Credits"))
  p:SetAttribute("Credits",math.min(1000000000,cash+earnedSC))
  if r.online then save(p) end
- local note=titanBonus and " • TITAN" or ""
- local summary=string.format("Sold %.2f kg coffee & %d ore (+25%% Exchange%s)   /   +%d SC",soldCoffeeKg,soldOre,note,earnedSC)
+ local summary=string.format("Sold everything for +%d Coins! (+25%% Coffee Shop Bonus!%s)",earnedSC,titanBonus and " +50% Titan!" or "")
  return earnedSC,summary
 end
 function api.roastVault(p,stage)
@@ -393,14 +393,29 @@ function api.roastVault(p,stage)
  if not r then return 0 end
  r.vault=r.vault or {}
  local order
+ local pulled=0
  if stage=="ProcessAll" then
   order={"Roast","Grind","Infuse"}
+  -- One-click upgrade: pull raw/roasted/ground coffee from personal backpack into vault first.
+  for _,k in PROCESS_ALL_PERSONAL_KEYS do
+   local have=number(p:GetAttribute(k))
+   if have>0 then
+    local cur=number(r.vault[k])
+    local add=math.min(have,1000000000-cur)
+    if add>0 then
+     r.vault[k]=cur+add
+     p:SetAttribute(k,have-add)
+     pulled+=add
+    end
+   end
+  end
  elseif ROAST_STAGES[stage] then
   order={stage}
  else
   return 0
  end
  local countConverted=0
+ local infusedAdded=0
  for _,st in order do
   for _,pair in ROAST_STAGES[st] do
    local src,dst=pair[1],pair[2]
@@ -412,13 +427,14 @@ function api.roastVault(p,stage)
      r.vault[src]=qty-add
      r.vault[dst]=cur+add
      countConverted+=add
+     if st=="Infuse" then infusedAdded+=add end
     end
    end
   end
  end
  syncVaultAttrs(p,r)
- if countConverted>0 then queueSave(p,r) end
- return countConverted
+ if countConverted>0 or pulled>0 then queueSave(p,r) end
+ return stage=="ProcessAll" and infusedAdded or countConverted
 end
 function api.blueprint(p,plan,links,slot)
  local r=profiles[p]
@@ -784,9 +800,9 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   local stage=(n=="Roast" or n=="Grind" or n=="Infuse" or n=="ProcessAll") and n or "ProcessAll"
   local count=api.roastVault(p,stage)
   if count>0 then
-   tell(p,"Roastery complete ("..stage..")   /   processed "..count.." units")
+   tell(p,"Upgraded "..count.." coffee beans into SUPER COFFEE! Now hit Step 2 to sell!")
   else
-   tell(p,"No eligible beans in Exchange Vault for "..stage)
+   tell(p,"No coffee beans to upgrade yet! Harvest some beans first.")
   end
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then

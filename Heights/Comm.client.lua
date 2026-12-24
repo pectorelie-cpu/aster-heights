@@ -265,7 +265,7 @@ gui.ResetOnSpawn=false gui.DisplayOrder=22 gui.IgnoreGuiInset=true gui.Enabled=f
 local backdrop=Instance.new("TextButton",gui)
 backdrop.Size=UDim2.fromScale(1,1) backdrop.Text="" backdrop.AutoButtonColor=false
 backdrop.BackgroundColor3=C(INK) backdrop.BackgroundTransparency=.58 backdrop.BorderSizePixel=0
-backdrop.ZIndex=1
+backdrop.Modal=false backdrop.ZIndex=1
 
 local wheel=Instance.new("Frame",gui)
 wheel.AnchorPoint=Vector2.new(.5,.5) wheel.Position=UDim2.fromScale(.5,.48)
@@ -344,9 +344,17 @@ local pageBtns={}
 local lastHubIconKey=""
 local muted=false
 
+local function setModal(on)
+ local flag=on==true
+ for _,d in gui:GetDescendants() do
+  if d:IsA("GuiButton") then d.Modal=flag end
+ end
+end
+
 local function close()
  if not gui.Enabled then return end
  gui.Enabled=false
+ setModal(false)
  local char=pl.Character
  local inUI=pl:GetAttribute("Editing") or (char and char:GetAttribute("Piloting"))
  if not inUI then
@@ -437,7 +445,7 @@ local function buildPage(n)
   btn.Size=UDim2.fromOffset(count>8 and 86 or 96,count>8 and 86 or 96)
   btn.BackgroundColor3=C(PANEL) btn.BackgroundTransparency=.26
   btn.BorderSizePixel=0 btn.Text="" btn.AutoButtonColor=false
-  btn.Modal=true btn.ZIndex=5
+  btn.Modal=(gui.Enabled==true) btn.ZIndex=5
   Instance.new("UICorner",btn).CornerRadius=UDim.new(1,0)
   local st=Instance.new("UIStroke",btn)
   st.Color=C("3d5969") st.Thickness=1 st.Transparency=.52
@@ -480,7 +488,7 @@ for i,pg in PAGES do
  local b=Instance.new("TextButton",tabBar)
  b.Size=UDim2.fromOffset(112,34) b.BorderSizePixel=0
  b.Font=Enum.Font.GothamBold b.TextSize=11 b.Text=pg.title
- b.AutoButtonColor=false b.Modal=true b.ZIndex=9
+ b.AutoButtonColor=false b.Modal=false b.ZIndex=9
  Instance.new("UICorner",b).CornerRadius=UDim.new(1,0)
  local st=Instance.new("UIStroke",b) st.Thickness=1.2 st.Transparency=.32
  b.Activated:Connect(function() buildPage(i) end)
@@ -491,7 +499,7 @@ closeBtn.Size=UDim2.fromOffset(88,34) closeBtn.BorderSizePixel=0
 closeBtn.BackgroundColor3=C("261215") closeBtn.BackgroundTransparency=.22
 closeBtn.Font=Enum.Font.GothamBold closeBtn.TextSize=11
 closeBtn.TextColor3=C(CRIMSON) closeBtn.Text="CLOSE [X]"
-closeBtn.AutoButtonColor=false closeBtn.Modal=true closeBtn.ZIndex=9
+closeBtn.AutoButtonColor=false closeBtn.Modal=false closeBtn.ZIndex=9
 Instance.new("UICorner",closeBtn).CornerRadius=UDim.new(1,0)
 local cs=Instance.new("UIStroke",closeBtn) cs.Color=C(CRIMSON) cs.Thickness=1.2 cs.Transparency=.35
 closeBtn.Activated:Connect(close)
@@ -514,6 +522,7 @@ local function show(n)
   gui.Enabled=true prompts.Enabled=false pl:SetAttribute("CommsOpen",true)
  end
  buildPage(n)
+ setModal(true)
 end
 
 local function allowed()

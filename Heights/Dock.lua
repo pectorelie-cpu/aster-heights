@@ -1238,73 +1238,80 @@ function D.panel(s,part,tile,tablet,signal)
    tabCoopStroke.Transparency=(not isShip) and .18 or .6
   end
 
-  tabShipBtn=tile(s,32,152,264,30,"SHIPYARD",13,ice,"173642",function() setPanelTab("ship") end,.16,Enum.Font.GothamBold,4)
+  tabShipBtn=tile(s,32,152,264,30,"MY SHIP",13,ice,"173642",function() setPanelTab("ship") end,.16,Enum.Font.GothamBold,6)
   tabShipStroke=setStroke(tabShipBtn,ice,.18,1.2)
-  tabCoopBtn=tile(s,304,152,264,30,"CO-OP / ACCESS",13,"7a909d","0a1622",function() setPanelTab("coop") end,.22,Enum.Font.GothamBold,4)
+  tabCoopBtn=tile(s,304,152,264,30,"FRIENDS",13,"7a909d","0a1622",function() setPanelTab("coop") end,.22,Enum.Font.GothamBold,6)
   tabCoopStroke=setStroke(tabCoopBtn,"38515e",.6,1.2)
 
-  -- === SHIPYARD TAB (all y <= 680, >=15px above Close / X at y=695) ===
+  -- === SHIPYARD TAB (all y <= 678, >=17px above Close / X at y=695) ===
   -- Primary Action Row (y = 190..238)
-  local assembleBtn=tile(shipPage,32,190,536,48,"ASSEMBLE",22,gold,"152c38",function()
+  local assembleBtn=tile(shipPage,32,190,262,48,"READY TO FLY",18,green,"0b2e1e",function()
    send("Assemble")
-  end,.16,Enum.Font.GothamBold,4)
-  setStroke(assembleBtn,gold,.22,1.5)
+  end,.12,Enum.Font.GothamBold,8)
+  setStroke(assembleBtn,green,.18,1.6)
 
-  local unlockBtn=tile(shipPage,32,190,262,48,"UNLOCK TO EDIT",16,amber,"241a0d",function()
-   send("Unassemble")
-  end,.18,Enum.Font.GothamBold,4)
-  setStroke(unlockBtn,amber,.28,1.2)
-
-  local boardBtn=tile(shipPage,306,190,262,48,"CLOSE TO BOARD",16,ice,"112b36",function()
+  local editDraftBtn=tile(shipPage,306,190,262,48,"EDIT SHIP",18,gold,"261d0f",function()
    tablet.close(false)
-  end,.18,Enum.Font.GothamBold,4)
-  setStroke(boardBtn,ice,.28,1.2)
+  end,.14,Enum.Font.GothamBold,8)
+  setStroke(editDraftBtn,gold,.22,1.4)
+
+  local boardBtn=tile(shipPage,32,190,262,48,"READY TO FLY",18,green,"0b2e1e",function()
+   tablet.close(false)
+  end,.12,Enum.Font.GothamBold,8)
+  setStroke(boardBtn,green,.18,1.6)
+
+  local unlockBtn=tile(shipPage,306,190,262,48,"EDIT SHIP",18,amber,"261a0c",function()
+   send("Unassemble")
+  end,.14,Enum.Font.GothamBold,8)
+  setStroke(unlockBtn,amber,.22,1.4)
 
   local function refreshLock()
    local locked=pl:GetAttribute("Assembled")==true
    if locked then
-    statusPill.Text="LOCKED • F TO BOARD"
+    statusPill.Text="LOCKED • READY!"
     statusPill.TextColor3=C(green)
     statusPill.BackgroundColor3=C("0d261c")
     statusStroke.Color=C(green)
     assembleBtn.Visible=false
-    unlockBtn.Visible=true
+    editDraftBtn.Visible=false
     boardBtn.Visible=true
+    unlockBtn.Visible=true
    else
-    statusPill.Text="DRAFT • B TO BUILD"
+    statusPill.Text="DRAFT • PRESS B"
     statusPill.TextColor3=C(gold)
     statusPill.BackgroundColor3=C("261d0f")
     statusStroke.Color=C(gold)
     assembleBtn.Visible=true
-    unlockBtn.Visible=false
+    editDraftBtn.Visible=true
     boardBtn.Visible=false
+    unlockBtn.Visible=false
    end
   end
   refreshLock()
   table.insert(conns,pl:GetAttributeChangedSignal("Assembled"):Connect(refreshLock))
 
-  -- 4-Slot Blueprint Panel (y = 244..436)
-  local bpHeader=tile(shipPage,32,244,536,18,"BLUEPRINT SLOTS",11,"7da3b0",nil,nil,nil,Enum.Font.GothamBold)
+  -- 4-Slot Blueprint Panel (y = 246..434)
+  local bpHeader=tile(shipPage,32,246,536,18,"SAVE / LOAD (1–4)",11,"7da3b0",nil,nil,nil,Enum.Font.GothamBold)
   bpHeader.TextXAlignment=Enum.TextXAlignment.Left
 
   local slotConfirmArmed={}
   for n=1,4 do
-   local rowY=264+(n-1)*44
-   local card=addGlassCard(shipPage,32,rowY,536,40,"0a1622",ice,.24)
+   local rowY=266+(n-1)*43
+   local card=addGlassCard(shipPage,32,rowY,536,39,"0a1622",ice,.22)
 
    local bar=Instance.new("Frame",card)
-   bar.BorderSizePixel=0 bar.Position=UDim2.fromOffset(0,6) bar.Size=UDim2.fromOffset(3,28)
+   bar.BorderSizePixel=0 bar.Position=UDim2.fromOffset(0,6) bar.Size=UDim2.fromOffset(3,27)
    bar.BackgroundColor3=C(ice)
 
-   local nameLbl=tile(card,16,0,104,40,"SLOT "..n,15,white,nil,nil,nil,Enum.Font.GothamBold)
+   local nameLbl=tile(card,16,0,104,39,"SLOT "..n,15,white,nil,nil,nil,Enum.Font.GothamBold)
    nameLbl.TextXAlignment=Enum.TextXAlignment.Left
 
-   local countLbl=tile(card,120,0,204,40,"0 blks",14,"738694",nil,nil,nil,Enum.Font.GothamMedium)
+   local countLbl=tile(card,120,0,204,39,"0 blocks",13,"738694",nil,nil,nil,Enum.Font.GothamMedium)
    countLbl.TextXAlignment=Enum.TextXAlignment.Left
 
    local saveBtn
    local saveToken=0
-   saveBtn=tile(card,334,5,94,30,"SAVE",12,gold,"1f2419",function()
+   saveBtn=tile(card,334,5,94,29,"SAVE",12,gold,"261d0f",function()
     local curCount=pl:GetAttribute("Slot"..n.."Count") or 0
     if curCount>0 and not slotConfirmArmed[n] then
      slotConfirmArmed[n]=true
@@ -1321,7 +1328,7 @@ function D.panel(s,part,tile,tablet,signal)
         saveBtn.Text="SAVE"
         saveBtn.TextSize=12
         saveBtn.TextColor3=C(gold)
-        setStroke(saveBtn,gold,.48,1)
+        setStroke(saveBtn,gold,.42,1)
        end
       end
      end)
@@ -1332,19 +1339,19 @@ function D.panel(s,part,tile,tablet,signal)
     saveBtn.Text="SAVE"
     saveBtn.TextSize=12
     saveBtn.TextColor3=C(gold)
-    setStroke(saveBtn,gold,.48,1)
+    setStroke(saveBtn,gold,.42,1)
     send("Save",n)
-   end,.24,Enum.Font.GothamBold,3)
-   setStroke(saveBtn,gold,.48,1)
+   end,.20,Enum.Font.GothamBold,5)
+   setStroke(saveBtn,gold,.42,1)
 
-   local loadBtn=tile(card,436,5,88,30,"LOAD",12,ice,"112633",function()
+   local loadBtn=tile(card,436,5,88,29,"LOAD",12,ice,"112633",function()
     send("Load",n)
-   end,.24,Enum.Font.GothamBold,3)
-   setStroke(loadBtn,ice,.48,1)
+   end,.20,Enum.Font.GothamBold,5)
+   setStroke(loadBtn,ice,.42,1)
 
    local function refreshSlot()
     local c=pl:GetAttribute("Slot"..n.."Count") or 0
-    countLbl.Text=tostring(c).." blks"
+    countLbl.Text=tostring(c).." blocks"
     countLbl.TextColor3=C(c>0 and ice or "6e818d")
     bar.BackgroundColor3=C(c>0 and ice or "263b47")
     loadBtn.TextColor3=C(c>0 and ice or "6e818d")
@@ -1353,71 +1360,67 @@ function D.panel(s,part,tile,tablet,signal)
    table.insert(conns,pl:GetAttributeChangedSignal("Slot"..n.."Count"):Connect(refreshSlot))
   end
 
-  -- Ship Cargo Row (y = 442..502)
-  local cargoHeader=tile(shipPage,32,442,536,18,"SHIP CARGO TRANSFER",11,"7da3b0",nil,nil,nil,Enum.Font.GothamBold)
-  cargoHeader.TextXAlignment=Enum.TextXAlignment.Left
-
-  local depBtn=tile(shipPage,32,462,262,40,"DEPOSIT ALL TO SHIP",13,green,"0d241b",function()
-   signal:FireServer("Dock","TransferCargo",0,"DepositAll")
-  end,.22,Enum.Font.GothamBold,4)
-  setStroke(depBtn,green,.38,1)
-
-  local wdrBtn=tile(shipPage,306,462,262,40,"WITHDRAW ALL",13,ice,"0f2532",function()
-   signal:FireServer("Dock","TransferCargo",0,"WithdrawAll")
-  end,.22,Enum.Font.GothamBold,4)
-  setStroke(wdrBtn,ice,.38,1)
-
-  -- Prominent Coffee & Cargo Logistics Strip (y = 510..626)
-  local logCard=addGlassCard(shipPage,32,510,536,116,"0b1822",gold,.16)
-  setStroke(logCard,gold,.36,1.2)
+  -- Cheerful MY COFFEE CARGO card (y = 444..622)
+  local logCard=addGlassCard(shipPage,32,444,536,178,"0b1a24",gold,.14)
+  setStroke(logCard,gold,.32,1.4)
   local logAccent=Instance.new("Frame",logCard)
-  logAccent.BorderSizePixel=0 logAccent.Position=UDim2.fromOffset(0,0) logAccent.Size=UDim2.fromOffset(536,2)
-  logAccent.BackgroundColor3=C(gold) logAccent.BackgroundTransparency=.12
+  logAccent.BorderSizePixel=0 logAccent.Position=UDim2.fromOffset(0,0) logAccent.Size=UDim2.fromOffset(536,3)
+  logAccent.BackgroundColor3=C(gold) logAccent.BackgroundTransparency=.1
 
-  local logTitle=tile(logCard,14,7,280,18,"COFFEE & CARGO LOGISTICS",11,gold,nil,nil,nil,Enum.Font.GothamBold)
+  local logTitle=tile(logCard,16,8,280,22,"MY COFFEE CARGO",14,gold,nil,nil,nil,Enum.Font.GothamBold)
   logTitle.TextXAlignment=Enum.TextXAlignment.Left
-  local logSub=tile(logCard,294,7,228,18,"LINE T2 EXPRESS  •  DIRECT ROASTERY",10,"84f5ed",nil,nil,nil,Enum.Font.GothamMedium)
+  local logSub=tile(logCard,296,8,224,22,"EASY SELL • +25% AT SHOP",11,green,nil,nil,nil,Enum.Font.GothamBold)
   logSub.TextXAlignment=Enum.TextXAlignment.Right
 
-  local shipKgLbl=tile(logCard,14,27,250,28,"SHIP CARGO: 0.0 kg",14,ice,"060d14",nil,.22,Enum.Font.GothamBold,3)
-  setStroke(shipKgLbl,ice,.58,1)
-  local vaultKgLbl=tile(logCard,272,27,250,28,"VAULT COFFEE: 0.0 kg",14,green,"060d14",nil,.22,Enum.Font.GothamBold,3)
-  setStroke(vaultKgLbl,green,.58,1)
+  local shipKgLbl=tile(logCard,14,34,250,36,"ON SHIP: 0.0 kg",15,ice,"060d14",nil,.18,Enum.Font.GothamBold,6)
+  setStroke(shipKgLbl,ice,.45,1.1)
+  local vaultKgLbl=tile(logCard,272,34,250,36,"AT COFFEE SHOP: 0.0 kg",14,green,"060d14",nil,.18,Enum.Font.GothamBold,6)
+  setStroke(vaultKgLbl,green,.45,1.1)
 
   local function refreshLogistics()
    local sc=tonumber(pl:GetAttribute("ShipCargoKg")) or 0
    local vc=tonumber(pl:GetAttribute("VaultCoffeeKg")) or 0
-   shipKgLbl.Text=string.format("SHIP CARGO: %.1f kg",sc)
-   vaultKgLbl.Text=string.format("VAULT COFFEE: %.1f kg",vc)
+   shipKgLbl.Text=string.format("ON SHIP: %.1f kg",sc)
+   vaultKgLbl.Text=string.format("AT COFFEE SHOP: %.1f kg",vc)
   end
   refreshLogistics()
   table.insert(conns,pl:GetAttributeChangedSignal("ShipCargoKg"):Connect(refreshLogistics))
   table.insert(conns,pl:GetAttributeChangedSignal("VaultCoffeeKg"):Connect(refreshLogistics))
 
-  local xferBtn=tile(logCard,14,62,326,44,"TRANSFER → COFFEE EXCHANGE (+25%)",12,green,"0b291c",function()
+  local depBtn=tile(logCard,14,76,250,32,"LOAD TO SHIP",12,green,"0d241b",function()
+   signal:FireServer("Dock","TransferCargo",0,"DepositAll")
+  end,.18,Enum.Font.GothamBold,6)
+  setStroke(depBtn,green,.36,1)
+
+  local wdrBtn=tile(logCard,272,76,250,32,"TAKE TO BAG",12,ice,"0f2532",function()
+   signal:FireServer("Dock","TransferCargo",0,"WithdrawAll")
+  end,.18,Enum.Font.GothamBold,6)
+  setStroke(wdrBtn,ice,.36,1)
+
+  local xferBtn=tile(logCard,14,116,346,50,"SEND TO COFFEE SHOP (+25% COINS!)",13,green,"0a2e1e",function()
    signal:FireServer("Dock","TransferToExchange",0,"All")
-  end,.14,Enum.Font.GothamBold,4)
-  setStroke(xferBtn,green,.22,1.2)
+  end,.08,Enum.Font.GothamBold,8)
+  setStroke(xferBtn,green,.14,1.6)
 
-  local sellDockBtn=tile(logCard,348,62,174,44,"SELL AT DOCK (1×)",12,gold,"261d0f",function()
+  local sellDockBtn=tile(logCard,368,116,154,50,"SELL HERE (1×)",13,gold,"261d0f",function()
    signal:FireServer("Dock","SellAtDock",0,"All")
-  end,.16,Enum.Font.GothamBold,4)
-  setStroke(sellDockBtn,gold,.28,1.2)
+  end,.14,Enum.Font.GothamBold,8)
+  setStroke(sellDockBtn,gold,.26,1.3)
 
-  -- Bottom Utility Row (y = 634..680, 15px above Close / X at y = 695)
-  local skiffBtn=tile(shipPage,32,634,172,46,"SAMPLE SKIFF",13,ice,"122633",function()
+  -- Bottom Utility Row (y = 632..678, 17px above Close / X at y = 695)
+  local skiffBtn=tile(shipPage,32,632,172,46,"STARTER SHIP",14,ice,"122633",function()
    send("Example")
-  end,.26,Enum.Font.GothamBold,4)
-  setStroke(skiffBtn,ice,.52,1)
+  end,.20,Enum.Font.GothamBold,8)
+  setStroke(skiffBtn,ice,.42,1.2)
 
   local clearArmed=false
   local clearTok=0
   local clearBtn
-  clearBtn=tile(shipPage,214,634,172,46,"CLEAR DECK",13,ghostRed,"2a1214",function()
+  clearBtn=tile(shipPage,214,632,172,46,"CLEAR",14,ghostRed,"2a1214",function()
    if clearArmed then
     clearArmed=false
     clearTok+=1
-    clearBtn.Text="CLEAR DECK"
+    clearBtn.Text="CLEAR"
     send("Clear")
    else
     clearArmed=true
@@ -1429,19 +1432,19 @@ function D.panel(s,part,tile,tablet,signal)
      if clearTok==tok and clearArmed then
       clearArmed=false
       if clearBtn.Parent then
-       clearBtn.Text="CLEAR DECK"
+       clearBtn.Text="CLEAR"
        setStroke(clearBtn,ghostRed,.45,1)
       end
      end
     end)
    end
-  end,.24,Enum.Font.GothamBold,4)
-  setStroke(clearBtn,ghostRed,.45,1)
+  end,.20,Enum.Font.GothamBold,8)
+  setStroke(clearBtn,ghostRed,.42,1.2)
 
-  local regBtn=tile(shipPage,396,634,172,46,"REGISTRY",13,white,"172834",function()
+  local regBtn=tile(shipPage,396,632,172,46,"REGISTRY",14,white,"172834",function()
    depart("Return")
-  end,.26,Enum.Font.GothamBold,4)
-  setStroke(regBtn,ice,.55,1)
+  end,.22,Enum.Font.GothamBold,8)
+  setStroke(regBtn,ice,.48,1.2)
 
   -- === CO-OP / ACCESS TAB (all y <= 676, >=19px above Close / X at y=695) ===
   local removeAnyBtn=tile(coopPage,32,194,536,46,"GUESTS DELETE ANY BLOCK: OFF",15,amber,"241a0d",function()
@@ -1760,6 +1763,19 @@ function D.init(signal,freeze,canResume)
   srcGhost.Parent=nil
  end
 
+ local function friendlyPipeText(raw)
+  local s=string.upper(tostring(raw or ""))
+  if s=="" then return "ALL GOOD!" end
+  if string.find(s,"DRILL") then return "PIPE DRILL → CARGO!"
+  elseif string.find(s,"FUEL") then return "PIPE FUEL → ENGINE!"
+  elseif string.find(s,"O2") or string.find(s,"OXYGEN") then return "PIPE O2 → COCKPIT!"
+  elseif string.find(s,"ROAST") then return "PIPE BEANS → ROASTER!"
+  elseif string.find(s,"INFUS") then return "PIPE COFFEE → INFUSER!"
+  elseif string.find(s,"REFIN") or string.find(s,"ORE") then return "PIPE ORE → REFINERY!"
+  end
+  return "CHECK PIPES!"
+ end
+
  local function updateConveyorBanner(frame)
   if not edit then conveyorBanner.Visible=false lastConvWarn=nil lastConvOk=nil return end
   local w=frame and frame:GetAttribute("ConveyorWarn")
@@ -1768,18 +1784,18 @@ function D.init(signal,freeze,canResume)
   lastConvWarn=w lastConvOk=ok
   if type(w)=="string" and w~="" then
    conveyorBanner.Visible=true
-   conveyorBanner.Text="PIPES: "..w
+   conveyorBanner.Text=friendlyPipeText(w)
    conveyorBanner.TextColor3=C(amber)
    conveyorBanner.BackgroundColor3=C("26180a")
-   conveyorBanner.BackgroundTransparency=.14
-   if conveyorStroke then conveyorStroke.Color=C(amber) conveyorStroke.Transparency=.28 end
+   conveyorBanner.BackgroundTransparency=.12
+   if conveyorStroke then conveyorStroke.Color=C(amber) conveyorStroke.Transparency=.24 end
   elseif ok==true then
    conveyorBanner.Visible=true
-   conveyorBanner.Text="PIPES: CONNECTED"
+   conveyorBanner.Text="PIPES: ALL GOOD!"
    conveyorBanner.TextColor3=C(green)
    conveyorBanner.BackgroundColor3=C("0b2217")
-   conveyorBanner.BackgroundTransparency=.22
-   if conveyorStroke then conveyorStroke.Color=C(green) conveyorStroke.Transparency=.45 end
+   conveyorBanner.BackgroundTransparency=.18
+   if conveyorStroke then conveyorStroke.Color=C(green) conveyorStroke.Transparency=.36 end
   else
    conveyorBanner.Visible=false
   end
@@ -1853,13 +1869,13 @@ function D.init(signal,freeze,canResume)
   f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x,6) f.Size=UDim2.fromOffset(1,16)
   f.BackgroundColor3=C(ice) f.BackgroundTransparency=.72
  end
- local statMassLbl=makeStatCell(10,120,"MASS: 0.0 t",white)
- statSep(134)
- local statSpdLbl=makeStatCell(140,148,"MAX SPD: 65 SU/s",gold)
- statSep(292)
- local statAccLbl=makeStatCell(298,136,"ACCEL: 0 SU/s²",ice)
- statSep(438)
- local statPipeLbl=makeStatCell(446,332,"PIPES: OK",green)
+ local statMassLbl=makeStatCell(10,136,"WEIGHT: 0.0 t",white)
+ statSep(150)
+ local statSpdLbl=makeStatCell(156,144,"TOP SPEED: 65",gold)
+ statSep(304)
+ local statAccLbl=makeStatCell(310,118,"BOOST: 0",ice)
+ statSep(432)
+ local statPipeLbl=makeStatCell(442,336,"PIPES: ALL GOOD!",green)
  statPipeLbl.TextXAlignment=Enum.TextXAlignment.Left
 
  local AirframeMod
@@ -1879,10 +1895,10 @@ function D.init(signal,freeze,canResume)
   if not frame then
    if lastStatsSig~="EMPTY" then
     lastStatsSig="EMPTY"
-    statMassLbl.Text="MASS: 0.0 t"
-    statSpdLbl.Text="MAX SPD: 65 SU/s"
-    statAccLbl.Text="ACCEL: 0 SU/s²"
-    statPipeLbl.Text="PIPES: OK"
+    statMassLbl.Text="WEIGHT: 0.0 t"
+    statSpdLbl.Text="TOP SPEED: 65"
+    statAccLbl.Text="BOOST: 0"
+    statPipeLbl.Text="PIPES: ALL GOOD!"
     statPipeLbl.TextColor3=C(green)
    end
    return
@@ -1966,16 +1982,14 @@ function D.init(signal,freeze,canResume)
   end
   local warnCount=#pipeWarns
   if warnCount==0 and cWarn~="" then warnCount=1 end
-  statMassLbl.Text=string.format("MASS: %.1f t",totalMass)
-  statSpdLbl.Text=string.format("MAX SPD: %d SU/s",math.round(maxSpd))
-  statAccLbl.Text=string.format("ACCEL: %d SU/s²",math.round(accel))
+  statMassLbl.Text=string.format("WEIGHT: %.1f t",totalMass)
+  statSpdLbl.Text=string.format("TOP SPEED: %d",math.round(maxSpd))
+  statAccLbl.Text=string.format("BOOST: %d",math.round(accel))
   if warnCount>0 then
-   local brief=pipeWarns[1] or cWarn
-   if #brief>28 then brief=string.sub(brief,1,27).."…" end
-   statPipeLbl.Text=string.format("PIPES: %d WARN  •  %s",warnCount,brief)
+   statPipeLbl.Text=friendlyPipeText(pipeWarns[1] or cWarn)
    statPipeLbl.TextColor3=C(amber)
   else
-   statPipeLbl.Text="PIPES: OK"
+   statPipeLbl.Text="PIPES: ALL GOOD!"
    statPipeLbl.TextColor3=C(green)
   end
  end
@@ -2791,9 +2805,9 @@ function D.init(signal,freeze,canResume)
   return nil
  end
 
- local function getModuleBounds(frame)
-  local mins,maxs,kinds={},{},{}
-  if not frame then return {},{},{} end
+ local function getModuleBounds(frame,center)
+  local mins,maxs,kinds,gridCells={},{},{},{}
+  if not frame then return {},{},{},{},{},{} end
   for _,p in frame:GetChildren() do
    if p:IsA("BasePart") then
     local idx=p:GetAttribute("Module")
@@ -2809,7 +2823,30 @@ function D.init(signal,freeze,canResume)
      else
       mins[idx]=pmin maxs[idx]=pmax
      end
-     kinds[idx]=p:GetAttribute("ModuleKind") or kinds[idx]
+     local mKind=p:GetAttribute("ModuleKind") or kinds[idx]
+     kinds[idx]=mKind
+     if not gridCells[idx] then
+      local cAttr=p:GetAttribute("Cell")
+      local ax,ay,az
+      if typeof(cAttr)=="Vector3" then
+       ax,ay,az=math.round(cAttr.X),math.round(cAttr.Y),math.round(cAttr.Z)
+      elseif center then
+       ax=math.floor((p.Position.X-center.X)/3+.5)
+       ay=math.floor((p.Position.Y-center.Y)/3+.5)
+       az=math.floor((p.Position.Z-center.Z)/3+.5)
+      end
+      if ax~=nil and mKind~=nil then
+       local mRot=p:GetAttribute("ModuleRot") or p:GetAttribute("Rot") or 0
+       local bsx,bsy,bsz=blockSize(mKind,mRot)
+       gridCells[idx]={
+        ax=ax,ay=ay,az=az,
+        kind=mKind,rot=mRot,
+        bx0=ax,bx1=ax+bsx-1,
+        by0=ay,by1=ay+bsy-1,
+        bz0=az,bz1=az+bsz-1,
+       }
+      end
+     end
     end
    end
   end
@@ -2819,20 +2856,15 @@ function D.init(signal,freeze,canResume)
    centers[idx]=(mn+mx)*.5
    sizes[idx]=mx-mn
   end
-  return centers,sizes,kinds,mins,maxs
+  return centers,sizes,kinds,mins,maxs,gridCells
  end
 
- local function hasOverlap(center,c,sx,sy,sz,mins,maxs)
-  local pad=.25
-  local gMinX=center.X+(c.X-.5)*3+pad
-  local gMaxX=center.X+(c.X+sx-.5)*3-pad
-  local gMinY=center.Y+(c.Y-.5)*3+pad
-  local gMaxY=center.Y+(c.Y+sy-.5)*3-pad
-  local gMinZ=center.Z+(c.Z-.5)*3+pad
-  local gMaxZ=center.Z+(c.Z+sz-.5)*3-pad
-  for idx,mn in mins do
-   local mx=maxs[idx]
-   if gMinX<mx.X and gMaxX>mn.X and gMinY<mx.Y and gMaxY>mn.Y and gMinZ<mx.Z and gMaxZ>mn.Z then
+ local function hasOverlap(c,sx,sy,sz,gridCells)
+  local cx0,cx1=c.X,c.X+sx-1
+  local cy0,cy1=c.Y,c.Y+sy-1
+  local cz0,cz1=c.Z,c.Z+sz-1
+  for _,g in gridCells do
+   if cx0<=g.bx1 and cx1>=g.bx0 and cy0<=g.by1 and cy1>=g.by0 and cz0<=g.bz1 and cz1>=g.bz0 then
     return true
    end
   end
@@ -3101,14 +3133,32 @@ function D.init(signal,freeze,canResume)
 
   local removing=deleteMode
   local sx,sy,sz=blockSize(removing and 1 or activeKind,buildRot)
+  local _,_,_,_,_,gridCells=getModuleBounds(frame,center)
   if hit then
-   local at=hit.Instance:GetAttribute("Cell")
-   if not at then return end
    local n=hit.Normal
    local side=math.abs(n.X)>math.max(math.abs(n.Y),math.abs(n.Z)) and V(math.sign(n.X),0,0)
     or math.abs(n.Y)>math.abs(n.Z) and V(0,math.sign(n.Y),0)
     or V(0,0,math.sign(n.Z))
-   cell=removing and at or (at+side)
+   local insidePt=hit.Position-hit.Normal*.15
+   local hitCell=V(
+    math.floor((insidePt.X-center.X)/3+.5),
+    math.floor((insidePt.Y-center.Y)/3+.5),
+    math.floor((insidePt.Z-center.Z)/3+.5)
+   )
+   local mIdx=hit.Instance:GetAttribute("Module")
+   local g=mIdx and gridCells[mIdx] or nil
+   if g then
+    hitCell=V(
+     math.clamp(hitCell.X,g.bx0,g.bx1),
+     math.clamp(hitCell.Y,g.by0,g.by1),
+     math.clamp(hitCell.Z,g.bz0,g.bz1)
+    )
+    cell=removing and V(g.bx0,g.by0,g.bz0) or (hitCell+side)
+   else
+    local at=hit.Instance:GetAttribute("Cell")
+    if not at then return end
+    cell=removing and at or (hitCell+side)
+   end
    if not removing then
     if side.X<0 and sx>1 then cell-=V(sx-1,0,0) end
     if side.Y<0 and sy>1 then cell-=V(0,sy-1,0) end
@@ -3139,12 +3189,11 @@ function D.init(signal,freeze,canResume)
    return
   end
 
-  -- Clamp visual out-of-bounds check (show RED when out of bounds or overlapping)
+  -- Exact discrete integer grid overlap check so pipes & blocks always fit right next to / between blocks
   local inBounds=not (cell.X<-lx or cell.X+sx-1>lx or cell.Y<0 or cell.Y+sy-1>ly or cell.Z<-lz or cell.Z+sz-1>lz)
   local overlap=false
   if inBounds and frame then
-   local _,_,_,mins,maxs=getModuleBounds(frame)
-   overlap=hasOverlap(center,cell,sx,sy,sz,mins,maxs)
+   overlap=hasOverlap(cell,sx,sy,sz,gridCells)
   end
 
   local gw=sx*3-.06
