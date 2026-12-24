@@ -47,6 +47,26 @@ for id=1,11 do
  local _,done=S.pose(pl,1,CFrame.new(),CFrame.new())
  assert(not done)
 end
+-- New hand emotes 18..24 (incl. iconic two-handed 6-7!)
+for id=18,24 do
+ S.play(pl,id,200)
+ time=200.9
+ local right,pose=S.pose(pl,1,CFrame.new(),CFrame.new())
+ local left,other=S.pose(pl,-1,CFrame.new(),CFrame.new())
+ assert(pose,"missing right pose for emote "..id)
+ local twoHand=(id==18 or id==21 or id==22 or id==24)
+ assert((other~=nil)==twoHand,"two-handed mismatch on emote "..id)
+ assert(right.Position.Z<0,"emote "..id.." should be in front of camera")
+ if id==18 then
+  assert(pose.open==4,"6-7 must keep both palms open")
+  assert(math.abs(right.Position.Y-left.Position.Y)>0.1,"6-7 hands must alternate vertically out of phase")
+ elseif id==19 then
+  assert(pose.open==2 and pose.split,"Peace must split 2 fingers")
+ end
+ time=id==18 and 203.2 or 202.6
+ local _,done=S.pose(pl,1,CFrame.new(),CFrame.new())
+ assert(not done,"emote "..id.." did not expire")
+end
 local observer=Instance.new("Player")
 game.Players.LocalPlayer=observer
 workspace.CurrentCamera={CFrame=CFrame.new()}
@@ -106,7 +126,16 @@ group[2].last=nil
 send(group[1],12) assert(not group[2].last)
 time+=3
 send(group[1],12) assert(group[2].last)
-print("11 gesture poses, expiry, range, cooldown and invalid requests passed")
+time+=3
+group[2].last=nil
+send(group[1],18) assert(S.active[group[1]].id==18 and group[2].last==group[1],"6-7 emote should broadcast")
+time+=3
+group[2].last=nil
+send(group[1],24) assert(S.active[group[1]].id==24 and group[2].last==group[1],"Mind Blown emote should broadcast")
+time+=3
+group[2].last=nil
+send(group[1],25) assert(not group[2].last,"invalid emote 25 must be rejected")
+print("18 hand gestures (incl. 6-7), expiry, range, cooldown and invalid requests passed")
 `
 fs.writeFileSync(file,lua)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}

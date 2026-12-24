@@ -1,5 +1,11 @@
 # Journal
 
+## Roue Radiale d'Emotes à Logos Vectoriels & 7 Nouvelles Emotes Mains dont `6-7` (2026-12-24)
+- **Roue radiale (`Heights/Comm.client.lua`)** : remplace le menu 3×4 par une **roue radiale dark-glass 3 pages (`HANDS I`, `HANDS II`, `AUDIO`)** avec icônes vectorielles personnalisées (dont logo **`6 7`** à flèches opposées), aiguille de sélection, médaillon central + cooldown, survol par angle souris, clic, molette/`Tab` et raccourcis `1..9, 0`.
+- **7 nouvelles emotes mains (`Heights/Signals.lua`, `Heights/Comms.server.lua`, `Heights/Acoustics.lua`)** : **`18` `6-7`** (deux mains alternées `2.85s` + rythme audio), **`19` `Peace`**, **`20` `Salute`**, **`21` `Heart`** (deux mains), **`22` `Shrug`** (deux mains), **`23` `Fist Bump`** (+ son thud), **`24` `Mind Blown`** (deux mains). Total **`18` gestes** (IDs `1..11` et sons `12..17` intacts).
+- **Tests (`Heights/verify-signals.cjs`)** : `node tools/aster.cjs test` **100 % PASS** (`28 KLOC`, `1 356 KB` bytecode).
+- **Note pour ChatGPT Codex** : branche `ai/gemini-radial-emotes-67` intégrée dans `main` (`--ff-only`) et servie par **Rojo `7.8.1`** (`127.0.0.1:34872`, **38 scripts vérifiés**). Faire `git pull --ff-only origin main` avant de reprendre.
+
 ## Double Siège Pilote, Sièges Câblables (Toilette/Douche/Rampes), Caméra Tourelle (`10/1200`), Rampes `141..142` & O2 Cabine (2026-12-24)
 - **Double poste de pilotage (`Heights/Airframe.lua`, `Heights/Cockpit.lua`, `Heights/Sortie.lua`, `Heights/Pilot.client.lua`)** : `Airframe.validate` accepte **1 ou 2 helms** (`2`, `59`, `60`), `CoPilotSeat` multijoueur (`CoPiloting`, `exitCoPilot`), et fusion temps réel pilote + copilote dans `Sortie.lua` (`VectorControl` étendu à **16 args** : `reloadReq`, `triggerCh`).
 - **Sièges câblables *Scrap Mechanic* sur toute action (`Heights/CapitalBlocks.lua`, `Heights/ShipWeapons.lua`, `Heights/Bays.lua`, `Heights/Dock.lua`, `Heights/Pilot.client.lua`, `Heights/Visit.client.lua`)** : `CB.isControllable` + `CB.actionLabel` couvrent `123` (*FLUSH TOILET*), `122` (*SHOWER*), `125` (*SPA JETS*), `124` (*SINK*), `114` (*BREW ESPRESSO*), `136` (*CINEMA*), `138` (*MED-POD +25 HP*), `82` (*AIR VENT*), `141/142` (rampes). Labels HUD dynamiques `[1..4]` cliquables en baie (`SeatAction`) et en vol, VFX/SFX **`ShipActionFX`** et interactions **`F`** à pied.

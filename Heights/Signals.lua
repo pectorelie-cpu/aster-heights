@@ -1,17 +1,25 @@
 local V,F,A=Vector3.new,CFrame.new,CFrame.Angles
 local S={active={}}
 local function ease(t)t=math.clamp(t,0,1)return t*t*(3-2*t)end
+local function isTwoHanded(id)
+ return id==10 or id==11 or id==18 or id==21 or id==22 or id==24
+end
+local function emoteDuration(id)
+ return id==18 and 2.85 or 2.35
+end
 function S.pose(player,s,base,eye)
  local entry=S.active[player]
  if not entry then return base end
  local n=entry.id
- if s==-1 and n<10 then return base end
+ if s==-1 and not isTwoHanded(n) then return base end
  local t=workspace:GetServerTimeNow()-entry.start
- local mix=ease(t/.27)*ease((2.35-t)/.35)
+ local dur=emoteDuration(n)
+ local mix=ease(t/.27)*ease((dur-t)/.35)
  if mix<=0 then return base end
  local x,y,z=.43,-.12,-1.44
  local rot=A(1.34,0,0)
  local fingers=0
+ local thumbOverride=nil
  local sin=math.sin
  if n<=2 then
   rot=A(0,1.05,n==1 and -1.57 or 1.57)
@@ -38,8 +46,45 @@ function S.pose(player,s,base,eye)
  elseif n==11 then
   fingers=4 x=s*.86 y=.22+.17*sin(9*t)
   rot=A(0,0,-s*.29)*A(1.5,0,0)
+ elseif n==18 then
+  -- Iconic 6-7 two-handed rhythmic weighing/juggling gesture
+  local phase=(s==1) and 0 or math.pi
+  local bob=sin(t*11.5+phase)
+  fingers=4 thumbOverride=.6*mix
+  x=s*.54 y=-.06+.24*bob z=-1.36
+  rot=A(.28+.26*bob,-s*.14,s*.12)
+ elseif n==19 then
+  -- Peace sign
+  fingers=2 x=.42 y=.14+.05*sin(t*7) z=-1.38
+  rot=A(1.48,.15,-.18*sin(t*6))
+ elseif n==20 then
+  -- Military brow salute
+  fingers=4 x=.30 y=.34 z=-1.04
+  rot=A(.22,-.45,-1.25)
+ elseif n==21 then
+  -- Two-handed pulsing heart
+  local beat=.04*math.abs(sin(t*6.5))
+  fingers=4 x=s*(.21+beat) y=.06+beat z=-1.34
+  rot=A(.72,-s*.48,-s*.88)
+ elseif n==22 then
+  -- Two-handed shrug
+  fingers=4 x=s*.80 y=.02+.08*sin(t*6) z=-1.22
+  rot=A(.18,-s*.35,s*.25)
+ elseif n==23 then
+  -- Fist bump
+  local punch=ease(t/.55)*ease((1.85-t)/.5)
+  fingers=0 thumbOverride=0
+  x=.36 y=-.02 z=-1.25-.58*punch
+  rot=A(.1,0,-1.52)
+ elseif n==24 then
+  -- Mind blown
+  local burst=ease((t-.42)/.45)
+  fingers=burst>.3 and 4 or 0
+  x=s*(.50+.52*burst) y=.26+.18*burst z=-1.02-.28*burst
+  rot=A(1.25*burst,-s*.4*burst,-s*.65)
  end
- return base:Lerp(eye*F(x,y,z)*rot,mix),{curl=mix,open=fingers,split=n==5 and fingers==2,thumb=n<=2 and mix or 0}
+ local thumb=thumbOverride~=nil and thumbOverride or (n<=2 and mix or 0)
+ return base:Lerp(eye*F(x,y,z)*rot,mix),{curl=mix,open=fingers,split=(n==5 or n==19) and fingers==2,thumb=thumb}
 end
 function S.cleanup(player)
  S.active[player]=nil
@@ -73,7 +118,7 @@ function S.update(server)
  local now=workspace:GetServerTimeNow()
  for player,e in S.active do
   local c=e.char
-  if not c or c~=player.Character or not c.PrimaryPart or now-e.start>2.35 or c:GetAttribute("Flying") then S.cleanup(player) end
+  if not c or c~=player.Character or not c.PrimaryPart or now-e.start>emoteDuration(e.id) or c:GetAttribute("Flying") then S.cleanup(player) end
  end
  if not server then return end
  for player,e in visible do

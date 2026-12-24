@@ -54,6 +54,13 @@ function A.board(part,id,start)
  elseif id==16 then cue(0,"bang",.13,.53,1.3) cue(.12,"air",.19,.67,1.48)
  elseif id==17 then
   for i,k in {1,.84,.75,.5} do cue(i*.16,"tone",.21,k,.39) end
+ elseif id==18 then
+  -- Rhythmic 6-7 weighing/bounce chime
+  cue(.18,"tone",.16,1.18,.14) cue(.46,"tone",.18,1.34,.18)
+  cue(.78,"tone",.16,1.18,.14) cue(1.06,"tone",.18,1.34,.18)
+ elseif id==23 then
+  -- Soft fist bump thud
+  cue(.45,"thud",.20,1.4,.14)
  end
 end
 local tracks={{0,7,10,14,12,10,7,3,5,12,15,19,17,12,10,7},{0,12,7,3,10,7,15,12,-2,10,5,2,8,7,3,2}}
