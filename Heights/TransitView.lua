@@ -205,6 +205,12 @@ local lastNearest,lastNearestId,lastKeyText
 local seatTurn
 input.InputBegan:Connect(function(k,used)
  if not used and k.KeyCode==Enum.KeyCode.F and nearest then seats:FireServer(nearest,nearestId) end
+ if not used and k.KeyCode==Enum.KeyCode.Space then
+  local ch=me.Character
+  local riding=ch and ch:GetAttribute("TransitTrain")
+  local seated=ch and ch:GetAttribute("TransitSeat")
+  if riding and seated then seats:FireServer(seated,riding) end
+ end
  if k.UserInputType==Enum.UserInputType.MouseButton2 or k.UserInputType==Enum.UserInputType.Touch then seatTurn=nil end
 end)
 local wasSeat
@@ -357,7 +363,7 @@ run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
   local boarding=s>=1.1 and s<stop
   nearest=seated or nearest nearestId=id
   key.Visible=true
-  local prompt=seated and "F     /     Stand up" or nearest and "F     /     Sit by the window" or boarding and "T1     /     Exit at "..T.stations[at] or "T1     /     Next   "..T.stations[at%stationCount+1]
+  local prompt=seated and "F / Space   •   Stand up" or nearest and "F   •   Sit by the window" or boarding and "T1   •   Exit at "..T.stations[at] or "T1   •   Next: "..T.stations[at%stationCount+1]
   if lastKeyText~=prompt then lastKeyText=prompt key.Text=prompt end
   return
  end
@@ -504,6 +510,46 @@ task.spawn(function()
   end
   local stepEvent=run.RenderStepped or run.Heartbeat
   if not stepEvent then return end
+  local t2Seats=line2:FindFirstChild("CabinSeat")
+  local t2Pill,t2PillLbl,t2PillStroke
+  local pgui2=me:WaitForChild("PlayerGui",10)
+  if pgui2 then
+   local old2=pgui2:FindFirstChild("T2Hud")
+   if old2 then old2:Destroy() end
+   local hg2=Instance.new("ScreenGui")
+   hg2.Name="T2Hud" hg2.ResetOnSpawn=false hg2.Parent=pgui2
+   t2Pill=Instance.new("Frame")
+   t2Pill.AnchorPoint=Vector2.new(0.5,0.5)
+   t2Pill.Position=UDim2.fromScale(0.5,0.85)
+   t2Pill.Size=UDim2.fromOffset(480,44)
+   t2Pill.BackgroundColor3=C(glass)
+   t2Pill.BackgroundTransparency=0.14
+   t2Pill.BorderSizePixel=0
+   t2Pill.Visible=false
+   t2Pill.Parent=hg2
+   Instance.new("UICorner",t2Pill).CornerRadius=UDim.new(0,12)
+   t2PillStroke=stroke(t2Pill,amber,1.5,0.52)
+   t2PillLbl=Instance.new("TextLabel")
+   t2PillLbl.Size=UDim2.new(1,-24,1,0)
+   t2PillLbl.Position=UDim2.fromOffset(12,0)
+   t2PillLbl.BackgroundTransparency=1
+   t2PillLbl.Font=Enum.Font.GothamBold
+   t2PillLbl.TextSize=15
+   t2PillLbl.TextColor3=C(white)
+   t2PillLbl.Text=""
+   t2PillLbl.Parent=t2Pill
+  end
+  local lastT2Hud,lastT2Hex="",amber
+  input.InputBegan:Connect(function(k,used)
+   if used or (k.KeyCode~=Enum.KeyCode.F and k.KeyCode~=Enum.KeyCode.Space) then return end
+   local ch=me.Character
+   local tid=ch and ch:GetAttribute("T2Train")
+   if not tid then return end
+   if not t2Seats or not t2Seats.Parent then t2Seats=line2:FindFirstChild("CabinSeat") end
+   if t2Seats and t2Seats.FireServer then
+    t2Seats:FireServer(ch:GetAttribute("T2Seat") or 1,tid)
+   end
+  end)
   local t2Frames={}
   local travelDur=math.max(1,T2.cycle*0.5-T2.dwell)
   stepEvent:Connect(function()
@@ -516,6 +562,30 @@ task.spawn(function()
     if vis.root and vis.root.Parent then
      vis.root.CFrame=cf*t2Offset*t2Rot
     end
+   end
+   if t2Pill then
+    local ch=me.Character
+    local tid=ch and ch:GetAttribute("T2Train")
+    local show2=false
+    if tid then
+     show2=true
+     local sc=T2.schedule(t,tid,t2Count)
+     local txt,hx
+     if sc.state=="IN_TRANSIT" then
+      txt=string.format("LINE T2  •  TO %s  •  %ds",sc.nextStation,math.max(1,math.ceil(sc.eta)))
+      hx=amber
+     else
+      txt=string.format("LINE T2  •  AT %s  •  [F / Space] Exit",sc.station)
+      hx="66e896"
+     end
+     if lastT2Hud~=txt then lastT2Hud=txt t2PillLbl.Text=txt end
+     if lastT2Hex~=hx then
+      lastT2Hex=hx
+      local col=C(hx)
+      t2PillLbl.TextColor3=col t2PillStroke.Color=col
+     end
+    end
+    if t2Pill.Visible~=show2 then t2Pill.Visible=show2 end
    end
    for idx,b in t2Boards do
     local eta,isBoarding,state=T2.arrival(t,idx,t2Count)
@@ -894,6 +964,7 @@ task.spawn(function()
   end
 
   local initCF,_,_,initOpenAmt=sampleSchedule(workspace:GetServerTimeNow())
+  local copyRootCF=root.CFrame
   root.CFrame=initCF
   for _,p in copy:GetDescendants() do
    if p:IsA("BasePart") then
@@ -901,7 +972,7 @@ task.spawn(function()
     if p==root or animRootSet[p] or animSubParts[p] then
      p.Anchored=true
     else
-     local rel=origRootCF:ToObjectSpace(p.CFrame)
+     local rel=copyRootCF:ToObjectSpace(p.CFrame)
      p.CFrame=initCF*rel
      p.Anchored=false p.Massless=true
      local wc=Instance.new("WeldConstraint")
@@ -1028,6 +1099,8 @@ task.spawn(function()
    local bp=sys:FindFirstChild("S1Board_"..idx,true)
    if bp and bp:IsA("BasePart") then
     local gui=bp:FindFirstChild("S1EtaGui")
+    local fb=bp:FindFirstChild("S1BoardFallback")
+    if fb then fb.Enabled=false end
     if not gui then
      gui=Instance.new("SurfaceGui")
      gui.Name="S1EtaGui"
@@ -1068,7 +1141,7 @@ task.spawn(function()
    end
   end
   for _,obj in sys:GetDescendants() do trackGate(obj) end
-  sys.DescendantAdded:Connect(trackGate)
+  local gateConn=sys.DescendantAdded:Connect(trackGate)
 
   -- Unobtrusive Meridian bottom-center HUD pill (S1Hud)
   local pgui=me:WaitForChild("PlayerGui")
@@ -1100,13 +1173,18 @@ task.spawn(function()
   pillLbl.Parent=pill
   local lastHudText,lastHudHex="",ice
 
-  -- [F] seat toggle remote
+  -- [F] / [Space] seat toggle remote
   local rs=game:GetService("ReplicatedStorage")
   local s1SeatRemote=sys:FindFirstChild("S1Seat") or orb:FindFirstChild("S1Seat",true) or (rs and rs:FindFirstChild("S1Seat"))
   local activeSeatTarget=nil
-  input.InputBegan:Connect(function(k,used)
-   if used or k.KeyCode~=Enum.KeyCode.F then return end
+  local inputConn=input.InputBegan:Connect(function(k,used)
+   if used or (k.KeyCode~=Enum.KeyCode.F and k.KeyCode~=Enum.KeyCode.Space) then return end
    if not activeSeatTarget then return end
+   if k.KeyCode==Enum.KeyCode.Space then
+    local ch=me.Character
+    local sIdx=(ch and ch:GetAttribute("S1Seat")) or me:GetAttribute("S1Seat")
+    if not sIdx or sIdx==0 then return end
+   end
    if not s1SeatRemote or not s1SeatRemote.Parent then
     s1SeatRemote=sys:FindFirstChild("S1Seat") or orb:FindFirstChild("S1Seat",true) or (rs and rs:FindFirstChild("S1Seat"))
    end
@@ -1123,6 +1201,8 @@ task.spawn(function()
   conn=stepEvent:Connect(function()
    if not sys.Parent or not shuttle.Parent or not copy.Parent then
     if conn then conn:Disconnect() end
+    if gateConn then gateConn:Disconnect() end
+    if inputConn then inputConn:Disconnect() end
     return
    end
    local now=workspace:GetServerTimeNow()
@@ -1246,11 +1326,18 @@ task.spawn(function()
     end
    end
 
-   -- 6. Ticket gate local barrier toggle
+   -- 6. Ticket gate local barrier toggle (one-way exit so riders are never softlocked!)
    local hasTicket=(me:GetAttribute("ShuttleTicket")==true)
+   local myChar=me.Character
+   local myRoot=myChar and myChar:FindFirstChild("HumanoidRootPart")
    for _,gate in gateParts do
     if gate.Parent then
-     gate.CanCollide=not hasTicket
+     local block=not hasTicket
+     if block and myRoot then
+      local loc=gate.CFrame:PointToObjectSpace(myRoot.Position)
+      if loc.X>-0.5 then block=false end
+     end
+     gate.CanCollide=block
     end
    end
 
@@ -1268,8 +1355,6 @@ task.spawn(function()
 
    -- 8. Local player seat prompt & Captain Milo toast HUD
    activeSeatTarget=nil
-   local myChar=me.Character
-   local myRoot=myChar and myChar:FindFirstChild("HumanoidRootPart")
    local showHud=false
    local hudText,hudHex="",ice
    if myRoot then
@@ -1277,7 +1362,8 @@ task.spawn(function()
     if not hasTicket then
      for _,gate in gateParts do
       if gate.Parent and vdist(myRoot.Position,gate.Position)<=7 then
-       nearGate=true break
+       local loc=gate.CFrame:PointToObjectSpace(myRoot.Position)
+       if loc.X<=-0.5 then nearGate=true break end
       end
      end
     end
@@ -1290,7 +1376,7 @@ task.spawn(function()
     local inCabin=(math.abs(localMe.X)<=6.5 and localMe.Y>=-1.0 and localMe.Y<=9.0 and math.abs(localMe.Z)<=14.5)
     local isRiding=(ridingOff~=nil)
     local nearestIdx,nearestDist=nil,8.5
-    if (hasTicket or isRiding) and (isDocked or isRiding or inCabin) then
+    if (hasTicket or isRiding) and (inCabin or isRiding) then
      for _,sd in seatDefs do
       local d=vdist(localMe,sd.relPos)
       if d<=nearestDist then
@@ -1301,16 +1387,16 @@ task.spawn(function()
 
     if nearGate then
      showHud=true
-     hudText=string.format("Captain Milo: Buy a Line S1 ticket (%d SC) at the kiosk to board!",TICKET_PRICE)
+     hudText=string.format("Captain Milo: Buy a Line S1 ticket (%d Coins) — press [F] at the gate!",TICKET_PRICE)
      hudHex=amber
     elseif seatedIdx then
      activeSeatTarget=seatedIdx
      showHud=true
      if not isDocked then
-      hudText=string.format("LINE S1  •  O2 100%%  •  ARRIVING IN %ds  •  [F] Stand Up",math.max(1,math.ceil(etaArrive)))
+      hudText=string.format("LINE S1  •  O2 100%%  •  ARRIVING IN %ds  •  [F / Space] Stand Up",math.max(1,math.ceil(etaArrive)))
       hudHex=ice
      else
-      hudText="[F] Stand Up"
+      hudText="[F / Space] Stand Up"
       hudHex=ice
      end
     elseif not isDocked and (isRiding or inCabin) then

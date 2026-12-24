@@ -66,6 +66,7 @@ for i=1,149 do
  seenCats[sp.cat]=true
 end
 assert(type(CB.renderPreview)=="function" and type(CB.renderItemPreview)=="function" and type(CB.friendlyDesc)=="function","CB universal preview helpers missing")
+assert(CB.ENGINE_PIPE_MIN_BLOCKS==6 and CB.get(41).conveyor==true and CB.get(77).conveyor==true,"CB pipe threshold or 41/77 conveyor flags missing")
 assert(origins.coffeeGrades[2].sellPerKg==120 and origins.coffeeGrades[6].sellPerKg==220,"slower coffeeGrades sellPerKg mismatch")
 -- Verify all 149 blocks conveyorPort grid-cell center alignment
 do
@@ -421,5 +422,8 @@ try{
  for(const tok of ['TonemapperPreset.Default','Threshold=2.6','ExposureCompensation=-0.35']){
   if(!visitSrc.includes(tok)) throw new Error(`Visit.client.lua missing anti-flash lighting marker: ${JSON.stringify(tok)}`)
  }
- console.log('Visit.client: ACES TonemapperPreset.Default, Bloom Threshold=2.6, ExposureCompensation=-0.35 OK')
+ if(visitSrc.includes('safeVoice(')) throw new Error('Visit.client.lua still contains undefined safeVoice(')
+ const cabinSrc=fs.readFileSync('Heights/Cabin.client.lua','utf8')
+ if(cabinSrc.includes(':WaitForChild("L2")')) throw new Error('Cabin.client.lua still has unbounded WaitForChild("L2")')
+ console.log('Visit.client: ACES TonemapperPreset.Default, Bloom Threshold=2.6, ExposureCompensation=-0.35, no safeVoice, Cabin safe L2 OK')
 }finally{fs.unlinkSync(file)}

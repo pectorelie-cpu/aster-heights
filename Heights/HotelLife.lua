@@ -24,7 +24,7 @@ end
 local sayVoice
 function life.sound(key,data)
  if key=="Greeting" then sayVoice(data) return end
- if key=="Door" or key=="Cloth" then
+ if key=="Door" or key=="Cloth" or key=="Brew" then
   local s=sample("action_falling.ogg",.013,key=="Brew" and 1.65 or .95,true)
   local duration=key=="Brew" and 1.84 or .39
   tween:Create(s,TweenInfo.new(.12),{Volume=key=="Cloth" and .11 or .24}):Play()
@@ -448,7 +448,7 @@ end
 
 local function bindStaff()
  if not server then staff=workspace:WaitForChild("Hotel staff") end
- agent("Nell","Concierge",-11,32,0,0,"bc875e",{"Welcome to Aster Hotel.","Your room stays reserved until you leave.","The glass elevator is at the east end of the corridor."})
+ agent("Nell","Concierge",-11,32,0,0,"bc875e",{"Welcome to Aster Hotel! Your suite stays saved until you leave.","Ride Line T1 outside to reach Dry Docks (stop T1-02) to build ships!","Catch Line T2 on the east side for the Coffee Exchange, or Skybus S1 on Sakura Pier for Aetheria!","The glass elevator to your suite and the rooftop party is at the east end of the lobby."})
  agent("Sol","Barista",-33,31,0,7,"e8d9bd",{"Fresh coffee, right this way.","The machines are by the windows. Help yourself!","My favorite? Alba, no sugar."})
  agent("Ivo","Maintenance",6,45,0,8,"c97941",{"Good to see you.","Take the elevator to the roof garden for a view of the skyline."})
  agent("Mina","Astronomer",31,22,7,0,"648592",{"Looking for the freighters?","Try the telescope beside the traffic board."})
@@ -595,6 +595,8 @@ if not server then
          for _,inst in ipairs(descList) do
           if inst and not seen[inst] then
            seen[inst]=true
+           local okA,isAnch=pcall(function() return inst.Anchored end)
+           if okA and isAnch==false then continue end
            local entry=recordPipPart(inst,initBase)
            if entry then
             local gName=PIP_GROUP_BY_NAME[entry.name] or "body"

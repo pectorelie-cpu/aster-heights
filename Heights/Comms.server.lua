@@ -13,7 +13,7 @@ game.Players.PlayerRemoving:Connect(function(p)last[p]=nil end)
 remote.OnServerEvent:Connect(function(pl,id)
  if type(id)~="number" or id%1~=0 or id<1 or id>24 then return end
  local c=pl.Character local r=c and c.PrimaryPart
- if not r or not c:GetAttribute("CheckedIn") or c:GetAttribute("Flying") then return end
+ if not r or not c:GetAttribute("CheckedIn") or c:GetAttribute("Flying") or c:GetAttribute("Piloting") then return end
  local now=workspace:GetServerTimeNow()
  if now<(last[pl] or 0) then return end
  local isSound=(id>=12 and id<=17)

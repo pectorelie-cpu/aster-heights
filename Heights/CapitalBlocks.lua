@@ -14,6 +14,7 @@ local CFA = (CFrame ~= nil) and CFrame.Angles or nil
 local C3 = (Color3 ~= nil) and Color3.fromHex or nil
 
 CB.CELL = 3
+CB.ENGINE_PIPE_MIN_BLOCKS = 6
 
 -- Industrial Star-Citizen-inspired palette matching Bays.lua
 CB.palette = {
@@ -103,7 +104,7 @@ CB.blocks = {
  {id=38, name="Heavy Battery Bank",         cat="Power", sx=2,sy=1,sz=1, hp=180, price=3500,  mass=4.2,  role="battery", energy=420, accent=P.green},
  {id=39, name="Capital Capacitor Bank",     cat="Power", sx=2,sy=2,sz=1, hp=260, price=7750,  mass=7.5,  role="battery", energy=950, accent=P.green},
  {id=40, name="Folding Solar Wing",         cat="Power", sx=2,sy=1,sz=1, hp=100, price=4880,  mass=2.0,  role="generator", genRate=32, accent=P.cyan},
- {id=41, name="Hydrogen Generator",         cat="Power", sx=1,sy=1,sz=1, hp=130, price=3630,  mass=3.2,  role="generator", genRate=28, usesFuel=true, accent=P.amber},
+ {id=41, name="Hydrogen Generator",         cat="Power", sx=1,sy=1,sz=1, hp=130, price=3630,  mass=3.2,  role="generator", genRate=28, usesFuel=true, conveyor=true, accent=P.amber},
  {id=42, name="Small Fission Core",         cat="Power", sx=1,sy=1,sz=1, hp=160, price=5500,  mass=3.5,  role="generator", genRate=45, energy=80, accent=P.green},
  {id=43, name="Medium Fission Reactor",     cat="Power", sx=2,sy=2,sz=2, hp=300, price=13500,  mass=8.5,  role="generator", genRate=140, energy=220, airtight=true, accent=P.green},
  {id=44, name="Large Fusion Reactor",       cat="Power", sx=2,sy=2,sz=2, hp=360, price=24500,  mass=12.0, role="generator", genRate=280, energy=500, airtight=true, accent=P.cyan},
@@ -145,7 +146,7 @@ CB.blocks = {
  {id=74, name="Gatling Ball Turret",        cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=5250,  mass=3.2,  role="turret", wpnType="gatling", damage=16, cooldown=0.15, range=500, energyCost=1.8, conveyor=true, accent=P.amber},
  {id=75, name="Twin Autocannon Turret",     cat="Weapons", sx=2,sy=1,sz=2, hp=260, price=12250,  mass=6.4,  role="turret", wpnType="autocannon", damage=46, cooldown=0.42, range=720, energyCost=5.5, conveyor=true, accent=P.red},
  {id=76, name="Capital Railgun Turret",     cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=28000, mass=14.5, role="turret", wpnType="railgun", damage=190, cooldown=1.85, range=1400, energyCost=30, conveyor=true, accent=P.cyan},
- {id=77, name="Point-Defense Laser",        cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=6500,  mass=2.4,  role="turret", wpnType="laser", damage=24, cooldown=0.28, range=620, energyCost=4.5, accent=P.red},
+ {id=77, name="Point-Defense Laser",        cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=6500,  mass=2.4,  role="turret", wpnType="laser", damage=24, cooldown=0.28, range=620, energyCost=4.5, conveyor=true, accent=P.red},
  {id=78, name="Munitions Bay",              cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=3500,  mass=2.8,  role="ammo", ammo=250, airtight=true, conveyor=true, accent=P.amber},
  {id=79, name="Targeting Radar & Flares",   cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=4380,  mass=1.8,  role="radar", accent=P.green},
  {id=80, name="Capital Shield Dome Gen",    cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=31250, mass=18.0, role="shield", shield=0.45, airtight=true, accent=P.violet},
@@ -236,10 +237,10 @@ CB.blocks = {
 
  -- === 143..149 TIERED DRILLS & HIGH-SPEED ENGINES ===
  {id=143, name="Rotary Auger Drill",            cat="Industry",   sx=1,sy=1,sz=2, hp=140, price=1450,  mass=2.2,  role="drill",  drillYield=1, range=85,  boreRadius=7,  conveyor=true, accent=P.amber,  desc="Starter-friendly 1×1×2 rotary auger drill with no tool gate."},
- {id=144, name="Twin-Bore Industrial Drill",    cat="Industry",   sx=2,sy=1,sz=2, hp=240, price=5800,  mass=6.5,  role="drill",  drillYield=3, beanBonus=1.35, range=105, boreRadius=10, conveyor=true, accent=P.cyan, desc="2×1×2 twin-bore mining drill (+35% coffee bean yield)."},
- {id=145, name="Thermal Plasma Lance",          cat="Industry",   sx=1,sy=1,sz=3, hp=220, price=11500, mass=5.0,  role="drill",  drillYield=4, range=185, boreRadius=8,  conveyor=true, accent=P.red,    desc="1×1×3 long-range thermal plasma mining lance."},
- {id=146, name="Seismic Core Excavator",        cat="Industry",   sx=2,sy=2,sz=2, hp=340, price=22000, mass=15.0, role="drill",  drillYield=7, range=125, boreRadius=14, conveyor=true, accent=P.amber,  desc="2×2×2 wide-bore seismic excavator for capital mining rigs."},
- {id=147, name="Quantum Singularity Extractor", cat="Industry",   sx=2,sy=2,sz=3, hp=420, price=44000, mass=22.0, role="drill",  drillYield=10, beanBonus=1.6, range=240, boreRadius=16, conveyor=true, accent=P.violet, desc="2×2×3 apex extractor with +60% coffee bean yield and 240 stud reach."},
+ {id=144, name="Twin-Bore Industrial Drill",    cat="Industry",   sx=2,sy=1,sz=2, hp=240, price=5800,  mass=6.5,  role="drill",  drillYield=3, beanBonus=1.35, range=105, boreRadius=10, requiresTool=2, conveyor=true, accent=P.cyan, desc="2×1×2 twin-bore mining drill (+35% coffee bean yield)."},
+ {id=145, name="Thermal Plasma Lance",          cat="Industry",   sx=1,sy=1,sz=3, hp=220, price=11500, mass=5.0,  role="drill",  drillYield=4, range=185, boreRadius=8,  requiresTool=3, conveyor=true, accent=P.red,    desc="1×1×3 long-range thermal plasma mining lance."},
+ {id=146, name="Seismic Core Excavator",        cat="Industry",   sx=2,sy=2,sz=2, hp=340, price=22000, mass=15.0, role="drill",  drillYield=7, range=125, boreRadius=14, requiresTool=4, conveyor=true, accent=P.amber,  desc="2×2×2 wide-bore seismic excavator for capital mining rigs."},
+ {id=147, name="Quantum Singularity Extractor", cat="Industry",   sx=2,sy=2,sz=3, hp=420, price=44000, mass=22.0, role="drill",  drillYield=10, beanBonus=1.6, range=240, boreRadius=16, requiresTool=4, conveyor=true, accent=P.violet, desc="2×2×3 apex extractor with +60% coffee bean yield and 240 stud reach."},
  {id=148, name="Hyper-Ion Drive",               cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=24000, mass=10.0, role="engine", thrust=320, maxSpeed=450, conveyor=true, accent=P.cyan,   desc="2×2×2 high-efficiency hyper-ion capital drive (450 SU/s max)."},
  {id=149, name="Nova Antimatter Thruster",      cat="Propulsion", sx=3,sy=3,sz=3, hp=520, price=65000, mass=24.0, role="engine", thrust=680, maxSpeed=520, conveyor=true, accent=P.violet, desc="3×3×3 apex antimatter thruster (520 SU/s max)."},
 }
@@ -408,6 +409,11 @@ local ACTION_LABELS = {
  [95]  = "INFUSER",
  [15]  = "LIGHTS",
  [17]  = "SHIELD",
+ [80]  = "SHIELD DOME",
+ [34]  = "LANDING GEAR",
+ [35]  = "LANDING GEAR",
+ [58]  = "WARP DRIVE",
+ [96]  = "DOCK CLAMP",
  [100] = "SIREN",
 }
 
@@ -813,7 +819,7 @@ function CB.computeConveyorGraph(blocks)
   elseif r == "engine" then
    local fed = (roles.fuel == true) or (roles.helm == true)
    engineFuelFed[idx] = fed
-   if not fed and (hasExtFuel or #blocks > 6) then
+   if not fed and (hasExtFuel or #blocks > CB.ENGINE_PIPE_MIN_BLOCKS) then
     addWarn("Engine #" .. tostring(idx) .. " needs Pipe to Fuel Tank or Cockpit")
    end
   elseif r == "fuel" then
@@ -1765,6 +1771,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   cyl(0, 0.48, 0, 0.24, 2.28, P.amber, M.Neon, "Y", false)
   cyl(0, -0.48, 0, 0.24, 2.28, P.brass, M.Metal, "Y", false)
   p(0, 1.16, 0, 1.88, 0.36, 1.88, P.ivory, M.Metal, true)
+  conveyorPort(0, 0, 1.44, "+Z", 0.84)
+  conveyorPort(0, -1.44, 0, "-Y", 0.84)
 
  elseif kind == 42 then -- Small Fission Core (1x1x1)
   reactorBlock(1, P.green, false)
@@ -2043,6 +2051,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
 
  elseif kind == 77 then -- Point-Defense Laser
   buildTurret(1, "laser", 1, P.red)
+  conveyorPort(0, -1.44, 0, "-Y", 0.88)
 
  elseif kind == 78 then -- Munitions Bay
   p(0, 0, 0, 2.86, 2.86, 2.86, P.slate, M.Metal, true)
@@ -3510,6 +3519,19 @@ local FRIENDLY_DESC_MAP = {
  [96] = "Links two ships!", [97] = "Click button trigger!", [98] = "Motion sensor!", [99] = "Auto timer gate!", [100] = "Flashing alert siren!",
  [101] = "Connects pipes straight!", [102] = "Turns pipes 90 degrees!", [103] = "Splits pipe 3 ways!",
  [104] = "Connects 6 pipes!", [105] = "Sorts pipe items!",
+ [106] = "Glowing LED trim light!", [107] = "Mini pink blossom tree!", [108] = "Glowing space-coffee poster!",
+ [109] = "Comfy ship armchair!", [110] = "Locker for suits & mugs!",
+ [111] = "Big cozy corner sofa!", [112] = "Glowing 3D star table!", [113] = "Big indoor blossom dome!",
+ [114] = "Fancy coffee shop bar!", [115] = "Soft glowing floor rug!",
+ [116] = "Small box (+20 kg cargo)!", [117] = "Storage shelf (+25 kg cargo)!", [118] = "Strong vault (+90 kg cargo)!",
+ [119] = "Tall silo (+220 kg cargo)!", [120] = "Giant hold (+520 kg cargo)!", [121] = "Chilled bean vault (+35 kg)!",
+ [122] = "Warm ship shower stall!", [123] = "Flushable space toilet!", [124] = "Light-up sink & mirror!",
+ [125] = "Bubbly space hot tub!", [126] = "Double-decker crew bed!", [127] = "Big cozy captain bed!",
+ [128] = "Potted green fern plant!", [129] = "Wall of fresh green herbs!", [130] = "Bamboo stalks & lantern!",
+ [131] = "Indoor garden with plants!", [132] = "Tall indoor tree & bench!", [133] = "Mini tree in a glass jar!",
+ [134] = "Mini kitchen & coffee pot!", [135] = "Cafe table with 2 stools!", [136] = "Big curved movie screen!",
+ [137] = "Fun space arcade game!", [138] = "Glowing healing bed pod!", [139] = "Tall airtight glass wall!",
+ [140] = "Wide stairs between decks!",
  [141] = "Drop-down ship door!", [142] = "Giant drop-down ramp!",
  [143] = "Starter drill (no tool needed!)", [144] = "Twin drill (+35% coffee beans!)",
  [145] = "Long-range plasma drill!", [146] = "Giant crater excavator!",
@@ -3546,15 +3568,20 @@ local function vpFrameCamera(vp, wm, dirVec)
  local mn, mx
  for _, ch in ipairs(wm:GetDescendants()) do
   if ch:IsA("BasePart") then
-   local p = ch.Position
+   local cfPart = ch.CFrame
    local h = ch.Size * 0.5
-   local lo = p - h
-   local hi = p + h
-   if not mn then
-    mn, mx = lo, hi
-   else
-    mn = V(math.min(mn.X, lo.X), math.min(mn.Y, lo.Y), math.min(mn.Z, lo.Z))
-    mx = V(math.max(mx.X, hi.X), math.max(mx.Y, hi.Y), math.max(mx.Z, hi.Z))
+   for _, sx in ipairs({-1, 1}) do
+    for _, sy in ipairs({-1, 1}) do
+     for _, sz in ipairs({-1, 1}) do
+      local c = cfPart * V(sx * h.X, sy * h.Y, sz * h.Z)
+      if not mn then
+       mn, mx = c, c
+      else
+       mn = V(math.min(mn.X, c.X), math.min(mn.Y, c.Y), math.min(mn.Z, c.Z))
+       mx = V(math.max(mx.X, c.X), math.max(mx.Y, c.Y), math.max(mx.Z, c.Z))
+      end
+     end
+    end
    end
   end
  end
@@ -3713,10 +3740,11 @@ function CB.renderItemPreview(vp, itemType, itemKey)
    vpMakePart(wm, V(0.16, 1.12, 1.12), V(0, 0.18, 0), gCol, M.Neon, "Cylinder", 0, 0, 90)
    vpMakePart(wm, V(0.22, 1.14, 1.14), V(0, 0.68, 0), P.ink, M.Metal, "Cylinder", 0, 0, 90)
   else -- Infused / Super Coffee (InfusedCoffee, AlbaInfused, JavaInfused)
-   local gCol = k == "AlbaInfused" and "ff8a5b" or (k == "JavaInfused" and P.violet or P.violet)
+   local gCol = k == "AlbaInfused" and "ff8a5b" or (k == "JavaInfused" and "38e8c6" or P.violet)
+   local ringCol = k == "JavaInfused" and P.violet or gCol
    vpMakePart(wm, V(1.05, 1.05, 1.05), V(0, -0.15, 0), gCol, M.Neon, "Ball", 0, 0, 0, 0.1)
    vpMakePart(wm, V(0.45, 0.45, 0.45), V(0, 0.55, 0), P.steel, M.Metal, "Cylinder", 0, 0, 90)
-   vpMakePart(wm, V(0.12, 1.55, 1.55), V(0, -0.12, 0), gCol, M.Neon, "Cylinder", 18, 0, 90, 0.35)
+   vpMakePart(wm, V(0.12, 1.55, 1.55), V(0, -0.12, 0), ringCol, M.Neon, "Cylinder", 18, 0, 90, 0.35)
    vpMakePart(wm, V(0.22, 0.58, 0.58), V(0, 0.85, 0), P.amber, M.Metal, "Cylinder", 0, 0, 90)
   end
  end

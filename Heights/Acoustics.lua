@@ -6,10 +6,22 @@ local group=Instance.new("SoundGroup",sound)
 group.Name="Aster soundscape"
 local samples={air="action_falling.ogg",tone="volume_slider.ogg",thud="action_jump_land.mp3",step="action_footsteps_plastic.mp3",splash="impact_water.mp3",bang="impact_explosion_03.mp3",swim="action_swim.mp3",click="action_get_up.mp3"}
 function A.mute()group.Volume=group.Volume==0 and 1 or 0 return group.Volume==0 end
+local ttsOut
+local function getTtsOut()
+ if ttsOut and ttsOut.Parent then return ttsOut end
+ local out=Instance.new("AudioDeviceOutput")
+ out.Name="AsterTTSOutput"
+ out.Parent=workspace
+ ttsOut=out
+ return out
+end
 function A.voice(source,id,vol,rate,duration,range)
- if source and (not source.Parent or (source.Position-workspace.CurrentCamera.CFrame.Position).Magnitude>(range or 40)) and duration then return end
+ local sample=samples[id]
+ if not sample then return end
+ local cam=workspace.CurrentCamera
+ if source and (not source.Parent or (cam and (source.Position-cam.CFrame.Position).Magnitude>(range or 40))) and duration then return end
  local a=Instance.new("Sound")
- a.SoundGroup=group a.SoundId="rbxasset://sounds/"..samples[id]
+ a.SoundGroup=group a.SoundId="rbxasset://sounds/"..sample
  a.Volume=vol a.PlaybackSpeed=rate a.RollOffMinDistance=4 a.RollOffMaxDistance=range or 40
  a.RollOffMode=Enum.RollOffMode.Linear a.Looped=not duration or id=="air"
  a.Parent=source or sound a:Play()
@@ -24,6 +36,7 @@ function A.steam(part)
  v(part,"air",.23,1.64,.94,54) v(part,"thud",.16,.83,.44,54)
 end
 function A.board(part,id,start)
+ if not part or not part.Parent then return end
  local function cue(t,kind,vol,pitch,len)
   task.delay(math.max(0,start+t-workspace:GetServerTimeNow()),function()
    if part.Parent then v(part,kind,vol,pitch,len,34) end
@@ -33,13 +46,15 @@ function A.board(part,id,start)
   for i=0,4 do cue(.46+i*.4,"thud",.32,1.72+i*.06,.155) cue(.46+i*.4,"step",.22,2.4,.09) end
  elseif id==11 then
   cue(.22,"tone",.18,1,.22) cue(.41,"tone",.18,1.52,.46)
-  if group.Volume>0 and (part.Position-workspace.CurrentCamera.CFrame.Position).Magnitude<26 then
+  local cam=workspace.CurrentCamera
+  if group.Volume>0 and cam and (part.Position-cam.CFrame.Position).Magnitude<26 then
    task.spawn(function()
     pcall(function()
-     local out=Instance.new("AudioDeviceOutput",workspace) debris:AddItem(out,4)
+     local out=getTtsOut()
      local src=Instance.new("AudioTextToSpeech",out)
-     src.VoiceId="1" src.Text="Woohoo!" src.Volume=.42 
+     src.VoiceId="1" src.Text="Woohoo!" src.Volume=.42
      local wire=Instance.new("Wire",out) wire.SourceInstance=src wire.TargetInstance=out
+     debris:AddItem(src,4) debris:AddItem(wire,4)
      src:Play()
     end)
    end)

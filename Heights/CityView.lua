@@ -8,7 +8,8 @@ local CYL_Y=A(0,0,HALF_PI)
 local CYL_Z=A(0,HALF_PI,0)
 local actors,windows,meters={},{},{}
 local server=run:IsServer()
-local street=server and Instance.new("Folder") or workspace:WaitForChild("Night shift")
+local street=server and Instance.new("Folder") or workspace:WaitForChild("Night shift",30)
+if not server and not street then return true end
 if server then street.Name="Night shift" street:SetAttribute("Epoch",workspace:GetServerTimeNow()) end
 local function clock()return workspace:GetServerTimeNow()-street:GetAttribute("Epoch") end
 local function vlen(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
@@ -1143,7 +1144,7 @@ if server then
     while #list>want do local b=table.remove(list) if b then b.model:Destroy() end end
     local c=pl.Character
     local pRoot=c and c.PrimaryPart
-    local hide=not pRoot or c:GetAttribute("Flying")
+    local hide=not pRoot or c:GetAttribute("Flying") or c:GetAttribute("Piloting") or c:GetAttribute("TransitTrain") or c:GetAttribute("T2Train") or c:GetAttribute("S1Riding")
     for k,b in list do
      if hide then
       b.root.CFrame=F(0,1500,0)
@@ -1167,7 +1168,8 @@ if server then
  local banter={
   "Did you see AX-900 dock?",
   "Sakura petals look incredible today.",
-  "Ramen at Aster Noodle smells great!",
+  "Coffee Pizza at Roast & Slice smells great!",
+  "Burgers at Brew & Burger are sizzling!",
   "Servo #4 needs more oil...",
   "Watch the West Viaduct clearance!",
   "Have you seen the cyber-cat by the pool?",
@@ -1252,9 +1254,25 @@ if server then
  return true
 end
 -- CLIENT: Unthrottled 60/120 FPS RenderStepped animation, anti-jitter ChassisWeld, Companion Bots, Billboards & Audio!
-local mapRoot=workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace
-local marketFolder=mapRoot:WaitForChild("Aster night market")
-for _,a in marketFolder:GetDescendants() do if a.Name=="Meter" then table.insert(meters,{p=a,x=a.Position.X,lastH=-1}) end end
+local mapRoot=workspace:GetAttribute("AsterMap") and (workspace:WaitForChild("Map",30) or workspace) or workspace
+local marketFolder=mapRoot:WaitForChild("Aster night market",30)
+if marketFolder then
+ for _,a in marketFolder:GetDescendants() do if a.Name=="Meter" then table.insert(meters,{p=a,x=a.Position.X,lastH=-1}) end end
+end
+local botPrice=2400
+pcall(function()
+ local rs=game.ReplicatedStorage
+ local mod=rs and rs.FindFirstChild and rs:FindFirstChild("Origins")
+ if not mod and rs and rs.WaitForChild then mod=rs:WaitForChild("Origins",5) end
+ if mod then
+  local o=require(mod)
+  if type(o)=="table" and type(o.products)=="table" then
+   for _,prod in ipairs(o.products) do
+    if prod[3]=="CompanionBots" and tonumber(prod[2]) then botPrice=tonumber(prod[2]) break end
+   end
+  end
+ end
+end)
 -- Live animated Cyberpunk City Billboards (richest player, station telemetry & promos).
 local boards,blinkers={},{}
 local valleyFolder=mapRoot:FindFirstChild("Aster Valley")
@@ -1298,9 +1316,9 @@ local function stepBillboards(t)
  for _,bd in boards do
   local idx=(slideBase+bd.phase)%4
   if idx==0 then
-   if bd.banner then bd.banner.Text=flash and "★   RICHEST CITIZEN ON SERVER   ★" or "◆   ORBIT BANK TOP WEALTH   ◆" bd.banner.TextColor3=C(amber) end
-   if bd.headline then bd.headline.Text=richName.."\n"..tostring(richVal).." SC" bd.headline.TextColor3=C(ice) end
-   if bd.subline then bd.subline.Text="DEPOSIT CREDITS AT ORBIT BANK TO CLIMB THE BOARD" end
+   if bd.banner then bd.banner.Text=flash and "★   RICHEST PLAYER ON SERVER   ★" or "◆   ORBIT BANK TOP COINS   ◆" bd.banner.TextColor3=C(amber) end
+   if bd.headline then bd.headline.Text=richName.."\n"..tostring(richVal).." COINS" bd.headline.TextColor3=C(ice) end
+   if bd.subline then bd.subline.Text="SAVE YOUR COINS AT ORBIT BANK TO CLIMB THE BOARD" end
    if bd.ticker then bd.ticker.BackgroundColor3=C(flash and amber or ice) end
   elseif idx==1 then
    if bd.banner then bd.banner.Text="★   ASTER HEIGHTS LIVE TELEMETRY   ★" bd.banner.TextColor3=C(ice) end
@@ -1309,12 +1327,12 @@ local function stepBillboards(t)
    if bd.ticker then bd.ticker.BackgroundColor3=C(flash and rose or ice) end
   elseif idx==2 then
    if bd.banner then bd.banner.Text="★   SAKURA PLAZA & STREET FOOD   ★" bd.banner.TextColor3=C(rose) end
-   if bd.headline then bd.headline.Text="ASTER NOODLE\n& ORBIT BAO" bd.headline.TextColor3=C(amber) end
+   if bd.headline then bd.headline.Text="ROAST & SLICE &\nBREW & BURGER" bd.headline.TextColor3=C(amber) end
    if bd.subline then bd.subline.Text="OPEN-AIR CAFE  •  CHESS PLAZA  •  STARLIGHT OBSERVATORY" end
    if bd.ticker then bd.ticker.BackgroundColor3=C(flash and amber or rose) end
   else
    if bd.banner then bd.banner.Text="★   NEW AT VECTOR PARTS   ★" bd.banner.TextColor3=C(mint) end
-   if bd.headline then bd.headline.Text="COMPANION BOTS\n950 SPACE CREDITS" bd.headline.TextColor3=C(ice) end
+   if bd.headline then bd.headline.Text="COMPANION BOTS\n"..tostring(botPrice).." COINS" bd.headline.TextColor3=C(ice) end
    if bd.subline then bd.subline.Text="BUY UP TO 3 ANIMATED HOVER-BOTS AT VECTOR PARTS (T1)" end
    if bd.ticker then bd.ticker.BackgroundColor3=C(flash and ice or amber) end
   end
@@ -1449,7 +1467,7 @@ local function stepClientPets(t,dt)
    local pl=st.uid and findPlayerByUserId(st.uid)
    local c=pl and pl.Character
    local pRoot=c and c.PrimaryPart
-   if pRoot and not c:GetAttribute("Flying") then
+   if pRoot and not c:GetAttribute("Flying") and not c:GetAttribute("Piloting") and not c:GetAttribute("TransitTrain") and not c:GetAttribute("T2Train") and not c:GetAttribute("S1Riding") then
     local k=st.slot
     local ang=t*1.35+k*2.1
     local bob=.38*math.sin(t*3.2+k)
@@ -1588,9 +1606,14 @@ frameSignal:Connect(function(dt)
    a.placed=true
    if dist<170 then
     animateLimbs(a,t,cdt,moveSpeed,dance,watering,scanning,chatting,true)
-    if dist<70 then updateBubble(a,t,dist) end
+    if dist<70 then
+     updateBubble(a,t,dist)
+    elseif bubbles[a] and bubbles[a].gui then
+     bubbles[a].gui.Enabled=false
+    end
    else
     animateLimbs(a,t,cdt,moveSpeed,dance,watering,scanning,chatting,false)
+    if bubbles[a] and bubbles[a].gui then bubbles[a].gui.Enabled=false end
    end
   end
  end

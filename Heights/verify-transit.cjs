@@ -113,11 +113,11 @@ assert(math.abs(free.root.Position.X+49)<.05)
 assert(math.abs(remote.root.Position.Z+271)<.1)
 seats.OnServerEvent.callback(people[1],1,1)
 assert(not people[1].h.Sit and people[1].root.Anchored)
-for n=136,190 do step(n/10) end
+for n=136,192 do step(n/10) end
 assert(not free.root.Anchored and math.abs(free.root.Position.Z+393)<.1)
 assert(people[2].h.Sit)
 free.root.Position=V(2,1603,-393)
-for n=191,910 do
+for n=193,912 do
  step(n/10)
  if n%180==0 then
   local index=(n/180)%5

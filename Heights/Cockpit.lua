@@ -39,8 +39,22 @@ local function resolveSeatPos(baseOrPos,ox,oy,oz,rot)
  end
  return V(0,0,0)
 end
+local function canBoardCrew(pl,b)
+ if not b or not b.owner then return true end
+ if pl==b.owner then return true end
+ local uid=pl and pl.UserId
+ if not uid then return false end
+ if b.builders and b.builders[uid]==true then return true end
+ if b.invited and b.invited[uid]==true then return true end
+ return false
+end
 local function bindPilotSeat(b,index,kind,seatPos,rot,signal,objText,actionText)
- local isCoPilot=b.seat~=nil and b.seat.Parent~=nil
+ local hasPilot=b.seat~=nil and b.seat.Parent~=nil
+ local hasCoPilot=b.copilotSeat~=nil and b.copilotSeat.Parent~=nil
+ if hasPilot and hasCoPilot then
+  return module.fitCrewSeat(b,index,{0,0,0,kind or 2,rot or 0},seatPos,"Crew",signal,rot)
+ end
+ local isCoPilot=hasPilot
  local seat=Instance.new("Seat")
  seat.Name=isCoPilot and "CoPilotSeat" or "PilotSeat"
  seat.Size=V(2,.22,1.64)
@@ -61,6 +75,10 @@ local function bindPilotSeat(b,index,kind,seatPos,rot,signal,objText,actionText)
   q.MaxActivationDistance=10
   q.Triggered:Connect(function(pl)
    if not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
+   if not canBoardCrew(pl,b) then
+    if signal then signal:FireClient(pl,"Ask the ship owner for an invite to sit here!","Chime") end
+    return
+   end
    local char=pl.Character local root=char and char.PrimaryPart local h=char and char:FindFirstChild("Humanoid")
    if not h or h.Health<=0 or h.Sit or not root or root.Anchored or sqDist(root.Position,seat.Position)>121 then return end
    if b.seat and b.seat.Occupant==h then return end
@@ -99,7 +117,11 @@ local function bindPilotSeat(b,index,kind,seatPos,rot,signal,objText,actionText)
  q.ActionText=actionText or "Board"
  q.MaxActivationDistance=10
  q.Triggered:Connect(function(pl)
-  if pl~=b.owner or not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
+  if not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
+  if pl~=b.owner then
+   if signal then signal:FireClient(pl,"Only the ship owner can fly from the pilot seat!","Chime") end
+   return
+  end
   local char=pl.Character local root=char and char.PrimaryPart local h=char and char:FindFirstChild("Humanoid")
   if not h or h.Health<=0 or h.Sit or not root or root.Anchored or sqDist(root.Position,seat.Position)>121 then return end
   q.Enabled=false
@@ -230,6 +252,10 @@ function module.fitCrewSeat(b,index,v,part,role,signal,rot)
  local occupant
  q.Triggered:Connect(function(pl)
   if not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
+  if not canBoardCrew(pl,b) then
+   if signal then signal:FireClient(pl,"Ask the ship owner for an invite to sit here!","Chime") end
+   return
+  end
   local char=pl.Character local root=char and char.PrimaryPart local h=char and char:FindFirstChild("Humanoid")
   if not h or h.Health<=0 or h.Sit or not root or root.Anchored then return end
   if sqDist(root.Position,seat.Position)>121 then return end
@@ -266,11 +292,15 @@ function module.fitCrewSeat(b,index,v,part,role,signal,rot)
 end
 function module.fit(b,index,v,part,signal,kind,rot)
  local k=kind or (v and v[4]) or 2
+ rot=rot~=nil and rot or (v and v[5]) or 0
  if k==59 or k==60 then
   return module.fitHelm(b,index,v,part,signal,k,rot)
  end
  local function piece(x,y,z,w,h,d,c,m)
-  local a=part(x,y,z,w,h,d,c,m)
+  local rx,rz=rotXZ(x,z,rot)
+  local rw,rd=w,d
+  if (rot%2)==1 then rw,rd=d,w end
+  local a=part(rx,y,rz,rw,h,rd,c,m)
   if y>1.49 then a:SetAttribute("Cell",V(v[1],v[2]+1,v[3])) end
   return a
  end
@@ -302,6 +332,6 @@ function module.fit(b,index,v,part,signal,kind,rot)
  piece(0,4.03,-1.35,2.57,.1,.13,b.assembled and cyan or gold,M.Neon)
  local base=piece(0,-.75,.28,2.15,.42,1.7,dark,M.Fabric)
  if not b.assembled then return end
- return bindPilotSeat(b,index,2,base.Position+V(0,.29,0),0,signal,"Cockpit   /   Flight ready","Board")
+ return bindPilotSeat(b,index,2,base.Position+V(0,.29,0),rot,signal,"Cockpit   /   Flight ready","Board")
 end
 return module

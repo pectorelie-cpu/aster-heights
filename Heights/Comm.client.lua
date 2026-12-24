@@ -339,6 +339,7 @@ tabLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
 tabLayout.Padding=UDim.new(0,8)
 
 local page,hovered,cooldown,icon,mouse=1,1,0,true,nil
+local gHoldStart,gHoldMoved=nil,false
 local podFrames={}
 local pageBtns={}
 local lastHubIconKey=""
@@ -354,13 +355,20 @@ end
 local function close()
  if not gui.Enabled then return end
  gui.Enabled=false
+ gHoldStart=nil
+ gHoldMoved=false
  setModal(false)
  local char=pl.Character
- local inUI=pl:GetAttribute("Editing") or (char and char:GetAttribute("Piloting"))
- if not inUI then
+ local third=pl:GetAttribute("ThirdPerson")==true
+ local inUI=pl:GetAttribute("Editing") or pl:GetAttribute("ModalOpen") or (char and char:GetAttribute("Piloting"))
+ if not inUI and not third then
   pl.CameraMode=Enum.CameraMode.LockFirstPerson
   input.MouseBehavior=Enum.MouseBehavior.LockCenter
   input.MouseIconEnabled=false
+ elseif third and not inUI then
+  pl.CameraMode=Enum.CameraMode.Classic
+  input.MouseBehavior=Enum.MouseBehavior.Default
+  input.MouseIconEnabled=true
  else
   input.MouseIconEnabled=icon
   input.MouseBehavior=mouse
@@ -527,7 +535,8 @@ end
 
 local function allowed()
  local c=pl.Character local cam=workspace.CurrentCamera
- return c and c:GetAttribute("CheckedIn") and not c:GetAttribute("Flying") and not pl:GetAttribute("Editing") and cam and cam.CameraType==Enum.CameraType.Custom and pl:GetAttribute("Faction")
+ local onPlanet=c and typeof(c:GetAttribute("PlanetUp"))=="Vector3" and c:GetAttribute("PlanetUp").Magnitude>1e-3
+ return c and c:GetAttribute("CheckedIn") and not c:GetAttribute("Flying") and not c:GetAttribute("Piloting") and not pl:GetAttribute("Editing") and not pl:GetAttribute("ModalOpen") and cam and (cam.CameraType==Enum.CameraType.Custom or onPlanet) and pl:GetAttribute("Faction")
 end
 
 input.InputBegan:Connect(function(key,used)
@@ -536,12 +545,30 @@ input.InputBegan:Connect(function(key,used)
  if k=="G" or k=="H" then
   if used then return end
   local target=k=="G" and 1 or 3
-  if gui.Enabled and page==target then close() elseif allowed() and (gui.Enabled or prompts.Enabled) then show(target) end
+  if gui.Enabled and page==target then
+   close()
+  elseif allowed() and (gui.Enabled or prompts.Enabled) then
+   show(target)
+   if k=="G" then gHoldStart=os.clock() gHoldMoved=false end
+  end
  elseif gui.Enabled then
   if k=="X" or k=="Escape" then close() return end
-  if k=="Tab" then buildPage((page%#PAGES)+1) return end
+  if k=="E" then buildPage((page%#PAGES)+1) return end
+  if k=="Q" then buildPage(((page-2)%#PAGES)+1) return end
   local j=table.find({"One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Zero"},k)
   if j and PAGES[page].items[j] then trigger(j) end
+ end
+end)
+
+input.InputEnded:Connect(function(key)
+ if key.KeyCode==Enum.KeyCode.G and gHoldStart then
+  local held=os.clock()-gHoldStart
+  local moved=gHoldMoved
+  gHoldStart=nil
+  gHoldMoved=false
+  if gui.Enabled and page==1 and held>=0.22 and moved then
+   trigger(hovered)
+  end
  end
 end)
 
@@ -580,7 +607,10 @@ run:BindToRenderStep("CrewComms",Enum.RenderPriority.Camera.Value+18,function()
   local count=#PAGES[page].items
   local ang=(math.deg(math.atan2(dy,dx))+90)%360
   local idx=math.floor((ang/360)*count+0.5)%count+1
-  if idx~=hovered then updateHub(idx) end
+  if idx~=hovered then
+   updateHub(idx)
+   if gHoldStart then gHoldMoved=true end
+  end
  end
 
  local rem=cooldown-os.clock()
@@ -588,7 +618,7 @@ run:BindToRenderStep("CrewComms",Enum.RenderPriority.Camera.Value+18,function()
   hubCool.Text=string.format("%.1fs",rem)
   hubCool.TextColor3=C(AMBER)
  else
-  hubCool.Text="READY  •  SCROLL PAGE"
+  hubCool.Text="Q/E OR SCROLL PAGE"
   hubCool.TextColor3=C(EMERALD)
  end
 end)

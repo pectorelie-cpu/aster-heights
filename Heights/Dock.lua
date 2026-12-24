@@ -12,6 +12,18 @@ local edit,travel=false,false
 local editMeta=nil
 
 local CB
+local TITAN_FEE,TITAN_BONUS_PCT=12000,25
+do
+ local ok,org=pcall(function() return require(rep:WaitForChild("Origins",3)) end)
+ if ok and type(org)=="table" and type(org.titanYard)=="table" then
+  if type(org.titanYard.leaseFee)=="number" then TITAN_FEE=org.titanYard.leaseFee end
+  if type(org.titanYard.marketBonus)=="number" then TITAN_BONUS_PCT=math.round((org.titanYard.marketBonus-1)*100) end
+ end
+end
+local function fmtCoins(num)
+ local s=tostring(math.floor(tonumber(num) or 0))
+ return (s:reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,",""))
+end
 local function loadCapitalBlocks()
  if CB then return CB end
  local ok,mod=pcall(function()
@@ -97,19 +109,19 @@ local FALLBACK_BLOCKS={
  {id=140,name="Interior Deck Staircase",cat="Structure",sx=2,sy=1,sz=2,scale="large",role="decor",isDecor=true,decorSize="2×2",accent="ffb967"},
  {id=141,name="Drop-Down Boarding Ramp",cat="Structure",sx=2,sy=2,sz=1,scale="large",role="rampDoor",airtight=true,decorSize="2×2",accent="ffb967"},
  {id=142,name="Heavy Hangar Ramp Gate",cat="Structure",sx=3,sy=2,sz=1,scale="large",role="rampDoor",airtight=true,decorSize="3×2",accent="ffb967"},
- {id=143,name="Basic Ore Drill",cat="Industry",sx=1,sy=1,sz=1,role="drill",conveyor=true,mass=14,accent="84f5ed"},
- {id=144,name="Twin Bean Drill",cat="Industry",sx=1,sy=1,sz=2,role="drill",conveyor=true,mass=26,accent="66e896"},
- {id=145,name="Plasma Deep Drill",cat="Industry",sx=1,sy=1,sz=2,role="drill",conveyor=true,mass=38,accent="ffb971"},
- {id=146,name="Crater Bore Drill",cat="Industry",sx=2,sy=2,sz=2,role="drill",conveyor=true,mass=82,accent="ff6758"},
- {id=147,name="Quantum Core Drill",cat="Industry",sx=2,sy=2,sz=3,role="drill",conveyor=true,mass=120,accent="c6a4ff"},
- {id=148,name="Overdrive Ion Engine",cat="Propulsion",sx=1,sy=1,sz=2,role="engine",maxSpeed=450,mass=28,accent="84f5ed"},
- {id=149,name="Hyper-Quantum Drive",cat="Propulsion",sx=2,sy=2,sz=3,role="engine",maxSpeed=520,mass=65,accent="ffb971"},
+ {id=143,name="Rotary Auger Drill",cat="Industry",sx=1,sy=1,sz=2,role="drill",conveyor=true,mass=2.2,accent="ffb971"},
+ {id=144,name="Twin-Bore Industrial Drill",cat="Industry",sx=2,sy=1,sz=2,role="drill",conveyor=true,mass=6.5,accent="84f5ed"},
+ {id=145,name="Thermal Plasma Lance",cat="Industry",sx=1,sy=1,sz=3,role="drill",conveyor=true,mass=5.0,accent="ff6758"},
+ {id=146,name="Seismic Core Excavator",cat="Industry",sx=2,sy=2,sz=2,role="drill",conveyor=true,mass=15.0,accent="ffb971"},
+ {id=147,name="Quantum Singularity Extractor",cat="Industry",sx=2,sy=2,sz=3,role="drill",conveyor=true,mass=22.0,accent="c6a4ff"},
+ {id=148,name="Hyper-Ion Drive",cat="Propulsion",sx=2,sy=2,sz=2,role="engine",maxSpeed=450,mass=10.0,accent="84f5ed"},
+ {id=149,name="Nova Antimatter Thruster",cat="Propulsion",sx=3,sy=3,sz=3,role="engine",maxSpeed=520,mass=24.0,accent="c6a4ff"},
 }
 
 local MAX_BLOCK_ID=149
 
 -- 9 friendly, kid-readable category tabs for the E ship build menu (all 149 blocks)
-local ESSENTIALS_IDS={2,3,4,5,1,7,6,8,9,143,148,149,11,10,16,15,12,13,14,17}
+local ESSENTIALS_IDS={2,3,4,5,1,7,6,8,9,101,102,104,143,148,149,11,10,16,15,12,13,14,17}
 
 local INV_TABS={
  {id="ESSENTIALS",label="ESSENTIALS",color="5de2e7"},
@@ -670,6 +682,10 @@ local function buildBlockPreview(vp,kind,spec)
  local accent=(spec and spec.accent) or ice
 
  if kind>=143 and kind<=149 then
+  if CB and CB.renderPreview then
+   local okP=pcall(CB.renderPreview,vp,kind)
+   if okP and #vp:GetChildren()>0 then return end
+  end
   buildNewBlockPreview(wm,kind)
  elseif kind>=18 and CB and CB.sculpt then
   local function partFn(dx,dy,dz,w,h,d,hex,mat,_solid)
@@ -705,7 +721,7 @@ local function buildBlockPreview(vp,kind,spec)
  vp.CurrentCamera=pCam
 end
 
-local DEFAULT_HOTBAR={18,2,3,4,32,101,10,13,34}
+local DEFAULT_HOTBAR={1,18,2,3,4,5,10,32,101}
 
 local SHORT_NAMES={
  [1]="Hull Plate",
@@ -1010,7 +1026,21 @@ function D.panel(s,part,tile,tablet,signal)
     elseif not pl:GetAttribute("Bay") then send("Claim",n) end
    end)
   end
-  local go=btn(518,"",function() if pl:GetAttribute("Bay") then depart("Go") end end)
+  local go=btn(518,"",function()
+   local mine=pl:GetAttribute("Bay")
+   if mine and mine>=1 and mine<=12 then
+    depart("Go")
+   elseif not mine then
+    for n=1,12 do
+     if not part:GetAttribute("Bay"..n) then
+      send("Claim",n)
+      task.delay(.2,function() if pl:GetAttribute("Bay")==n then depart("Go") end end)
+      break
+     end
+    end
+   end
+  end)
+  go:SetAttribute("DynamicStyle",true)
   local release
   local armed=false
   release=btn(602,"Release bay",function()
@@ -1019,6 +1049,7 @@ function D.panel(s,part,tile,tablet,signal)
     task.delay(4,function() armed=false if release.Parent then release.Text="Release bay" end end)
    end
   end)
+  release:SetAttribute("DynamicStyle",true)
   local function refresh()
    local mine=pl:GetAttribute("Bay")
    header.Text=mine and string.format("ASSIGNED    /    BAY %02d",mine) or "SELECT A FREE BAY"
@@ -1027,7 +1058,16 @@ function D.panel(s,part,tile,tablet,signal)
     b.Text=string.format("%02d   %s",n,n==mine and "YOURS" or used and "VISIT" or "FREE")
     b.TextColor3=C(n==mine and gold or used and "8698a1" or ice)
    end
-   go.Text=mine and "T2    /    Transfer to bay "..mine or "Select a bay above"
+   if mine and mine>=13 then
+    go.Text="USE AETHERIA REGISTRY FOR BAY "..mine
+    go.TextColor3=C(amber)
+   elseif mine then
+    go.Text="T2    /    GO TO BAY "..mine
+    go.TextColor3=C(green)
+   else
+    go.Text="[CLAIM & GO] FIRST FREE BAY"
+    go.TextColor3=C(ice)
+   end
    release.Visible=mine~=nil
   end
   refresh()
@@ -1050,6 +1090,7 @@ function D.panel(s,part,tile,tablet,signal)
   end
 
   -- Hero Gold Banner Card for TITAN MEGA-YARD 17 (y = 402..504)
+  local feeStr=fmtCoins(TITAN_FEE)
   local titanBtn=Instance.new("TextButton",s)
   titanBtn.Position=UDim2.fromOffset(32,402)
   titanBtn.Size=UDim2.fromOffset(536,102)
@@ -1058,6 +1099,7 @@ function D.panel(s,part,tile,tablet,signal)
   titanBtn.BorderSizePixel=0
   titanBtn.Text=""
   titanBtn.AutoButtonColor=true
+  titanBtn:SetAttribute("DynamicStyle",true)
   Instance.new("UICorner",titanBtn).CornerRadius=UDim.new(0,6)
   local titanStroke=Instance.new("UIStroke",titanBtn)
   titanStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
@@ -1071,13 +1113,14 @@ function D.panel(s,part,tile,tablet,signal)
   titanBar.Size=UDim2.fromOffset(5,78)
   titanBar.BackgroundColor3=C(gold)
 
-  local titanTitle=tile(titanBtn,18,16,356,36,"TITAN MEGA-YARD 17   •   25 × 15 × 35",19,gold,nil,nil,nil,Enum.Font.GothamBold)
+  local titanTitle=tile(titanBtn,18,16,356,36,"TITAN BAY 17   •   25 × 15 × 35",19,gold,nil,nil,nil,Enum.Font.GothamBold)
   titanTitle.TextXAlignment=Enum.TextXAlignment.Left
 
-  local titanSub=tile(titanBtn,18,54,356,32,"LEASE: 2,500 SC  •  3× PAYOUTS & +50% SALES",14,amber,nil,nil,nil,Enum.Font.GothamMedium)
+  local titanSub=tile(titanBtn,18,54,356,32,"PRICE: "..feeStr.." Coins  •  +"..TITAN_BONUS_PCT.."% SALE BONUS",14,amber,nil,nil,nil,Enum.Font.GothamMedium)
   titanSub.TextXAlignment=Enum.TextXAlignment.Left
 
-  local titanBadge=tile(titanBtn,382,30,138,42,"LEASE 2,500 SC",13,gold,"36260f",nil,.12,Enum.Font.GothamBold,6)
+  local titanBadge=tile(titanBtn,382,30,138,42,feeStr.." Coins",13,gold,"36260f",nil,.12,Enum.Font.GothamBold,6)
+  titanBadge:SetAttribute("DynamicStyle",true)
   local titanBadgeStroke=Instance.new("UIStroke",titanBadge)
   titanBadgeStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
   titanBadgeStroke.Color=C(gold)
@@ -1089,7 +1132,21 @@ function D.panel(s,part,tile,tablet,signal)
    elseif not pl:GetAttribute("Bay") then send("Claim",17) end
   end)
 
-  local go=btn(518,"",function() if pl:GetAttribute("Bay") then depart("Go") end end)
+  local go=btn(518,"",function()
+   local mine=pl:GetAttribute("Bay")
+   if mine and mine>=13 and mine<=17 then
+    depart("Go")
+   elseif not mine then
+    for n=13,16 do
+     if not part:GetAttribute("Bay"..n) then
+      send("Claim",n)
+      task.delay(.2,function() if pl:GetAttribute("Bay")==n then depart("Go") end end)
+      break
+     end
+    end
+   end
+  end)
+  go:SetAttribute("DynamicStyle",true)
   local release
   local armed=false
   release=btn(602,"Release capital bay",function()
@@ -1098,15 +1155,16 @@ function D.panel(s,part,tile,tablet,signal)
     task.delay(4,function() armed=false if release.Parent then release.Text="Release capital bay" end end)
    end
   end)
+  release:SetAttribute("DynamicStyle",true)
   local function refresh()
    local mine=pl:GetAttribute("Bay")
    local leased=pl:GetAttribute("TitanLeased")==true
    if mine==17 then
-    header.Text="AETHERIA   /   TITAN MEGA-YARD 17"
+    header.Text="AETHERIA   /   TITAN BAY 17"
    elseif mine and mine>=13 then
     header.Text=string.format("AETHERIA   /   CAPITAL BAY %02d",mine)
    elseif mine then
-    header.Text=string.format("ASSIGNED   /   BAY %02d (STANDARD)",mine)
+    header.Text=string.format("ASSIGNED   /   BAY %02d (ASTER)",mine)
    else
     header.Text="AETHERIA CAPITAL REGISTRY   •   15×11×21"
    end
@@ -1136,20 +1194,24 @@ function D.panel(s,part,tile,tablet,signal)
     titanBadgeStroke.Color=C(green)
     titanStroke.Color=C(green)
    else
-    titanBadge.Text="LEASE 2,500 SC"
+    titanBadge.Text=feeStr.." Coins"
     titanBadge.TextColor3=C(gold)
     titanBadge.BackgroundColor3=C("36260f")
     titanBadgeStroke.Color=C(gold)
     titanStroke.Color=C(gold)
    end
    if mine==17 then
-    go.Text="T2    /    Transfer to Titan Bay 17"
+    go.Text="GO TO TITAN BAY 17"
+    go.TextColor3=C(green)
    elseif mine and mine>=13 then
-    go.Text="T2    /    Transfer to Capital Bay "..mine
+    go.Text="GO TO CAPITAL BAY "..mine
+    go.TextColor3=C(green)
    elseif mine then
-    go.Text="T2    /    Transfer to bay "..mine
+    go.Text="USE ASTER REGISTRY FOR BAY "..mine
+    go.TextColor3=C(amber)
    else
-    go.Text="Select a capital bay or Titan Yard above"
+    go.Text="[CLAIM & GO] FREE CAPITAL BAY"
+    go.TextColor3=C(ice)
    end
    release.Visible=mine~=nil
   end
@@ -1239,30 +1301,44 @@ function D.panel(s,part,tile,tablet,signal)
   end
 
   tabShipBtn=tile(s,32,152,264,30,"MY SHIP",13,ice,"173642",function() setPanelTab("ship") end,.16,Enum.Font.GothamBold,6)
+  tabShipBtn:SetAttribute("DynamicStyle",true)
   tabShipStroke=setStroke(tabShipBtn,ice,.18,1.2)
   tabCoopBtn=tile(s,304,152,264,30,"FRIENDS",13,"7a909d","0a1622",function() setPanelTab("coop") end,.22,Enum.Font.GothamBold,6)
+  tabCoopBtn:SetAttribute("DynamicStyle",true)
   tabCoopStroke=setStroke(tabCoopBtn,"38515e",.6,1.2)
 
   -- === SHIPYARD TAB (all y <= 678, >=17px above Close / X at y=695) ===
   -- Primary Action Row (y = 190..238)
-  local assembleBtn=tile(shipPage,32,190,262,48,"READY TO FLY",18,green,"0b2e1e",function()
-   send("Assemble")
+  local assembleBtn=tile(shipPage,32,190,262,48,"LOCK & BOARD HELM",16,green,"0b2e1e",function()
+   tablet.close(false)
+   send("AssembleAndBoard")
   end,.12,Enum.Font.GothamBold,8)
+  assembleBtn:SetAttribute("DynamicStyle",true)
   setStroke(assembleBtn,green,.18,1.6)
 
-  local editDraftBtn=tile(shipPage,306,190,262,48,"EDIT SHIP",18,gold,"261d0f",function()
+  local editDraftBtn=tile(shipPage,306,190,136,48,"BUILD NOW (B)",13,gold,"261d0f",function()
    tablet.close(false)
   end,.14,Enum.Font.GothamBold,8)
+  editDraftBtn:SetAttribute("DynamicStyle",true)
   setStroke(editDraftBtn,gold,.22,1.4)
 
-  local boardBtn=tile(shipPage,32,190,262,48,"READY TO FLY",18,green,"0b2e1e",function()
+  local autoWireBtn=tile(shipPage,448,190,120,48,"AUTO-WIRE ALL",12,ice,"102a38",function()
+   send("AutoWireAll")
+  end,.14,Enum.Font.GothamBold,8)
+  autoWireBtn:SetAttribute("DynamicStyle",true)
+  setStroke(autoWireBtn,ice,.22,1.4)
+
+  local boardBtn=tile(shipPage,32,190,262,48,"BOARD HELM",17,green,"0b2e1e",function()
    tablet.close(false)
+   send("AssembleAndBoard")
   end,.12,Enum.Font.GothamBold,8)
+  boardBtn:SetAttribute("DynamicStyle",true)
   setStroke(boardBtn,green,.18,1.6)
 
-  local unlockBtn=tile(shipPage,306,190,262,48,"EDIT SHIP",18,amber,"261a0c",function()
+  local unlockBtn=tile(shipPage,306,190,262,48,"UNLOCK & EDIT",16,amber,"261a0c",function()
    send("Unassemble")
   end,.14,Enum.Font.GothamBold,8)
+  unlockBtn:SetAttribute("DynamicStyle",true)
   setStroke(unlockBtn,amber,.22,1.4)
 
   local function refreshLock()
@@ -1274,6 +1350,7 @@ function D.panel(s,part,tile,tablet,signal)
     statusStroke.Color=C(green)
     assembleBtn.Visible=false
     editDraftBtn.Visible=false
+    autoWireBtn.Visible=false
     boardBtn.Visible=true
     unlockBtn.Visible=true
    else
@@ -1283,6 +1360,7 @@ function D.panel(s,part,tile,tablet,signal)
     statusStroke.Color=C(gold)
     assembleBtn.Visible=true
     editDraftBtn.Visible=true
+    autoWireBtn.Visible=true
     boardBtn.Visible=false
     unlockBtn.Visible=false
    end
@@ -1342,11 +1420,13 @@ function D.panel(s,part,tile,tablet,signal)
     setStroke(saveBtn,gold,.42,1)
     send("Save",n)
    end,.20,Enum.Font.GothamBold,5)
+   saveBtn:SetAttribute("DynamicStyle",true)
    setStroke(saveBtn,gold,.42,1)
 
    local loadBtn=tile(card,436,5,88,29,"LOAD",12,ice,"112633",function()
     send("Load",n)
    end,.20,Enum.Font.GothamBold,5)
+   loadBtn:SetAttribute("DynamicStyle",true)
    setStroke(loadBtn,ice,.42,1)
 
    local function refreshSlot()
@@ -1390,27 +1470,59 @@ function D.panel(s,part,tile,tablet,signal)
   local depBtn=tile(logCard,14,76,250,32,"LOAD TO SHIP",12,green,"0d241b",function()
    signal:FireServer("Dock","TransferCargo",0,"DepositAll")
   end,.18,Enum.Font.GothamBold,6)
+  depBtn:SetAttribute("DynamicStyle",true)
   setStroke(depBtn,green,.36,1)
 
   local wdrBtn=tile(logCard,272,76,250,32,"TAKE TO BAG",12,ice,"0f2532",function()
    signal:FireServer("Dock","TransferCargo",0,"WithdrawAll")
   end,.18,Enum.Font.GothamBold,6)
+  wdrBtn:SetAttribute("DynamicStyle",true)
   setStroke(wdrBtn,ice,.36,1)
 
-  local xferBtn=tile(logCard,14,116,346,50,"SEND TO COFFEE SHOP (+25% COINS!)",13,green,"0a2e1e",function()
+  local xferBtn=tile(logCard,14,116,346,50,"SEND TO COFFEE SHOP (+25% Coins!)",13,green,"0a2e1e",function()
    signal:FireServer("Dock","TransferToExchange",0,"All")
   end,.08,Enum.Font.GothamBold,8)
+  xferBtn:SetAttribute("DynamicStyle",true)
   setStroke(xferBtn,green,.14,1.6)
 
   local sellDockBtn=tile(logCard,368,116,154,50,"SELL HERE (1×)",13,gold,"261d0f",function()
    signal:FireServer("Dock","SellAtDock",0,"All")
   end,.14,Enum.Font.GothamBold,8)
+  sellDockBtn:SetAttribute("DynamicStyle",true)
   setStroke(sellDockBtn,gold,.26,1.3)
 
   -- Bottom Utility Row (y = 632..678, 17px above Close / X at y = 695)
-  local skiffBtn=tile(shipPage,32,632,172,46,"STARTER SHIP",14,ice,"122633",function()
+  local skiffArmed=false
+  local skiffTok=0
+  local skiffBtn
+  skiffBtn=tile(shipPage,32,632,172,46,"STARTER SHIP",14,ice,"122633",function()
+   if (pl:GetAttribute("Used") or 0)>0 and not skiffArmed then
+    skiffArmed=true
+    skiffTok+=1
+    local tok=skiffTok
+    skiffBtn.Text="REPLACE?"
+    skiffBtn.TextColor3=C(amber)
+    setStroke(skiffBtn,amber,.15,1.4)
+    task.delay(3.5,function()
+     if skiffTok==tok and skiffArmed then
+      skiffArmed=false
+      if skiffBtn.Parent then
+       skiffBtn.Text="STARTER SHIP"
+       skiffBtn.TextColor3=C(ice)
+       setStroke(skiffBtn,ice,.42,1.2)
+      end
+     end
+    end)
+    return
+   end
+   skiffArmed=false
+   skiffTok+=1
+   skiffBtn.Text="STARTER SHIP"
+   skiffBtn.TextColor3=C(ice)
+   setStroke(skiffBtn,ice,.42,1.2)
    send("Example")
   end,.20,Enum.Font.GothamBold,8)
+  skiffBtn:SetAttribute("DynamicStyle",true)
   setStroke(skiffBtn,ice,.42,1.2)
 
   local clearArmed=false
@@ -1439,17 +1551,20 @@ function D.panel(s,part,tile,tablet,signal)
     end)
    end
   end,.20,Enum.Font.GothamBold,8)
+  clearBtn:SetAttribute("DynamicStyle",true)
   setStroke(clearBtn,ghostRed,.42,1.2)
 
   local regBtn=tile(shipPage,396,632,172,46,"REGISTRY",14,white,"172834",function()
    depart("Return")
   end,.22,Enum.Font.GothamBold,8)
+  regBtn:SetAttribute("DynamicStyle",true)
   setStroke(regBtn,ice,.48,1.2)
 
   -- === CO-OP / ACCESS TAB (all y <= 676, >=19px above Close / X at y=695) ===
   local removeAnyBtn=tile(coopPage,32,194,536,46,"GUESTS DELETE ANY BLOCK: OFF",15,amber,"241a0d",function()
    signal:FireServer("Dock","ToggleRemoveAny")
   end,.18,Enum.Font.GothamBold,4)
+  removeAnyBtn:SetAttribute("DynamicStyle",true)
   local removeAnyStroke=setStroke(removeAnyBtn,amber,.3,1.3)
 
   local infoCard=addGlassCard(coopPage,32,248,536,46,"0a1c26",ice,.2)
@@ -1543,19 +1658,22 @@ function D.panel(s,part,tile,tablet,signal)
     idLbl.TextXAlignment=Enum.TextXAlignment.Left
     idLbl.TextTruncate=Enum.TextTruncate.AtEnd
 
-    local invBtn=tile(row,220,16,86,32,"INVITE",11,gold,"261d0f",function()
-     signal:FireServer("Dock","InvitePlayer",uid)
+    local invBtn=tile(row,186,16,128,32,"INVITE AS BUILDER",10,gold,"261d0f",function()
+     signal:FireServer("Dock","InviteBuilder",uid)
     end,.2,Enum.Font.GothamBold,4)
+    invBtn:SetAttribute("DynamicStyle",true)
     setStroke(invBtn,gold,.4,1)
 
-    local bldBtn=tile(row,312,16,112,32,isB and "BUILD: ON" or "BUILD: OFF",11,isB and green or ice,isB and "0d261c" or "112633",function()
+    local bldBtn=tile(row,320,16,104,32,isB and "BUILD: ON" or "BUILD: OFF",11,isB and green or ice,isB and "0d261c" or "112633",function()
      signal:FireServer("Dock","ToggleBuilder",uid)
     end,.2,Enum.Font.GothamBold,4)
+    bldBtn:SetAttribute("DynamicStyle",true)
     setStroke(bldBtn,isB and green or ice,.35,1)
 
     local kickBtn=tile(row,430,16,70,32,"KICK",11,ghostRed,"2a1214",function()
      signal:FireServer("Dock","KickGuest",uid)
     end,.2,Enum.Font.GothamBold,4)
+    kickBtn:SetAttribute("DynamicStyle",true)
     setStroke(kickBtn,ghostRed,.4,1)
    end
   end
@@ -1720,6 +1838,7 @@ function D.init(signal,freeze,canResume)
  local searchQuery=""
  local previewGen=0
  local previewsDirty=true
+ local ux={ownedOnly=false,hoveredId=nil,delCell=nil,pickKind=nil,guiSvc=game:GetService("GuiService")}
  local buildRot,cell,angle,camHeight,camDist=0,nil,0,16,20
  local canPlace=false
  local outOfStockPreview=false
@@ -1741,7 +1860,7 @@ function D.init(signal,freeze,canResume)
  }
 
  local function isDrillLocked(mKind)
-  return GATED_DRILLS[mKind]==true and (pl:GetAttribute("ToolTier") or 1)<4 and (pl:GetAttribute("Stock"..mKind) or 0)==0
+  return GATED_DRILLS[mKind]==true and (pl:GetAttribute("ToolTier") or 1)<4 and (pl:GetAttribute("Stock"..mKind) or 0)<=0
  end
 
  local function parseLinks(str)
@@ -1764,16 +1883,10 @@ function D.init(signal,freeze,canResume)
  end
 
  local function friendlyPipeText(raw)
-  local s=string.upper(tostring(raw or ""))
+  local s=tostring(raw or "")
+  s=string.gsub(s,"^%s*(.-)%s*$","%1")
   if s=="" then return "ALL GOOD!" end
-  if string.find(s,"DRILL") then return "PIPE DRILL → CARGO!"
-  elseif string.find(s,"FUEL") then return "PIPE FUEL → ENGINE!"
-  elseif string.find(s,"O2") or string.find(s,"OXYGEN") then return "PIPE O2 → COCKPIT!"
-  elseif string.find(s,"ROAST") then return "PIPE BEANS → ROASTER!"
-  elseif string.find(s,"INFUS") then return "PIPE COFFEE → INFUSER!"
-  elseif string.find(s,"REFIN") or string.find(s,"ORE") then return "PIPE ORE → REFINERY!"
-  end
-  return "CHECK PIPES!"
+  return string.upper(s)
  end
 
  local function updateConveyorBanner(frame)
@@ -1831,18 +1944,18 @@ function D.init(signal,freeze,canResume)
   elseif outOfStockPreview then
    local spec=getSpec(activeKind)
    local selName=spec and spec.name or ("Block #"..activeKind)
-   hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  OUT OF STOCK — BUY AT FOUNDRY OR USE P CHEAT"
+   hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  OUT OF STOCK — VISIT THE PARTS SHOP!"
    hud.TextColor3=C(amber)
-   hint.Text="1-9 Hotbar  •  E All "..MAX_BLOCK_ID.." Blocks  •  R Rotate "..deg.."°  •  X Delete  •  V "..camTag.."  •  C Wire  •  B Exit"
+   hint.Text="1-9 Hotbar  •  E Blocks  •  R/Shift+R Rotate  •  RMB Delete  •  MMB Pick  •  V "..camTag.."  •  C Wire  •  B Exit"
   else
    local spec=getSpec(activeKind)
    local selName=spec and spec.name or ("Block #"..activeKind)
    hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  "..camTag
    hud.TextColor3=C(m and m.isCoop and green or ice)
    if walkMode then
-    hint.Text="LMB Place  •  1-9 Hotbar  •  E All "..MAX_BLOCK_ID.." Blocks  •  R Rotate  •  X Delete  •  V Orbit Drone  •  C Wire  •  B Exit"
+    hint.Text="LMB Place  •  RMB Del  •  MMB Pick  •  E Blocks  •  R/Shift+R Rot  •  V Orbit  •  C Wire  •  B Exit"
    else
-    hint.Text="LMB Place  •  A/D Orbit  •  W/S Up/Down  •  Scroll Zoom  •  1-9 Hotbar  •  E Blocks  •  R Rot  •  X Del  •  V Walk  •  B Exit"
+    hint.Text="LMB Place  •  RMB Del  •  MMB Pick  •  WASD/Q/Scroll  •  E Blocks  •  R/Shift+R Rot  •  V Walk  •  B Exit"
    end
   end
  end
@@ -1905,7 +2018,9 @@ function D.init(signal,freeze,canResume)
   end
   local parts=frame:GetChildren()
   local cWarn=tostring(frame:GetAttribute("ConveyorWarn") or "")
-  local sig=tostring(#parts).."|"..cWarn.."|"..tostring(frame:GetAttribute("ConveyorOk"))
+  local afWarn=tostring(frame:GetAttribute("AirframeWarn") or "")
+  local bRev=tostring(frame:GetAttribute("BuildRev") or 0)
+  local sig=tostring(#parts).."|"..bRev.."|"..cWarn.."|"..afWarn.."|"..tostring(frame:GetAttribute("ConveyorOk"))
   if sig==lastStatsSig then return end
   lastStatsSig=sig
   local byMod={}
@@ -1929,7 +2044,14 @@ function D.init(signal,freeze,canResume)
    end
   end
   local blocks={}
-  for _,b in byMod do table.insert(blocks,b) end
+  local hasHelm,hasEng,hasGyro=false,false,false
+  for _,b in byMod do
+   table.insert(blocks,b)
+   local bk=b[4]
+   if bk==2 or bk==59 or bk==60 then hasHelm=true end
+   if bk==3 or (bk>=47 and bk<=52) or bk==148 or bk==149 then hasEng=true end
+   if bk==4 or (bk>=55 and bk<=57) then hasGyro=true end
+  end
   local totalMass,maxSpd,accel=0,0,0
   local pipeWarns={}
   local af=getAirframe()
@@ -1980,16 +2102,19 @@ function D.init(signal,freeze,canResume)
     pipeWarns=g.warnings
    end
   end
-  local warnCount=#pipeWarns
-  if warnCount==0 and cWarn~="" then warnCount=1 end
+  local checkStr=(hasHelm and "✓ HELM  " or "✕ HELM  ")..(hasEng and "✓ ENGINE  " or "✕ ENGINE  ")..(hasGyro and "✓ GYRO" or "✕ GYRO")
   statMassLbl.Text=string.format("WEIGHT: %.1f t",totalMass)
   statSpdLbl.Text=string.format("TOP SPEED: %d",math.round(maxSpd))
   statAccLbl.Text=string.format("BOOST: %d",math.round(accel))
-  if warnCount>0 then
-   statPipeLbl.Text=friendlyPipeText(pipeWarns[1] or cWarn)
+  local warnMsg=(#pipeWarns>0 and pipeWarns[1]) or (cWarn~="" and cWarn) or (afWarn~="" and afWarn) or ""
+  if warnMsg~="" then
+   statPipeLbl.Text=checkStr.."  •  "..friendlyPipeText(warnMsg)
+   statPipeLbl.TextColor3=C(amber)
+  elseif not (hasHelm and hasEng and hasGyro) then
+   statPipeLbl.Text=checkStr
    statPipeLbl.TextColor3=C(amber)
   else
-   statPipeLbl.Text="PIPES: ALL GOOD!"
+   statPipeLbl.Text=checkStr.."  •  READY!"
    statPipeLbl.TextColor3=C(green)
   end
  end
@@ -2036,9 +2161,9 @@ function D.init(signal,freeze,canResume)
 
  local invPill,invPillStroke=makeUtilPill(0,118,"[E] BLOCKS",ice)
  local rotPill,rotPillStroke=makeUtilPill(124,116,"[R] TURN 0°",gold)
- local viewPill,viewPillStroke=makeUtilPill(246,124,"[V] FLY MODE",ice)
- local wirePill,wirePillStroke=makeUtilPill(376,104,"[C] WIRE",ice)
- local exitPill,exitPillStroke=makeUtilPill(486,96,"[B] EXIT",ghostRed)
+ local viewPill,viewPillStroke=makeUtilPill(246,144,"[V] CAM: ORBIT",ice)
+ local wirePill,wirePillStroke=makeUtilPill(396,104,"[C] WIRE",ice)
+ local exitPill,exitPillStroke=makeUtilPill(506,96,"[B] EXIT",ghostRed)
  exitPill.BackgroundColor3=C("241013")
  exitPillStroke.Transparency=.36
 
@@ -2127,13 +2252,26 @@ function D.init(signal,freeze,canResume)
  -- Live Search Pill in Header
  local searchWrap=Instance.new("Frame",invModal)
  searchWrap.Position=UDim2.fromOffset(212,12)
- searchWrap.Size=UDim2.new(1,-496,0,34)
+ searchWrap.Size=UDim2.new(1,-608,0,34)
  searchWrap.BackgroundColor3=C("102233") searchWrap.BackgroundTransparency=.06
  searchWrap.BorderSizePixel=0 searchWrap.ZIndex=9
  Instance.new("UICorner",searchWrap).CornerRadius=UDim.new(1,0)
  local searchStroke=Instance.new("UIStroke",searchWrap)
  searchStroke.Thickness=1.5 searchStroke.Color=C("5de2e7") searchStroke.Transparency=.52
  searchStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+
+ local ownedToggleBtn=Instance.new("TextButton",invModal)
+ ownedToggleBtn.AnchorPoint=Vector2.new(1,0)
+ ownedToggleBtn.Position=UDim2.new(1,-282,0,13) ownedToggleBtn.Size=UDim2.fromOffset(104,32)
+ ownedToggleBtn.Text="OWNED ONLY" ownedToggleBtn.Font=Enum.Font.GothamBold ownedToggleBtn.TextSize=11
+ ownedToggleBtn.TextColor3=C("9ab6c4") ownedToggleBtn.BackgroundColor3=C("102233")
+ ownedToggleBtn.BorderSizePixel=0 ownedToggleBtn.Modal=false ownedToggleBtn.AutoButtonColor=false
+ ownedToggleBtn.ZIndex=9
+ Instance.new("UICorner",ownedToggleBtn).CornerRadius=UDim.new(0,8)
+ ux.ownedBtn=ownedToggleBtn
+ ux.ownedStroke=Instance.new("UIStroke",ownedToggleBtn)
+ ux.ownedStroke.Thickness=1.2 ux.ownedStroke.Color=C("38515e") ux.ownedStroke.Transparency=.4
+ ux.ownedStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
 
  local searchIcon=Instance.new("TextLabel",searchWrap)
  searchIcon.BackgroundTransparency=1 searchIcon.Position=UDim2.fromOffset(12,0)
@@ -2270,13 +2408,13 @@ function D.init(signal,freeze,canResume)
 
    w.btn.BackgroundColor3=C(sel and "13313d" or "0a1520")
    w.btn.BackgroundTransparency=sel and .06 or .28
-   w.stroke.Color=C(sel and ice or locked and amber or count==0 and "475a66" or accent)
+   w.stroke.Color=C(sel and ice or locked and amber or count<=0 and "475a66" or accent)
    w.stroke.Thickness=sel and 2 or 1
    w.stroke.Transparency=sel and .05 or .62
    w.bar.BackgroundColor3=C(locked and amber or accent)
    w.num.TextColor3=C(sel and ice or "8aa3b0")
    w.name.Text=shortName(spec)
-   w.name.TextColor3=C(sel and white or locked and "ffbe85" or count==0 and "738694" or "dce8ec")
+   w.name.TextColor3=C(sel and white or locked and "ffbe85" or count<=0 and "738694" or "dce8ec")
    local fpText=footprintLabel(spec)
    local fpCol=sizeBadgeColor(spec,fpText)
    w.fp.Text=fpText
@@ -2302,7 +2440,7 @@ function D.init(signal,freeze,canResume)
    end
 
    w.stock.Text="x"..tostring(count)
-   w.stock.TextColor3=C(count==0 and amber or sel and ice or "a6c4cf")
+   w.stock.TextColor3=C(count<=0 and amber or sel and ice or "a6c4cf")
   end
 
   deletePill.BackgroundColor3=C(deleteMode and "5c1518" or "170d10")
@@ -2316,7 +2454,7 @@ function D.init(signal,freeze,canResume)
   rotPill.BackgroundColor3=C(((buildRot%4)~=0) and "261d0f" or "060d14")
   rotPillStroke.Color=C(gold)
   rotPillStroke.Transparency=((buildRot%4)~=0) and .18 or .52
-  viewPill.Text=walkMode and "[V] WALK" or "[V] FLY"
+  viewPill.Text=walkMode and "[V] CAM: WALK" or "[V] CAM: ORBIT"
   viewPill.TextColor3=C(walkMode and green or ice)
   viewPillStroke.Color=C(walkMode and green or ice)
   viewPillStroke.Transparency=walkMode and .25 or .62
@@ -2439,12 +2577,12 @@ function D.init(signal,freeze,canResume)
    ghost.Parent=nil ghostArrow.Parent=nil
    refreshModalTabs()
    if previewsDirty then
-    previewsDirty=false
     rebuildInvTab()
    else
     refreshModalCards()
    end
   else
+   ux.hoveredId=nil
    previewGen+=1
   end
   applyCameraMode()
@@ -2454,27 +2592,39 @@ function D.init(signal,freeze,canResume)
 
  local function getFilteredBlocks()
   local q=string.lower(string.gsub(searchQuery,"^%s*(.-)%s*$","%1"))
+  local src
   if q=="" then
-   return byTab[activeTab] or {}
-  end
-  local out={}
-  for _,spec in allBlocks do
-   local name=string.lower(spec.name or "")
-   local desc=string.lower(friendlyDesc(spec))
-   local cat=string.lower(spec.cat or "")
-   local role=string.lower(spec.role or "")
-   local idStr=tostring(spec.id)
-   local extra=""
-   if isDecorSpec(spec) then extra=" decor fun" end
-   if spec.isPipe==true then extra=extra.." pipe conveyor" end
-   if isStorageSpec(spec) then extra=extra.." storage cargo" end
-   if string.find(name,q,1,true) or string.find(desc,q,1,true)
-    or string.find(cat,q,1,true) or string.find(role,q,1,true)
-    or string.find(idStr,q,1,true) or string.find(extra,q,1,true) then
-    table.insert(out,spec)
+   src=byTab[activeTab] or {}
+  else
+   src={}
+   for _,spec in allBlocks do
+    local name=string.lower(spec.name or "")
+    local desc=string.lower(friendlyDesc(spec))
+    local cat=string.lower(spec.cat or "")
+    local role=string.lower(spec.role or "")
+    local idStr=tostring(spec.id)
+    local extra=""
+    if isDecorSpec(spec) then extra=" decor fun" end
+    if spec.isPipe==true then extra=extra.." pipe conveyor" end
+    if isStorageSpec(spec) then extra=extra.." storage cargo" end
+    if string.find(name,q,1,true) or string.find(desc,q,1,true)
+     or string.find(cat,q,1,true) or string.find(role,q,1,true)
+     or string.find(idStr,q,1,true) or string.find(extra,q,1,true) then
+     table.insert(src,spec)
+    end
    end
   end
-  return out
+  local ownedList,unownedList={},{}
+  for _,spec in src do
+   local count=pl:GetAttribute("Stock"..spec.id) or 0
+   if count>0 then
+    table.insert(ownedList,spec)
+   elseif not ux.ownedOnly then
+    table.insert(unownedList,spec)
+   end
+  end
+  for _,spec in unownedList do table.insert(ownedList,spec) end
+  return ownedList
  end
 
  rebuildInvTab=function()
@@ -2579,6 +2729,8 @@ function D.init(signal,freeze,canResume)
    pill.ZIndex=11
    Instance.new("UICorner",pill).CornerRadius=UDim.new(0,6)
 
+   card.MouseEnter:Connect(function() ux.hoveredId=spec.id end)
+   card.MouseLeave:Connect(function() if ux.hoveredId==spec.id then ux.hoveredId=nil end end)
    card.Activated:Connect(function()
     hotbar[activeSlot]=spec.id
     activeKind=spec.id
@@ -2601,6 +2753,7 @@ function D.init(signal,freeze,canResume)
   refreshModalCards()
 
   if #pendingPreviews>0 and invOpen then
+   previewsDirty=true
    task.spawn(function()
     for i=1,#pendingPreviews do
      if previewGen~=myGen then return end
@@ -2612,6 +2765,7 @@ function D.init(signal,freeze,canResume)
       task.wait()
      end
     end
+    if previewGen==myGen then previewsDirty=false end
    end)
   else
    previewsDirty=true
@@ -2657,8 +2811,8 @@ function D.init(signal,freeze,canResume)
   updateBanners()
  end
 
- local function rotateBuild()
-  buildRot=(buildRot+1)%4
+ local function rotateBuild(reverse)
+  buildRot=(buildRot+(reverse and 3 or 1))%4
   refreshHotbar()
   updateBanners()
  end
@@ -2687,8 +2841,20 @@ function D.init(signal,freeze,canResume)
   setInvOpen(false)
  end)
  rotPill.Activated:Connect(function()
-  if edit then rotateBuild() end
+  if edit then rotateBuild(false) end
  end)
+ if ux.ownedBtn then
+  ux.ownedBtn.Activated:Connect(function()
+   ux.ownedOnly=not ux.ownedOnly
+   ux.ownedBtn.BackgroundColor3=C(ux.ownedOnly and "0e2b1f" or "102233")
+   ux.ownedBtn.TextColor3=C(ux.ownedOnly and green or "9ab6c4")
+   if ux.ownedStroke then
+    ux.ownedStroke.Color=C(ux.ownedOnly and green or "38515e")
+    ux.ownedStroke.Transparency=ux.ownedOnly and .12 or .4
+   end
+   rebuildInvTab()
+  end)
+ end
  viewPill.Activated:Connect(function()
   if edit then toggleWalkMode() end
  end)
@@ -2750,11 +2916,25 @@ function D.init(signal,freeze,canResume)
    local cam=workspace.CurrentCamera
    cam.CameraType=Enum.CameraType.Custom
    if oldFov then cam.FieldOfView=oldFov end
-   pl.CameraMinZoomDistance=.5
-   pl.CameraMaxZoomDistance=.5
-   pl.CameraMode=Enum.CameraMode.LockFirstPerson
-   input.MouseBehavior=Enum.MouseBehavior.LockCenter
-   input.MouseIconEnabled=false
+   local tp=pl:GetAttribute("ThirdPerson")==true
+   local keepCursor=tp or (not canResume()) or (pl:GetAttribute("TabletOpen")==true) or (pl:GetAttribute("ShopOpen")==true)
+   if tp then
+    pl.CameraMode=Enum.CameraMode.Classic
+    pl.CameraMinZoomDistance=6
+    pl.CameraMaxZoomDistance=28
+    input.MouseBehavior=Enum.MouseBehavior.Default
+    input.MouseIconEnabled=true
+   elseif keepCursor then
+    pl.CameraMode=Enum.CameraMode.Classic
+    input.MouseBehavior=Enum.MouseBehavior.Default
+    input.MouseIconEnabled=true
+   else
+    pl.CameraMinZoomDistance=.5
+    pl.CameraMaxZoomDistance=.5
+    pl.CameraMode=Enum.CameraMode.LockFirstPerson
+    input.MouseBehavior=Enum.MouseBehavior.LockCenter
+    input.MouseIconEnabled=false
+   end
    cas:UnbindAction("BayEdit")
   end
   setUp(false) setDown(false)
@@ -2806,7 +2986,7 @@ function D.init(signal,freeze,canResume)
  end
 
  local function getModuleBounds(frame,center)
-  local mins,maxs,kinds,gridCells={},{},{},{}
+  local mins,maxs,kinds,minCells,gridCells={},{},{},{},{}
   if not frame then return {},{},{},{},{},{} end
   for _,p in frame:GetChildren() do
    if p:IsA("BasePart") then
@@ -2825,30 +3005,38 @@ function D.init(signal,freeze,canResume)
      end
      local mKind=p:GetAttribute("ModuleKind") or kinds[idx]
      kinds[idx]=mKind
-     if not gridCells[idx] then
-      local cAttr=p:GetAttribute("Cell")
-      local ax,ay,az
-      if typeof(cAttr)=="Vector3" then
-       ax,ay,az=math.round(cAttr.X),math.round(cAttr.Y),math.round(cAttr.Z)
-      elseif center then
-       ax=math.floor((p.Position.X-center.X)/3+.5)
-       ay=math.floor((p.Position.Y-center.Y)/3+.5)
-       az=math.floor((p.Position.Z-center.Z)/3+.5)
-      end
-      if ax~=nil and mKind~=nil then
-       local mRot=p:GetAttribute("ModuleRot") or p:GetAttribute("Rot") or 0
-       local bsx,bsy,bsz=blockSize(mKind,mRot)
-       gridCells[idx]={
-        ax=ax,ay=ay,az=az,
-        kind=mKind,rot=mRot,
-        bx0=ax,bx1=ax+bsx-1,
-        by0=ay,by1=ay+bsy-1,
-        bz0=az,bz1=az+bsz-1,
-       }
+     local cAttr=p:GetAttribute("Cell")
+     local cx,cy,cz
+     if typeof(cAttr)=="Vector3" then
+      cx,cy,cz=math.round(cAttr.X),math.round(cAttr.Y),math.round(cAttr.Z)
+     elseif center then
+      cx=math.floor((p.Position.X-center.X)/3+.5)
+      cy=math.floor((p.Position.Y-center.Y)/3+.5)
+      cz=math.floor((p.Position.Z-center.Z)/3+.5)
+     end
+     if cx~=nil and mKind~=nil then
+      local mRot=p:GetAttribute("ModuleRot") or p:GetAttribute("Rot") or 0
+      local prev=minCells[idx]
+      if prev then
+       prev.ax=math.min(prev.ax,cx)
+       prev.ay=math.min(prev.ay,cy)
+       prev.az=math.min(prev.az,cz)
+      else
+       minCells[idx]={ax=cx,ay=cy,az=cz,kind=mKind,rot=mRot}
       end
      end
     end
    end
+  end
+  for idx,mc in minCells do
+   local bsx,bsy,bsz=blockSize(mc.kind,mc.rot)
+   gridCells[idx]={
+    ax=mc.ax,ay=mc.ay,az=mc.az,
+    kind=mc.kind,rot=mc.rot,
+    bx0=mc.ax,bx1=mc.ax+bsx-1,
+    by0=mc.ay,by1=mc.ay+bsy-1,
+    bz0=mc.az,bz1=mc.az+bsz-1,
+   }
   end
   local centers,sizes={},{}
   for idx,mn in mins do
@@ -2914,13 +3102,23 @@ function D.init(signal,freeze,canResume)
   if travel or not canResume() then return end
   if input:GetFocusedTextBox() then return end
 
-  -- Always let E or Escape close the open E inventory modal cleanly
+  -- Always let E or Escape close the open E inventory modal cleanly, and 1-9 bind hovered card
   if edit and invOpen then
    if k.KeyCode==Enum.KeyCode.Escape or k.KeyCode==Enum.KeyCode.E then
     setInvOpen(false)
     return
    elseif k.KeyCode==Enum.KeyCode.B then
     stop()
+    return
+   elseif ux.hoveredId and SLOT_KEY_INDEX[k.KeyCode.Name] then
+    local sl=SLOT_KEY_INDEX[k.KeyCode.Name]
+    hotbar[sl]=ux.hoveredId
+    activeSlot=sl
+    activeKind=ux.hoveredId
+    deleteMode=false
+    refreshModalTabs()
+    refreshModalCards()
+    refreshHotbar()
     return
    end
    return
@@ -2967,7 +3165,8 @@ function D.init(signal,freeze,canResume)
     return
    end
    if k.KeyCode==Enum.KeyCode.R and not wireMode then
-    rotateBuild()
+    local rev=input:IsKeyDown(Enum.KeyCode.LeftShift) or input:IsKeyDown(Enum.KeyCode.RightShift)
+    rotateBuild(rev)
     return
    end
    if wireMode then
@@ -2994,6 +3193,26 @@ function D.init(signal,freeze,canResume)
     local slotIdx=SLOT_KEY_INDEX[k.KeyCode.Name]
     if slotIdx then
      selectSlot(slotIdx)
+     return
+    end
+    if k.UserInputType==Enum.UserInputType.MouseButton2 and ux.delCell then
+     local targetBay=(editMeta and editMeta.index) or pl:GetAttribute("Bay") or 0
+     signal:FireServer("Dock","Edit",targetBay,{ux.delCell.X,ux.delCell.Y,ux.delCell.Z,0,buildRot})
+     return
+    end
+    if k.UserInputType==Enum.UserInputType.MouseButton3 and ux.pickKind then
+     local foundSlot
+     for s=1,9 do if hotbar[s]==ux.pickKind then foundSlot=s break end end
+     if foundSlot then
+      selectSlot(foundSlot)
+     else
+      hotbar[activeSlot]=ux.pickKind
+      activeKind=ux.pickKind
+      deleteMode=false
+      outOfStockPreview=false
+      refreshHotbar()
+      updateBanners()
+     end
      return
     end
     if k.UserInputType==Enum.UserInputType.MouseButton1 and cell then
@@ -3047,10 +3266,20 @@ function D.init(signal,freeze,canResume)
    cam.CFrame=F(center+V(camDist*math.sin(angle),camHeight,camDist*math.cos(angle)),center+V(0,math.clamp(camHeight*.48,2,m.titan and 36 or (m.capital and 22 or 16)),0))
    cam.Focus=F(center)
    input.MouseBehavior=Enum.MouseBehavior.Default
+  elseif not invOpen then
+   local okM,menuOpen=pcall(function() return ux.guiSvc and ux.guiSvc.MenuIsOpen end)
+   if not (okM and menuOpen) then
+    if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then
+     input.MouseBehavior=Enum.MouseBehavior.LockCenter
+    end
+    if input.MouseIconEnabled then
+     input.MouseIconEnabled=false
+    end
+   end
   end
 
   if invOpen then
-   cell=nil wireHit=nil canPlace=false
+   cell=nil wireHit=nil canPlace=false ux.delCell=nil ux.pickKind=nil
    ghost.Parent=nil ghostArrow.Parent=nil
    return
   end
@@ -3064,7 +3293,7 @@ function D.init(signal,freeze,canResume)
    pointer=cam:ViewportPointToRay(mouse.X,mouse.Y)
   end
 
-  cell=nil wireHit=nil canPlace=false ghost.Parent=nil ghostArrow.Parent=nil
+  cell=nil wireHit=nil canPlace=false ux.delCell=nil ux.pickKind=nil ghost.Parent=nil ghostArrow.Parent=nil
   local hit
   local rayRange=m.titan and 340 or (m.capital and 220 or 110)
   if frame then
@@ -3134,6 +3363,7 @@ function D.init(signal,freeze,canResume)
   local removing=deleteMode
   local sx,sy,sz=blockSize(removing and 1 or activeKind,buildRot)
   local _,_,_,_,_,gridCells=getModuleBounds(frame,center)
+  local hoveredMod=nil
   if hit then
    local n=hit.Normal
    local side=math.abs(n.X)>math.max(math.abs(n.Y),math.abs(n.Z)) and V(math.sign(n.X),0,0)
@@ -3147,7 +3377,10 @@ function D.init(signal,freeze,canResume)
    )
    local mIdx=hit.Instance:GetAttribute("Module")
    local g=mIdx and gridCells[mIdx] or nil
+   hoveredMod=g
    if g then
+    ux.delCell=V(g.bx0,g.by0,g.bz0)
+    ux.pickKind=g.kind
     hitCell=V(
      math.clamp(hitCell.X,g.bx0,g.bx1),
      math.clamp(hitCell.Y,g.by0,g.by1),
@@ -3157,6 +3390,8 @@ function D.init(signal,freeze,canResume)
    else
     local at=hit.Instance:GetAttribute("Cell")
     if not at then return end
+    ux.delCell=at
+    ux.pickKind=hit.Instance:GetAttribute("ModuleKind")
     cell=removing and at or (hitCell+side)
    end
    if not removing then
@@ -3181,8 +3416,16 @@ function D.init(signal,freeze,canResume)
   local lx,ly,lz=m.lim[1],m.lim[2],m.lim[3]
   if removing then
    if math.abs(cell.X)>lx or math.abs(cell.Z)>lz or cell.Y<0 or cell.Y>ly then cell=nil return end
-   ghost.Position=center+cell*3
-   ghost.Size=V(3.08,3.08,3.08)
+   if hoveredMod then
+    local dsx=(hoveredMod.bx1-hoveredMod.bx0+1)*3+.08
+    local dsy=(hoveredMod.by1-hoveredMod.by0+1)*3+.08
+    local dsz=(hoveredMod.bz1-hoveredMod.bz0+1)*3+.08
+    ghost.Position=center+V((hoveredMod.bx0+hoveredMod.bx1)*.5*3,(hoveredMod.by0+hoveredMod.by1)*.5*3,(hoveredMod.bz0+hoveredMod.bz1)*.5*3)
+    ghost.Size=V(dsx,dsy,dsz)
+   else
+    ghost.Position=center+cell*3
+    ghost.Size=V(3.08,3.08,3.08)
+   end
    ghost.Color=C(ghostRed)
    ghostOutline.Color3=C(ghostRed)
    ghost.Parent=workspace
@@ -3209,7 +3452,7 @@ function D.init(signal,freeze,canResume)
   ghost.Position=gPos
   ghost.Size=V(gw,gh,gd)
 
-  local unavailable=(pl:GetAttribute("Stock"..activeKind) or 0)==0 or isDrillLocked(activeKind)
+  local unavailable=(pl:GetAttribute("Stock"..activeKind) or 0)<=0 or isDrillLocked(activeKind)
   local gColor
   if not inBounds or overlap then
    gColor=C(ghostRed)
@@ -3229,9 +3472,18 @@ function D.init(signal,freeze,canResume)
   ghostOutline.Color3=gColor
   ghost.Parent=workspace
 
-  -- Position bright cyan Forward Direction Arrow pointing in CB.forwardDir(buildRot)
+  -- Role-colored ghost direction arrow (FRONT cyan / EXHAUST amber / DROPS green)
   local fdx,fdz=blockForward(buildRot)
-  local fwd=V(fdx,0,fdz)
+  local isEng=(activeKind==3 or (activeKind>=47 and activeKind<=52) or activeKind==148 or activeKind==149)
+  local isRamp=(activeKind==141 or activeKind==142)
+  local fwd=isEng and V(-fdx,0,-fdz) or V(fdx,0,fdz)
+  local aColHex=isEng and amber or (isRamp and green or "00fff2")
+  arrowTxt.Text=isEng and "EXHAUST" or (isRamp and "DROPS" or "FRONT")
+  arrowTxt.TextColor3=C(aColHex)
+  local aCol=C(aColHex)
+  for _,ap in ghostArrow:GetChildren() do
+   if ap:IsA("BasePart") then ap.Color=aCol end
+  end
   local frontDist=(math.abs(fdx)>0 and gw or gd)*.5+.85
   local arrowPos=V(gPos.X,center.Y+(cell.Y+(sy-1)*.5)*3,gPos.Z)+fwd*frontDist
   ghostArrow:PivotTo(CFrame.lookAt(arrowPos,arrowPos+fwd))
@@ -3304,8 +3556,6 @@ function D.init(signal,freeze,canResume)
    local ownerName=tostring(data.ownerName or "A player")
    local bayLabel=(data.isTitan or data.bay==17) and "Titan Bay 17" or ("Bay "..tostring(data.bay))
    invMsg.Text=ownerName.." invited you to "..bayLabel.."!"
-   acceptInviteBtn.Modal=true
-   dismissInviteBtn.Modal=true
    inviteCard.Visible=true
    inviteToken+=1
    local tok=inviteToken
@@ -3324,6 +3574,24 @@ function D.init(signal,freeze,canResume)
   end
   if key~="Transfer" or travel then return end
   stop() travel=true prompts.Enabled=false freeze("T2")
+  local isTitan=(data[2] or 0)==17
+  local isCap=(data[2] or 0)>=13
+  local function ease(t) t=math.clamp(t,0,1) return t*t*(3-2*t) end
+  fade.Visible=true hud.Visible=true hint.Visible=true
+  hud.Text=data[3] and (isCap and "T2    /    AETHERIA" or "T2    /    ARRIVALS") or (isTitan and "T2    /    TITAN BAY 17" or string.format(isCap and "T2    /    CAPITAL BAY %02d" or "T2    /    BAY %02d",data[2]))
+  if isCap then
+   hint.Text="TRANSFERRING..."
+   local t0=workspace:GetServerTimeNow()
+   repeat
+    local t=workspace:GetServerTimeNow()-t0
+    local a=math.min(ease(t/.25),ease((.65-t)/.25))
+    fade.BackgroundTransparency=1-a
+    run.RenderStepped:Wait()
+   until t>=.65
+   cas:UnbindAction("T2")
+   hud.Visible=false hint.Visible=false fade.Visible=false travel=false prompts.Enabled=canResume()
+   return
+  end
   local cam=workspace.CurrentCamera
   local char=pl.Character
   local cab=Instance.new("Model",workspace)
@@ -3344,11 +3612,6 @@ function D.init(signal,freeze,canResume)
   panel(0,-2.14,-3.42,12,.14,.16,"a8b8ba")
   cab.WorldPivot=F()
   cam.CameraType=Enum.CameraType.Scriptable
-  fade.Visible=true hud.Visible=true hint.Visible=true
-  local isTitan=(data[2] or 0)==17
-  local isCap=(data[2] or 0)>=13
-  hud.Text=data[3] and (isCap and "T2    /    AETHERIA" or "T2    /    ARRIVALS") or (isTitan and "T2    /    TITAN MEGA-YARD 17" or string.format(isCap and "T2    /    CAPITAL BAY %02d" or "T2    /    BAY %02d",data[2]))
-  local function ease(t) t=math.clamp(t,0,1) return t*t*(3-2*t) end
   repeat
    local t=workspace:GetServerTimeNow()-data[4]
    local u=data[3] and 5-t or t

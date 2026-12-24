@@ -11,12 +11,14 @@ function W.active() return session~=nil end
 function W.close()
  if not session then return end
  local s=session session=nil
- signal:FireServer("Cuff",false)
+ if signal then signal:FireServer("Cuff",false) end
  run:UnbindFromRenderStep("AsterCuff")
  game:GetService("ContextActionService"):UnbindAction("CuffControls")
  local cam=workspace.CurrentCamera
- cam.CameraType=s.onPlanet and Enum.CameraType.Scriptable or s.kind
- cam.FieldOfView=s.fov cam.CFrame=s.start
+ if cam then
+  cam.CameraType=s.onPlanet and Enum.CameraType.Scriptable or s.kind
+  cam.FieldOfView=s.fov cam.CFrame=s.start
+ end
  pl.CameraMode=s.mode
  input.MouseBehavior=s.behavior input.MouseIconEnabled=s.icon
  prompts.Enabled=s.enabled
@@ -24,15 +26,17 @@ end
 function W.toggle(remote,freeze)
  if session then W.close() return end
  local cam=workspace.CurrentCamera
+ if not cam then return end
  local char=pl.Character
  local root=char and char.PrimaryPart
+ local hum=char and char:FindFirstChildOfClass("Humanoid")
  local rawUp=char and char:GetAttribute("PlanetUp")
  local onPlanet=typeof(rawUp)=="Vector3" and rawUp.Magnitude>1e-3
  local up=onPlanet and rawUp.Unit or Vector3.new(0,1,0)
- if not root or root.Anchored or not prompts.Enabled or (cam.CameraType==Enum.CameraType.Scriptable and not onPlanet) then return end
+ if not root or not hum or hum.Health<=0 or root.Anchored or not prompts.Enabled or (cam.CameraType==Enum.CameraType.Scriptable and not onPlanet) then return end
  signal=remote
  local s={start=cam.CFrame,kind=cam.CameraType,fov=cam.FieldOfView,mode=pl.CameraMode,enabled=prompts.Enabled,
-  icon=input.MouseIconEnabled,behavior=input.MouseBehavior,root=root.Position,t=0,up=up,onPlanet=onPlanet}
+  icon=input.MouseIconEnabled,behavior=input.MouseBehavior,t=0,up=up,onPlanet=onPlanet}
  session=s
  signal:FireServer("Cuff",true)
  freeze("CuffControls")
@@ -48,14 +52,33 @@ function W.toggle(remote,freeze)
  local target=CFrame.lookAt(s.start.Position,s.start.Position+heading.Unit-up*.18,up)
  input.MouseIconEnabled=true
  run:BindToRenderStep("AsterCuff",Enum.RenderPriority.Camera.Value+3,function(dt)
-  if not root.Parent or root.Anchored or (root.Position-s.root).Magnitude>1.5 then W.close() return end
+  local c=workspace.CurrentCamera
+  if not c or not root.Parent or root.Anchored or not hum.Parent or hum.Health<=0 or hum.MoveDirection.Magnitude>0.1 or hum.Jump then W.close() return end
   s.t=math.min(1,s.t+dt*3.2)
   local t=s.t*s.t*(3-2*s.t)
-  cam.CFrame=s.start:Lerp(target,t) cam.FieldOfView=s.fov+(47-s.fov)*t
+  c.CFrame=s.start:Lerp(target,t) c.FieldOfView=s.fov+(47-s.fov)*t
   input.MouseBehavior=Enum.MouseBehavior.Default input.MouseIconEnabled=true
  end)
 end
 local function location(pos)
+ if (pos-Vector3.new(0,2200,-10000)).Magnitude<=1500 then
+  return "NOVA-9 PLANET","NO AIR  •  USE SUIT O2"
+ end
+ if (pos-Vector3.new(-6500,2400,-6800)).Magnitude<=1400 then
+  return "JAVA-7 PLANET","FRESH AIR  •  SAFE TO BREATHE"
+ end
+ if (pos-Vector3.new(2460,2655,-3325)).Magnitude<=180 then
+  return "TITAN BAY 17","MEGA-YARD  •  +25% MARKET BONUS"
+ end
+ if (pos-Vector3.new(2200,2650,-3200)).Magnitude<=620 then
+  return "AETHERIA STATION","ORBITAL SHIPYARD & FOUNDRY"
+ end
+ if (pos-Vector3.new(400,1700,-60)).Magnitude<=110 then
+  return "COFFEE EXCHANGE","+25% BONUS COINS FOR BEANS"
+ end
+ if (pos-Vector3.new(-384,1700,-48)).Magnitude<=28 or (pos-Vector3.new(60,1600,-396)).Magnitude<=28 then
+  return "MINING SHOP","TOOLS  •  SELL ORE & COFFEE"
+ end
  local x,y,z=pos.X,pos.Y-1600,pos.Z
  local deck=12+(workspace:GetAttribute("SuiteLevels") or 5)*14
  if x< -330 and x> -440 and y>96 and y<120 then
@@ -76,9 +99,9 @@ local function location(pos)
   local floor=math.floor((y-12)/14)+1
   local area=y>=deck and "ROOFTOP" or x>66 and "EAST LIFT" or z<57 and "LOBBY" or "LEVEL "..floor
   if z>69 and math.abs(x)<60 and y<deck then area="ROOM "..(floor*100+math.floor((x+60)/24)+1) end
-  return "ASTER HOTEL    /    "..area,"YOUR SUITE    "..read("Suite","--")
+  return "ASTER HOTEL    /    "..area,"YOUR ROOM    "..read("Suite","--")
  end
- if x*x+z*z<540^2 and y>=-12 and y<367 then return "ASTER HEIGHTS","OXYGEN DOME    /    "..(z< -25 and "PROMENADE" or "HOTEL PLAZA") end
+ if x*x+z*z<540^2 and y>=-12 and y<367 then return "ASTER HEIGHTS","OXYGEN DOME    /    "..(z< -25 and "PLAZA" or "HOTEL PLAZA") end
  return "ASTER ORBIT","NEAR ASTER HEIGHTS"
 end
 W.location=location
@@ -150,16 +173,37 @@ function W.mount(watch)
  end
  local shortcuts=label(28,374,861,36,"",17,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
  shortcuts.TextTransparency=.16
- local travel=label(28,419,861,75,"FAST TRAVEL      /      BAY REGISTRY     >",25,gold,"0c1720",function()
+ local travel=label(28,419,372,75,"HANGARS  (BAY REGISTRY)  >",21,gold,"0c1720",function()
   if not session then return end
   W.close() signal:FireServer("RegistryTP")
  end,gold,.30,Enum.Font.GothamBold,2)
  bar(0,2,2,71,gold,.08,travel)
+ local lobbyBtn=label(412,419,232,75,"HOTEL LOBBY  >",21,mint,"0c1720",function()
+  if not session then return end
+  local char=pl.Character
+  local root=char and char.PrimaryPart
+  local hum=char and char:FindFirstChildOfClass("Humanoid")
+  W.close()
+  if root and hum and not hum.Sit and not root.Anchored and not char:GetAttribute("TransitOffset") and not char:GetAttribute("Flying") then
+   root.AssemblyLinearVelocity=Vector3.new(0,0,0)
+   char:PivotTo(CFrame.new(0,1616,30))
+  end
+ end,mint,.30,Enum.Font.GothamBold,2)
+ bar(0,2,2,71,mint,.12,lobbyBtn)
+ local ctrlBtn=label(656,419,233,75,"CONTROLS  [F1]",21,white,"0c1720",function()
+  if not session then return end
+  W.close()
+  pl:SetAttribute("_ToggleControls",(pl:GetAttribute("_ToggleControls") or 0)+1)
+ end,mint,.30,Enum.Font.GothamBold,2)
+ bar(0,2,2,71,white,.22,ctrlBtn)
  local function refresh()
   if not g.Enabled then return end
-  shortcuts.Text=string.format("BANK  %d SC   •   BOTS  %d/3   •   J SUIT%s",read("Bank",0),read("CompanionBots",0),read("Developer",false) and "   •   P DEV" or "")
-  wallet.Text=string.format("%d   SC",read("Credits",0))
-  local root=pl.Character and pl.Character.PrimaryPart
+  local char=pl.Character
+  local rawO2=char and char:GetAttribute("SuitO2")
+  local o2Num=type(rawO2)=="number" and math.clamp(math.floor(rawO2+.5),0,100) or 100
+  shortcuts.Text=string.format("BANK  %d Coins   •   SUIT O2  %d%%   •   BOTS  %d/3   •   [J] SUIT%s",read("Bank",0),o2Num,read("CompanionBots",0),read("Developer",false) and "   •   [P] DEV" or "")
+  wallet.Text=string.format("%d  Coins",read("Credits",0))
+  local root=char and char.PrimaryPart
   if not root then return end
   local where,extra,bay=location(root.Position)
   local team=houses[read("Faction",1)] or houses[1]
@@ -173,6 +217,13 @@ function W.mount(watch)
    if bay then t.Text=tostring(read("Stock"..i,0)) end
   end
  end
+ local o2Conn
+ local function bindCharO2(ch)
+  if o2Conn then o2Conn:Disconnect() o2Conn=nil end
+  if ch then o2Conn=ch:GetAttributeChangedSignal("SuitO2"):Connect(refresh) end
+ end
+ if pl.Character then bindCharO2(pl.Character) end
+ pl.CharacterAdded:Connect(bindCharO2)
  for _,attr in {"Bay","Credits","CompanionBots","Stock1","Stock2","Stock3","Stock4","Stock5","Stock6","Stock7","Stock8","Bank","Developer","Suite","Faction"} do
   pl:GetAttributeChangedSignal(attr):Connect(refresh)
  end

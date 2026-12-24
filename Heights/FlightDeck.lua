@@ -22,6 +22,16 @@ function D.parked(parts,coffee)
  local genRate=1.5
  local totalMass,totalThrust,shipMaxSpeed,propCount=0,0,0,0
  local hasDrill,hasFuel,hasO2,hasPipe=false,false,false,false
+ local hasExtFuel=false
+ local cockpitPos=nil
+ local modPos={}
+ for _,part in parts do
+  local index,kind=part:GetAttribute("Module"),part:GetAttribute("ModuleKind")
+  if index and kind and not modPos[index] and part.Position then
+   modPos[index]=part.Position
+   if kind==2 or kind==59 or kind==60 then cockpitPos=part.Position end
+  end
+ end
  for _,i in modules do
   local kind=kinds[i]
   local spec=CB and CB.get and CB.get(kind) or nil
@@ -52,6 +62,7 @@ function D.parked(parts,coffee)
    table.insert(bins[1],{i,limit,limit})
   elseif kind==7 or kind==86 or kind==87 then
    hasFuel=true
+   hasExtFuel=true
    local limit=(spec and spec.fuel) or (kind==86 and 45 or kind==87 and 340 or 80)
    limits[2]+=limit
    table.insert(bins[2],{i,limit,limit})
@@ -72,9 +83,40 @@ function D.parked(parts,coffee)
   end
  end
  if propCount==0 then shipMaxSpeed=65 end
+ local dOk,fOk,oOk=true,true,true
+ if CB and CB.computeConveyorGraph and cockpitPos then
+  local blkList={}
+  local idxToNew={}
+  local newToIdx={}
+  for _,i in modules do
+   local p=modPos[i]
+   if p then
+    local ni=#blkList+1
+    idxToNew[i]=ni
+    newToIdx[ni]=i
+    blkList[ni]={math.floor((p.X-cockpitPos.X)/3+0.5),math.floor((p.Y-cockpitPos.Y)/3+0.5),math.floor((p.Z-cockpitPos.Z)/3+0.5),kinds[i]}
+   end
+  end
+  if #blkList>0 then
+   local okG,g=pcall(CB.computeConveyorGraph,blkList)
+   if okG and type(g)=="table" then
+    local enginePipeMin=(CB and CB.ENGINE_PIPE_MIN_BLOCKS) or 8
+    for _,i in modules do
+     local ni=idxToNew[i]
+     local k=kinds[i]
+     if ni then
+      if (k==9 or k==89 or k==90 or (k>=143 and k<=147)) and g.drillFed and g.drillFed[ni]==false then dOk=false end
+      if (k==7 or k==86 or k==87) and g.fuelTankFed and g.fuelTankFed[ni]==false then fOk=false end
+      if (k==3 or (k>=47 and k<=52) or k==148 or k==149) and g.engineFuelFed and g.engineFuelFed[ni]==false and (hasExtFuel or #blkList>enginePipeMin) then fOk=false end
+      if (k==6 or k==84 or k==85) and g.o2TankFed and g.o2TankFed[ni]==false then oOk=false end
+     end
+    end
+   end
+  end
+ end
  local massMult=math.clamp(26.5/(totalMass+14),0.15,1.15)
  local accelRate=47*math.min(24,totalThrust/47)*massMult
- local s15={totalMass,shipMaxSpeed,accelRate,"PROTECTED",true,true,true}
+ local s15={totalMass,shipMaxSpeed,accelRate,"BAY",dOk,fOk,oOk}
  local remaining=coffee
  for _,row in bins[3] do
   row[2]=math.min(row[3],remaining)
@@ -183,13 +225,25 @@ function D.manifest(gui)
    col.rows[j]={card,name,qty,box(track,0,0,1,1,colors[i])}
   end
  end
+ local function isBreathableSrc(src)
+  return src=="BAY" or src=="DOME" or src=="AETHERIA" or src=="JAVA-7 O2" or src=="NOVA-9 O2" or src=="BREATHABLE"
+ end
  local function update(summary,bins,step)
   if not panel.Visible or not summary or not bins then return end
-  pages=math.ceil(math.max(#bins[1],#bins[2],#bins[3])/7)
+  pages=math.max(1,math.ceil(math.max(#bins[1],#bins[2],#bins[3])/7))
   page=(page-1+(step or 0))%pages+1
-  local fill=summary[7]~="VACUUM"
-  source.Text=fill and (summary[7].."  /  "..(summary[1]<summary[6] and "REFILLING O2" or "O2 FULL")) or "VACUUM  /  ON RESERVE"
-  source.TextColor3=C(fill and "7ef2eb" or "f5b864")
+  local src=tostring(summary[7] or "VACUUM")
+  local fill=isBreathableSrc(src)
+  if fill then
+   source.Text=src.."  /  "..(summary[1]<summary[6] and "REFILLING O2" or "O2 FULL")
+   source.TextColor3=C("7ef2eb")
+  elseif src=="CABIN" then
+   source.Text="CABIN AIR  /  HOLDING O2"
+   source.TextColor3=C("84f5ed")
+  else
+   source.Text=src.."  /  ON RESERVE"
+   source.TextColor3=C("f5b864")
+  end
   footer.Text=pages>1 and string.format("<   %d / %d   >    ARROW KEYS TO PAGE",page,pages) or "CAB   Cockpit     /     #   Module number"
   local energy,energyMax,genRate,chMask
   if summary[11]~=nil then
@@ -215,11 +269,25 @@ function D.manifest(gui)
     local ammoLoaded=math.floor(s14[9] or ammoTotal)
     local ammoReserve=math.floor(s14[11] or 0)
     local cabPct=(type(s14[12])=="number") and math.clamp(math.floor(s14[12]+.5),0,100) or (sealed and 100 or 0)
-    local cabText=sealed and string.format("SAFE %d%%",cabPct) or (cabPct>0 and string.format("LEAK %d%%",cabPct) or "NO AIR")
     local hasCoPilot=s14[13]==true
-    sysLabel.Text=string.format("CABIN: %s   •   AMMO: %d/%d   •   GEAR: %s%s",cabText,ammoLoaded,ammoReserve,gear and "DOWN" or "UP",hasCoPilot and "   •   2 PILOTS" or "")
+    local showCabin=sealed or cabPct>0
+    local parts={}
+    if showCabin then
+     table.insert(parts,"CABIN: "..(sealed and string.format("SAFE %d%%",cabPct) or string.format("LEAK %d%%",cabPct)))
+    end
+    if ammoLoaded>0 or ammoReserve>0 then
+     table.insert(parts,string.format("AMMO: %d/%d",ammoLoaded,ammoReserve))
+    end
+    table.insert(parts,"GEAR: "..(gear and "DOWN" or "UP"))
+    if hasCoPilot then table.insert(parts,"2 PILOTS") end
+    sysLabel.Text=table.concat(parts,"   •   ")
    else
-    sysLabel.Text=string.format("CABIN: %s   •   GRAV: %s   •   GEAR: %s   •   AMMO: %d",sealed and "SAFE" or "NO AIR",grav and "ON" or "OFF",gear and "DOWN" or "UP",ammoTotal)
+    local parts={}
+    if sealed then table.insert(parts,"CABIN: SAFE") end
+    table.insert(parts,"GRAV: "..(grav and "ON" or "OFF"))
+    table.insert(parts,"GEAR: "..(gear and "DOWN" or "UP"))
+    if ammoTotal>0 then table.insert(parts,string.format("AMMO: %d",ammoTotal)) end
+    sysLabel.Text=table.concat(parts,"   •   ")
    end
    sysLabel.TextColor3=C(sealed and "66e896" or "f5b864")
    local pipeOk=s14[7]~=false
@@ -247,19 +315,23 @@ function D.manifest(gui)
    local mass=tonumber(s15[1]) or 0
    local maxS=math.round(tonumber(s15[2]) or 65)
    local acc=math.round(tonumber(s15[3]) or 0)
-   local o2Code=tostring(s15[4] or "PROTECTED")
+   local o2Code=tostring(s15[4] or "SHIP_O2")
    local dOk=s15[5]~=false
    local fOk=s15[6]~=false
    local oOk=s15[7]~=false
-   local pTxt="PIPES: ALL GOOD!"
-   if not dOk then pTxt="PIPE: DRILL → CARGO"
-   elseif not fOk then pTxt="PIPE: FUEL → ENGINE"
-   elseif not oOk then pTxt="PIPE: O2 → COCKPIT"
-   end
    local allOk=dOk and fOk and oOk
-   statsLabel.Text=string.format("WEIGHT %.1ft  •  MAX %d  •  BOOST %d  •  %s",mass,maxS,acc,pTxt)
+   statsLabel.Text=string.format("WEIGHT %.1ft  •  MAX %d  •  BOOST %d",mass,maxS,acc)
    statsLabel.TextColor3=C(allOk and "e6f0f5" or "ffb971")
-   if o2Code=="JAVA-7" or o2Code=="BREATHABLE" then
+   if o2Code=="BAY" then
+    atmoLabel.Text="AIR: ASTER BAY"
+    atmoLabel.TextColor3=C("66e896")
+   elseif o2Code=="DOME" then
+    atmoLabel.Text="AIR: DOME FRESH"
+    atmoLabel.TextColor3=C("66e896")
+   elseif o2Code=="AETHERIA" then
+    atmoLabel.Text="AIR: AETHERIA"
+    atmoLabel.TextColor3=C("66e896")
+   elseif o2Code=="JAVA-7" or o2Code=="BREATHABLE" then
     atmoLabel.Text="AIR: JAVA-7 FRESH!"
     atmoLabel.TextColor3=C("66e896")
    elseif o2Code=="NO_O2" or o2Code=="NOVA-9" or o2Code=="TOXIC_NO_O2" then
@@ -300,7 +372,7 @@ function D.manifest(gui)
      row[2].Text=n==1 and "CAB" or string.format("#%02d",entry[1])
      row[3].Text=q<0 and "LOST" or string.format("%d / %d %s",math.ceil(q),max,units[i])
      row[3].TextColor3=C(q<0 and "ff6b52" or "e6f0f5")
-     row[4].Size=UDim2.fromScale(math.max(q,0)/max,1)
+     row[4].Size=UDim2.fromScale(math.max(q,0)/math.max(1,max),1)
     end
    end
   end
@@ -309,14 +381,42 @@ function D.manifest(gui)
 end
 
 function D.new(canopy)
- local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME=V(0,2200,-10000),560,1500,720,"NOVA-9"
+ local DEST_PLANETS={
+  {center=V(0,2200,-10000),rad=560,soi=1500,atmo=720,name="NOVA-9",hasO2=false},
+  {center=V(-6500,2400,-6800),rad=500,soi=1400,atmo=680,name="JAVA-7",hasO2=true},
+ }
+ local A_CENTER,A_NAME=V(2200,2650,-3200),"AETHERIA"
  do
   local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)
-  if ok and type(cat)=="table" and type(cat.planet)=="table" then
-   local p=cat.planet
-   P_CENTER=V(p.center[1],p.center[2],p.center[3])
-   P_RAD=p.radius P_SOI=p.soi P_ATMO=p.atmo P_NAME=p.name
+  if ok and type(cat)=="table" then
+   if type(cat.planets)=="table" and #cat.planets>0 then
+    local list={}
+    for _,p in cat.planets do
+     if type(p)=="table" and type(p.center)=="table" then
+      table.insert(list,{
+       center=V(p.center[1],p.center[2],p.center[3]),
+       rad=p.radius or 500,
+       soi=p.soi or 1400,
+       atmo=p.atmo or 680,
+       name=p.name or "PLANET",
+       hasO2=p.hasOxygen==true,
+      })
+     end
+    end
+    if #list>0 then DEST_PLANETS=list end
+   elseif type(cat.planet)=="table" and type(cat.planet.center)=="table" then
+    local p=cat.planet
+    DEST_PLANETS[1]={center=V(p.center[1],p.center[2],p.center[3]),rad=p.radius,soi=p.soi,atmo=p.atmo,name=p.name,hasO2=p.hasOxygen==true}
+   end
+   if type(cat.station)=="table" and type(cat.station.center)=="table" then
+    local s=cat.station
+    A_CENTER=V(s.center[1],s.center[2],s.center[3])
+    A_NAME=s.name or A_NAME
+   end
   end
+ end
+ local function isBreathableHudSrc(src)
+  return src=="BAY" or src=="DOME" or src==A_NAME or src=="JAVA-7 O2" or src=="NOVA-9 O2" or src=="BREATHABLE"
  end
  local CYAN,AMBER,WHITE,SLATE,CORAL,GLASS="7ef2eb","f5b864","e6f0f5","6f8d9c","ff6b52","060d14"
  local cCyan,cAmber,cWhite,cSlate,cCoral=C(CYAN),C(AMBER),C(WHITE),C(SLATE),C(CORAL)
@@ -421,27 +521,30 @@ function D.new(canopy)
  gateFill.BorderSizePixel=0 gateFill.BackgroundColor3=cCyan gateFill.BackgroundTransparency=.08
  gateFill.Size=UDim2.fromOffset(0,2)
 
- -- 4) Clean Right Wing: ALT Badge, O2 / FUEL / CARGO, CAB / ENG / GYR, Loadout
- local altLbl=label(910,232,48,14,cSlate,"ALT",10,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,.15)
- local altVal=label(962,232,88,14,cCyan,"",11,Enum.Font.Code,Enum.TextXAlignment.Right,.05)
+ -- 4) Clean Right Wing: ALT Badge, O2 / FUEL / CARGO / PWR, CAB / ENG / GYR, AMMO / Loadout
+ local altLbl=label(910,210,48,14,cSlate,"ALT",10,Enum.Font.GothamMedium,Enum.TextXAlignment.Left,.15)
+ local altVal=label(962,210,88,14,cCyan,"",11,Enum.Font.Code,Enum.TextXAlignment.Right,.05)
  altLbl.Visible=false altVal.Visible=false
 
- local o2Bar=fmtBar(258,"O2",cCyan)
- local fuelBar=fmtBar(290,"FUEL",cAmber)
- local cargoBar=fmtBar(322,"CARGO",cCyan)
+ local o2Bar=fmtBar(236,"O2",cCyan)
+ local fuelBar=fmtBar(268,"FUEL",cAmber)
+ local cargoBar=fmtBar(300,"CARGO",cCyan)
+ local pwrBar=fmtBar(332,"PWR",C("68ede7"))
 
  local hpRows={}
  for i,name in {"CAB","ENG","GYR"} do
   local x=910+(i-1)*51
-  label(x,357,38,12,cSlate,name,10,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,.18)
-  local track=line(x,372,38,3,cGlass,.62)
+  label(x,367,38,12,cSlate,name,10,Enum.Font.GothamMedium,Enum.TextXAlignment.Center,.18)
+  local track=line(x,382,38,3,cGlass,.62)
   local fill=Instance.new("Frame",track)
   fill.BorderSizePixel=0 fill.BackgroundColor3=cCyan fill.BackgroundTransparency=.08
   fill.Size=UDim2.fromOffset(38,3)
   hpRows[i]=fill
  end
 
- local loadout=label(870,387,180,16,cSlate,"",10,Enum.Font.GothamMedium,Enum.TextXAlignment.Right,.1)
+ local ammoLbl=label(870,396,180,14,cAmber,"",10,Enum.Font.Code,Enum.TextXAlignment.Right,.08)
+ ammoLbl.Visible=false
+ local loadout=label(870,412,180,16,cSlate,"",10,Enum.Font.GothamMedium,Enum.TextXAlignment.Right,.1)
  loadout.RichText=true
 
  -- 5) Bottom Ghost Keybind Line
@@ -463,9 +566,21 @@ function D.new(canopy)
   local vel=data[2] or V()
   local rawSpeed=vel.Magnitude
   local near=ready or (data[16] or math.huge)<=750
-  local pDist=not near and (data[1].Position-P_CENTER).Magnitude or math.huge
-  local inSOI=not near and pDist<=P_SOI
-  local inAtmo=not near and pDist<=P_ATMO
+  local pos=data[1].Position
+  local nP,pDist=DEST_PLANETS[1],math.huge
+  for _,p in DEST_PLANETS do
+   local d=(pos-p.center).Magnitude
+   if d-p.rad<pDist-nP.rad or pDist==math.huge then nP=p pDist=d end
+  end
+  local aDist=(pos-A_CENTER).Magnitude
+  local useStation=(not near) and (aDist<=1500) and (aDist<(pDist-nP.rad))
+  local destCenter=useStation and A_CENTER or nP.center
+  local destName=useStation and A_NAME or nP.name
+  local destDist=useStation and aDist or pDist
+  local inSOI=(not near) and (not useStation) and pDist<=nP.soi
+  local inAtmo=(not near) and (not useStation) and pDist<=nP.atmo
+  local P_NAME=nP.name
+  local P_RAD=nP.rad
   local brakes=data[8] or 0
   local braking=data[9]==true
   local navNotice=data[11]
@@ -495,7 +610,7 @@ function D.new(canopy)
    modeCol=starting and cAmber or cSlate
   elseif state=="STRANDED" then
    modeLabel="STRANDED" modeCol=cCoral
-  elseif state=="TOUCHDOWN" then
+  elseif state=="TOUCHDOWN" or state=="AUTO-LANDING" then
    modeLabel="AUTO-LAND" modeCol=cAmber
   elseif state=="PLANET LANDED" then
    modeLabel="LANDED" modeCol=cCyan
@@ -525,18 +640,18 @@ function D.new(canopy)
   if ready then
    topText=string.format("BAY %02d  •  %s",bay,starting and "STARTING" or "STANDBY")
    topCol=starting and cAmber or cWhite
-  elseif state=="TOUCHDOWN" then
+  elseif state=="TOUCHDOWN" or state=="AUTO-LANDING" then
    topText="AUTO-LAND ENGAGED" topCol=cAmber
   elseif state=="PLANET LANDED" then
-   topText=P_NAME.."  •  PLANET LANDED" topCol=cCyan
+   topText=(useStation and A_NAME or P_NAME).."  •  LANDED" topCol=cCyan
   elseif state=="STRANDED" then
    topText="HULL CRITICAL  •  STRANDED" topCol=cCoral
-  elseif tanks and tanks[1]<20 then
+  elseif tanks and (tanks[1] or 0)<20 then
    topText="LOW OXYGEN" topCol=cCoral
-  elseif tanks and tanks[2]<=0 then
-   topText="NO FUEL  •  HOLD R" topCol=cAmber
+  elseif tanks and (tanks[2] or 0)<=0 then
+   topText="NO FUEL  •  HOLD BACKSPACE" topCol=cAmber
   elseif navNotice and navNotice~="" then
-   local urgent=navNotice=="NO RETRO" or navNotice=="RANGE 300 SU" or navNotice=="GATE BLOCKED" or navNotice=="OPEN GATE" or navNotice=="ACCESS DENIED" or navNotice=="LINK LOST" or navNotice=="LOW OXYGEN"
+   local urgent=navNotice=="NO RETRO" or navNotice=="RANGE 300 SU" or navNotice=="GATE BLOCKED" or navNotice=="OPEN GATE" or navNotice=="ACCESS DENIED" or navNotice=="LINK LOST" or navNotice=="LOW OXYGEN" or navNotice=="GYRO REQUIRED"
    topCol=navNotice=="LOW OXYGEN" and cCoral or (urgent and cAmber or cCyan)
    if near then
     topText=string.format("BAY %02d  •  %s",bay,navNotice)
@@ -547,6 +662,8 @@ function D.new(canopy)
    end
   elseif near then
    topText=string.format("BAY %02d  •  %s",bay,canLand and "LANDING CLEAR" or (gateOpen and "GATE OPEN" or "APPROACH"))
+  elseif useStation then
+   topText=A_NAME.."  •  APPROACH"
   elseif inAtmo then
    topText=P_NAME.."  •  ATMOSPHERE"
   elseif inSOI then
@@ -558,13 +675,13 @@ function D.new(canopy)
   statusText.TextColor3=topCol
   statusRule.BackgroundColor3=topCol
 
-  -- Floating Nav Diamond (Bay Entry <= 750 SU, NOVA-9 > 750 SU)
+  -- Floating Nav Diamond (Bay Entry <= 750 SU, nearest planet / AETHERIA > 750 SU)
   local target=near and not ready and data[10]
   local showNav=state~="TOUCHDOWN" and ((target~=nil and target~=false) or not near)
   navIcon.Visible=showNav navTag.Visible=showNav
   if showNav then
-   local goal=target or P_CENTER
-   local d=goal-data[1].Position
+   local goal=target or destCenter
+   local d=goal-pos
    local p=data[1]:VectorToObjectSpace(d)
    local z=math.max(.5,-p.Z)
    local nx=600+math.clamp(590*p.X/z,-300,300)
@@ -572,15 +689,17 @@ function D.new(canopy)
    local behind=p.Z>0
    navIcon.Position=UDim2.fromOffset(nx-14,ny-14)
    navIcon.Text=behind and (p.X>=0 and "▸" or "◂") or "◇"
-   local nCol=behind and cAmber or (target and (gateOpen and cCyan or cAmber) or (inAtmo and cCyan or cAmber))
+   local nCol=behind and cAmber or (target and (gateOpen and cCyan or cAmber) or ((inAtmo or useStation) and cCyan or cAmber))
    navIcon.TextColor3=nCol
    navTag.Position=UDim2.fromOffset(nx-90,ny+14)
    if target then
     navTag.Text=string.format("%s  •  %s",behind and "TURN BACK" or string.format("BAY %02d",bay),fmtDist(d.Magnitude))
+   elseif useStation then
+    navTag.Text=string.format("%s  •  %s",A_NAME,fmtDist(aDist))
    elseif inSOI then
     navTag.Text=string.format("%s  •  ALT %d SU",P_NAME,math.max(0,math.round(pDist-P_RAD)))
    else
-    navTag.Text=string.format("%s  •  %s",P_NAME,fmtDist(pDist))
+    navTag.Text=string.format("%s  •  %s",destName,fmtDist(destDist))
    end
    navTag.TextColor3=behind and cAmber or cWhite
   end
@@ -594,21 +713,21 @@ function D.new(canopy)
    drillTag.Text=type(drillHit)=="string" and string.upper(drillHit) or "DRILL CONTACT"
   end
 
-  -- ALT badge inside NOVA-9 SOI
+  -- ALT badge inside planet SOI
   altLbl.Visible=inSOI altVal.Visible=inSOI
   if inSOI then
    altVal.Text=string.format("%d SU",math.max(0,math.round(pDist-P_RAD)))
    altVal.TextColor3=inAtmo and cCyan or cAmber
   end
 
-  -- Right wing resource bars (O2, FUEL, CARGO)
+  -- Right wing resource bars (O2, FUEL, CARGO, PWR)
   if tanks then
-   local air,fuel,fuelMax,cargo,cargoMax,airMax,src=tanks[1] or 0,tanks[2] or 0,math.max(1,tanks[3] or 100),tanks[4] or 0,math.max(1,tanks[5] or 5),math.max(1,tanks[6] or 180),tanks[7]
+   local air,fuel,fuelMax,cargo,cargoMax,airMax,src=tanks[1] or 0,tanks[2] or 0,math.max(1,tanks[3] or 100),tanks[4] or 0,math.max(1,tanks[5] or 5),math.max(1,tanks[6] or 180),tostring(tanks[7] or "VACUUM")
    local o2Frac=math.clamp(air/airMax,0,1)
    local o2Col=air<20 and cCoral or (air<45 and cAmber or cCyan)
    o2Bar.fill.Size=UDim2.fromOffset(math.round(140*o2Frac),3)
    o2Bar.fill.BackgroundColor3=o2Col
-   o2Bar.val.Text=string.format("%ds%s",math.ceil(air),src~="VACUUM" and "+" or "")
+   o2Bar.val.Text=string.format("%ds%s",math.ceil(air),isBreathableHudSrc(src) and "+" or "")
    o2Bar.val.TextColor3=o2Col
 
    local fFrac=math.clamp(fuel/fuelMax,0,1)
@@ -622,8 +741,34 @@ function D.new(canopy)
    cargoBar.fill.Size=UDim2.fromOffset(math.round(140*cFrac),3)
    cargoBar.fill.BackgroundColor3=cFrac>=1 and cAmber or cCyan
    cargoBar.val.Text=string.format("%d/%d kg",math.ceil(cargo),cargoMax)
+
+   local pwrCur,pwrMax
+   if tanks[11]~=nil then
+    pwrCur=tanks[9] or 0
+    pwrMax=math.max(1,tanks[10] or 40)
+   else
+    pwrMax=math.max(1,tanks[9] or 40)
+    pwrCur=pwrMax
+   end
+   local pFrac=math.clamp(pwrCur/pwrMax,0,1)
+   local pCol=pFrac<.2 and cCoral or (pFrac<.4 and cAmber or C("68ede7"))
+   pwrBar.fill.Size=UDim2.fromOffset(math.round(140*pFrac),3)
+   pwrBar.fill.BackgroundColor3=pCol
+   pwrBar.val.Text=string.format("%d/%d",math.floor(pwrCur),math.floor(pwrMax))
+   pwrBar.val.TextColor3=pFrac<.2 and cCoral or cWhite
+
+   local s14=tanks[14]
+   local hasWpn=type(s14)=="table" and (((s14[5] or 0)+(s14[6] or 0))>0)
+   ammoLbl.Visible=hasWpn
+   if hasWpn then
+    local aLoaded=math.floor(s14[9] or s14[4] or 0)
+    local aRes=math.floor(s14[11] or 0)
+    ammoLbl.Text=string.format("AMMO %d / %d",aLoaded,aRes)
+    ammoLbl.TextColor3=aLoaded<=0 and cCoral or cAmber
+   end
   else
-   o2Bar.val.Text="--" fuelBar.val.Text="--" cargoBar.val.Text="--"
+   o2Bar.val.Text="--" fuelBar.val.Text="--" cargoBar.val.Text="--" pwrBar.val.Text="--"
+   ammoLbl.Visible=false
   end
 
   -- Compact inline health bars: CAB / ENG / GYR
@@ -641,14 +786,18 @@ function D.new(canopy)
   -- Bottom whisper-clean ghost keybind line
   if ready then
    keybinds.Text="O LAUNCH   •   V VIEW   •   I STORES   •   X EXIT"
-  elseif state=="TOUCHDOWN" then
-   keybinds.Text="AUTO-LANDING SEQUENCE"
+  elseif state=="TOUCHDOWN" or state=="AUTO-LANDING" then
+   keybinds.Text="AUTO-LANDING SEQUENCE   •   W CANCEL"
   elseif state=="PLANET LANDED" then
-   keybinds.Text="O LIFTOFF   •   X EXIT SHIP   •   V VIEW   •   HOLD R BAY"
+   keybinds.Text="O LIFTOFF   •   X EXIT SHIP   •   V VIEW   •   HOLD BACKSPACE BAY"
   elseif near then
-   keybinds.Text="O LAND   •   L GATE   •   Z/S THRUST/BRAKE   •   A/E ROLL   •   X EVA   •   V VIEW"
+   local gatePrompt=gateOpen and "L CLOSE GATE" or "L OPEN BAY GATE"
+   local dockPrompt=canLand and "O DOCK   •   " or ""
+   keybinds.Text=dockPrompt..gatePrompt.."   •   W/S THRUST/BRAKE • Q/E ROLL   •   X EXIT   •   V VIEW"
+  elseif inSOI or useStation then
+   keybinds.Text="G AUTO-LAND   •   W/S THRUST/BRAKE • Q/E ROLL   •   SPACE/CTRL TRIM   •   X EVA   •   HOLD BACKSPACE BAY"
   else
-   keybinds.Text="O LAND   •   A/E ROLL   •   SPACE/CTRL TRIM   •   G AUTO-LAND   •   LMB DRILL   •   X EVA   •   HOLD R BAY"
+   keybinds.Text="W/S THRUST/BRAKE • Q/E ROLL   •   SPACE/CTRL TRIM   •   LMB DRILL   •   X EVA   •   HOLD BACKSPACE BAY"
   end
 
   -- Animated cockpit hands & twin joysticks (with smooth roll response)

@@ -39,16 +39,60 @@ local CELL = (CB and CB.CELL) or 3
 
 local P_CENTER = V(0, 2200, -10000)
 local P_RAD = 560
+local SELL_PRICES = {
+ Ore = 8, Coffee = 6, RoastedCoffee = 18, GroundCoffee = 34, InfusedCoffee = 72, RefinedAlloy = 28,
+ AlbaRaw = 8, AlbaRoasted = 120, AlbaGround = 240, AlbaInfused = 480,
+ JavaRaw = 14, JavaRoasted = 220, JavaGround = 440, JavaInfused = 880,
+}
 if hasRoblox then
  local okO, orig = pcall(function()
   return require(game.ReplicatedStorage.Origins)
  end)
- if okO and type(orig) == "table" and type(orig.planet) == "table" then
-  local p = orig.planet
-  P_CENTER = V(p.center[1], p.center[2], p.center[3])
-  P_RAD = p.radius or P_RAD
+ if okO and type(orig) == "table" then
+  if type(orig.planet) == "table" then
+   local p = orig.planet
+   P_CENTER = V(p.center[1], p.center[2], p.center[3])
+   P_RAD = p.radius or P_RAD
+  end
+  if type(orig.commodities) == "table" then
+   for _, it in ipairs(orig.commodities) do
+    if type(it) == "table" and it.key and type(it.sell) == "number" then
+     SELL_PRICES[it.key] = it.sell
+    end
+   end
+  end
+  if type(orig.coffeeGrades) == "table" then
+   for _, it in ipairs(orig.coffeeGrades) do
+    if type(it) == "table" and it.key and type(it.sellPerKg) == "number" then
+     SELL_PRICES[it.key] = it.sellPerKg
+    end
+   end
+  end
  end
 end
+local function loadPricesIfMissing()
+ if not hasRoblox then return end
+ local okO, orig = pcall(function()
+  return require(game.ReplicatedStorage.Origins)
+ end)
+ if okO and type(orig) == "table" then
+  if type(orig.commodities) == "table" then
+   for _, it in ipairs(orig.commodities) do
+    if type(it) == "table" and it.key and type(it.sell) == "number" then
+     SELL_PRICES[it.key] = it.sell
+    end
+   end
+  end
+  if type(orig.coffeeGrades) == "table" then
+   for _, it in ipairs(orig.coffeeGrades) do
+    if type(it) == "table" and it.key and type(it.sellPerKg) == "number" then
+     SELL_PRICES[it.key] = it.sellPerKg
+    end
+   end
+  end
+ end
+end
+loadPricesIfMissing()
 
 -- === PURE LUAU VECTOR HELPERS ===
 local function vx(v) return v.X ~= nil and v.X or v.x or 0 end
@@ -727,9 +771,20 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
     local nm = part.Name or ""
     if getAttr(part, "RampPart") == true or nm == "RampLeaf" then
      local cf = part.CFrame
+     local closedLocalCF = nil
      local relFromHinge = nil
      local relOffsetLocal = V(0, 0, 0)
-     if hingeWorldBase and cf then
+     if pivotCF and cf and pivotCF.ToObjectSpace then
+      local okL, lcf = pcall(function() return pivotCF:ToObjectSpace(cf) end)
+      if okL and lcf then closedLocalCF = lcf end
+     end
+     if hingeBaseLocalCF and closedLocalCF and hingeBaseLocalCF.ToObjectSpace then
+      local okR, rcf = pcall(function() return hingeBaseLocalCF:ToObjectSpace(closedLocalCF) end)
+      if okR and rcf then
+       relFromHinge = rcf
+       if rcf.Position then relOffsetLocal = rcf.Position end
+      end
+     elseif hingeWorldBase and cf then
       local okH, hwcf = pcall(function() return pivotCF * hingeBaseLocalCF end)
       if okH and hwcf then
        local okR, rcf = pcall(function() return hwcf:ToObjectSpace(cf) end)
@@ -746,6 +801,7 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
       part = part,
       origCF = cf,
       origCollide = true,
+      closedLocalCF = closedLocalCF,
       relFromHinge = relFromHinge,
       relOffsetLocal = relOffsetLocal,
      }
@@ -781,6 +837,11 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
      local travel = getAttr(part, "DoorTravel") or (kind == 33 and 3.65 or 1.08)
      local sdx, sdz = rotXZ(dir * travel, 0, rot)
      local cf = part.CFrame
+     local closedLocalCF = nil
+     if pivotCF and cf and pivotCF.ToObjectSpace then
+      local okL, lcf = pcall(function() return pivotCF:ToObjectSpace(cf) end)
+      if okL and lcf then closedLocalCF = lcf end
+     end
      leaves[#leaves + 1] = {
       part = part,
       dir = dir,
@@ -788,6 +849,7 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
       slideLocal = V(sdx, 0, sdz),
       origCollide = part.CanCollide == true,
       closedCF = cf,
+      closedLocalCF = closedLocalCF,
      }
      closedCFs[#closedCFs + 1] = cf
     elseif nm == "DoorStatusLed" then
@@ -812,11 +874,17 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
    for _, part in ipairs(parts) do
     if part.Name == "LandingLeg" then
      local cf = part.CFrame
+     local baseLocalCF = nil
+     if pivotCF and cf and pivotCF.ToObjectSpace then
+      local okL, lcf = pcall(function() return pivotCF:ToObjectSpace(cf) end)
+      if okL and lcf then baseLocalCF = lcf end
+     end
      gearParts[#gearParts + 1] = {
       part = part,
       origCollide = part.CanCollide == true,
       origTrans = part.Transparency or 0,
       baseCF = cf,
+      baseLocalCF = baseLocalCF,
      }
      baseCFs[#baseCFs + 1] = cf
     end
@@ -1019,7 +1087,13 @@ function SW.toggleDoor(sess, b, modIdx, forceState)
    local part = leaf.part
    if part and (part.Parent == nil or part.Parent) then
     local appliedMatrix = false
-    if hingeWorldCF and leaf.relFromHinge then
+    if not newState and shipCF and leaf.closedLocalCF then
+     local okSet, newCF = pcall(function() return shipCF * leaf.closedLocalCF end)
+     if okSet and newCF and part.CFrame ~= nil then
+      local okA = pcall(function() part.CFrame = newCF end)
+      appliedMatrix = okA
+     end
+    elseif hingeWorldCF and leaf.relFromHinge then
      local okSet, newCF = pcall(function() return hingeWorldCF * leaf.relFromHinge end)
      if okSet and newCF and part.CFrame ~= nil then
       local okA = pcall(function() part.CFrame = newCF end)
@@ -1045,7 +1119,16 @@ function SW.toggleDoor(sess, b, modIdx, forceState)
   for _, leaf in ipairs(d.leaves) do
    local part = leaf.part
    if part and (part.Parent == nil or part.Parent) then
-    if math.abs(deltaFrac) > 1e-4 then
+    local appliedLocal = false
+    if shipCF and leaf.closedLocalCF and part.CFrame ~= nil then
+     local okS, targetCF = pcall(function()
+      return shipCF * (leaf.closedLocalCF + vscale(leaf.slideLocal, targetFrac))
+     end)
+     if okS and targetCF then
+      appliedLocal = pcall(function() part.CFrame = targetCF end)
+     end
+    end
+    if not appliedLocal and math.abs(deltaFrac) > 1e-4 then
      local moveLocal = vscale(leaf.slideLocal, deltaFrac)
      local moveWorld = cfToWorldVec(shipCF, moveLocal)
      if part.CFrame ~= nil then
@@ -1203,7 +1286,7 @@ function SW.stepOxygen(sess, b, shipCF, hp, bins, adjust, dt, players, inSafeAtm
  if bins and bins[1] then
   local totalO2 = 0
   for _, cell in ipairs(bins[1]) do
-   if type(cell) == "table" and type(cell[2]) == "number" then
+   if type(cell) == "table" and type(cell[2]) == "number" and cell[2] > 0 then
     totalO2 += cell[2]
    end
   end
@@ -1445,11 +1528,19 @@ function SW.stepLandingGear(sess, b, deployed, dt)
 
   if math.abs(delta) > 1e-4 or dt == nil then
    -- Extended (1) is -1.6 studs lower than retracted (0)
+   local localOffset = V(0, (nextFrac - 1) * 1.6, 0)
    local offsetWorld = vscale(upVec, delta * -1.6)
    for _, gp in ipairs(g.parts) do
     local part = gp.part
     if part then
-     if math.abs(delta) > 1e-4 and part.CFrame ~= nil then
+     local appliedLocal = false
+     if shipCF and gp.baseLocalCF and part.CFrame ~= nil then
+      local okS, targetCF = pcall(function() return shipCF * (gp.baseLocalCF + localOffset) end)
+      if okS and targetCF then
+       appliedLocal = pcall(function() part.CFrame = targetCF end)
+      end
+     end
+     if not appliedLocal and math.abs(delta) > 1e-4 and part.CFrame ~= nil then
       pcall(function() part.CFrame = part.CFrame + offsetWorld end)
      end
      if part.CanCollide ~= nil then
@@ -1570,11 +1661,25 @@ function SW.stepWeapons(sess, b, shipCF, t, dt, hp, energy, fireInput, aimDir, m
 
  -- Build turret/weapon -> gunner seat mapping from wiring links
  local seatForModule = {}
- if links and type(gunnerInputs) == "table" then
+ local wiredToAnySeat = {}
+ local freeGunnerInput = nil
+ if type(gunnerInputs) == "table" then
+  for _, gi in pairs(gunnerInputs) do
+   if gi ~= nil and gi.aim ~= nil then
+    if not freeGunnerInput or (gi.fire and not freeGunnerInput.fire) then
+     freeGunnerInput = gi
+    end
+   end
+  end
+ end
+ if links then
   for _, lnk in ipairs(links) do
    if type(lnk) == "table" then
     local src, dst = lnk[1], lnk[2]
-    if gunnerInputs[src] ~= nil then
+    if b and type(b.crewSeats) == "table" and b.crewSeats[src] then
+     wiredToAnySeat[dst] = true
+    end
+    if type(gunnerInputs) == "table" and gunnerInputs[src] ~= nil then
      seatForModule[dst] = gunnerInputs[src]
     end
    end
@@ -1586,9 +1691,16 @@ function SW.stepWeapons(sess, b, shipCF, t, dt, hp, energy, fireInput, aimDir, m
   if gi ~= nil then
    return gi.fire == true, gi.aim
   end
+  if isTurret and not wiredToAnySeat[modIdx] and freeGunnerInput ~= nil then
+   return freeGunnerInput.fire == true, freeGunnerInput.aim
+  end
   local active = true
   if type(moduleActive) == "function" then
    active = moduleActive(modIdx, kind) == true
+  end
+  if not active and wiredToAnySeat[modIdx] then
+   -- Pilot fallback when a turret/weapon is wired to an empty seat
+   active = true
   end
   local firing = active and (fireInput == true)
   return firing, isTurret and aimDir or nil
@@ -1780,7 +1892,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
   end
  end
 
- -- Ore Refinery (91): every 3.0s, 2 kg Ore + 18 kWh -> +1 kg RefinedAlloy (45 SC/kg)
+ -- Ore Refinery (91): every 3.0s, 2 kg Ore + 18 kWh -> +1 kg RefinedAlloy
  if t >= (sess.nextRefinery or 0) then
   sess.nextRefinery = t + 3.0
   for idx in pairs(sess.refineries or {}) do
@@ -1794,7 +1906,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
       local okT, fs = takeStock(b, pl, "Ore", 2)
       if okT then
        giveStock(b, pl, "RefinedAlloy", 1, fs > 0)
-       say("REFINED +1 kg ALLOY (45 SC/kg)")
+       say("REFINED +1 kg ALLOY (" .. tostring(SELL_PRICES.RefinedAlloy or 28) .. " Coins/kg)")
       end
      end
     end
@@ -1827,10 +1939,21 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
   end
  end
 
- -- Multi-Origin Coffee Roasters (13: 1 batch, 94: up to 5 batches):
- -- Priority: JavaRaw (1000g -> 100g JavaRoasted, 12 kWh) -> AlbaRaw (1000g -> 100g AlbaRoasted, 12 kWh) -> legacy Coffee (1 kg -> 1 kg RoastedCoffee, 10 kWh)
+ -- Multi-Origin Coffee Roasters (13: up to 1000g/tick, 94: up to 5000g/tick):
+ -- Min batch lowered to 250g (multiples of 10g -> 10:1 roasted yield, e.g. 1000g -> 100g, 250g -> 25g).
  if t >= (sess.nextXLRoast or 0) then
   sess.nextXLRoast = t + 2.2
+  local function roastBatch(rawAvail, maxBatch)
+   if rawAvail < 250 then return 0, 0, 0 end
+   local capRaw = maxBatch * 1000
+   local availStep = math.floor(rawAvail / 10) * 10
+   local affordRaw = math.floor(curEnergy / 12 * 1000 / 10) * 10
+   local takeRaw = math.min(capRaw, availStep, affordRaw)
+   if takeRaw < 250 then return 0, 0, 0 end
+   local outRoasted = math.floor(takeRaw / 10)
+   local eCost = math.max(1, math.ceil(takeRaw * 12 / 1000))
+   return takeRaw, outRoasted, eCost
+  end
   local function processRoaster(idx, kind, maxBatch)
    if not (isAlive(hp, idx) and isActive(idx, kind)) then return end
    if sess.conveyor and sess.conveyor.roasterFed and sess.conveyor.roasterFed[idx] == false then
@@ -1838,24 +1961,24 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
     return
    end
    local javaRaw = getStock(b, pl, "JavaRaw")
-   local jBatch = math.min(maxBatch, math.floor(javaRaw / 1000), math.floor(curEnergy / 12))
-   if jBatch >= 1 then
-    spendEnergy(jBatch * 12)
-    local okT, fs = takeStock(b, pl, "JavaRaw", jBatch * 1000)
+   local jTake, jOut, jCost = roastBatch(javaRaw, maxBatch)
+   if jTake >= 250 then
+    spendEnergy(jCost)
+    local okT, fs = takeStock(b, pl, "JavaRaw", jTake)
     if okT then
-     giveStock(b, pl, "JavaRoasted", jBatch * 100, fs > 0)
-     say("ROASTED +" .. (jBatch * 100) .. "g JAVA (440 SC/kg)")
+     giveStock(b, pl, "JavaRoasted", jOut, fs > 0)
+     say("ROASTED +" .. jOut .. "g JAVA (" .. tostring(SELL_PRICES.JavaRoasted or 220) .. " Coins/kg)")
     end
     return
    end
    local albaRaw = getStock(b, pl, "AlbaRaw")
-   local aBatch = math.min(maxBatch, math.floor(albaRaw / 1000), math.floor(curEnergy / 12))
-   if aBatch >= 1 then
-    spendEnergy(aBatch * 12)
-    local okT, fs = takeStock(b, pl, "AlbaRaw", aBatch * 1000)
+   local aTake, aOut, aCost = roastBatch(albaRaw, maxBatch)
+   if aTake >= 250 then
+    spendEnergy(aCost)
+    local okT, fs = takeStock(b, pl, "AlbaRaw", aTake)
     if okT then
-     giveStock(b, pl, "AlbaRoasted", aBatch * 100, fs > 0)
-     say("ROASTED +" .. (aBatch * 100) .. "g ALBA (240 SC/kg)")
+     giveStock(b, pl, "AlbaRoasted", aOut, fs > 0)
+     say("ROASTED +" .. aOut .. "g ALBA (" .. tostring(SELL_PRICES.AlbaRoasted or 120) .. " Coins/kg)")
     end
     return
    end
@@ -1869,7 +1992,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
     local okT, fs = takeStock(b, pl, "Coffee", batch)
     if okT then
      giveStock(b, pl, "RoastedCoffee", batch, fs > 0)
-     say("ROASTED +" .. batch .. " kg COFFEE (32 SC/kg)")
+     say("ROASTED +" .. batch .. " kg COFFEE (" .. tostring(SELL_PRICES.RoastedCoffee or 18) .. " Coins/kg)")
     end
    end
   end
@@ -1903,7 +2026,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
      if okT then
       takeStock(b, pl, "Ore", iBatch)
       giveStock(b, pl, "JavaInfused", iBatch * 100, fs > 0)
-      say("INFUSED +" .. (iBatch * 100) .. "g JAVA RESERVE (1760 SC/kg)")
+      say("INFUSED +" .. (iBatch * 100) .. "g JAVA RESERVE (" .. tostring(SELL_PRICES.JavaInfused or 880) .. " Coins/kg)")
      end
      return
     end
@@ -1913,7 +2036,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
      local okT, fs = takeStock(b, pl, "JavaRoasted", gBatch * 100)
      if okT then
       giveStock(b, pl, "JavaGround", gBatch * 100, fs > 0)
-      say("GROUND +" .. (gBatch * 100) .. "g JAVA ESPRESSO (880 SC/kg)")
+      say("GROUND +" .. (gBatch * 100) .. "g JAVA ESPRESSO (" .. tostring(SELL_PRICES.JavaGround or 440) .. " Coins/kg)")
      end
      return
     end
@@ -1928,7 +2051,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
      if okT then
       takeStock(b, pl, "Ore", iBatch)
       giveStock(b, pl, "AlbaInfused", iBatch * 100, fs > 0)
-      say("INFUSED +" .. (iBatch * 100) .. "g ALBA RESERVE (960 SC/kg)")
+      say("INFUSED +" .. (iBatch * 100) .. "g ALBA RESERVE (" .. tostring(SELL_PRICES.AlbaInfused or 480) .. " Coins/kg)")
      end
      return
     end
@@ -1938,7 +2061,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
      local okT, fs = takeStock(b, pl, "AlbaRoasted", gBatch * 100)
      if okT then
       giveStock(b, pl, "AlbaGround", gBatch * 100, fs > 0)
-      say("GROUND +" .. (gBatch * 100) .. "g ALBA ESPRESSO (480 SC/kg)")
+      say("GROUND +" .. (gBatch * 100) .. "g ALBA ESPRESSO (" .. tostring(SELL_PRICES.AlbaGround or 240) .. " Coins/kg)")
      end
      return
     end
@@ -1954,7 +2077,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
       if okT then
        takeStock(b, pl, "Ore", batch)
        giveStock(b, pl, "InfusedCoffee", batch, fs > 0)
-       say("INFUSED +" .. batch .. " kg RESERVE (125 SC/kg)")
+       say("INFUSED +" .. batch .. " kg RESERVE (" .. tostring(SELL_PRICES.InfusedCoffee or 72) .. " Coins/kg)")
       end
      end
     elseif curEnergy >= 14 then
@@ -1964,7 +2087,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
       local okT, fs = takeStock(b, pl, "RoastedCoffee", batch)
       if okT then
        giveStock(b, pl, "GroundCoffee", batch, fs > 0)
-       say("GROUND +" .. batch .. " kg ESPRESSO (58 SC/kg)")
+       say("GROUND +" .. batch .. " kg ESPRESSO (" .. tostring(SELL_PRICES.GroundCoffee or 34) .. " Coins/kg)")
       end
      end
     end

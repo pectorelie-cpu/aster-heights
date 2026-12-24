@@ -257,7 +257,7 @@ if not server then task.spawn(function()
  local mix=require(script.Parent:WaitForChild("Acoustics"))
  for i,ship in ships do
   local kind=routes[i][1]
-  mix.voice(ship.PrimaryPart,"air",kind=="Patrol" and .26 or .155,kind=="Runner" and 1.44 or .47+i%4*.12,nil,169)
+  mix.voice(getChassis(ship) or ship.PrimaryPart,"air",kind=="Patrol" and .26 or .155,kind=="Runner" and 1.44 or .47+i%4*.12,nil,169)
  end
 end) end
 -- Locate the highest wide slab of each editable tower; avoid the central aerial.
@@ -455,16 +455,18 @@ end
 local center=base+V(14,21,32)
 local rings={} local sat,satB,board
 local holoCore,holoR1,holoR2
-local campus=map:WaitForChild("Aster Hotel")
-local function register(p)
- if p.Name=="OrbitBand" then
-  table.insert(rings,{p,p:GetAttribute("Tilt") or 0,p.CFrame-center})
- elseif p.Name=="Satellite" then sat=p
- elseif p.Name=="SatelliteB" then satB=p
- elseif p.Name=="TrafficBoard" then board=p end
+if not server then
+ local campus=map:WaitForChild("Aster Hotel")
+ local function register(p)
+  if p.Name=="OrbitBand" then
+   table.insert(rings,{p,p:GetAttribute("Tilt") or 0,p.CFrame-center})
+  elseif p.Name=="Satellite" then sat=p
+  elseif p.Name=="SatelliteB" then satB=p
+  elseif p.Name=="TrafficBoard" then board=p end
+ end
+ campus.DescendantAdded:Connect(register)
+ for _,p in campus:GetDescendants() do register(p) end
 end
-campus.DescendantAdded:Connect(register)
-for _,p in campus:GetDescendants() do register(p) end
 if not server then
  local valley=map:FindFirstChild("Aster Valley")
  if valley then
@@ -473,7 +475,7 @@ if not server then
   holoR2=valley:FindFirstChild("HoloRing2",true)
  end
 end
-local animCull={DisplaySpin=140*140,Turbine=450*450,Dish=500*500,TugDrone=850*850,Strobe=700*700,Pulse=150*150}
+local animCull={DisplaySpin=140*140,Turbine=450*450,Dish=500*500,TugDrone=850*850,Strobe=700*700,Pulse=150*150,SpinSlow=450*450}
 local animItems={}
 if not server and map and map.GetDescendants then
  local ok,list=pcall(function()return map:GetDescendants()end)
@@ -554,11 +556,13 @@ local function place(model,pose)
 end
 local function render(dt)
  local t=clock()
- for k,a in beacons do
-  local on=math.sin(t*23)*k>0
-  if on~=beaconState[k] then
-   beaconState[k]=on
-   a.Transparency=on and 0 or .76
+ if not server then
+  for k,a in beacons do
+   local on=math.sin(t*23)*k>0
+   if on~=beaconState[k] then
+    beaconState[k]=on
+    a.Transparency=on and 0 or .76
+   end
   end
  end
  local eye=server and base or workspace.CurrentCamera.CFrame.Position
@@ -663,6 +667,8 @@ local function render(dt)
    setAnimCF(it,it.origin*A(math.sin(u*.35)*.1*it.amp,math.sin(u*.2)*.42*it.amp,0))
   elseif tag=="DisplaySpin" then
    setAnimCF(it,it.origin*F(0,math.sin(u*1.1)*.18*it.amp,0)*axisAngle(it.axis or "Y",u*.85))
+  elseif tag=="SpinSlow" then
+   setAnimCF(it,it.origin*axisAngle(it.axis or "Y",t*math.rad(28)*it.speed+it.phase))
   elseif tag=="Pulse" then
    if it.isPart and it.trans<.99 then
     local b=.5+.5*math.sin(u*2.8)
@@ -704,5 +710,5 @@ return function()
   local cf=path(r,t)
   if not dist or math.abs(cf.X)<dist then best=i dist=math.abs(cf.X) end
  end
- return ships[best],routes[best][1]
+ return getChassis(ships[best]) or ships[best],routes[best][1]
 end

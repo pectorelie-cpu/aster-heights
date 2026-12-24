@@ -69,15 +69,24 @@ local bays,owned,panels,busy={},{},{},{}
 local boundPrompts={}
 local MAX_BLOCK_ID=149
 local TITAN_FEE=12000
+local TITAN_BONUS_PCT=25
 do
  local ok,org=pcall(function()
   local rs=game:GetService("ReplicatedStorage")
   local mod=rs and rs.FindFirstChild and rs:FindFirstChild("Origins")
   return mod and require(mod)
  end)
- if ok and type(org)=="table" and type(org.titanYard)=="table" and type(org.titanYard.leaseFee)=="number" then
-  TITAN_FEE=org.titanYard.leaseFee
+ if ok and type(org)=="table" and type(org.titanYard)=="table" then
+  if type(org.titanYard.leaseFee)=="number" then TITAN_FEE=org.titanYard.leaseFee end
+  if type(org.titanYard.marketBonus)=="number" then TITAN_BONUS_PCT=math.round((org.titanYard.marketBonus-1)*100) end
  end
+end
+local function fmtCoins(num)
+ local s=tostring(math.floor(tonumber(num) or 0))
+ return (s:reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,",""))
+end
+local function titanLabelText()
+ return "LEASE: "..fmtCoins(TITAN_FEE).." Coins"
 end
 local knownPlayers={}
 local playerPlacedCache={}
@@ -113,10 +122,23 @@ local function bayCenterPos(i)
  if b and b.center then return b.center end
  local orb=workspace:FindFirstChild("OrbitalStation")
  if orb then
+  if orb.GetDescendants then
+   for _,d in orb:GetDescendants() do
+    if d and d.GetAttribute then
+     local bi=d:GetAttribute("GridBay") or d:GetAttribute("CenterBay") or (d.Name=="BuildGrid" and d:GetAttribute("Bay"))
+     if bi==i and d.Position then
+      local c=d.Position+V(0,d:GetAttribute("CenterOffsetY") or 1.7,0)
+      if b then b.center=c end
+      return c
+     end
+    end
+   end
+  end
   local attr=orb.GetAttribute and orb:GetAttribute("BayCenter"..i)
   if attr then
-   if b then b.center=attr end
-   return attr
+   local c=attr+V(0,1.5,0)
+   if b then b.center=c end
+   return c
   end
   if orb.FindFirstChild then
    local node=orb:FindFirstChild("CapitalBay"..i,true)
@@ -133,13 +155,13 @@ local function bayCenterPos(i)
    local ok,m=pcall(require,osMod)
    if ok and type(m)=="table" and type(m.capitalBays)=="table" and m.capitalBays[i] then
     local entry=m.capitalBays[i]
-    local c=entry.center or (entry.x and V(entry.x,entry.y or 2140,entry.z or -1400))
+    local c=entry.center or (entry.x and V(entry.x,entry.y or 2651.9,entry.z or -3375))
     if c then if b then b.center=c end return c end
    end
   end
  end
- if i==17 then return V(2460,2650.4,-3395) end
- return V((i-14.5)*90,2140,-1400)
+ if i==17 then return V(2460,2651.9,-3395) end
+ return V(2200+(i-14.5)*90,2651.9,-3375)
 end
 local function nearDeckBay(root,i)
  if not root or not i or not bays[i] then return false end
@@ -147,7 +169,7 @@ local function nearDeckBay(root,i)
  local rx,ry,rz
  if i==17 then rx,ry,rz=64,60,82
  elseif i>=13 then rx,ry,rz=44,46,58
- else rx,ry,rz=24,28,38 end
+ else rx,ry,rz=24,28,40 end
  return math.abs(d.X)<=rx and math.abs(d.Z)<=rz and math.abs(d.Y)<=ry
 end
 local function registryForBay(i)
@@ -164,7 +186,6 @@ local function registrySpawnPos(regIdx)
 end
 local function baySpawnPos(i)
  if i<=12 then return V(center(i),1535.6,-482) end
- local b=bays[i]
  local orb=workspace:FindFirstChild("OrbitalStation")
  if orb and orb.GetAttribute then
   local custom=orb:GetAttribute("BaySpawn"..i)
@@ -175,7 +196,7 @@ local function baySpawnPos(i)
   if custom then return custom end
   return panels[i].Position+V(0,-0.5,6)
  end
- return bayCenterPos(i)+V(0,2.1,34)
+ return bayCenterPos(i)+V(10,2.0,32)
 end
 return function(signal)
  local function bindGate(i,glass,leaves)
@@ -200,8 +221,9 @@ return function(signal)
   end
  end
  local function bindTerminal(i,q)
-  if not q or boundPrompts[q] then return end
+  if not q or boundPrompts[q] or (q.GetAttribute and q:GetAttribute("PromptBound")) then return end
   boundPrompts[q]=true
+  if q.SetAttribute then pcall(function() q:SetAttribute("PromptBound",true) end) end
   q.Triggered:Connect(function(pl)
    signal:FireClient(pl,"","Bays",panels[i])
   end)
@@ -228,7 +250,7 @@ return function(signal)
    bays[i].leaves={}
    if orb.GetAttribute then
     local bc=orb:GetAttribute("BayCenter"..i)
-    if bc then bays[i].center=bc end
+    if bc then bays[i].center=bc+V(0,1.5,0) end
    end
   end
   for _,a in orb:GetDescendants() do
@@ -243,7 +265,7 @@ return function(signal)
     bays[si].shield=a
    elseif li and li>=13 and li<=17 then
     bays[li].label=a
-    if bays[li].owner then a.Text=bays[li].owner.Name else a.Text=(li==17) and "LEASE: 2,500 SC" or "VACANT" end
+    if bays[li].owner then a.Text=bays[li].owner.Name else a.Text=(li==17) and titanLabelText() or "VACANT" end
    elseif bi and bi>=13 and bi<=17 then
     local oy=a:GetAttribute("CenterOffsetY") or 1.7
     bays[bi].center=a.Position+V(0,oy,0)
@@ -415,7 +437,7 @@ return function(signal)
  end
  task.spawn(function()require(script.Parent.LocalLift)(yard,p,lit,sign)end)
  task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
- local STARTER_CAP={[101]=8,[102]=4,[103]=2,[104]=2}
+ local STARTER_CAP={[18]=2,[32]=1,[34]=2,[101]=8,[102]=4,[103]=2,[104]=2,[105]=2}
  local CARGO_KG_ITEMS={"Ore","RefinedAlloy","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee"}
  local CARGO_GRAM_ITEMS={"AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
  local GRAM_ITEM_SET={}
@@ -572,7 +594,8 @@ return function(signal)
   for k=1,17 do
    if used[k] then left[k]-=used[k] end
   end
-  local seenCap={[101]=true,[102]=true,[103]=true,[104]=true}
+  local seenCap={}
+  for k in STARTER_CAP do seenCap[k]=true end
   for k in used do if k>=18 and k<=MAX_BLOCK_ID then seenCap[k]=true end end
   local cacheTbl=playerPlacedCache[pl]
   if cacheTbl then
@@ -592,7 +615,7 @@ return function(signal)
   if not pl or not pl.Parent then return end
   local left,used=remainingForPlayer(pl)
   for k=1,17 do
-   if left[k]~=nil then pl:SetAttribute("Stock"..k,left[k]) end
+   if left[k]~=nil then pl:SetAttribute("Stock"..k,math.max(0,left[k])) end
   end
   local newCache={}
   local newLast={}
@@ -608,6 +631,24 @@ return function(signal)
   end
   playerPlacedCache[pl]=newCache
   playerLastWritten[pl]=newLast
+ end
+ local function missingNames(left)
+  local cb=getCB()
+  local fallbackNames={
+   "Hull Plate","Cockpit","Reactor","Gyroscope","Retro Thruster","O2 Tank","Fuel Tank",
+   "Cargo Pod","Mining Drill","Battery Pack","Solar Generator","Crew Seat","Coffee Roaster",
+   "Grinder & Infuser","Spotlight","Armor Wing","Shield Cap"
+  }
+  local missing={}
+  for k,rem in left do
+   if rem<0 then
+    local spec=cb and cb.get and cb.get(k)
+    local nm=(spec and spec.name) or fallbackNames[k] or ("Block #"..k)
+    table.insert(missing,nm.." (need "..tostring(-rem).." more)")
+   end
+  end
+  table.sort(missing)
+  return missing
  end
  local function sortedIdCsv(tbl)
   local ids={}
@@ -771,6 +812,37 @@ return function(signal)
  local function isActionableProp(kind)
   return kind==114 or kind==122 or kind==123 or kind==124 or kind==125 or kind==136 or kind==138
  end
+ local function ejectAllSeated(b)
+  if not b then return end
+  local spawnPos=baySpawnPos(b.bayIndex or 1)
+  local function moveOut(char)
+   if not char then return end
+   local r=char.PrimaryPart
+   if r and r.Parent then
+    r.AssemblyLinearVelocity=V(0,0,0)
+    r.CFrame=F(spawnPos)
+   end
+  end
+  if b.pilot then
+   local c=b.pilot
+   Cockpit.exit(b,c)
+   moveOut(c)
+  end
+  if b.copilot then
+   local c=b.copilot
+   Cockpit.exitCoPilot(b,c)
+   moveOut(c)
+  end
+  if b.crewSeats then
+   for _,seat in b.crewSeats do
+    if seat and seat.Parent and seat.Occupant then
+     local c=seat.Occupant.Parent
+     Cockpit.exitCrew(seat,c)
+     moveOut(c)
+    end
+   end
+  end
+ end
  local function fireInteriorProp(pl,b,index,kind,pos)
   if not b or not pl then return false end
   b.actionStates=b.actionStates or {}
@@ -837,6 +909,10 @@ return function(signal)
     if led and led.Parent then led.Color=C(open and green or closedHex) end
    end
   end
+  local refPart=door.refPart
+  local refCF=refPart and refPart.Parent and refPart.CFrame or nil
+  local canUseRelCF=refCF and type(refCF)=="userdata" and pcall(function() return refCF*F(0,0,0) end)
+  local livePos=canUseRelCF and (refCF*F(door.localPos or V(0,0,0))).Position or (refPart and refPart.Parent and refPart.Position) or door.pos
   if door.isRamp then
    -- Keep ramp leaves solid so players can walk right up/down the lowered ramp.
    for _,entry in door.leaves do
@@ -845,7 +921,7 @@ return function(signal)
     end
    end
    if signal and signal.FireAllClients then
-    pcall(function() signal:FireAllClients("","ShipActionFX",{"RampWhoosh",door.pos}) end)
+    pcall(function() signal:FireAllClients("","ShipActionFX",{"RampWhoosh",livePos}) end)
    end
    task.spawn(function()
     local steps=14
@@ -853,9 +929,9 @@ return function(signal)
     local targetRatio=open and 1 or 0
     local ax,az=rotXZ(1,0,door.rot)
     local fx,fz=rotXZ(0,-1,door.rot)
-    local hingePos=door.hingePos or door.pos
-    local hingeAxis=V(ax,0,az)
-    local outDir=V(fx,0,fz)
+    local hingePos=(canUseRelCF and door.hingeLocalPos) and (refCF*F(door.hingeLocalPos)).Position or (door.hingePos or livePos)
+    local hingeAxis=canUseRelCF and refCF:VectorToWorldSpace(V(ax,0,az)) or V(ax,0,az)
+    local outDir=canUseRelCF and refCF:VectorToWorldSpace(V(fx,0,fz)) or V(fx,0,fz)
     for s=1,steps do
      if door.token~=tok then return end
      local alpha=s/steps
@@ -881,8 +957,9 @@ return function(signal)
       local a=entry.part
       if a and a.Parent then
        local applied=false
-       if turnCF and entry.origCF then
-        local okA=pcall(function() a.CFrame=turnCF*entry.origCF end)
+       local baseCF=(canUseRelCF and entry.localCF) and (refCF*entry.localCF) or entry.origCF
+       if turnCF and baseCF then
+        local okA=pcall(function() a.CFrame=turnCF*baseCF end)
         applied=okA
        end
        if not applied then
@@ -926,9 +1003,10 @@ return function(signal)
      local a=entry.part
      if a and a.Parent then
       local sx,sz=rotXZ(entry.dir*entry.travel*u,0,door.rot)
-      local offset=V(sx,0,sz)
-      if entry.closedCF then
-       a.CFrame=entry.closedCF+offset
+      local offset=canUseRelCF and refCF:VectorToWorldSpace(V(sx,0,sz)) or V(sx,0,sz)
+      local baseCF=(canUseRelCF and entry.localCF) and (refCF*entry.localCF) or entry.closedCF
+      if baseCF then
+       a.CFrame=baseCF+offset
       else
        a.Position=entry.closedPos+offset
       end
@@ -938,6 +1016,47 @@ return function(signal)
    end
   end)
   return open
+ end
+ local function triggerWiredTarget(pl,b,dst)
+  if not b or not b.blocks or not b.blocks[dst] then return end
+  if b.doors and b.doors[dst] then
+   toggleDoor(b,dst)
+   return
+  end
+  local dstKind=b.blocks[dst][4]
+  local dstAct=b.actions and b.actions[dst]
+  local dstPos=dstAct and dstAct.host and dstAct.host.Parent and dstAct.host.Position or (dstAct and dstAct.pos)
+  if not dstPos then
+   local bc=bayCenterPos(b.bayIndex or 1)
+   local blk=b.blocks[dst]
+   dstPos=V(bc.X+blk[1]*3,bc.Y+blk[2]*3,bc.Z+blk[3]*3)
+  end
+  if isActionableProp(dstKind) then
+   fireInteriorProp(pl,b,dst,dstKind,dstPos)
+  elseif dstKind==15 or dstKind==100 or dstKind==82 or dstKind==81 then
+   b.actionStates=b.actionStates or {}
+   local st=not b.actionStates[dst]
+   b.actionStates[dst]=st
+   if b.build and b.build.GetChildren then
+    for _,pt in b.build:GetChildren() do
+     if pt.GetAttribute and pt:GetAttribute("Module")==dst then
+      if dstKind==15 then
+       local sl=pt.FindFirstChild and pt:FindFirstChild("ShipSpotLight")
+       if sl then sl.Enabled=st end
+      elseif dstKind==100 and pt.Material==M.Neon then
+       pt.Color=C(st and "ff4238" or amber)
+      elseif (dstKind==82 or dstKind==81) and pt.Material==M.Neon then
+       pt.Color=C(st and green or cyan)
+      end
+     end
+    end
+   end
+   if dstKind==100 and signal and signal.FireAllClients then
+    pcall(function() signal:FireAllClients("","ShipActionFX",{"SirenToggle",dstPos,st}) end)
+   end
+   local nm=(dstKind==15 and "Spotlights") or (dstKind==100 and "Alarm Siren") or (dstKind==82 and "Air Vent") or "Gravity"
+   say(pl,nm.." "..(st and "ON" or "OFF"))
+  end
  end
  local function draw(i)
   local b=bays[i]
@@ -991,6 +1110,8 @@ return function(signal)
    ship.Parent=fleet b.build=ship
   end
   b.build:ClearAllChildren()
+  b.buildRev=(b.buildRev or 0)+1
+  b.build:SetAttribute("BuildRev",b.buildRev)
   b.build:SetAttribute("Wiring",encodeLinks(b.links))
   local cb=getCB()
   if cb and cb.computeConveyorGraph then
@@ -998,6 +1119,14 @@ return function(signal)
    b.build:SetAttribute("ConveyorNetworks",cg.networkCount or 0)
    b.build:SetAttribute("ConveyorWarn",(cg.warnings and #cg.warnings>0) and table.concat(cg.warnings,"  •  ") or "")
    b.build:SetAttribute("ConveyorOk",(not cg.warnings or #cg.warnings==0))
+  end
+  if frame and frame.analyze then
+   local okA,af=pcall(frame.analyze,b.blocks)
+   if okA and type(af)=="table" then
+    b.build:SetAttribute("AirframeWarn",(af.warnings and #af.warnings>0) and table.concat(af.warnings,"  •  ") or "")
+   else
+    b.build:SetAttribute("AirframeWarn","")
+   end
   end
   local baseCenter=bayCenterPos(i)
   for index,v in b.blocks do
@@ -1057,7 +1186,7 @@ return function(signal)
      part(0,-.8,0,2.99,.23,2.99,brass)
     end
    elseif kind==2 then
-    Cockpit.fit(b,index,v,part,signal)
+    Cockpit.fit(b,index,v,part,signal,2,rot)
    elseif kind==9 then
     -- Sculpted industrial ship mining drill pointing forward (-Z)
     part(0,0,1.22,2.72,2.72,.38,steel)
@@ -1285,12 +1414,22 @@ return function(signal)
       end
      end
      local hingePos=V(wx,wy+(hingeLocalY or -2.8),wz)
+     local refPart=anchor or created[1]
+     local refCF=refPart and refPart.CFrame or nil
+     local hasInv=refCF and pcall(function() return refCF:Inverse()*F(0,0,0) end)
+     local refInv=hasInv and refCF:Inverse() or nil
      for _,entry in leafList do
       local op=entry.origPos or hingePos
       entry.relOffset=V(op.X-hingePos.X,op.Y-hingePos.Y,op.Z-hingePos.Z)
+      if refInv and entry.origCF then
+       pcall(function() entry.localCF=refInv*entry.origCF end)
+      end
      end
      b.doors[index]={
       isRamp=true,
+      refPart=refPart,
+      localPos=refInv and refCF:PointToObjectSpace(V(wx,wy,wz)) or nil,
+      hingeLocalPos=refInv and refCF:PointToObjectSpace(hingePos) or nil,
       leaves=leafList,
       leds=ledList,
       open=false,
@@ -1312,8 +1451,8 @@ return function(signal)
        q.MaxActivationDistance=14
        q.Triggered:Connect(function(pl)
         local char=pl.Character local root=char and char.PrimaryPart
-        if not root then return end
-        if sqDist(root.Position,V(wx,wy,wz))>256 then return end
+        if not root or not qHost.Parent then return end
+        if sqDist(root.Position,qHost.Position)>256 then return end
         toggleDoor(b,index)
        end)
       end
@@ -1338,7 +1477,23 @@ return function(signal)
        end
       end
      end
-     b.doors[index]={leaves=leafList,leds=ledList,open=false,ratio=0,kind=kind,pos=V(wx,wy,wz),rot=rot,toggle=function(state)return toggleDoor(b,index,state)end}
+     local refPart=anchor or created[1]
+     local refCF=refPart and refPart.CFrame or nil
+     local hasInv=refCF and pcall(function() return refCF:Inverse()*F(0,0,0) end)
+     local refInv=hasInv and refCF:Inverse() or nil
+     if refInv then
+      for _,entry in leafList do
+       if entry.closedCF then
+        pcall(function() entry.localCF=refInv*entry.closedCF end)
+       end
+      end
+     end
+     b.doors[index]={
+      refPart=refPart,
+      localPos=refInv and refCF:PointToObjectSpace(V(wx,wy,wz)) or nil,
+      leaves=leafList,leds=ledList,open=false,ratio=0,kind=kind,pos=V(wx,wy,wz),rot=rot,
+      toggle=function(state)return toggleDoor(b,index,state)end
+     }
      b.doorStates[index]=false
      if b.assembled then
       local qHost=anchor or created[1]
@@ -1350,9 +1505,9 @@ return function(signal)
        q.MaxActivationDistance=(kind==33) and 14 or 10
        q.Triggered:Connect(function(pl)
         local char=pl.Character local root=char and char.PrimaryPart
-        if not root then return end
+        if not root or not qHost.Parent then return end
         local maxD=(kind==33) and 225 or 144
-        if sqDist(root.Position,V(wx,wy,wz))>maxD then return end
+        if sqDist(root.Position,qHost.Position)>maxD then return end
         toggleDoor(b,index)
        end)
       end
@@ -1393,22 +1548,14 @@ return function(signal)
       q.MaxActivationDistance=10
       q.Triggered:Connect(function(pl)
        local char=pl.Character local root=char and char.PrimaryPart
-       if not root or sqDist(root.Position,V(wx,wy,wz))>144 then return end
+       if not root or not host.Parent or sqDist(root.Position,host.Position)>144 then return end
        local st=not b.buttonStates[index]
        b.buttonStates[index]=st
        if b.buttons[index] then b.buttons[index].state=st end
        if neonPart and neonPart.Parent then neonPart.Color=C(st and amber or green) end
        if b.links then
         for _,l in b.links do
-         if l[1]==index then
-          if b.doors[l[2]] then
-           toggleDoor(b,l[2])
-          elseif b.blocks[l[2]] and isActionableProp(b.blocks[l[2]][4]) then
-           local dstAct=b.actions and b.actions[l[2]]
-           local dstPos=dstAct and dstAct.pos or V(wx,wy,wz)
-           fireInteriorProp(pl,b,l[2],b.blocks[l[2]][4],dstPos)
-          end
-         end
+         if l[1]==index then triggerWiredTarget(pl,b,l[2]) end
         end
        end
       end)
@@ -1435,8 +1582,8 @@ return function(signal)
        q.MaxActivationDistance=10
        q.Triggered:Connect(function(pl)
         local char=pl.Character local root=char and char.PrimaryPart
-        if not root or sqDist(root.Position,propPos)>144 then return end
-        fireInteriorProp(pl,b,index,kind,propPos)
+        if not root or not host.Parent or sqDist(root.Position,host.Position)>144 then return end
+        fireInteriorProp(pl,b,index,kind,host.Position)
        end)
       end
      end
@@ -1491,23 +1638,37 @@ return function(signal)
  local function free(pl)
   local i=owned[pl] if not i then return end
   local b=bays[i]
+  ejectAllSeated(b)
+  if pl and pl.Parent and b.shipCargo then
+   for k,amt in b.shipCargo do
+    if type(amt)=="number" and amt>0 then
+     pl:SetAttribute(k,(pl:GetAttribute(k) or 0)+amt)
+    end
+   end
+   b.shipCargo={}
+   setShipCargoKg(pl,b,0)
+  end
   if b.moveGate then b.moveGate(0) end
   local refundUsers=b.lastContribUsers or {}
   if b.contribs then
    for _,uid in b.contribs do if uid then refundUsers[uid]=true end end
   end
+  local notifyIds={}
   if b.builders then
-   for uid in b.builders do
-    refundUsers[uid]=true
-    local u=findOnlinePlayer(uid)
-    if u then
-     if u:GetAttribute("CoopBay")==i then
-      u:SetAttribute("CoopBay",nil)
-      u:SetAttribute("CoopOwnerId",nil)
-     end
-     if u:GetAttribute("CoopVisitBay")==i then u:SetAttribute("CoopVisitBay",nil) end
-     signal:FireClient(u,"","CoopRevoked",i)
+   for uid in b.builders do refundUsers[uid]=true notifyIds[uid]=true end
+  end
+  if b.invited then
+   for uid in b.invited do notifyIds[uid]=true end
+  end
+  for uid in notifyIds do
+   local u=findOnlinePlayer(uid)
+   if u then
+    if u:GetAttribute("CoopBay")==i then
+     u:SetAttribute("CoopBay",nil)
+     u:SetAttribute("CoopOwnerId",nil)
     end
+    if u:GetAttribute("CoopVisitBay")==i then u:SetAttribute("CoopVisitBay",nil) end
+    if b.builders and b.builders[uid] then signal:FireClient(u,"","CoopRevoked",i) end
    end
   end
   b.lastContribUsers=refundUsers
@@ -1521,7 +1682,7 @@ return function(signal)
   b.placedCache={} b.lastWrittenStock={} b.shipCargo={}
   b.owner=nil
   syncCoopAttrs(i)
-  setBayLabel(i,(i==17) and "LEASE: 2,500 SC" or "VACANT") setRegistryBayAttr(i,nil) pl:SetAttribute("Bay",nil)
+  setBayLabel(i,(i==17) and titanLabelText() or "VACANT") setRegistryBayAttr(i,nil) pl:SetAttribute("Bay",nil)
  end
  profiles.release=function(pl)
   free(pl)
@@ -1556,7 +1717,7 @@ return function(signal)
   if key~="Dock" then return end
   local char=pl.Character local root=char and char.PrimaryPart
   local i=owned[pl]
-  if not root or (root.Anchored and not ((action=="TransferCargo" or action=="TransferToExchange" or action=="SellAtDock" or action=="SeatAction") and char:GetAttribute("Piloting"))) then return end
+  if not root or (root.Anchored and not ((action=="TransferCargo" or action=="TransferToExchange" or action=="SellAtDock" or action=="SeatAction") and (char:GetAttribute("Piloting") or (action=="SeatAction" and (char:GetAttribute("CrewShip")~=nil or char:GetAttribute("CoPiloting")~=nil))))) then return end
   local function near(j)return panels[j]~=nil and sqDist(root.Position,panels[j].Position)<121 end
   if action=="CrewExit" then exitCrewChar(pl,char,root) return end
   if action=="SeatAction" then
@@ -1587,23 +1748,11 @@ return function(signal)
      end
     end
    end
+   if foundBay and foundBay.owner and busy[foundBay.owner] then return end
    if foundBay and seatModIdx and foundBay.links then
     for _,lnk in foundBay.links do
      if lnk[1]==seatModIdx and (ch==nil or lnk[3]==ch) then
-      local dst=lnk[2]
-      if foundBay.doors and foundBay.doors[dst] then
-       toggleDoor(foundBay,dst)
-      elseif foundBay.blocks and foundBay.blocks[dst] and isActionableProp(foundBay.blocks[dst][4]) then
-       local dstKind=foundBay.blocks[dst][4]
-       local dstAct=foundBay.actions and foundBay.actions[dst]
-       local dstPos=dstAct and dstAct.pos
-       if not dstPos then
-        local bc=bayCenterPos(foundBay.bayIndex or 1)
-        local blk=foundBay.blocks[dst]
-        dstPos=V(bc.X+blk[1]*3,bc.Y+blk[2]*3,bc.Z+blk[3]*3)
-       end
-       fireInteriorProp(pl,foundBay,dst,dstKind,dstPos)
-      end
+      triggerWiredTarget(pl,foundBay,lnk[2])
      end
     end
    end
@@ -1614,6 +1763,11 @@ return function(signal)
    exitCrewChar(pl,char,root) return
   end
   if action=="AcceptInvite" then
+   local h=char:FindFirstChild("Humanoid")
+   if (h and h.Sit) or char:GetAttribute("Flying") then
+    say(pl,"Leave your seat before teleporting to a friend's bay!")
+    return
+   end
    if type(n)=="number" and bays[n] and bays[n].owner and bays[n].invited and bays[n].invited[pl.UserId]==true then
     root.AssemblyLinearVelocity=V(0,0,0)
     root.CFrame=F(baySpawnPos(n))
@@ -1630,7 +1784,7 @@ return function(signal)
    local isBuilder=(tb.builders and tb.builders[pl.UserId]==true)
    if not isOwner and not isBuilder then return end
    if tb.assembled then
-    say(pl,"Assembly locked. Clear deck to recover your modules.") return
+    say(pl,"Ship is locked. Click UNLOCK TO EDIT!") return
    end
    if not nearDeckBay(root,targetIdx) then return end
    tb.contribs=tb.contribs or {}
@@ -1723,14 +1877,14 @@ return function(signal)
      if n==17 and pl:GetAttribute("TitanLeased")~=true then
       local cred=pl:GetAttribute("Credits") or 0
       if cred<TITAN_FEE then
-       say(pl,"Titan Mega-Yard lease requires "..tostring(TITAN_FEE).." SC.") return
+       say(pl,"Titan Bay 17 costs "..fmtCoins(TITAN_FEE).." Coins.") return
       end
       pl:SetAttribute("Credits",cred-TITAN_FEE)
       pl:SetAttribute("TitanLeased",true)
       bays[n].owner=pl owned[pl]=n bays[n].bayIndex=n bays[n].isTitan=true
       pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
       setBayLabel(n,pl.Name) setRegistryBayAttr(n,pl.Name) syncCoopAttrs(n)
-      say(pl,"TITAN MEGA-YARD 17 LEASED (-"..tostring(TITAN_FEE).." SC)! 25×15×35 grid & bonus payouts active!")
+      say(pl,"TITAN BAY 17 UNLOCKED (-"..fmtCoins(TITAN_FEE).." Coins)! 25×15×35 grid & +"..TITAN_BONUS_PCT.."% sales!")
      else
       bays[n].owner=pl owned[pl]=n bays[n].bayIndex=n bays[n].isTitan=(n==17)
       pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
@@ -1795,7 +1949,7 @@ return function(signal)
    root.CFrame=F(exitPos)
    return
   end
-  if (action=="InvitePlayer" or action=="ToggleBuilder" or action=="ToggleRemoveAny" or action=="KickGuest") and near(i) and b.owner==pl then
+  if (action=="InvitePlayer" or action=="InviteBuilder" or action=="ToggleBuilder" or action=="ToggleRemoveAny" or action=="KickGuest") and near(i) and b.owner==pl then
    if action=="InvitePlayer" then
     if type(n)~="number" or n==pl.UserId then return end
     local targetPl=findOnlinePlayer(n)
@@ -1804,6 +1958,18 @@ return function(signal)
     syncCoopAttrs(i)
     signal:FireClient(targetPl,"","CoopInvite",{bay=i,ownerName=pl.Name,ownerId=pl.UserId,isTitan=(i==17)})
     say(pl,"Invited "..targetPl.Name.." to Bay "..i..".")
+   elseif action=="InviteBuilder" then
+    if type(n)~="number" or n==pl.UserId then return end
+    local targetPl=findOnlinePlayer(n)
+    if not targetPl then say(pl,"Player is not online.") return end
+    b.invited[n]=true
+    b.builders[n]=true
+    targetPl:SetAttribute("CoopBay",i)
+    targetPl:SetAttribute("CoopOwnerId",pl.UserId)
+    syncCoopAttrs(i)
+    signal:FireClient(targetPl,"","CoopInvite",{bay=i,ownerName=pl.Name,ownerId=pl.UserId,isTitan=(i==17)})
+    say(targetPl,pl.Name.." invited you to build in Bay "..i.."!")
+    say(pl,"Invited "..targetPl.Name.." as a builder in Bay "..i.."!")
    elseif action=="ToggleBuilder" then
     if type(n)~="number" or n==pl.UserId then return end
     local targetPl=findOnlinePlayer(n)
@@ -1839,6 +2005,30 @@ return function(signal)
     if type(n)~="number" or n==pl.UserId then return end
     b.invited[n]=nil
     b.builders[n]=nil
+    local removedCount=0
+    if b.contribs and b.blocks then
+     for j=#b.blocks,1,-1 do
+      if b.contribs[j]==n then
+       table.remove(b.blocks,j)
+       table.remove(b.contribs,j)
+       if b.links then
+        local kept={}
+        for _,l in b.links do
+         if l[1]~=j and l[2]~=j then
+          table.insert(kept,{l[1]>j and l[1]-1 or l[1],l[2]>j and l[2]-1 or l[2],l[3]})
+         end
+        end
+        b.links=kept
+       end
+       removedCount+=1
+      end
+     end
+    end
+    if removedCount>0 then
+     b.lastContribUsers=b.lastContribUsers or {}
+     b.lastContribUsers[n]=true
+     draw(i)
+    end
     local targetPl=findOnlinePlayer(n)
     if targetPl then
      if targetPl:GetAttribute("CoopBay")==i then
@@ -1855,8 +2045,9 @@ return function(signal)
       tRoot.AssemblyLinearVelocity=V(0,0,0)
       tRoot.CFrame=F(registrySpawnPos(registryForBay(i)))
      end
-     say(targetPl,"You were removed from "..pl.Name.."'s Bay "..i..".")
-     say(pl,"Removed "..targetPl.Name.." from Bay "..i..".")
+     local extra=removedCount>0 and (" ("..removedCount.." block(s) returned)") or ""
+     say(targetPl,"You were removed from "..pl.Name.."'s Bay "..i.."."..extra)
+     say(pl,"Removed "..targetPl.Name.." from Bay "..i.."."..extra)
     else
      say(pl,"Removed guest from Bay "..i..".")
     end
@@ -1868,14 +2059,72 @@ return function(signal)
    local pilot,reason=frame.validate(b.blocks)
    if not pilot then say(pl,reason) return end
    b.assembled=true draw(i)
-   say(pl,"Assembly complete. Press F at the helm to board.")
+   say(pl,"Ship locked and ready! Press F at the helm to board.")
+   return
+  end
+  if action=="AssembleAndBoard" and near(i) then
+   if not b.assembled then
+    local pilot,reason=frame.validate(b.blocks)
+    if not pilot then say(pl,reason) return end
+    b.assembled=true draw(i)
+   end
+   local seat=b.seat
+   local h=char:FindFirstChild("Humanoid")
+   if seat and seat.Parent and not seat.Occupant and h and (h.Health==nil or h.Health>0) and not h.Sit then
+    if b.prompt and b.prompt.Parent then b.prompt.Enabled=false end
+    h.PlatformStand=false
+    seat:Sit(h)
+    task.delay(.2,function()
+     if not seat.Parent or b.seat~=seat then return end
+     if seat.Occupant~=h then
+      if b.prompt and b.prompt.Parent then b.prompt.Enabled=true end
+      say(pl,"Ship ready! Press F at the helm to board.")
+      return
+     end
+     b.jump=h:GetStateEnabled(Enum.HumanoidStateType.Jumping)
+     h:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
+     b.pilot=char h.AutoRotate=false
+     char:SetAttribute("PlanetLanded",nil)
+     char:SetAttribute("ZeroGEVA",nil)
+     char:SetAttribute("Piloting",true)
+    end)
+   else
+    say(pl,"Ship locked and ready! Press F at the helm to board.")
+   end
+   return
+  end
+  if action=="AutoWireAll" and near(i) and not b.assembled then
+   b.links=b.links or {}
+   local srcIdx=findHelm(b.blocks)
+   if not srcIdx then
+    for idx,blk in b.blocks do
+     if isController(blk[4]) then srcIdx=idx break end
+    end
+   end
+   if not srcIdx then
+    say(pl,"Place a Cockpit, Helm, or Button first!")
+    return
+   end
+   local added=0
+   for idx,blk in b.blocks do
+    if idx~=srcIdx and isControllable(blk[4]) and not dstLinked(b.links,idx) then
+     table.insert(b.links,{srcIdx,idx,defaultChannel(blk[4])})
+     added+=1
+    end
+   end
+   if added>0 then
+    draw(i)
+    say(pl,"Auto-wired "..added.." device(s) to smart channels!")
+   else
+    say(pl,"All devices are already wired!")
+   end
    return
   end
   if action=="Unassemble" then
    if not b.assembled or not near(i) then return end
-   if b.pilot then say(pl,"Pilot must exit before unlocking assembly.") return end
+   ejectAllSeated(b)
    b.assembled=false draw(i)
-   say(pl,"Assembly unlocked. Press B to modify your ship.")
+   say(pl,"Ship unlocked! Press B to edit your ship.")
    return
   end
   if action=="TransferCargo" then
@@ -1921,11 +2170,11 @@ return function(signal)
    b.shipCargo=b.shipCargo or {}
    local moved={}
    local hasShip=false
+   local fromPlayer={}
    for _,k in DEPOSIT_ITEMS do
     local amt=b.shipCargo[k]
     if type(amt)=="number" and amt>0 then
      moved[k]=(moved[k] or 0)+amt
-     b.shipCargo[k]=0
      hasShip=true
     end
    end
@@ -1934,22 +2183,27 @@ return function(signal)
      local avail=pl:GetAttribute(k) or 0
      if type(avail)=="number" and avail>0 then
       moved[k]=(moved[k] or 0)+avail
-      pl:SetAttribute(k,0)
+      fromPlayer[k]=true
      end
     end
    end
-   b.shipCargo={}
-   setShipCargoKg(pl,b,0)
    if next(moved)==nil then
-    say(pl,"No coffee or ore cargo to transfer to Aster Coffee Exchange.")
+    say(pl,"No coffee or ore cargo to send to Aster Coffee Exchange.")
     return
    end
-   if profiles.depositToVault then
-    local coffeeKg,oreQty=profiles.depositToVault(pl,moved)
-    say(pl,string.format("Transferred %.2f kg coffee (%d ore) to Aster Coffee Exchange! Ride Line T2 East (+25%% bonus).",coffeeKg,oreQty))
-   else
-    say(pl,"Aster Coffee Exchange vault offline.")
+   if not profiles.depositToVault then
+    say(pl,"Aster Coffee Exchange vault offline. Your cargo is safe!")
+    return
    end
+   local okV,coffeeKg,oreQty=pcall(profiles.depositToVault,pl,moved)
+   if not okV then
+    say(pl,"Could not send cargo right now. Your cargo is safe!")
+    return
+   end
+   b.shipCargo={}
+   for k in fromPlayer do pl:SetAttribute(k,0) end
+   setShipCargoKg(pl,b,0)
+   say(pl,string.format("Sent %.2f kg coffee (%d ore) to Aster Coffee Exchange! Ride Line T2 East (+25%% bonus).",coffeeKg or 0,oreQty or 0))
    return
   end
   if action=="SellAtDock" then
@@ -1959,25 +2213,24 @@ return function(signal)
    b.shipCargo=b.shipCargo or {}
    local cat=getOriginsCatalog()
    local titanActive=(pl:GetAttribute("TitanLeased")==true or pl:GetAttribute("Bay")==17)
-   local titanMult=titanActive and ((cat and cat.titanYard and cat.titanYard.marketBonus) or 1.50) or 1
+   local titanMult=titanActive and ((cat and cat.titanYard and cat.titanYard.marketBonus) or (1+TITAN_BONUS_PCT/100)) or 1
    local sold={}
+   local fromPlayer={}
    for _,k in DEPOSIT_ITEMS do
     local amt=b.shipCargo[k]
     if type(amt)=="number" and amt>0 then
      sold[k]=(sold[k] or 0)+amt
     end
    end
-   b.shipCargo={}
    if v=="All" then
     for _,k in DEPOSIT_ITEMS do
      local avail=pl:GetAttribute(k) or 0
      if type(avail)=="number" and avail>0 then
       sold[k]=(sold[k] or 0)+avail
-      pl:SetAttribute(k,0)
+      fromPlayer[k]=true
      end
     end
    end
-   setShipCargoKg(pl,b,0)
    local earnedSC=0
    local coffeeKg=0
    local oreQty=0
@@ -1998,14 +2251,17 @@ return function(signal)
     say(pl,"No cargo to sell at dock.")
     return
    end
+   b.shipCargo={}
+   for k in fromPlayer do pl:SetAttribute(k,0) end
+   setShipCargoKg(pl,b,0)
    local credits=pl:GetAttribute("Credits") or 0
    pl:SetAttribute("Credits",math.min(1000000000,credits+earnedSC))
    local note=titanActive and " (TITAN)" or ""
-   say(pl,string.format("Sold %.2f kg coffee & %d ore at Dock wholesale%s   /   +%d SC",coffeeKg,oreQty,note,earnedSC))
+   say(pl,string.format("Sold %.2f kg coffee & %d ore at dock%s   /   +%d Coins",coffeeKg,oreQty,note,earnedSC))
    return
   end
-  if b.assembled and action~="Launch" and action~="Clear" and action~="Save" and action~="Unassemble" and action~="TransferCargo" and action~="TransferToExchange" and action~="SellAtDock" then
-   say(pl,"Assembly locked. Clear deck to recover your modules.") return
+  if b.assembled and action~="Launch" and action~="Clear" and action~="Save" and action~="Unassemble" and action~="TransferCargo" and action~="TransferToExchange" and action~="SellAtDock" and action~="AssembleAndBoard" then
+   say(pl,"Ship is locked. Click UNLOCK TO EDIT!") return
   end
   if action=="Launch" then
    if not b.assembled or not b.seat or b.pilot~=char or b.seat.Occupant~=char:FindFirstChild("Humanoid") then
@@ -2030,15 +2286,24 @@ return function(signal)
   if action=="Purchase" then
    say(pl,"Take T1 to the ship parts exchange.") return
   elseif action=="Example" then
+   local starter={{0,0,-1,2},{0,0,0,4},{0,0,1,3},{1,0,0,1},{-1,0,0,1},{0,0,-2,5}}
+   local checkLeft=remainingForPlayer(pl,starter,i)
+   local miss=missingNames(checkLeft)
+   if #miss>0 then
+    say(pl,"Need blocks for Starter Ship: "..table.concat(miss,", "))
+    return
+   end
+   ejectAllSeated(b)
    if b.contribs then
     b.lastContribUsers=b.lastContribUsers or {}
     for _,uid in b.contribs do if uid then b.lastContribUsers[uid]=true end end
    end
-   b.blocks={{0,0,-1,2},{0,0,0,4},{0,0,1,3},{1,0,0,1},{-1,0,0,1},{0,0,-2,5}}
+   b.blocks=starter
    b.contribs={}
    for j=1,#b.blocks do b.contribs[j]=b.owner and b.owner.UserId end
    b.links=sanitizeLinks(b.blocks,nil)
   elseif action=="Clear" then
+   ejectAllSeated(b)
    if b.contribs then
     b.lastContribUsers=b.lastContribUsers or {}
     for _,uid in b.contribs do if uid then b.lastContribUsers[uid]=true end end
@@ -2047,7 +2312,8 @@ return function(signal)
   elseif action=="Save" or action=="Load" then
    busy[pl]=true
    local save=action=="Save"
-   local slot=(type(v)=="number" and v%1==0 and v>=1 and v<=4) and v or 1
+   local rawSlot=(type(v)=="number") and v or n
+   local slot=(type(rawSlot)=="number" and rawSlot%1==0 and rawSlot>=1 and rawSlot<=4) and rawSlot or 1
    local result,links=profiles.blueprint(pl,save and b.blocks or nil,save and b.links or nil,slot)
    busy[pl]=nil
    if not pl.Parent or not owned[pl] then return end
@@ -2067,13 +2333,17 @@ return function(signal)
     local entry=(r and r~=0) and {block[1],block[2],block[3],block[4],r} or {block[1],block[2],block[3],block[4]}
     local bx0,bx1,by0,by1,bz0,bz1=frame.bounds(entry)
     if bx0<-lim[1] or bx1>lim[1] or by0<0 or by1>lim[2] or bz0<-lim[3] or bz1>lim[3] then
-     say(pl,"Blueprint exceeds this drydock's bounds.") return
+     say(pl,"Ship is too big for this bay! Try a Capital Bay or Titan Bay 17.") return
     end
     cleanPlan[#cleanPlan+1]=entry
    end
    local checkLeft=remainingForPlayer(pl,cleanPlan,i)
-   for _,left in checkLeft do if left<0 then say(pl,"Blueprint exceeds current stock.") return end end
+   local miss=missingNames(checkLeft)
+   if #miss>0 then
+    say(pl,"Missing blocks: "..table.concat(miss,", ")) return
+   end
    for j,a in cleanPlan do for k=1,j-1 do if frame.distance(a,cleanPlan[k])==0 then say(pl,"Blueprint overlaps existing modules.") return end end end
+   ejectAllSeated(b)
    if b.contribs then
     b.lastContribUsers=b.lastContribUsers or {}
     for _,uid in b.contribs do if uid then b.lastContribUsers[uid]=true end end

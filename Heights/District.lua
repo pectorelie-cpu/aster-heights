@@ -82,8 +82,16 @@ local function terrace()
  lit(0,20.18,-7,63,.18,.18,gold)
  sign(0,24.7,-8.32,38,7,"A S T E R",gold)
  for _,x in {-1,1} do
-  p(x*93,3,-61,1,6,118,ice,mat.Glass,true)
-  lit(x*93,6,-61,.28,.16,118,ice)
+  if x<0 then
+   p(-93,3,-61,1,6,118,ice,mat.Glass,true)
+   lit(-93,6,-61,.28,.16,118,ice)
+  else
+   for _,span in {{-120,-55},{-37,-2}} do
+    local cz,len=(span[1]+span[2])*.5,span[2]-span[1]
+    p(93,3,cz,1,6,len,ice,mat.Glass,true)
+    lit(93,6,cz,.28,.16,len,ice)
+   end
+  end
  end
  for _,span in {{-93,0},{18,93}} do
   local x,w=(span[1]+span[2])*.5,span[2]-span[1]
@@ -116,12 +124,12 @@ local function tower()
   lit(-60+k*24,47+rise/2,108.61,.14,68+rise,.08,ice)
  end
  for _,s in {-1,1} do
-  p(66.9*s,46.6,103,2.4,74,7,bone)
+  p(66.9*s,46.6+rise/2,103,2.4,74+rise,7,bone)
   for i=1,8 do
-   p(s*(66.88+i*.13),47,70+i*3.1,2.1,71,1.33,i%2==1 and bronze or navy)
+   p(s*(66.88+i*.13),47+rise/2,70+i*3.1,2.1,71+rise,1.33,i%2==1 and bronze or navy)
   end
-  p(64*s,45,54,4,81,4,bone)
-  lit(64*s,46,51.9,.26,74,.16,gold)
+  p(64*s,45+rise/2,54,4,81+rise,4,bone)
+  lit(64*s,46+rise/2,51.9,.26,74+rise,.16,gold)
  end
  p(0,34.41,31,139,1.3,53,navy)
  lit(0,34.07,4.43,136,.18,.14,ice)

@@ -9,7 +9,7 @@ task.spawn=function(f)f()end
 local heartbeat=event()
 heartbeat.Wait=function()return .05 end
 game.RunService={Heartbeat=heartbeat}
-local script={Parent={Registry={blueprint=function(p,plan,links)if plan then p.plan=table.clone(plan) if links~=nil then p.links=table.clone(links) end return true end return p.plan,p.links end}}}
+local script={Parent={Registry={blueprint=function(p,plan,links,slot)local s=slot or 1 p.slots=p.slots or {} if plan then p.slots[s]={plan=table.clone(plan),links=links~=nil and table.clone(links) or (p.slots[s] and p.slots[s].links)} return true end local e=p.slots[s] return e and e.plan,e and e.links end}}}
 local function require(f)return f end
 script.Parent.Airframe=(function()
 ${fs.readFileSync('Heights/Airframe.lua','utf8').replace(/^\uFEFF/,'')}
@@ -133,6 +133,7 @@ for n=1,12 do
  assert(crewSeat,"expected CrewSeat on assembled kind 12")
  local crewPrompt=crewSeat:FindFirstChild("ProximityPrompt")
  crewPrompt.Enabled=true
+ send(pl,"InvitePlayer",visitor.UserId)
  local vHum=visitor.Character:FindFirstChild("Humanoid") or Instance.new("Humanoid",visitor.Character) vHum.Health=100 vHum.Sit=false
  local vOld=rider.Position rider.Position=crewSeat.Position
  crewPrompt.Triggered.callback(visitor)
@@ -154,6 +155,17 @@ for n=1,12 do
  send(pl,"Example") assert(pl.attrs.Used==6 and pl.attrs.Stock9==1,"example 2")
  send(pl,"Save") send(pl,"Clear") assert(pl.attrs.Used==0)
  send(pl,"Load") assert(pl.attrs.Used==6)
+ -- Verify Blueprint Slots 2 & 3 save/load independently without clobbering Slot 1
+ send(pl,"Save",2)
+ send(pl,"Clear") assert(pl.attrs.Used==0)
+ send(pl,"Edit",0,{0,0,0,2,0}) send(pl,"Edit",0,{0,0,1,3,0})
+ send(pl,"Save",3)
+ send(pl,"Clear")
+ send(pl,"Load",2) assert(pl.attrs.Used==6,"Slot 2 load mismatch")
+ send(pl,"Clear")
+ send(pl,"Load",3) assert(pl.attrs.Used==2,"Slot 3 load mismatch")
+ send(pl,"Clear")
+ send(pl,"Load",1) assert(pl.attrs.Used==6,"Slot 1 must remain intact")
  send(pl,"Edit",0,{0,0,-2,0}) assert(pl.attrs.Stock5==2)
  send(pl,"Edit",0,{0,0,0,0}) assert(pl.attrs.Used==4)
  send(pl,"Edit",0,{9,1,1,2}) assert(pl.attrs.Used==4)

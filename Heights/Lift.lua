@@ -53,7 +53,9 @@ return function(signal)
   for i=1,roof do landings[i]={} end
   for _,node in shaft:GetDescendants() do
    local i=node:GetAttribute("DoorFloor")
-   if i then table.insert(i==0 and inner or landings[i],{node,node:GetAttribute("DoorOffset")})
+   if i then
+    local bucket=i==0 and inner or landings[i]
+    if bucket then table.insert(bucket,{node,node:GetAttribute("DoorOffset")}) end
    elseif node.Name=="Call terminal" then hall[node:GetAttribute("Landing")]=node
    elseif node:GetAttribute("FloorDisplay") then displays[node:GetAttribute("FloorDisplay")]=node end
   end
@@ -101,7 +103,7 @@ return function(signal)
   end
   if verb=="Call" and type(i)=="number" and hall[i] then
    local r=pl.Character and pl.Character.PrimaryPart
-   if r and r.Position.X<65.4 and (r.Position-hall[i].Position).Magnitude<10 then
+   if r and r.Position.X<66.2 and (r.Position-hall[i].Position).Magnitude<=12 then
     call(i) signal:FireClient(pl,not busy and current==i and "The elevator is here." or string.format("Elevator requested on level %02d",i),"Chime")
    end
    return
@@ -127,7 +129,7 @@ return function(signal)
    if root and inside(root) and not root.Anchored then
     root.Anchored=true riders[root]=root.CFrame
     root:SetAttribute("LiftOffset",root.Position.Y-floor.Position.Y)
-    signal:FireClient(pl,"Level 0"..target.."   /   "..(target==roof and "Rooftop party" or target==1 and "Lobby" or "Guest suites"),"Door")
+    signal:FireClient(pl,string.format("Level %02d   /   %s",target,target==roof and "Rooftop party" or target==1 and "Lobby" or "Guest suites"),"Door")
    end
   end
   local function release()
@@ -155,14 +157,15 @@ return function(signal)
    current=target
    animate(.64,function(t)slide(landings[current],t) slide(inner,t)end)
   end)
-  car:SetAttribute("Departure",nil)
-  release()
   if not ok then
    warn(err) car:PivotTo(F(base+V(73,height(current)-.33,63)))
    slide(inner,1) slide(landings[current],1)
   end
+  car:SetAttribute("Departure",nil)
+  release()
   busy=false
  end
+ local blockerWarn=setmetatable({},{__mode="k"})
  task.spawn(function()
   while task.wait(.18) do
    if #queue==0 then continue end
@@ -170,14 +173,24 @@ return function(signal)
    if to~=current then
     -- Wait until both door tracks are clear.
     local blocked=false
+    local blocker
     for _,pl in players:GetPlayers() do
      local root=pl.Character and pl.Character.PrimaryPart
      if root then
       local rel=root.Position-floor.Position
-      if math.abs(rel.X+6.6)<1.7 and math.abs(rel.Z)<4.4 and rel.Y>0 and rel.Y<10 then blocked=true end
+      if math.abs(rel.X+6.6)<1.7 and math.abs(rel.Z)<4.4 and rel.Y>0 and rel.Y<10 then blocked=true blocker=pl end
      end
     end
-    if blocked then call(to) else trip(to) task.wait(3.2) end
+    if blocked then
+     if blocker and os.clock()>=(blockerWarn[blocker] or 0) then
+      blockerWarn[blocker]=os.clock()+2.5
+      signal:FireClient(blocker,"Step clear of elevator doors","Chime")
+     end
+     call(to)
+    else
+     trip(to)
+     task.wait(1.2)
+    end
    end
   end
  end)

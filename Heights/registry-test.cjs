@@ -195,12 +195,32 @@ handler(buyer,"BuyCart",{
 })
 local expectedCost=350+1630+10500+600+480+380+2*35+15
 assert(buyer.Credits==preCartCred-expectedCost and buyer.Stock106==1 and buyer.Stock111==1 and buyer.Stock120==1 and buyer.Stock122==1 and buyer.Stock123==1 and buyer.Stock128==1 and buyer.CoffeePizza==2 and buyer.CyberEspresso==3,"BuyCart atomic commit failed")
--- Titan +25% Sell Market bonus
+-- Titan +25% Sell Market bonus + TitanLeased persistence across reconnect
 buyer:SetAttribute("TitanLeased",true)
 buyer:SetAttribute("Ore",10)
 local tb=buyer.Credits
 handler(buyer,"Sell","Ore",10)
 assert(buyer.Ore==0 and buyer.Credits==tb+math.ceil(10*8*1.25),"Titan +25% sell bonus failed")
+-- Verify Coffee / 1 kg arbitrage fix & Stock105 starter cap
+assert(catalog.products[6][2]==95,"Coffee / 1 kg must be 95 Coins to prevent arbitrage")
+assert(buyer.Stock105==2,"new profile must start with Stock105==2")
+-- Verify <100g partial gram sale rejection & atomic SellAll
+buyer:SetAttribute("AlbaRaw",500)
+buyer:SetAttribute("JavaRaw",300)
+local pre1g=buyer.Credits
+handler(buyer,"Sell","AlbaRaw",1)
+assert(buyer.AlbaRaw==500 and buyer.Credits==pre1g,"partial <100g gram sale must be rejected")
+handler(buyer,"SellAll")
+assert(buyer.AlbaRaw==0 and buyer.JavaRaw==0 and buyer.Credits>pre1g,"atomic SellAll must sell all commodities & coffee grades")
+-- Verify BuyBlock quantity (1..25) and Bank auto-spend shortfall
+buyer:SetAttribute("Credits",100)
+buyer:SetAttribute("Bank",2000)
+handler(buyer,"BuyBlock",106,3)
+assert(buyer.Stock106==4 and buyer.Credits==0 and buyer.Bank==1050,"BuyBlock qty=3 with Bank auto-spend failed")
+-- Verify TitanLeased survives reconnect
+close(buyer)
+local buyerBack=guest(88) register(buyerBack)
+assert(buyerBack.TitanLeased==true,"TitanLeased must persist across reconnect")
 workspace.FindFirstChild=_origFFC2
 handler(back,"Reset") assert(not back.respawn) handler(back,"Reset") assert(back.respawn and not back.Faction)
 close(back)

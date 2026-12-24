@@ -24,7 +24,9 @@ run:BindToRenderStep("AsterCabin",Enum.RenderPriority.Camera.Value-3,function()
  end
 end)
 task.spawn(function()
- local lift=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Dry docks"):WaitForChild("L2")
+ local docks=(workspace:GetAttribute("AsterMap") and workspace:WaitForChild("Map") or workspace):WaitForChild("Dry docks",10)
+ local lift=docks and (workspace:GetAttribute("AsterMap") and docks:FindFirstChild("L2") or docks:WaitForChild("L2",4))
+ if not lift then return end
  run:BindToRenderStep("L2Ride",Enum.RenderPriority.Camera.Value-4,function()
   local start=lift:GetAttribute("Start")
   local from=lift:GetAttribute("From")

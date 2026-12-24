@@ -26,7 +26,7 @@ end
 local profiles={}
 local api={}
 local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CyberEspresso","MedGelCoffee","CaramelEnergyBar","NitroColdBrew","CoffeePizza","CoffeeBurger"}
-local STARTER_CAP={[18]=2,[32]=1,[34]=2,[101]=8,[102]=4,[103]=2,[104]=2}
+local STARTER_CAP={[18]=2,[32]=1,[34]=2,[101]=8,[102]=4,[103]=2,[104]=2,[105]=2}
 local LEGACY_STARTER={
  Plates=2,Cockpits=1,Reactors=1,Gyros=1,Retro=2,
  OxygenTanks=0,FuelTanks=0,CargoPods=0,MiningDrills=0,
@@ -123,9 +123,14 @@ local function cleanVault(raw)
 end
 local function titanMultFor(p)
  local active=p:GetAttribute("TitanLeased")==true or p:GetAttribute("Bay")==17
- if not active then return 1,false end
- local mult=(catalog.titanYard and catalog.titanYard.marketBonus) or 1.50
- return mult,true
+ local mult=(catalog.titanYard and catalog.titanYard.marketBonus) or 1.25
+ if not active then return 1,false,0 end
+ local pct=math.floor((mult-1)*100+0.5)
+ return mult,true,pct
+end
+local function toolNameFor(tier)
+ local t=catalog.handTools and catalog.handTools[tier]
+ return t and t.name or ("Tier "..tostring(tier).." tool")
 end
 local function lineSellValue(key,qty,bonusMult,titanMult)
  if qty<=0 then return 0 end
@@ -139,9 +144,30 @@ local function lineSellValue(key,qty,bonusMult,titanMult)
   end
  end
  if base<=0 then return 0 end
- local earned=bonusMult~=1 and math.ceil(base*bonusMult) or math.ceil(base)
- if titanMult~=1 then earned=math.ceil(earned*titanMult) end
- return earned
+ local total=base*bonusMult*titanMult
+ if GRAM_KEYS[key] and qty<100 then
+  return math.max(1,math.floor(total+0.5))
+ end
+ return math.ceil(total-1e-9)
+end
+local function spendCoins(p,cost)
+ local cash=number(p:GetAttribute("Credits"))
+ local bank=number(p:GetAttribute("Bank"))
+ if cost<=0 then return true,0 end
+ if cash>=cost then
+  p:SetAttribute("Credits",cash-cost)
+  return true,0
+ end
+ if cash+bank>=cost then
+  local fromBank=cost-cash
+  p:SetAttribute("Credits",0)
+  p:SetAttribute("Bank",bank-fromBank)
+  return true,fromBank
+ end
+ return false,0
+end
+local function bankNote(fromBank)
+ return fromBank>0 and (" (paid "..fromBank.." from Bank)") or ""
 end
 local function syncVaultAttrs(p,r)
  local vault=r and r.vault or {}
@@ -231,6 +257,7 @@ local function restore(p,r,v)
   r.f=v.f r.g=v.g r.s=valid(v.s,#catalog.suits) and v.s or 1
  end
  apply(p,r)
+ p:SetAttribute("TitanLeased",v.titanLeased==true or nil)
  syncSlotCounts(p,r)
  syncVaultAttrs(p,r)
  for i,count in {2+p:GetAttribute("Plates"),1+p:GetAttribute("Cockpits"),1+p:GetAttribute("Reactors"),1+p:GetAttribute("Gyros"),2+p:GetAttribute("Retro"),p:GetAttribute("OxygenTanks"),p:GetAttribute("FuelTanks"),p:GetAttribute("CargoPods"),p:GetAttribute("MiningDrills"),1+p:GetAttribute("Batteries"),p:GetAttribute("Generators"),p:GetAttribute("CrewSeats"),p:GetAttribute("Roasters"),p:GetAttribute("Infusers"),p:GetAttribute("Spotlights"),p:GetAttribute("Wings"),p:GetAttribute("ShieldCaps")} do
@@ -283,6 +310,7 @@ local function save(p,reset)
    if type(amt)=="number" and amt%1==0 and amt>0 then vaultOut[k]=math.min(1000000000,amt) end
   end
   row.vault=vaultOut
+  row.titanLeased=p:GetAttribute("TitanLeased")==true or nil
   for _,key in fields do row[key]=number(p:GetAttribute(key)) end
  end
  local ok,value
@@ -347,7 +375,7 @@ function api.sellVault(p,mode)
  mode=(mode=="Vault" or mode=="Personal" or mode=="All") and mode or "Vault"
  local sellVaultFlag=(mode=="Vault" or mode=="All")
  local sellPersonalFlag=(mode=="Personal" or mode=="All")
- local titanMult,titanBonus=titanMultFor(p)
+ local titanMult,titanBonus,titanPct=titanMultFor(p)
  local earnedSC=0
  local soldCoffeeKg=0
  local soldOre=0
@@ -385,7 +413,7 @@ function api.sellVault(p,mode)
  local cash=number(p:GetAttribute("Credits"))
  p:SetAttribute("Credits",math.min(1000000000,cash+earnedSC))
  if r.online then save(p) end
- local summary=string.format("Sold everything for +%d Coins! (+25%% Coffee Shop Bonus!%s)",earnedSC,titanBonus and " +50% Titan!" or "")
+ local summary=string.format("Sold everything for +%d Coins! (+25%% Coffee Shop Bonus!%s)",earnedSC,titanBonus and (" +"..titanPct.."% Titan!") or "")
  return earnedSC,summary
 end
 local FRIENDLY_VAULT_NAMES={
@@ -423,39 +451,49 @@ function api.sellExchangeItem(p,key,amountOrAll)
    return 0,"Invalid amount"
   end
   want=amountOrAll
+  if GRAM_KEYS[key] and want<100 and want<totalHave then
+   return 0,"Sell at least 100g (or tap SELL ALL)!"
+  end
  end
  local fromVault=math.min(vHave,want)
  local fromBag=want-fromVault
  if fromVault>0 then r.vault[key]=vHave-fromVault end
  if fromBag>0 then p:SetAttribute(key,pHave-fromBag) end
- local titanMult,titanBonus=titanMultFor(p)
+ local titanMult,titanBonus,titanPct=titanMultFor(p)
  local earnedSC=lineSellValue(key,want,EXCHANGE_BONUS,titanMult)
  syncVaultAttrs(p,r)
  if earnedSC<=0 then return 0,"Nothing to sell" end
  local cash=number(p:GetAttribute("Credits"))
  p:SetAttribute("Credits",math.min(1000000000,cash+earnedSC))
  if r.online then save(p) end
- local titanNote=titanBonus and " +25% Titan!" or ""
+ local titanNote=titanBonus and (" +"..titanPct.."% Titan!") or ""
  local summary=string.format("Sold %s for +%d Coins! (+25%% Bonus!%s)",FRIENDLY_VAULT_NAMES[key],earnedSC,titanNote)
  return earnedSC,summary
 end
 function api.roastVault(p,stage)
  local r=profiles[p]
- if not r then return 0 end
+ if not r then return 0,"Profile unavailable" end
  r.vault=r.vault or {}
  local order
  local pulled=0
  if stage=="ProcessAll" then
   order={"Roast","Grind","Infuse"}
   -- One-click upgrade: pull raw/roasted/ground coffee from personal backpack into vault first.
+  -- Only pull multiples of 10g for raw planet beans (AlbaRaw/JavaRaw) so <10g never vanishes.
   for _,k in PROCESS_ALL_PERSONAL_KEYS do
    local have=number(p:GetAttribute(k))
+   if k=="AlbaRaw" or k=="JavaRaw" then
+    have=math.floor(have/10)*10
+   end
    if have>0 then
     local cur=number(r.vault[k])
     local add=math.min(have,1000000000-cur)
+    if k=="AlbaRaw" or k=="JavaRaw" then
+     add=math.floor(add/10)*10
+    end
     if add>0 then
      r.vault[k]=cur+add
-     p:SetAttribute(k,have-add)
+     p:SetAttribute(k,number(p:GetAttribute(k))-add)
      pulled+=add
     end
    end
@@ -463,10 +501,12 @@ function api.roastVault(p,stage)
  elseif ROAST_STAGES[stage] then
   order={stage}
  else
-  return 0
+  return 0,"Unknown roastery stage"
  end
  local countConverted=0
+ local convertedKg,convertedG=0,0
  local infusedAdded=0
+ local infusedKg,infusedG=0,0
  for _,st in order do
   for _,pair in ROAST_STAGES[st] do
    local src,dst=pair[1],pair[2]
@@ -480,6 +520,7 @@ function api.roastVault(p,stage)
       r.vault[src]=qty-outQty*10
       r.vault[dst]=cur+outQty
       countConverted+=outQty
+      convertedG+=outQty
      end
     else
      local add=math.min(qty,1000000000-cur)
@@ -487,7 +528,11 @@ function api.roastVault(p,stage)
       r.vault[src]=qty-add
       r.vault[dst]=cur+add
       countConverted+=add
-      if st=="Infuse" then infusedAdded+=add end
+      if GRAM_KEYS[dst] then convertedG+=add else convertedKg+=add end
+      if st=="Infuse" then
+       infusedAdded+=add
+       if GRAM_KEYS[dst] then infusedG+=add else infusedKg+=add end
+      end
      end
     end
    end
@@ -495,7 +540,32 @@ function api.roastVault(p,stage)
  end
  syncVaultAttrs(p,r)
  if countConverted>0 or pulled>0 then queueSave(p,r) end
- return stage=="ProcessAll" and infusedAdded or countConverted
+ local function fmtQty(kg,g)
+  if kg>0 and g>0 then return kg.." kg and "..g.." g"
+  elseif kg>0 then return kg.." kg"
+  elseif g>0 then return g.." g"
+  else return "" end
+ end
+ local msg
+ if stage=="ProcessAll" then
+  local amt=fmtQty(infusedKg,infusedG)
+  if amt~="" then
+   msg="Made "..amt.." Super Coffee! Ready to sell!"
+  elseif countConverted>0 then
+   msg="Upgraded your coffee beans! Ready to sell!"
+  else
+   msg="Need at least 10g of planet beans (or 1 kg raw coffee) to roast!"
+  end
+ else
+  local verb=stage=="Roast" and "Roasted" or (stage=="Grind" and "Ground" or "Infused")
+  local amt=fmtQty(convertedKg,convertedG)
+  if amt~="" then
+   msg=verb.." "..amt.." of coffee!"
+  else
+   msg="No beans ready to "..string.lower(stage).." right now!"
+  end
+ end
+ return stage=="ProcessAll" and infusedAdded or countConverted,msg
 end
 function api.blueprint(p,plan,links,slot)
  local r=profiles[p]
@@ -602,6 +672,7 @@ local function nearSet(p,nameSet)
  local map=workspace:FindFirstChild("Map")
  if map then
   if checkContainer(map:FindFirstChild("Exchange"),nameSet,pos) then return true end
+  if checkContainer(map:FindFirstChild("Aster Coffee Exchange"),nameSet,pos) then return true end
   if checkContainer(map:FindFirstChild("Aster Valley"),nameSet,pos) then return true end
   if checkContainer(map:FindFirstChild("Aster Hotel"),nameSet,pos) then return true end
  end
@@ -631,34 +702,39 @@ event.OnServerEvent:Connect(function(p,action,n,s)
  end
  if not r.f or os.clock()<(r.next or 0) then return end
  r.next=os.clock()+.18
- local cash=p:GetAttribute("Credits")
- local bank=p:GetAttribute("Bank")
+ local cash=number(p:GetAttribute("Credits"))
+ local bank=number(p:GetAttribute("Bank"))
  if action=="Deposit" or action=="Withdraw" then
   if not near(p,"BankTerminal") then return end
   local balance=action=="Deposit" and cash or bank
   if n=="All" then n=balance end
-  if not valid(n,balance) then tell(p,"Insufficient balance") return end
+  if not valid(n,balance) then tell(p,"Not enough Coins!") return end
   local delta=action=="Deposit" and n or -n
   if math.max(cash-delta,bank+delta)>1000000000 then return end
   p:SetAttribute("Credits",cash-delta) p:SetAttribute("Bank",bank+delta)
-  tell(p,action.." complete   /   "..n.." SC")
+  tell(p,action.." complete   /   "..n.." Coins")
  elseif action=="Buy" or action=="Grant" then
   if not valid(n,#catalog.products+(action=="Grant" and #catalog.devParts or 0)) then return end
   if action=="Grant" then if not r.dev then return end
   elseif not nearAnyKiosk(p) then return end
   local item=catalog.products[n] or catalog.devParts[n-#catalog.products]
   if action=="Buy" and item[6] and (p:GetAttribute("ToolTier") or 1)<item[6] then
-   tell(p,"Unlock Mk-III Quantum Extractor (Tier 4) first") return
+   tell(p,"Unlock "..toolNameFor(item[6]).." (Tier "..item[6]..") first") return
   end
   local price=action=="Buy" and item[2] or 0
   local qty=p:GetAttribute(item[3]) or 0
-  if cash<price then tell(p,"Insufficient credits") return end
   if qty>=item[4] then tell(p,"Capacity reached") return end
-  p:SetAttribute("Credits",cash-price) p:SetAttribute(item[3],qty+1)
+  local fromBank=0
+  if action=="Buy" then
+   local okPaid
+   okPaid,fromBank=spendCoins(p,price)
+   if not okPaid then tell(p,"Not enough Coins (need "..price.." Coins)") return end
+  end
+  p:SetAttribute(item[3],qty+1)
   if item[5] then
    local stock="Stock"..item[5] p:SetAttribute(stock,(p:GetAttribute(stock) or 0)+1)
   end
-  tell(p,item[1].." added")
+  tell(p,item[1].." added"..bankNote(fromBank))
  elseif action=="BuyBlock" or action=="GrantBlock" then
   if not valid(n,MAX_BLOCK_ID) then return end
   local isGrant=action=="GrantBlock"
@@ -673,30 +749,47 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   if not isGrant then
    if info.devOnly and not r.dev then return end
    if info.requiresTool and (p:GetAttribute("ToolTier") or 1)<info.requiresTool then
-    tell(p,"Unlock Mk-III Quantum Extractor (Tier "..info.requiresTool..") first") return
+    tell(p,"Unlock "..toolNameFor(info.requiresTool).." (Tier "..info.requiresTool..") first") return
    end
   end
-  local qty=isGrant and ((type(s)=="number" and s%1==0) and math.clamp(s,1,50) or 1) or 1
-  local price=isGrant and 0 or info.price
-  if cash<price then tell(p,"Insufficient credits") return end
+  local qty=1
+  if isGrant then
+   qty=(type(s)=="number" and s%1==0) and math.clamp(s,1,50) or 1
+  elseif s~=nil then
+   if not valid(s,25) then tell(p,"Choose 1 to 25 blocks at a time") return end
+   qty=s
+  end
   if n<=17 and info.leg then
    local attr=info.leg[3]
-   local cur=p:GetAttribute(attr) or 0
-   local add=math.min(qty,info.max-cur)
-   if add<=0 then tell(p,"Capacity reached") return end
-   p:SetAttribute("Credits",cash-price)
+   local cur=number(p:GetAttribute(attr))
+   local add=isGrant and math.min(qty,info.max-cur) or qty
+   if add<=0 or cur+add>info.max then tell(p,"Capacity reached") return end
+   local fromBank=0
+   if not isGrant then
+    local cost=info.price*add
+    local okPaid
+    okPaid,fromBank=spendCoins(p,cost)
+    if not okPaid then tell(p,"Not enough Coins (need "..cost.." Coins)") return end
+   end
    p:SetAttribute(attr,cur+add)
    local stock="Stock"..n p:SetAttribute(stock,(p:GetAttribute(stock) or 0)+add)
-   tell(p,info.name.." added"..(add>1 and (" (x"..add..")") or ""))
+   tell(p,info.name.." added"..(add>1 and (" (x"..add..")") or "")..bankNote(fromBank))
   else
    local key=tostring(n)
    local cur=r.capInv[key] or 0
-   local add=math.min(qty,math.min(MAX_CAP_STOCK,info.max)-cur)
-   if add<=0 then tell(p,"Capacity reached") return end
-   p:SetAttribute("Credits",cash-price)
+   local maxCap=math.min(MAX_CAP_STOCK,info.max)
+   local add=isGrant and math.min(qty,maxCap-cur) or qty
+   if add<=0 or cur+add>maxCap then tell(p,"Capacity reached") return end
+   local fromBank=0
+   if not isGrant then
+    local cost=info.price*add
+    local okPaid
+    okPaid,fromBank=spendCoins(p,cost)
+    if not okPaid then tell(p,"Not enough Coins (need "..cost.." Coins)") return end
+   end
    r.capInv[key]=cur+add
    syncCapStock(p,r,n)
-   tell(p,info.name.." added"..(add>1 and (" (x"..add..")") or ""))
+   tell(p,info.name.." added"..(add>1 and (" (x"..add..")") or "")..bankNote(fromBank))
   end
  elseif action=="BuyItem" then
   if not nearAnyKiosk(p) then return end
@@ -707,10 +800,10 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   local cur=number(p:GetAttribute(n))
   if cur+qty>item.max then tell(p,"Capacity reached") return end
   local cost=item.price*qty
-  if cash<cost then tell(p,"Insufficient credits") return end
-  p:SetAttribute("Credits",cash-cost)
+  local okPaid,fromBank=spendCoins(p,cost)
+  if not okPaid then tell(p,"Not enough Coins (need "..cost.." Coins)") return end
   p:SetAttribute(n,cur+qty)
-  tell(p,item.name.." ×"..qty.." added   •   -"..cost.." SC")
+  tell(p,item.name.." ×"..qty.." added   •   -"..cost.." Coins"..bankNote(fromBank))
  elseif action=="BuyCart" then
   if not nearAnyKiosk(p) then return end
   if type(n)~="table" or #n<1 or #n>30 then tell(p,"Invalid order") return end
@@ -747,7 +840,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
     tell(p,"Invalid order item") return
    end
    if info.requiresTool and toolTier<info.requiresTool then
-    tell(p,"Unlock Mk-III Quantum Extractor (Tier "..info.requiresTool..") first") return
+    tell(p,"Unlock "..toolNameFor(info.requiresTool).." (Tier "..info.requiresTool..") first") return
    end
    if id<=17 and info.leg then
     local cur=p:GetAttribute(info.leg[3]) or 0
@@ -769,10 +862,10 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    totalCount+=qty
   end
   if totalCost<0 then tell(p,"Invalid order") return end
-  if cash<totalCost then
-   tell(p,"Insufficient credits (need "..totalCost.." SC)") return
+  local okPaid,fromBank=spendCoins(p,totalCost)
+  if not okPaid then
+   tell(p,"Not enough Coins (need "..totalCost.." Coins)") return
   end
-  p:SetAttribute("Credits",cash-totalCost)
   for _,b in blockPlan do
    local id,qty,info=b.id,b.qty,b.info
    if id<=17 and info.leg then
@@ -791,23 +884,23 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   for key,qty in itemReq do
    p:SetAttribute(key,number(p:GetAttribute(key))+qty)
   end
-  tell(p,"Order complete   /   "..totalCount.." items   •   -"..totalCost.." SC")
+  tell(p,"Order complete   /   "..totalCount.." items   •   -"..totalCost.." Coins"..bankNote(fromBank))
  elseif action=="UpgradeTool" then
   if r.dev and n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
-   tell(p,"Mk-III Quantum Extractor unlocked! Ship Mining Drills now available.")
+   tell(p,toolNameFor(#catalog.handTools).." unlocked! Ship Mining Drills now available.")
   else
    if not (near(p,"MiningTerminal") or near(p,"PartsTerminal")) then return end
    local cur=math.clamp(number(p:GetAttribute("ToolTier")),1,#catalog.handTools)
    if cur>=#catalog.handTools then tell(p,"Max hand tool tier reached") return end
    local nxt=catalog.handTools[cur+1]
-   if cash<nxt.price then tell(p,"Insufficient credits ("..nxt.price.." SC required)") return end
-   p:SetAttribute("Credits",cash-nxt.price)
+   local okPaid,fromBank=spendCoins(p,nxt.price)
+   if not okPaid then tell(p,"Not enough Coins (need "..nxt.price.." Coins)") return end
    p:SetAttribute("ToolTier",cur+1)
    if cur+1>=#catalog.handTools then
-    tell(p,"Mk-III Quantum Extractor unlocked! Ship Mining Drills now available.")
+    tell(p,nxt.name.." unlocked! Ship Mining Drills now available."..bankNote(fromBank))
    else
-    tell(p,"Upgraded to "..nxt.name.."!")
+    tell(p,"Upgraded to "..nxt.name.."!"..bankNote(fromBank))
    end
   end
  elseif action=="Sell" then
@@ -817,19 +910,17 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   for _,row in catalog.commodities do
    if row.key==n then comm=row break end
   end
-  local bonus=catalog.station and catalog.station.bonus or 1.15
-  local titanBonus=p:GetAttribute("TitanLeased")==true or p:GetAttribute("Bay")==17
-  local titanMult=catalog.titanYard and catalog.titanYard.marketBonus or 1.50
-  local bonusNote=(atOrbital and " (+15% ORBITAL BONUS)" or "")..(titanBonus and " (TITAN +50%)" or "")
+  local bonus=atOrbital and (catalog.station and catalog.station.bonus or 1.15) or 1
+  local titanMult,titanBonus,titanPct=titanMultFor(p)
+  local bonusNote=(atOrbital and " (+15% ORBITAL BONUS)" or "")..(titanBonus and (" (TITAN +"..titanPct.."%)") or "")
   if comm then
    local have=number(p:GetAttribute(comm.key))
    local qty=s=="All" and have or s
    if not valid(qty,have) then tell(p,"Nothing to sell") return end
-   local earned=atOrbital and math.ceil(qty*comm.sell*bonus) or (qty*comm.sell)
-   if titanBonus then earned=math.ceil(earned*titanMult) end
+   local earned=math.ceil(qty*comm.sell*bonus*titanMult-1e-9)
    p:SetAttribute(comm.key,have-qty)
    p:SetAttribute("Credits",math.min(1000000000,cash+earned))
-   tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." SC"..bonusNote)
+   tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." Coins"..bonusNote)
   else
    local grade
    if catalog.coffeeGrades then
@@ -839,14 +930,42 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    end
    if not grade then return end
    local have=number(p:GetAttribute(grade.key))
-   local qty=s=="All" and have or s
+   local isAll=(s=="All")
+   local qty=isAll and have or s
    if not valid(qty,have) then tell(p,"Nothing to sell") return end
-   local earned=math.ceil((qty/1000)*grade.sellPerKg*(atOrbital and bonus or 1))
-   if titanBonus then earned=math.ceil(earned*titanMult) end
+   if not isAll and qty<100 and qty<have then
+    tell(p,"Sell at least 100g (or tap SELL ALL)!") return
+   end
+   local total=(qty/1000)*grade.sellPerKg*bonus*titanMult
+   local earned=qty<100 and math.max(1,math.floor(total+0.5)) or math.ceil(total-1e-9)
    p:SetAttribute(grade.key,have-qty)
    p:SetAttribute("Credits",math.min(1000000000,cash+earned))
-   tell(p,"Sold "..qty.." g "..grade.name.."   /   +"..earned.." SC"..bonusNote)
+   tell(p,"Sold "..qty.." g "..grade.name.."   /   +"..earned.." Coins"..bonusNote)
   end
+ elseif action=="SellAll" then
+  local atOrbital=near(p,"OrbitalExchange")
+  if not (atOrbital or near(p,"MiningTerminal") or near(p,"PartsTerminal") or near(p,"BankTerminal")) then return end
+  local bonus=atOrbital and (catalog.station and catalog.station.bonus or 1.15) or 1
+  local titanMult,titanBonus,titanPct=titanMultFor(p)
+  local totalEarned=0
+  for _,row in catalog.commodities or {} do
+   local have=number(p:GetAttribute(row.key))
+   if have>0 then
+    totalEarned+=lineSellValue(row.key,have,bonus,titanMult)
+    p:SetAttribute(row.key,0)
+   end
+  end
+  for _,row in catalog.coffeeGrades or {} do
+   local have=number(p:GetAttribute(row.key))
+   if have>0 then
+    totalEarned+=lineSellValue(row.key,have,bonus,titanMult)
+    p:SetAttribute(row.key,0)
+   end
+  end
+  if totalEarned<=0 then tell(p,"Nothing to sell") return end
+  p:SetAttribute("Credits",math.min(1000000000,cash+totalEarned))
+  local bonusNote=(atOrbital and " (+15% Orbital!)" or "")..(titanBonus and (" (+"..titanPct.."% Titan!)") or "")
+  tell(p,string.format("Sold all cargo for +%d Coins!%s",totalEarned,bonusNote))
  elseif action=="SellExchangeVault" then
   if not nearExchange(p) then
    tell(p,"Visit Aster Coffee Exchange (Line T2 East) to sell at +25%!") return
@@ -854,23 +973,21 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   local mode=(n=="Vault" or n=="Personal" or n=="All") and n or "Vault"
   local _,summary=api.sellVault(p,mode)
   tell(p,summary)
+  return
  elseif action=="SellExchangeItem" then
   if not nearExchange(p) then
    tell(p,"Visit Aster Coffee Exchange (Line T2 East) to sell at +25%!") return
   end
   local _,summary=api.sellExchangeItem(p,n,s)
   tell(p,summary)
+  return
  elseif action=="RoastExchangeVault" then
   if not nearExchange(p) then
    tell(p,"Visit the Industrial Roastery at Aster Coffee Exchange!") return
   end
   local stage=(n=="Roast" or n=="Grind" or n=="Infuse" or n=="ProcessAll") and n or "ProcessAll"
-  local count=api.roastVault(p,stage)
-  if count>0 then
-   tell(p,"Upgraded "..count.." coffee beans into SUPER COFFEE! Now hit Step 2 to sell!")
-  else
-   tell(p,"No coffee beans to upgrade yet! Harvest some beans first.")
-  end
+  local _,msg=api.roastVault(p,stage)
+  tell(p,msg)
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
@@ -927,7 +1044,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    tell(p,"Added +2kg Alba & Java Raw Beans + 50 kg Ore.")
   else return end
  elseif r.dev and action=="Credit" and valid(n,100000) then
-  p:SetAttribute("Credits",math.min(1000000000,cash+n)) tell(p,"Added "..n.." SC")
+  p:SetAttribute("Credits",math.min(1000000000,cash+n)) tell(p,"Added "..n.." Coins")
  elseif r.dev and action=="Reset" then
   if not r.confirm or os.clock()>r.confirm then
    r.confirm=os.clock()+6 tell(p,"Press RESET again within 6s to erase this profile") return

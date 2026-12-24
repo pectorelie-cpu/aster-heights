@@ -48,40 +48,45 @@ return function(yard,p,lit,sign)
  local function trip(target)
   if busy or current==target then return end
   busy=true
+  task.wait(.45)
   local riders={}
   for _,pl in game.Players:GetPlayers() do
    local r=pl.Character and pl.Character.PrimaryPart
-   if r and not r.Anchored and math.abs(r.Position.X-16)<4.8 and math.abs(r.Position.Z+475)<5.35 and math.abs(r.Position.Y-current-1604)<4 then
+   if r and not r.Anchored and math.abs(r.Position.X-16)<4.8 and math.abs(r.Position.Z+475)<5.35 and math.abs(r.Position.Y-current-1604)<6 then
     riders[r]=r.CFrame r.Anchored=true r:SetAttribute("L2Height",r.Position.Y-current)
    end
   end
-  car:SetAttribute("From",current)
-  car:SetAttribute("Start",workspace:GetServerTimeNow()+.48)
+  if car then
+   car:SetAttribute("From",current)
+   car:SetAttribute("Start",workspace:GetServerTimeNow()+.48)
+  end
   local elapsed=0
   repeat
    elapsed+=run.Heartbeat:Wait()
    local t=math.clamp((elapsed-.48)/4,0,1)
    local y=current+(target-current)*t*t*(3-2*t)
    if t==1 then
-    car:PivotTo(F(16,1599.6+y,-475))
+    if car then car:PivotTo(F(16,1599.6+y,-475)) end
     for r,cf in riders do if r.Parent then r.CFrame=cf+V(0,y-current,0) end end
    end
   until elapsed>=4.48
-  current=target car:SetAttribute("Start",nil)
+  current=target if car then car:SetAttribute("Start",nil) end
   task.wait(.18)
   for r in riders do if r.Parent then r:SetAttribute("L2Height",nil) r.Anchored=false r.AssemblyLinearVelocity=V() end end
   busy=false
  end
  local function control(a,name,target)
+  if not a then return end
   local q=a:FindFirstChildOfClass("ProximityPrompt") or Instance.new("ProximityPrompt",a)
   q.KeyboardKeyCode=Enum.KeyCode.F q.ObjectText="L2    /    Concourse" q.ActionText=name
   q.MaxActivationDistance=7 q.RequiresLineOfSight=false
   q.Triggered:Connect(function(pl)
    local root=pl.Character and pl.Character.PrimaryPart
-   if root and (root.Position-a.Position).Magnitude<=8 and (target or root.Position.Z< -470) then trip(target or -68-current) end
+   if root and (root.Position-a.Position).Magnitude<=8 and (target or root.Position.Z< -469.2) then trip(target or -68-current) end
   end)
  end
- control(car:FindFirstChild("L2 control"),"Change level",nil)
+ local ctrl=car and car:FindFirstChild("L2 control")
+ if ctrl then control(ctrl,"Change level",nil) end
  for _,y in {0,-68} do
   local z=y==0 and -469.18 or -480.82
   local a,doors=nil,{}
@@ -97,7 +102,7 @@ return function(yard,p,lit,sign)
    doors[s].Name="L2 door "..y.."/"..s
   end
   end
-  control(a,"Call lift",y)
+  if a then control(a,"Call lift",y) end
   local open=0
   run.Heartbeat:Connect(function(dt)
    local near=false
@@ -110,7 +115,7 @@ return function(yard,p,lit,sign)
    local nextOpen=math.clamp(open+(near and 1 or -1)*dt*2.5,0,1)
    if open==nextOpen then return end
    open=nextOpen
-   for s,a in doors do a.Position=V(16+s*(2.35+4.4*open),1604+y,z) end
+   for s,d in doors do if d then d.Position=V(16+s*(2.35+4.4*open),1604+y,z) end end
   end)
  end
 end

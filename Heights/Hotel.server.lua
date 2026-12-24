@@ -7,10 +7,10 @@ local signal=Instance.new("RemoteEvent",game.ReplicatedStorage)
 signal.Name="AsterSignal"
 local Hotel=require(script.Parent.Suites)
 local FALLBACK_HAND_TOOLS={
- {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.48,minYield=1,maxYield=2,range=16},
- {name="Mk-I Core Drill",price=280,radius=4.8,cooldown=0.34,minYield=2,maxYield=4,range=18},
- {name="Mk-II Plasma Bore",price=850,radius=6.2,cooldown=0.24,minYield=4,maxYield=7,range=20},
- {name="Mk-III Quantum Extractor",price=2200,radius=8.0,cooldown=0.18,minYield=7,maxYield=11,range=22,unlocksShipDrill=true},
+ {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.55,minYield=1,maxYield=2,range=16},
+ {name="Mk-I Core Drill",price=950,radius=4.6,cooldown=0.40,minYield=2,maxYield=3,range=18},
+ {name="Mk-II Plasma Bore",price=3400,radius=6.0,cooldown=0.30,minYield=3,maxYield=5,range=20},
+ {name="Mk-III Quantum Extractor",price=9500,radius=7.6,cooldown=0.22,minYield=5,maxYield=8,range=22,unlocksShipDrill=true},
 }
 local FALLBACK_PLANETS={
  {name="NOVA-9",center={0,2200,-10000},atmo=720,coffee="Alba"},
@@ -89,11 +89,13 @@ local function applyBuff(pl,hum,stat,value,duration)
  end
  local token=(tokens[stat] or 0)+1
  tokens[stat]=token
+ if stat=="JumpHeight" then hum.UseJumpPower=false end
  hum[stat]=value
  task.delay(duration,function()
   if buffTokens[pl]~=tokens or tokens[stat]~=token then return end
   tokens[stat]=nil
   if hum.Parent and hum.Health>0 then
+   if stat=="JumpHeight" then hum.UseJumpPower=false end
    hum[stat]=DEFAULT_STATS[stat]
   end
  end)
@@ -204,9 +206,9 @@ local function buildInteractables()
  registerProp("ZenWaterFountain",resolvePos(function() return findByName("ZenWaterFountain",fountainFb) end,fountainFb),Vector3.new(6.8,4.6,6.8),"TOSS WISHING COIN","ZEN FOUNTAIN  •  TEST LUCK","66e896",1,"Fountain")
  -- Directory Totems (3)
  for _,spec in ipairs({
-  {"DirectoryTotem_West",Vector3.new(-42.5,1604.4,-64.0),"West Promenade  /  Cafe Pergola (W), Street Food (NW), Observatory (SW), Zen Fountain (E)."},
-  {"DirectoryTotem_Entrance",Vector3.new(18.0,1604.4,-26.5),"Main Entrance  /  Aster Hotel (S), T1-01 Station (N), Vending West (W), Sakura Plaza (E)."},
-  {"DirectoryTotem_East",Vector3.new(42.5,1604.4,-89.5),"East Plaza  /  Chess Plaza (SE), Vending East (E), Dry Docks (N), Aster Hotel (W)."},
+  {"DirectoryTotem_West",Vector3.new(-42.5,1604.4,-64.0),"West Plaza  •  Cafe Pergola (W), Street Food (NW), Stargazing Deck (SW), Zen Fountain (E)."},
+  {"DirectoryTotem_Entrance",Vector3.new(18.0,1604.4,-26.5),"Main Entrance  •  Aster Hotel (S), Line T1 (N), Line T2 Coffee Exchange (E), Skybus S1 to Aetheria (NE)."},
+  {"DirectoryTotem_East",Vector3.new(42.5,1604.4,-89.5),"East Plaza  •  Skybus S1 to Aetheria (E), Line T2 Coffee Exchange (SE), Chess Plaza (S), Dry Docks (N)."},
  }) do
   local id,fb,meta=spec[1],spec[2],spec[3]
   registerProp(id,resolvePos(function() return findByNameOrClosest(id,"DirectoryTotem",fb,12) end,fb),Vector3.new(3.4,6.4,3.4),"READ STATION MAP","DIRECTORY TOTEM  •  WAYFINDING","84f5ed",0,"Directory",meta)
@@ -228,15 +230,15 @@ local function buildInteractables()
   registerProp(id,resolvePos(function() return findByNameOrClosest(id,"StarChartLectern",fb,12) end,fb),Vector3.new(3.4,4.8,3.4),"INSPECT STAR CHART","OBSERVATORY  •  NOVA-9 TELEMETRY","84f5ed",0,"StarChart")
  end
  -- T1 Ticket Kiosks (5)
- for _,spec in ipairs({
-  {"TicketKiosk_T1-01",Vector3.new(15.1,1602.8,-128.5),"T1-01  •  ASTER HOTEL"},
-  {"TicketKiosk_T1-02",Vector3.new(15.1,1602.8,-364.2),"T1-02  •  DRY DOCKS"},
-  {"TicketKiosk_T1-03",Vector3.new(-367.4,1702.8,-229.2),"T1-03  •  NORTH EXCHANGE"},
-  {"TicketKiosk_T1-04",Vector3.new(-367.4,1702.8,-33.2),"T1-04  •  EXCHANGE HUB"},
-  {"TicketKiosk_T1-05",Vector3.new(-367.4,1702.8,162.8),"T1-05  •  SOUTH PROMENADE"},
+ for idx,spec in ipairs({
+  {"TicketKiosk_T1-01",Vector3.new(15.1,1602.8,-128.5)},
+  {"TicketKiosk_T1-02",Vector3.new(15.1,1602.8,-364.2)},
+  {"TicketKiosk_T1-03",Vector3.new(-367.4,1702.8,-229.2)},
+  {"TicketKiosk_T1-04",Vector3.new(-367.4,1702.8,-33.2)},
+  {"TicketKiosk_T1-05",Vector3.new(-367.4,1702.8,162.8)},
  }) do
-  local id,fb,meta=spec[1],spec[2],spec[3]
-  registerProp(id,resolvePos(function() return findByNameOrClosest(id,"TicketKiosk",fb,12) end,fb),Vector3.new(3.6,5.8,3.6),"CHECK T1 SCHEDULE","ASTER T1 LOOP  •  LIVE TIMETABLE","ffb971",0,"Ticket",meta)
+  local id,fb=spec[1],spec[2]
+  registerProp(id,resolvePos(function() return findByNameOrClosest(id,"TicketKiosk",fb,12) end,fb),Vector3.new(3.6,5.8,3.6),"CHECK T1 SCHEDULE","ASTER T1 LOOP  •  LIVE TIMETABLE","ffb971",0,"Ticket",idx)
  end
  -- Dry Docks O2 Recharge Pods (6) — dynamic lookup in Map
  local o2Count=0
@@ -359,7 +361,7 @@ local function buildMiningShop()
   local mt=Instance.new("TextLabel",mbg)
   mt.Size=UDim2.new(1,-16,0,50) mt.Position=UDim2.fromOffset(8,6)
   mt.BackgroundTransparency=1 mt.Font=Enum.Font.GothamBold mt.TextSize=28
-  mt.TextColor3=amber mt.Text="MINING & COFFEE EXCHANGE"
+  mt.TextColor3=amber mt.Text="MINING SHOP"
   local ms=Instance.new("TextLabel",mbg)
   ms.Size=UDim2.new(1,-16,0,30) ms.Position=UDim2.fromOffset(8,58)
   ms.BackgroundTransparency=1 ms.Font=Enum.Font.GothamMedium ms.TextSize=17
@@ -382,7 +384,7 @@ local function buildMiningShop()
   local prompt=Instance.new("ProximityPrompt")
   prompt.Name="MiningTerminalPrompt"
   prompt.KeyboardKeyCode=Enum.KeyCode.F
-  prompt.ObjectText="Mining & Coffee Exchange"
+  prompt.ObjectText="Mining Shop"
   prompt.ActionText="Open Shop"
   prompt.HoldDuration=0.16
   prompt.MaxActivationDistance=10
@@ -493,8 +495,6 @@ local function setupCoffeeExchange()
   prompt.Parent=part
   return prompt
  end
- local spinTargets={}
- local spinSeen={}
  local function scanExchange(folder)
   if not folder then return end
   for _,obj in ipairs(folder:GetDescendants()) do
@@ -502,10 +502,6 @@ local function setupCoffeeExchange()
     ensurePrompt(obj,"Open Coffee Exchange","Aster Coffee Exchange")
    elseif obj.Name=="ExchangeRoastTerminal" and obj:IsA("BasePart") then
     ensurePrompt(obj,"Open Roastery","Industrial Roastery")
-   end
-   if (obj:IsA("BasePart") or obj:IsA("Model")) and obj:GetAttribute("AnimTag")=="SpinSlow" and not spinSeen[obj] then
-    spinSeen[obj]=true
-    table.insert(spinTargets,obj)
    end
   end
  end
@@ -519,10 +515,6 @@ local function setupCoffeeExchange()
     ensurePrompt(obj,"Open Coffee Exchange","Aster Coffee Exchange")
    elseif obj.Name=="ExchangeRoastTerminal" and obj:IsA("BasePart") then
     ensurePrompt(obj,"Open Roastery","Industrial Roastery")
-   end
-   if (obj:IsA("BasePart") or obj:IsA("Model")) and obj:GetAttribute("AnimTag")=="SpinSlow" and not spinSeen[obj] then
-    spinSeen[obj]=true
-    table.insert(spinTargets,obj)
    end
   end)
  end
@@ -550,29 +542,15 @@ local function setupCoffeeExchange()
    end)
   end)
  end
- local runSvc=game:GetService("RunService")
- local spinRate=math.rad(28)
- runSvc.Heartbeat:Connect(function(dt)
-  if #spinTargets==0 then return end
-  local angle=CFrame.Angles(0,spinRate*math.clamp(dt or 1/60,0,0.1),0)
-  for idx=#spinTargets,1,-1 do
-   local obj=spinTargets[idx]
-   if not obj or not obj.Parent then
-    spinSeen[obj]=nil
-    table.remove(spinTargets,idx)
-   elseif obj:IsA("Model") then
-    obj:PivotTo(obj:GetPivot()*angle)
-   elseif obj:IsA("BasePart") then
-    obj.CFrame=obj.CFrame*angle
-   end
-  end
- end)
+ -- SpinSlow AnimTag is animated client-side in Traffic.lua for smooth zero-overhead motion.
 end
 task.spawn(setupCoffeeExchange)
 local orbitalStation
 signal.OnServerEvent:Connect(function(pl,key,on)
  if key=="DoorToggle" then return end
  if key=="ShuttleQuick" then
+  local c=pl.Character
+  if c and (c:GetAttribute("Piloting") or c:GetAttribute("Flying")) then return end
   if orbitalStation and type(orbitalStation.quickTransfer)=="function" and (on=="Aetheria" or on=="Aster") then
    orbitalStation.quickTransfer(pl,on)
   end
@@ -605,7 +583,8 @@ signal.OnServerEvent:Connect(function(pl,key,on)
    table.insert(parts,string.format("+Jump (%ds)",spec.dur))
   end
   local summary=#parts>0 and table.concat(parts," • ") or "Applied"
-  Hotel.message(pl,string.format("Used %s! %s.",spec.name or on,summary),"Cup")
+  local toneKey=(c:GetAttribute("Piloting")) and "Chime" or "Cup"
+  Hotel.message(pl,string.format("Used %s! %s.",spec.name or on,summary),toneKey)
   return
  end
  if key=="PropInteract" then
@@ -621,23 +600,13 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   if prop.cost>0 then
    local credits=pl:GetAttribute("Credits") or 0
    if credits<prop.cost then
-    Hotel.message(pl,string.format("Insufficient Credits (%d SC required).",prop.cost),"Chime")
+    Hotel.message(pl,string.format("Need %d Coins!",prop.cost),"Chime")
     return
    end
    pl:SetAttribute("Credits",credits-prop.cost)
   end
   local kind=prop.kind
-  if kind=="Vending" then
-   applyBuff(pl,h,"WalkSpeed",20,22)
-   Hotel.message(pl,"Cyber-Espresso dispensed! +Speed boost (22s).","Cup")
-  elseif kind=="Noodle" then
-   applyBuff(pl,h,"WalkSpeed",18.5,30)
-   h.Health=math.min(h.MaxHealth,h.Health+25)
-   Hotel.message(pl,"Aster Noodle served. +25 HP & stamina boost (30s).","Cup")
-  elseif kind=="Bao" then
-   applyBuff(pl,h,"JumpHeight",6.2,30)
-   Hotel.message(pl,"Orbit Bao steamed fresh. +Jump boost (30s).","Cup")
-  elseif kind=="Cafe" then
+  if kind=="Cafe" then
    pl:SetAttribute("Coffee",(pl:GetAttribute("Coffee") or 0)+1)
    applyBuff(pl,h,"WalkSpeed",17,18)
    Hotel.message(pl,"Sakura Latte poured. +1 kg Coffee stowed.","Cup")
@@ -666,7 +635,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
    local roll=math.random(1,100)
    if roll<=12 then
     pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+10)
-    Hotel.message(pl,"Your coin shimmers gold! Lucky Aster refund: +10 SC.","Chime")
+    Hotel.message(pl,"Your coin shimmers gold! Lucky Aster refund: +10 Coins.","Chime")
    elseif roll<=22 then
     pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+2)
     Hotel.message(pl,"Micro-mineral resonance! +2 kg Ore discovered.","Chime")
@@ -678,17 +647,35 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   elseif kind=="Telescope" then
    signal:FireClient(pl,"","Scope")
   elseif kind=="StarChart" then
-   Hotel.message(pl,"NOVA-9 Telemetry  /  Dist ~10,000 SU  •  Radius 560  •  Diggable Crust  •  Heading: -Z +Y","Chime")
+   Hotel.message(pl,"Star Chart  •  NOVA-9 (bring suit air, Alba beans)  •  JAVA-7 (fresh air, Java beans)  •  Aetheria Station (Skybus S1).","Chime")
   elseif kind=="Ticket" then
-   local waitSec=90-(math.floor(workspace:GetServerTimeNow())%90)
-   Hotel.message(pl,string.format("%s  /  Next T1 train in %ds (90s loop).",tostring(prop.meta or "ASTER T1"),waitSec),"Chime")
+   local stIdx=tonumber(prop.meta) or 1
+   local okT1,T1=pcall(function() return require(game.ReplicatedStorage:WaitForChild("LineT1",5)) end)
+   local curMap=workspace:FindFirstChild("Map")
+   local line1=(curMap and curMap:FindFirstChild("Aster T1")) or workspace:FindFirstChild("Aster T1")
+   local epoch1=line1 and line1:GetAttribute("Epoch")
+   if okT1 and T1 and epoch1 then
+    local legacy=(line1:GetAttribute("Trains") or 1)==1
+    local s,_,interval=T1.arrival(workspace:GetServerTimeNow()-epoch1,stIdx,legacy)
+    local stName=(T1.stations and T1.stations[stIdx]) or ("T1-0"..stIdx)
+    if s>=1.1 and s<T1.dwell-1.1 then
+     Hotel.message(pl,string.format("T1-0%d %s  •  Train boarding right now!",stIdx,stName),"Chime")
+    else
+     local waitSec=math.max(1,math.ceil(s<1.1 and (1.1-s) or (interval-s)))
+     Hotel.message(pl,string.format("T1-0%d %s  •  Next train in %ds.",stIdx,stName,waitSec),"Chime")
+    end
+   else
+    local waitSec=90-(math.floor(workspace:GetServerTimeNow())%90)
+    Hotel.message(pl,string.format("T1-0%d  •  Next train in %ds.",stIdx,waitSec),"Chime")
+   end
   elseif kind=="O2Pod" then
    h.Health=h.MaxHealth
-   Hotel.message(pl,"Suit pressurized & O2 topped off. Hull seal 100%.","Chime")
+   c:SetAttribute("SuitO2",100)
+   Hotel.message(pl,"Suit air topped off to 100%! Ready for space.","Chime")
   elseif kind=="FireCab" then
-   Hotel.message(pl,"Fire suppression ready — CO2 canister pressure nominal (220 bar).","Chime")
+   Hotel.message(pl,"Fire safety kit ready! Pressure looks good.","Chime")
   elseif kind=="HoloTable" then
-   Hotel.message(pl,"Meridian Realty  /  Aster Heights: 5 hotel tiers, 12 Dry Dock bays, T1 loop, NOVA-9 sector online.","Chime")
+   Hotel.message(pl,"Station Map  •  Hotel, Line T1, Line T2 Coffee Exchange, Skybus S1 to Aetheria, Dry Docks, NOVA-9 & JAVA-7 (fresh air)!","Chime")
   elseif kind=="Pedestal" then
    Hotel.message(pl,tostring(prop.meta or "Shipyard module showcase."),"Chime")
   end
@@ -708,15 +695,24 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   local c=pl.Character local root=c and c.PrimaryPart local h=c and c:FindFirstChild("Humanoid")
   if not root or not h or h.Health<=0 or c:GetAttribute("Piloting") then return end
   if not ((on-root.Position).Magnitude<=tool.range+6) then return end
-  local hitNode
+  local hitNode,hitDepleted
   local nodesFolder=workspace:FindFirstChild("MiningShop") and workspace.MiningShop:FindFirstChild("OreNodes")
   if nodesFolder then
    for _,node in ipairs(oreNodes) do
-    if not node.depleted and node.model and node.model.Parent==nodesFolder and (on-node.pos).Magnitude<=10 then
-     hitNode=node
-     break
+    if node.model and node.model.Parent==nodesFolder and (on-node.pos).Magnitude<=10 then
+     if not node.depleted then
+      hitNode=node
+      break
+     else
+      hitDepleted=true
+     end
     end
    end
+  end
+  if not hitNode and hitDepleted then
+   lastDig[pl]=now
+   Hotel.message(pl,"Ore crystal regenerating... check back in a moment!","Chime")
+   return
   end
   if hitNode then
    lastDig[pl]=now
@@ -768,6 +764,36 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   end
   local onOuterAster=on.X*on.X+on.Z*on.Z>460*460 or on.Y<1515
   if not hitPlanet and not onOuterAster then return end
+  -- Server-side terrain check prevents awarding ore/beans for empty-air clicks.
+  local dir=on-root.Position
+  local dist=dir.Magnitude
+  if dist<0.05 then return end
+  local terrainHit=false
+  local rp=RaycastParams.new()
+  rp.FilterType=Enum.RaycastFilterType.Include
+  rp.FilterDescendantsInstances={workspace.Terrain}
+  local rayHit=workspace:Raycast(root.Position,dir.Unit*(dist+3.5),rp)
+  if rayHit and (rayHit.Position-on).Magnitude<=5.5 then
+   terrainHit=true
+  else
+   local okVox,mats=pcall(function()
+    local half=Vector3.new(2,2,2)
+    local r3=Region3.new(on-half,on+half):ExpandToGrid(4)
+    return workspace.Terrain:ReadVoxels(r3,4)
+   end)
+   if okVox and mats then
+    for x=1,#mats do
+     for y=1,#mats[x] do
+      for z=1,#mats[x][y] do
+       if mats[x][y][z]~=Enum.Material.Air then terrainHit=true break end
+      end
+      if terrainHit then break end
+     end
+     if terrainHit then break end
+    end
+   end
+  end
+  if not terrainHit then return end
   lastDig[pl]=now
   workspace.Terrain:FillBall(on,tool.radius,Enum.Material.Air)
   local yield=math.random(tool.minYield,tool.maxYield)
@@ -845,7 +871,7 @@ local function join(pl)
   local h=char:WaitForChild("Humanoid",10)
   local root=char:WaitForChild("HumanoidRootPart",10)
   if not h or not root or not active[pl] or pl.Character~=char then return end
-  h.WalkSpeed=14 h.JumpHeight=3.4 h.JumpPower=31
+  h.UseJumpPower=false h.WalkSpeed=14 h.JumpHeight=3.4 h.JumpPower=31
   root.AssemblyLinearVelocity=Vector3.zero
   char:PivotTo(Hotel.start(pl))
   char:SetAttribute("CheckedIn",true)
@@ -892,36 +918,62 @@ local function getPlanetSpec(name,fallbackCenter,fallbackAtmo,fallbackOxygen)
  return fallbackCenter,fallbackAtmo,fallbackOxygen
 end
 local lastO2Tick=os.clock()
+local lastHypoxiaWarn=setmetatable({},{__mode="k"})
 while task.wait(.5) do
  local nowTick=os.clock()
  local dt=math.clamp(nowTick-lastO2Tick,0.1,1.5)
  lastO2Tick=nowTick
  local javaPos,javaAtmo,javaO2=getPlanetSpec("JAVA-7",Vector3.new(-6500,2400,-6800),680,true)
  local novaPos,novaAtmo,novaO2=getPlanetSpec("NOVA-9",Vector3.new(0,2200,-10000),720,false)
+ local aethCenter=(orbitalStation and orbitalStation.center) or (catalog.station and toVec3(catalog.station.center)) or Vector3.new(2200,2650,-3200)
  for pl in pairs(active) do
   local char=pl.Character local root=char and char.PrimaryPart
-  if root and char:GetAttribute("CheckedIn") and not char:GetAttribute("Flying") and not char:GetAttribute("Piloting") and not char:GetAttribute("PlanetLanded") and not char:GetAttribute("ZeroGEVA") and not char:GetAttribute("OnShipGravity") and root.Position.X*root.Position.X+root.Position.Z*root.Position.Z<950*950 and root.Position.Y<1460 then
-   root.AssemblyLinearVelocity=Vector3.zero char:PivotTo(Hotel.start(pl))
-   Hotel.message(pl,"Rescue beacon active. You are back in your suite.","Chime")
+  if root and char:GetAttribute("CheckedIn") and not char:GetAttribute("Flying") and not char:GetAttribute("Piloting") and not char:GetAttribute("PlanetLanded") and not char:GetAttribute("ZeroGEVA") and not char:GetAttribute("OnShipGravity") and not char:GetAttribute("S1Riding") then
+   local p=root.Position
+   if p.X*p.X+p.Z*p.Z<950*950 and p.Y<1460 then
+    root.AssemblyLinearVelocity=Vector3.zero char:PivotTo(Hotel.start(pl))
+    Hotel.message(pl,"Rescue beacon active. You are back in your suite.","Chime")
+   else
+    local dxA,dzA=p.X-aethCenter.X,p.Z-aethCenter.Z
+    if (dxA*dxA+dzA*dzA)<450*450 and p.Y<2560 then
+     root.AssemblyLinearVelocity=Vector3.zero
+     char:PivotTo(CFrame.new(aethCenter.X-2,aethCenter.Y+3.6,aethCenter.Z+136))
+     char:SetAttribute("SuitO2",100)
+     Hotel.message(pl,"Rescue beacon active! You are back on Aetheria.","Chime")
+    end
+   end
   end
   if root and not char:GetAttribute("Piloting") and not char:GetAttribute("CrewShip") then
    local pos=root.Position
    local dJava=(pos-javaPos).Magnitude
    local dNova=(pos-novaPos).Magnitude
+   local dAeth=(pos-aethCenter).Magnitude
+   local inAsterDome=(pos.X*pos.X+pos.Z*pos.Z<560*560 and pos.Y>1520 and pos.Y<1980)
+   local inAetheria=(dAeth<580)
+   local cabinState=char:GetAttribute("CabinO2State")
    local suitO2=char:GetAttribute("SuitO2")
    if type(suitO2)~="number" then suitO2=100 end
-   if dJava<=javaAtmo then
+   if inAsterDome or inAetheria then
+    char:SetAttribute("SuitO2",100)
+    char:SetAttribute("AtmoO2State","SAFE")
+    if cabinState and not char:GetAttribute("S1Riding") then
+     char:SetAttribute("CabinO2State",nil)
+    end
+   elseif dJava<=javaAtmo then
     if javaO2 then
      suitO2=math.min(100,suitO2+18*dt)
      char:SetAttribute("SuitO2",suitO2)
      char:SetAttribute("AtmoO2State","BREATHABLE")
+     if cabinState and not char:GetAttribute("S1Riding") then
+      char:SetAttribute("CabinO2State",nil)
+     end
     else
      suitO2=math.max(0,suitO2-3.5*dt)
      char:SetAttribute("SuitO2",suitO2)
      char:SetAttribute("AtmoO2State","TOXIC_NO_O2")
     end
    elseif dNova<=novaAtmo then
-    if novaO2 then
+    if novaO2 or cabinState=="PRESSURIZED" or cabinState=="SHIP O2" then
      suitO2=math.min(100,suitO2+18*dt)
      char:SetAttribute("SuitO2",suitO2)
      char:SetAttribute("AtmoO2State","BREATHABLE")
@@ -929,13 +981,19 @@ while task.wait(.5) do
      suitO2=math.max(0,suitO2-3.5*dt)
      char:SetAttribute("SuitO2",suitO2)
      char:SetAttribute("AtmoO2State","TOXIC_NO_O2")
+     if suitO2<=0 then
+      local h=char:FindFirstChildOfClass("Humanoid")
+      if h and h.Health>0 then
+       h.Health=math.max(0,h.Health-4*dt)
+      end
+      if nowTick>=(lastHypoxiaWarn[pl] or 0) then
+       lastHypoxiaWarn[pl]=nowTick+4
+       Hotel.message(pl,"Out of suit air! Get back to your ship or Aster Station.","Chime")
+      end
+     end
     end
    else
-    if pos.X*pos.X+pos.Z*pos.Z<560*560 and pos.Y>1520 and pos.Y<1980 then
-     char:SetAttribute("AtmoO2State","SAFE")
-    else
-     char:SetAttribute("AtmoO2State",nil)
-    end
+    char:SetAttribute("AtmoO2State",nil)
    end
   end
  end

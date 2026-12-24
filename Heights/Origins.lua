@@ -7,7 +7,7 @@ local origins={
  {"O2 tank",1250,"OxygenTanks",12,6},
  {"Fuel tank",1600,"FuelTanks",12,7},
  {"Cargo pod",2200,"CargoPods",12,8},
- {"Coffee / 1 kg",18,"Coffee",250},
+ {"Coffee / 1 kg",95,"Coffee",250},
  {"Companion bot",2400,"CompanionBots",3},
  {"Mining drill",2800,"MiningDrills",8,9,4},
  {"Battery pack",980,"Batteries",12,10},
@@ -45,7 +45,6 @@ channels={
   {"VESPER UNION","Vesper Reach","c6a4ff","The night shift built a city inside a silent relay. Its founders kept the last message from Earth playing until dawn."}
  },
  colors={{"Graphite","303d48"},{"Porcelain","dfd8c8"},{"Saffron","ce8538"},{"Oxide","ae4940"},{"Lagoon","257c82"},{"Iris","78699a"}},
- planet={name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128,hasOxygen=false,atmoLabel="TOXIC SULFUR — NO O2",o2RefillRate=0},
  planets={
   {name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",coffeeLabel="Alba Volcanic Beans",accent="ffb971",hasOxygen=false,atmoLabel="TOXIC SULFUR — NO O2",o2RefillRate=0},
   {name="JAVA-7",center={-6500,2400,-6800},radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",coffeeLabel="Java Bio-Crystal Beans",accent="66e896",hasOxygen=true,atmoLabel="BREATHABLE BIO-O2",o2RefillRate=18}
@@ -87,5 +86,6 @@ for _,item in origins.consumables do
  consumableByKey[item.key]=item
 end
 origins.consumableByKey=consumableByKey
+origins.planet=origins.planets[1]
 origins.java7=origins.planets[2]
 return origins

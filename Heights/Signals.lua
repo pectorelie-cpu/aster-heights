@@ -118,7 +118,7 @@ function S.update(server)
  local now=workspace:GetServerTimeNow()
  for player,e in S.active do
   local c=e.char
-  if not c or c~=player.Character or not c.PrimaryPart or now-e.start>emoteDuration(e.id) or c:GetAttribute("Flying") then S.cleanup(player) end
+  if not c or not c.Parent or c~=player.Character or not c.PrimaryPart or now-e.start>emoteDuration(e.id) or c:GetAttribute("Flying") then S.cleanup(player) end
  end
  if not server then return end
  for player,e in visible do
@@ -146,8 +146,21 @@ function S.update(server)
    end
   elseif not pilot then e.controls=nil end
   local seated=h.Sit or c:GetAttribute("TransitSeat")~=nil or pilot
-  local velocity=root.AssemblyLinearVelocity*V(1,0,1)
-  local speed=seated and 0 or math.clamp(velocity.Magnitude/14,0,1)
+  local up=(root.CFrame and root.CFrame.UpVector) or V(0,1,0)
+  local rawVel=root.AssemblyLinearVelocity
+  local vDot=rawVel.X*up.X+rawVel.Y*up.Y+rawVel.Z*up.Z
+  local velocity=rawVel-up*vDot
+  local targetSpeed=seated and 0 or math.clamp(velocity.Magnitude/14,0,1)
+  local prevSpeed=e.speed or 0
+  local speed=targetSpeed
+  if prevSpeed>0 and targetSpeed==0 then
+   speed=prevSpeed*math.exp(-12*elapsed)
+   if speed<.008 then speed=0 end
+  elseif prevSpeed~=targetSpeed and elapsed>0 then
+   speed=prevSpeed+(targetSpeed-prevSpeed)*(1-math.exp(-14*elapsed))
+   if math.abs(speed-targetSpeed)<.008 then speed=targetSpeed end
+  end
+  e.speed=speed
   e.phase+=elapsed*(2+speed*8)
   local lift=(h.RigType==Enum.HumanoidRigType.R6 and 2 or h.HipHeight)+root.Size.Y*.5
   local y=seated and -.53 or 2.56-lift

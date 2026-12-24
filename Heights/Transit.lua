@@ -269,7 +269,7 @@ event.OnServerEvent:Connect(function(pl,n,id)
   local p=T.seat(seat).Position
   setOffset(r,F(math.sign(p.X),3.2,p.Z),nil)
   root.CFrame=cf*r.offset
-  if s<closing then release(pl) end
+  if s>=1.1 and s<closing then release(pl) end
   return
  end
  if type(n)~="number" or n%1~=0 or n<1 or n>8 or occupied[id][n] or (not r and (root.Anchored or h.Sit or s>=closing)) then return end
@@ -330,7 +330,7 @@ game:GetService("RunService").Heartbeat:Connect(function()
    end
    r.root.CFrame=frames[r.id]*r.offset
    local _,s=T.travel(t,r.id,legacy)
-   if not r.seat and s<closing then release(pl)
+   if not r.seat and s>=1.1 and s<closing then release(pl)
    elseif r.seat and not r.h.Sit then r.h.Sit=true end
   end
  end
@@ -459,7 +459,7 @@ pcall(function()
  line2:SetAttribute("Epoch",t2Epoch)
  local t2Riders,t2Occupied,t2Frames={},{},{}
  for id=1,t2Count do t2Occupied[id]={} end
- local function t2Release(pl)
+ local function t2Release(pl,placeOnPlatform)
   local r=t2Riders[pl] if not r then return end
   if r.seat then t2Occupied[r.id][r.seat]=nil end
   t2Riders[pl]=nil
@@ -472,6 +472,14 @@ pcall(function()
    if r.h then r.h.Sit=false r.h.AutoRotate=r.rotate end
    r.root.Anchored=false
    r.root.AssemblyLinearVelocity=V(0,0,0)
+   if placeOnPlatform then
+    local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,r.id,t2Count)
+    if sc.state~="IN_TRANSIT" then
+     local stIdx=sc.stationIndex or 1
+     local sideOffset=(stIdx==1) and 7.5 or -7.5
+     r.root.CFrame=T2.frame(stIdx-1)*F(sideOffset,3.2,0)
+    end
+   end
   end
  end
  game.Players.PlayerRemoving:Connect(t2Release)
@@ -499,10 +507,9 @@ pcall(function()
   local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,id,t2Count)
   if r then
    if sc.state=="IN_TRANSIT" then
-    -- Allow toggling off seat cleanly once arrived
     return
    end
-   t2Release(pl)
+   t2Release(pl,true)
    return
   end
   if type(n)~="number" or n%1~=0 or n<1 or n>8 or t2Occupied[id][n] then return end
@@ -514,39 +521,44 @@ pcall(function()
   if math.sqrt(diff.X*diff.X+diff.Y*diff.Y+diff.Z*diff.Z)>10 then return end
   t2Board(pl,root,h,id,n)
  end)
+ local t2Prompts={}
  for id,body in t2Cars do
-  if body.PrimaryPart and not body.PrimaryPart:FindFirstChildOfClass("ProximityPrompt") then
-   local prompt=Instance.new("ProximityPrompt")
-   prompt.Name="BoardEspressoPrompt"
-   prompt.ActionText="Board "..body.Name
-   prompt.ObjectText="Aster T2 Express"
-   prompt.KeyboardKeyCode=Enum.KeyCode.F
-   prompt.MaxActivationDistance=11
-   prompt.RequiresLineOfSight=false
-   prompt.HoldDuration=0.1
-   prompt.Parent=body.PrimaryPart
-   prompt.Triggered:Connect(function(pl)
-    local r=t2Riders[pl]
-    if r then
-     if r.id==id then
-      local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,id,t2Count)
-      if sc.state~="IN_TRANSIT" then t2Release(pl) end
-     end
-     return
-    end
-    local char=pl.Character
-    local root=char and char:FindFirstChild("HumanoidRootPart")
-    local h=char and char:FindFirstChildOfClass("Humanoid")
-    if not root or not h or h.Health<=0 or root.Anchored or h.Sit then return end
-    local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,id,t2Count)
-    if sc.state=="IN_TRANSIT" then return end
-    for s=1,8 do
-     if not t2Occupied[id][s] then
-      t2Board(pl,root,h,id,s)
+  if body.PrimaryPart then
+   local prompt=body.PrimaryPart:FindFirstChildOfClass("ProximityPrompt")
+   if not prompt then
+    prompt=Instance.new("ProximityPrompt")
+    prompt.Name="BoardEspressoPrompt"
+    prompt.ActionText="Board "..body.Name
+    prompt.ObjectText="Aster T2 Express"
+    prompt.KeyboardKeyCode=Enum.KeyCode.F
+    prompt.MaxActivationDistance=11
+    prompt.RequiresLineOfSight=false
+    prompt.HoldDuration=0.1
+    prompt.Parent=body.PrimaryPart
+    prompt.Triggered:Connect(function(pl)
+     local r=t2Riders[pl]
+     if r then
+      if r.id==id then
+       local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,id,t2Count)
+       if sc.state~="IN_TRANSIT" then t2Release(pl,true) end
+      end
       return
      end
-    end
-   end)
+     local char=pl.Character
+     local root=char and char:FindFirstChild("HumanoidRootPart")
+     local h=char and char:FindFirstChildOfClass("Humanoid")
+     if not root or not h or h.Health<=0 or root.Anchored or h.Sit then return end
+     local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,id,t2Count)
+     if sc.state=="IN_TRANSIT" then return end
+     for s=1,8 do
+      if not t2Occupied[id][s] then
+       t2Board(pl,root,h,id,s)
+       return
+      end
+     end
+    end)
+   end
+   t2Prompts[id]=prompt
   end
  end
  local t2NextProxy=0
@@ -559,6 +571,15 @@ pcall(function()
      local sc=T2.schedule(t,id,t2Count)
      local cf=T2.frame(sc.u)
      body.PrimaryPart.CFrame=cf*t2Offset*t2Rot
+     local pr=t2Prompts[id]
+     if pr then
+      local docked=(sc.state~="IN_TRANSIT")
+      if pr.Enabled~=docked then pr.Enabled=docked end
+      if docked then
+       local label="Board T2 ("..sc.nextStation..")"
+       if pr.ActionText~=label then pr.ActionText=label end
+      end
+     end
     end
    end
   end

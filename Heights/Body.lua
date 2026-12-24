@@ -40,8 +40,12 @@ return function(char,show,drinking,checkWatch)
  end
  for _,p in char:GetDescendants() do remember(p) end
  link=char.DescendantAdded:Connect(remember)
- local humanoid=char:WaitForChild("Humanoid")
- local root=char:WaitForChild("HumanoidRootPart")
+ local humanoid=char:WaitForChild("Humanoid",8)
+ local root=char:WaitForChild("HumanoidRootPart",8)
+ if not humanoid or not root or player.Character~=char then
+  if link then link:Disconnect() link=nil end
+  return
+ end
  local targetOffset,zeroOffset=V(0,.1,-.28),V(0,0,0)
  humanoid.CameraOffset=targetOffset
  local height,lastForward,stride
@@ -52,6 +56,8 @@ return function(char,show,drinking,checkWatch)
   -- Run after Roblox's transparency controller, including on jump and during cutscenes.
   local external=player:GetAttribute("ExternalPilot")
   local thirdPerson=player:GetAttribute("ThirdPerson")==true
+  local isWaking=char:GetAttribute("Waking")==true
+  local watching=checkWatch()==true
   local cam=workspace.CurrentCamera
   local visible=show()
   local rawUp=char:GetAttribute("PlanetUp")
@@ -61,15 +67,16 @@ return function(char,show,drinking,checkWatch)
   local head=char:FindFirstChild("Head")
   local focusPt=(head or root).Position
   local camDist=cam and (cam.CFrame.Position-focusPt).Magnitude or 0
-  local showWorldEVA=(external==true) or thirdPerson or (camDist>1.8) or (scriptable and not planetMode and not checkWatch())
+  local showWorldEVA=(not isWaking) and (not watching) and ((external==true) or (thirdPerson and camDist>1.8) or (scriptable and not planetMode))
   for p in skin do
    if not p.Parent then skin[p]=nil
    else
     local alpha=(showWorldEVA and p.Parent.Name=="EVA") and 0 or 1
+    if isWaking then alpha=1 end
     if p.LocalTransparencyModifier~=alpha then p.LocalTransparencyModifier=alpha end
    end
   end
-  if showWorldEVA or not visible or humanoid.Health<=0 or not root.Parent or not cam or (scriptable and not planetMode and not checkWatch()) then
+  if isWaking or showWorldEVA or not visible or humanoid.Health<=0 or not root.Parent or not cam or (scriptable and not planetMode and not watching) then
    rig.Parent=nil height=nil display.Enabled=false
    if not scriptable then
     local nextOff=humanoid.CameraOffset:Lerp(zeroOffset,1-math.exp(-10*dt))
@@ -164,7 +171,7 @@ return function(char,show,drinking,checkWatch)
     knee=knee:Lerp(sKnee,sitBlend)
     foot=foot:Lerp(sFoot,sitBlend)
    end
-   suit.leg(id,hip,knee,foot,forward,1)
+   suit.leg(id,hip,knee,foot,forward,1,up)
    if s>0 and (drinking() or holdingDrill) then arm.model.Parent=nil continue end
    arm.model.Parent=rig
    local palm=cam.CFrame*F(s*(.68+.16*down),-.68+.04*swing+breath,-1.12+.12*swing)*A(.12+.10*swing,s*.26,s*-.56)

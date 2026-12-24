@@ -5,7 +5,8 @@ local event=rs:WaitForChild("RegisterCitizen")
 local C,V,F=Color3.fromHex,Vector3.new,CFrame.new
 local mouse=game:GetService("UserInputService")
 return function(valid)
- while valid() and not pl:GetAttribute("RegistryReady") do task.wait(.05) end
+ local waitStart=os.clock()
+ while valid() and not pl:GetAttribute("RegistryReady") and os.clock()-waitStart<8 do task.wait(.05) end
  if not valid() or pl:GetAttribute("Faction") then return end
  local gui=Instance.new("ScreenGui")
  gui.Name="Immigration" gui.DisplayOrder=45 gui.IgnoreGuiInset=true gui.ResetOnSpawn=false
@@ -25,11 +26,11 @@ return function(valid)
   a.TextSize=size a.Text=str a.TextWrapped=true
   a.TextXAlignment=Enum.TextXAlignment.Left return a
  end
- text(32,22,510,24,"A S T E R     /     CIVIL REGISTRY                                      01   -   03",14,"9abac4")
- text(32,57,500,40,"Where do you come from?",30)
- text(32,101,496,40,"Your origin sets your home city and insignia. All arrivals currently check in at Aster Heights. No faction grants a gameplay bonus.",15,"afc4ce")
+ text(32,22,510,24,"ASTER HEIGHTS   •   TEAM & SUIT PICKER",14,"9abac4")
+ text(32,57,500,40,"Pick your team!",30)
+ text(32,101,496,40,"Your team picks your home city and suit trim color. Everyone starts at Aster Heights and all teams play the same!",15,"afc4ce")
  local lore=text(32,336,478,88,"",17,"c9d6d8")
- local state=text(32,465,470,40,pl:GetAttribute("RegistryOnline") and "Your identity will be saved to this account." or "Offline registry    /    This choice lasts for this session.",14,"a2b9bf")
+ local state=text(32,465,470,40,pl:GetAttribute("RegistryOnline") and "Your choice will be saved to your account." or "Offline mode — saved for this visit.",14,"a2b9bf")
  panel(deck,531,26,1,494,"324550")
  local view=panel(deck,556,24,320,286,"172730","ViewportFrame")
  view.Ambient=C("aab6c6") view.LightColor=C("fff2d6") view.LightDirection=V(-1,-1,-1)
@@ -50,7 +51,7 @@ return function(valid)
  local nextStyle=text(834,314,42,43,">",22,"ffffff",true)
  prev.TextXAlignment=Enum.TextXAlignment.Center nextStyle.TextXAlignment=Enum.TextXAlignment.Center
  local homes,swatches={},{}
- local confirm=text(556,454,320,58,"     Confirm arrival                      >",19,"0d1822",true)
+ local confirm=text(556,454,320,58,"     Start Adventure                      >",19,"0d1822",true)
  confirm.Modal=true
  local function selectStyle()
   local accent=C(data.houses[f][3])
@@ -65,7 +66,7 @@ return function(valid)
   suitLabel.Text=string.format("%02d   /   %s",kind,string.upper(data.suits[kind][1]))
   suitLabel.TextColor3=accent
   for i,b in swatches do b.Text=i==g and "+" or "" end
-  name.Text="GLOVE FINISH     /     "..data.colors[g][1]
+  name.Text="GLOVE COLOR   /   "..data.colors[g][1]
  end
  prev.Activated:Connect(function()kind=(kind-2)%#data.suits+1 selectStyle()end)
  nextStyle.Activated:Connect(function()kind=kind%#data.suits+1 selectStyle()end)
@@ -79,19 +80,42 @@ return function(valid)
   swatches[i]=b b.Activated:Connect(function()g=i selectStyle()end)
  end
  selectStyle()
- confirm.Activated:Connect(function()
-  event:FireServer(f,g,kind) confirm.Text="     Registering..."
+ local submitting=false
+ local function submit()
+  if submitting or not valid() then return end
+  submitting=true
+  confirm.Text="     Joining Aster Heights..."
+  confirm.AutoButtonColor=false
+  event:FireServer(f,g,kind)
+  task.delay(5,function()
+   if valid() and not pl:GetAttribute("Faction") then
+    submitting=false
+    confirm.Text="     Start Adventure                      >"
+    confirm.AutoButtonColor=true
+   end
+  end)
+ end
+ confirm.Activated:Connect(submit)
+ local enterConn=mouse.InputBegan:Connect(function(inp,processed)
+  if processed or mouse:GetFocusedTextBox() then return end
+  if inp.KeyCode==Enum.KeyCode.Return or inp.KeyCode==Enum.KeyCode.KeypadEnter then
+   submit()
+  end
  end)
  pl.CameraMode=Enum.CameraMode.Classic
  mouse.MouseIconEnabled=true
  while valid() and not pl:GetAttribute("Faction") do
-  local s=workspace.CurrentCamera.ViewportSize
-  scale.Scale=math.min(s.X/950,s.Y/600,1.4)
+  local curCam=workspace.CurrentCamera
+  if curCam then
+   local s=curCam.ViewportSize
+   scale.Scale=math.min(s.X/950,s.Y/600,1.4)
+  end
   mouse.MouseBehavior=Enum.MouseBehavior.Default
   local a=.16+math.sin(os.clock()*.85)*.56
   cam.CFrame=F(V(math.sin(a)*10.7,.73,-math.cos(a)*10.7),V(0,.15,0))
   game:GetService("RunService").RenderStepped:Wait()
  end
+ enterConn:Disconnect()
  gui:Destroy()
  mouse.MouseIconEnabled=false
 end

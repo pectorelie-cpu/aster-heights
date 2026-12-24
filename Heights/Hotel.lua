@@ -97,6 +97,7 @@ local function cup(x,y,z)
  disc(x,y+.53,z,.24,.02,"40261e")
  part(x+.31,y+.27,z,.2,.26,.1,bone)
 end
+local coffeeBoost=setmetatable({},{__mode="k"})
 local function bindCoffee(panel,pour,name)
  local q
  q=prompt(panel,"Bar Aster  /  "..name,"Brew coffee",function(pl)
@@ -105,7 +106,19 @@ local function bindCoffee(panel,pour,name)
   panel:SetAttribute("Extraction",workspace:GetServerTimeNow())
   H.message(pl,"Coffee "..name.."  •  Brewing","Brew")
   task.delay(2.2,function()
-   pour.Transparency=1 q.Enabled=true H.message(pl,"Your "..name.." is ready. Enjoy!","Cup")
+   pour.Transparency=1 q.Enabled=true
+   local char=pl.Parent and pl.Character
+   local h=char and char:FindFirstChildOfClass("Humanoid")
+   if h and h.Health>0 then
+    h.Health=math.min(h.MaxHealth,h.Health+15)
+    local tok=(coffeeBoost[pl] or 0)+1
+    coffeeBoost[pl]=tok
+    if h.WalkSpeed<17 then h.WalkSpeed=17 end
+    task.delay(20,function()
+     if coffeeBoost[pl]==tok and h.Parent and h.Health>0 and h.WalkSpeed<=17 then h.WalkSpeed=14 end
+    end)
+   end
+   H.message(pl,"Your "..name.." is ready! +15 HP & speed boost.","Cup")
   end)
  end)
 end
@@ -235,6 +248,7 @@ local function bindRoom(level,index,number,pad,door,target,switch,lamp,blind,bed
   end
   local closed=door.CFrame
   local open,busy=false,false
+  local doorTween,blindTween
   local function toggle(pl,root)
    if busy or (root.Position-target.Position).Magnitude>10 then return end
    if open then
@@ -242,7 +256,7 @@ local function bindRoom(level,index,number,pad,door,target,switch,lamp,blind,bed
      local r=guest.Character and guest.Character.PrimaryPart
      if r then
       local rel=r.Position-target.Position
-      if math.abs(rel.X)<4 and math.abs(rel.Y)<6 and math.abs(rel.Z)<1.9 then
+      if math.abs(rel.X)<4 and math.abs(rel.Y)<6 and math.abs(rel.Z)<1.1 then
        H.message(pl,"Please step clear of the doorway.","Chime") return
       end
      end
@@ -251,18 +265,25 @@ local function bindRoom(level,index,number,pad,door,target,switch,lamp,blind,bed
    open=not open busy=true target:SetAttribute("Open",open)
    local led=door:FindFirstChild("DoorHandleLed")
    if led then led.Color=C(open and "66e896" or "ffb971") end
-   local tween=game:GetService("TweenService"):Create(door,TweenInfo.new(.48),{CFrame=open and closed*F(-6.3,0,0) or closed})
-   tween:Play()
+   if doorTween then doorTween:Cancel() doorTween=nil end
+   doorTween=game:GetService("TweenService"):Create(door,TweenInfo.new(.48),{CFrame=open and closed*F(-6.3,0,0) or closed})
+   doorTween:Play()
    H.message(pl,"Suite "..number..(open and "   /   Unlocked" or "   /   Secured"),"Door")
    task.delay(.54,function() busy=false end)
   end
+  local restPos=blind.Position
   local function reset()
+   if doorTween then doorTween:Cancel() doorTween=nil end
+   if blindTween then blindTween:Cancel() blindTween=nil end
    open=false busy=false door.CFrame=closed target:SetAttribute("Open",false)
    local led=door:FindFirstChild("DoorHandleLed")
    if led then led.Color=C("ffb971") end
+   switch:SetAttribute("Reading",true) lamp.Enabled=true
+   switch:SetAttribute("Shaded",false) blind.Size=V(15.5,.2,.13) blind.Position=restPos
   end
   floors[level][index]={number=number,level=level,pad=pad,cf=F(pad.Position+V(0,3.29,0)),
-   panel=switch,lamp=lamp,blind=blind,rest=blind.Position,bed=bed,toggle=toggle,reset=reset}
+   panel=switch,lamp=lamp,blind=blind,rest=restPos,bed=bed,toggle=toggle,reset=reset,
+   setBlindTween=function(tw) if blindTween then blindTween:Cancel() end blindTween=tw end}
 end
 if map then
  for _,p in campus:GetDescendants() do
@@ -411,7 +432,7 @@ function H.controlSuite(pl,verb,key,value)
  if verb=="SuitePanel" then
   local r=rooms[pl]
   local root=pl.Character and pl.Character.PrimaryPart
-  if root and r and r.number==key and root.Position.Z>69.6 and (root.Position-r.panel.Position).Magnitude<=10 then
+  if root and r and r.number==key and root.Position.Z>68.5 and (root.Position-r.panel.Position).Magnitude<=10 then
    H.message(pl,"","Room",r.panel)
   end
   return
@@ -419,15 +440,17 @@ function H.controlSuite(pl,verb,key,value)
  if verb~="Room" or type(value)~="boolean" or (key~="Shaded" and key~="Reading") then return end
  local r=rooms[pl]
  local root=pl.Character and pl.Character.PrimaryPart
- if not r or not root or root.Position.Z<69.6 or (root.Position-r.panel.Position).Magnitude>10 then return end
+ if not r or not root or root.Position.Z<68.5 or (root.Position-r.panel.Position).Magnitude>10 then return end
  if os.clock()<(r.nextChange or 0) or r.panel:GetAttribute(key)==value then return end
  r.nextChange=os.clock()+.18
  r.panel:SetAttribute(key,value)
  if key=="Reading" then
   r.lamp.Enabled=value
  else
-  game:GetService("TweenService"):Create(r.blind,TweenInfo.new(1.2),{
-   Size=V(15.5,value and 8.6 or .2,.13),Position=r.rest-V(0,value and 4.2 or 0,0)}):Play()
+  local tw=game:GetService("TweenService"):Create(r.blind,TweenInfo.new(1.2),{
+   Size=V(15.5,value and 8.6 or .2,.13),Position=r.rest-V(0,value and 4.2 or 0,0)})
+  if r.setBlindTween then r.setBlindTween(tw) end
+  tw:Play()
  end
 end
 function H.assign(pl)
@@ -445,7 +468,11 @@ function H.assign(pl)
    local floor=floors[math.floor((k-1)/5)]
    if not claimed[k] and floor and floor[(k-1)%5+1] then index=k break end
   end
-  assert(index,"No free hotel suite. Check Workspace.Map and server capacity.")
+  if not index then
+   local fallbackCF=F(origin+V(0,15.29,26))
+   pl:SetAttribute("Suite","LOBBY")
+   return {number="LOBBY",level=0,cf=fallbackCF,toggle=function()end,reset=function()end}
+  end
  end
  if not index then index=26 while claimed[index] do index+=1 end end
  local level=math.floor((index-1)/5)

@@ -149,8 +149,8 @@ M.titanBay = TITAN_BAY_INDEX
 M.titanLeaseFee = TITAN_LEASE_FEE
 M.landingPads = makeLandingPadCoords(DEFAULT_CENTER)
 M.capitalBays = makeCapitalBayMeta(DEFAULT_CENTER)
-M.asterShuttlePos = V(115.8, 1601.4, -46.0)
-M.aetheriaShuttlePos = V(DEFAULT_CENTER.X + 12.3, DEFAULT_CENTER.Y + 1.4, DEFAULT_CENTER.Z + 136.0)
+M.asterShuttlePos = V(118.0, 1599.65, -46.0)
+M.aetheriaShuttlePos = V(DEFAULT_CENTER.X + 14.5, DEFAULT_CENTER.Y - 0.35, DEFAULT_CENTER.Z + 136.0)
 
 -- Internal state for active server build
 local activeSignal = nil
@@ -200,7 +200,29 @@ function M.quickTransfer(pl, dest)
 	if not root or not root.Parent then
 		return false
 	end
+	local isDev = pl:GetAttribute("Developer") == true
+	if not isDev then
+		if char:GetAttribute("Piloting") or char:GetAttribute("Flying") then
+			notifyPlayer(pl, "Exit your ship before using Line S1 transfer.")
+			return false
+		end
+		local asterPierPos = (activeSkybus and activeSkybus.asterBoardPos) or V(100.0, 1603.6, -46.0)
+		local aethPierPos = (activeSkybus and activeSkybus.aetheriaBoardPos) or V(M.center.X - 2.0, M.center.Y + 3.6, M.center.Z + 136.0)
+		local originPier = (dest == "Aetheria") and asterPierPos or aethPierPos
+		if vdist(root.Position, originPier) > 36 then
+			notifyPlayer(pl, "Go to the Line S1 pier to travel.")
+			return false
+		end
+		if pl:GetAttribute("ShuttleTicket") ~= true then
+			notifyPlayer(pl, ("Buy a Line S1 ticket (%d Coins) at the pier first!"):format(15))
+			return false
+		end
+		pl:SetAttribute("ShuttleTicket", false)
+	end
 	lastTransfer[pl] = now
+	if activeSkybus and type(activeSkybus.releaseRider) == "function" then
+		activeSkybus.releaseRider(pl)
+	end
 	if hum then
 		pcall(function()
 			hum.Sit = false
@@ -221,10 +243,11 @@ function M.quickTransfer(pl, dest)
 		targetCF = cfLook(pos, pos + V(1, 0, 0))
 	end
 	char:PivotTo(targetCF)
+	char:SetAttribute("SuitO2", 100)
 	if dest == "Aetheria" then
-		notifyPlayer(pl, "Line S1 Quick Transfer  /  Arrived at Aetheria Pier.")
+		notifyPlayer(pl, "Line S1  /  Arrived at Aetheria Pier.")
 	else
-		notifyPlayer(pl, "Line S1 Quick Transfer  /  Returned to Aster Sakura Pier.")
+		notifyPlayer(pl, "Line S1  /  Returned to Aster Sakura Pier.")
 	end
 	return true
 end
@@ -384,17 +407,7 @@ local function buildDockPanel(parent, baseCF, index, title, actionText, signal, 
 	screen:SetAttribute("Dock", title)
 	screen:SetAttribute("Index", index)
 	local q = mkPrompt(screen, title, actionText or "Access Capital Terminal", 10, 0.16)
-	if signal then
-		q.Triggered:Connect(function(pl)
-			local char = pl.Character
-			local root = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
-			if root and vdist(root.Position, screen.Position) <= 14 then
-				pcall(function()
-					signal:FireClient(pl, "", "Bays", screen)
-				end)
-			end
-		end)
-	end
+	-- Prompt handling is bound once by Heights/Bays.lua
 	mkLight(screen, accent, 1.1, 14)
 	return screen, q
 end
@@ -1258,7 +1271,6 @@ local function buildCommercialTerminals(root, center)
 		local m, bCF = buildPavilion("CapitalFoundryBooth", pos, center, PAL.cyan, "CAPITAL PARTS FOUNDRY", "149-BLOCK SHIPYARD CATALOG")
 		local screen = mkPart(m, bCF * CF(0, 4.75, -0.68), V(4.55, 3.8, 0.18), "0c1a26", false, Mat.SmoothPlastic, 0, "CapitalFoundry")
 		screen:SetAttribute("Commerce", "CAPITAL PARTS FOUNDRY")
-		_attachTerminalGui(screen, "CAPITAL FOUNDRY", "149 Ship Blocks & Reactors", PAL.cyan, "AETHERIA FOUNDRY", "PRESS [F]  •  OPEN CATALOG")
 		mkPrompt(screen, "Capital Parts Foundry", "Open Capital Foundry (149 Blocks)", 10, 0.16)
 		mkLight(screen, PAL.cyan, 1.4, 24)
 
@@ -1286,7 +1298,6 @@ local function buildCommercialTerminals(root, center)
 		local m, bCF = buildPavilion("ArmoryTerminalBooth", pos, center, PAL.crimson, "ARMORY & TURRET LAB", "CAPITAL WEAPONS & SHIELDS")
 		local screen = mkPart(m, bCF * CF(0, 4.75, -0.68), V(4.55, 3.8, 0.18), "1e1012", false, Mat.SmoothPlastic, 0, "ArmoryTerminal")
 		screen:SetAttribute("Commerce", "ARMORY & TURRET LAB")
-		_attachTerminalGui(screen, "ARMORY & TURRET LAB", "Weapons, Hardpoints & Shields", PAL.crimson, "TACTICAL SYSTEMS", "PRESS [F]  •  OPEN ARMORY")
 		mkPrompt(screen, "Armory & Turret Lab", "Open Armory & Turret Lab", 10, 0.16)
 		mkLight(screen, PAL.crimson, 1.4, 24)
 
@@ -1312,7 +1323,6 @@ local function buildCommercialTerminals(root, center)
 		local m, bCF = buildPavilion("OrbitalExchangeBooth", pos, center, PAL.emerald, "GRAND COFFEE EXCHANGE", "+15% WHOLESALE BONUS")
 		local screen = mkPart(m, bCF * CF(0, 4.75, -0.68), V(4.55, 3.8, 0.18), "0c1e16", false, Mat.SmoothPlastic, 0, "OrbitalExchange")
 		screen:SetAttribute("Commerce", "GRAND COFFEE EXCHANGE +15%")
-		_attachTerminalGui(screen, "COFFEE EXCHANGE", "+15% Orbital Wholesale Bonus", PAL.emerald, "TRADE CONCOURSE", "PRESS [F]  •  SELL CARGO")
 		mkPrompt(screen, "Grand Coffee Exchange (+15%)", "Open Wholesale Exchange (+15%)", 10, 0.16)
 		mkLight(screen, PAL.emerald, 1.5, 24)
 
@@ -1977,7 +1987,8 @@ local function buildCapitalDrydocks(root, center, signal)
 	mkPart(tm, CF(tbx, cy + 41.2, tbz + 62.0), V(62, 13.0, 1.4), PAL.slate, false, Mat.Metal, 0, "SouthArchHeader")
 	mkPart(tm, CF(tbx, cy + 48.0, tbz + 62.0), V(63, 0.9, 1.8), PAL.gold, false, Mat.Metal, 0, "SouthArchCrown")
 	mkSign(tm, CF(tbx, cy + 44.0, tbz + 62.8), 54, 4.8, "TITAN MEGA-YARD 17  •  25×15×35  •  3× PAYOUT", Enum.NormalId.Back, PAL.gold, PAL.navy)
-	local tStatusLbl = mkSign(tm, CF(tbx, cy + 37.8, tbz + 62.8), 36, 3.6, "LEASE: 2,500 SC", Enum.NormalId.Back, PAL.gold, PAL.navy)
+	local leaseStr = tostring(math.floor(TITAN_LEASE_FEE)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+	local tStatusLbl = mkSign(tm, CF(tbx, cy + 37.8, tbz + 62.8), 36, 3.6, leaseStr .. " Coins • +25% SALES", Enum.NormalId.Back, PAL.gold, PAL.navy)
 	tStatusLbl:SetAttribute("LabelBay", TITAN_BAY_INDEX)
 
 	-- Titan DockPanel terminal on south deck edge facing incoming pilot (+Z)
@@ -3022,7 +3033,7 @@ end
 local function makeKioskChime(parent)
 	local s = Instance.new("Sound")
 	s.Name = "TicketChime"
-	s.SoundId = "rbxassetid://9118823101"
+	s.SoundId = "rbxasset://sounds/volume_slider.ogg"
 	s.Volume = 0.45
 	s.RollOffMaxDistance = 30
 	s.Parent = parent
@@ -3382,12 +3393,13 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 		mkCyl(m, pierCenterCF * CF(-6.0, 6.4, gz) * CFA(0, 0, math.pi / 2), 3.2, 0.24, PAL.brass, false, Mat.Metal, 0, "BoardStrut" .. tag)
 	end
 
-	-- Invisible solid ticket barrier blocking non-ticket holders (client toggles locally for ticket holders)
+	-- Invisible solid ticket barrier blocking non-ticket holders (client toggles locally for ticket holders & exits)
 	local ticketWall = mkPart(m, pierCenterCF * CF(-6.0, 4.0, 0), V(0.6, 8.0, 11.0), PAL.cyan, true, Mat.ForceField, 1.0, "TicketGateWall")
+	ticketWall.CanTouch = true
 	ticketWall:SetAttribute("S1TicketGate", true)
 	ticketWall:SetAttribute("GateStop", stopKey)
 
-	local bumpDebounce = {}
+	local bumpDebounce = setmetatable({}, { __mode = "k" })
 	if ticketWall.Touched then
 		ticketWall.Touched:Connect(function(hit)
 			local char = hit and hit.Parent
@@ -3395,10 +3407,12 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 			local pl = Players:GetPlayerFromCharacter(char)
 			if not pl then return end
 			if pl:GetAttribute("ShuttleTicket") == true then return end
+			local hrp = char:FindFirstChild("HumanoidRootPart")
+			if hrp and pierCenterCF:PointToObjectSpace(hrp.Position).X > -5.5 then return end
 			local now = os.clock()
 			if bumpDebounce[pl] and (now - bumpDebounce[pl]) < 4.0 then return end
 			bumpDebounce[pl] = now
-			notifyPlayer(pl, ("Line S1 Ticket required (%d SC). Buy one at the pier kiosk!"):format(S1_TICKET_PRICE))
+			notifyPlayer(pl, ("Line S1 ticket costs %d Coins. Press [F] at the gate or kiosk!"):format(S1_TICKET_PRICE))
 		end)
 	end
 
@@ -3442,29 +3456,33 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 	mkPart(kioskModel, kioskCF * CF(2.0, 5.9, 1.1), V(0.32, 3.5, 0.32), PAL.slate, false, Mat.Metal, 0, "PostR")
 
 	local screenPart = mkPart(kioskModel, kioskCF * CF(0, 4.95, -1.52) * CFA(math.rad(-10), 0, 0), V(4.0, 1.55, 0.2), PAL.navy, false, Mat.Metal, 0, "TicketScreen")
-	makeSurfaceText(screenPart, "TicketScreenGui", Enum.NormalId.Front, ("LINE S1 TICKET  •  %d SC"):format(S1_TICKET_PRICE), "ASTER  ⇄  AETHERIA", PAL.gold, PAL.navy)
+	makeSurfaceText(screenPart, "TicketScreenGui", Enum.NormalId.Front, ("LINE S1 TICKET  •  %d COINS"):format(S1_TICKET_PRICE), "ASTER  ⇄  AETHERIA", PAL.gold, PAL.navy)
 	mkNeon(kioskModel, kioskCF * CF(0, 7.42, -2.45), V(4.8, 0.12, 0.18), PAL.cyan, "CanopyGlow")
 	local kioskLight = mkPart(kioskModel, kioskCF * CF(0, 7.38, -0.6), V(0.5, 0.12, 0.5), "#FFF2D6", false, Mat.Neon, 0, "KioskLight")
 	mkLight(kioskLight, PAL.cyan, 1.3, 20)
 
-	local kioskPrompt = mkPrompt(screenPart, "Line S1 Ticket", ("Buy Ticket (%d SC)"):format(S1_TICKET_PRICE), 11, 0.2)
+	local kioskPrompt = mkPrompt(screenPart, "Line S1 Ticket", ("Buy Ticket (%d Coins)"):format(S1_TICKET_PRICE), 11, 0.2)
 	local chime = makeKioskChime(screenPart)
 
-	kioskPrompt.Triggered:Connect(function(pl)
+	local function buyS1Ticket(pl)
 		if pl:GetAttribute("ShuttleTicket") == true then
-			notifyPlayer(pl, "You already hold a valid Line S1 Ticket — head through the scanner gate!")
+			notifyPlayer(pl, "You already have a Line S1 ticket — walk right through!")
 			return
 		end
 		local credits = tonumber(pl:GetAttribute("Credits")) or 0
 		if credits < S1_TICKET_PRICE then
-			notifyPlayer(pl, ("Insufficient credits — Line S1 Ticket costs %d SC (you have %d SC)."):format(S1_TICKET_PRICE, math.floor(credits)))
+			notifyPlayer(pl, ("Need %d Coins for Line S1 (you have %d). Mine ore or sell coffee to earn Coins!"):format(S1_TICKET_PRICE, math.floor(credits)))
 			return
 		end
 		pl:SetAttribute("Credits", credits - S1_TICKET_PRICE)
 		pl:SetAttribute("ShuttleTicket", true)
 		pcall(function() chime:Play() end)
-		notifyPlayer(pl, ("Line S1 Ticket purchased (-%d SC)! Proceed through the scanner gate."):format(S1_TICKET_PRICE))
-	end)
+		notifyPlayer(pl, ("Line S1 ticket bought (-%d Coins)! Walk through the gate to board."):format(S1_TICKET_PRICE))
+	end
+
+	kioskPrompt.Triggered:Connect(buyS1Ticket)
+	local gatePrompt = mkPrompt(ticketWall, "Line S1 Gate", ("Pay %d Coins & Pass"):format(S1_TICKET_PRICE), 9, 0.14)
+	gatePrompt.Triggered:Connect(buyS1Ticket)
 
 	-- (Express Transfer kiosk removed so players genuinely ride Line S1 Skybus!)
 	local qtPrompt = nil
@@ -3612,8 +3630,10 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		hrp.Anchored = true
 		if hum then hum.AutoRotate = false end
 		riders[pl] = r
-		pl:SetAttribute("CabinO2State", "PRESSURIZED")
-		pl:SetAttribute("SuitO2", 100)
+		if char then
+			char:SetAttribute("CabinO2State", "PRESSURIZED")
+			char:SetAttribute("SuitO2", 100)
+		end
 		return r
 	end
 
@@ -3625,6 +3645,9 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		end
 		riders[pl] = nil
 		setRiderAttrs(pl, r.char, nil, nil)
+		if r.char then
+			r.char:SetAttribute("CabinO2State", nil)
+		end
 		if r.root and r.root.Parent then
 			if r.h then
 				r.h.Sit = false
@@ -3643,7 +3666,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		if pl:GetAttribute("ShuttleTicket") ~= true then
 			local credits = tonumber(pl:GetAttribute("Credits")) or 0
 			if credits < S1_TICKET_PRICE then
-				notifyPlayer(pl, ("Insufficient credits — Express Transfer costs %d SC (you have %d SC)."):format(S1_TICKET_PRICE, math.floor(credits)))
+				notifyPlayer(pl, ("Need %d Coins for Line S1 (you have %d)."):format(S1_TICKET_PRICE, math.floor(credits)))
 				return false
 			end
 			pl:SetAttribute("Credits", credits - S1_TICKET_PRICE)
@@ -3659,8 +3682,9 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 			hrp.AssemblyLinearVelocity = V(0, 0, 0)
 			hrp.CFrame = cfLook(targetPos, targetPos + V(1, 0, 0))
 		end
-		pl:SetAttribute("CabinO2State", "PRESSURIZED")
-		pl:SetAttribute("SuitO2", 100)
+		if char then
+			char:SetAttribute("SuitO2", 100)
+		end
 		notifyPlayer(pl, "Express transfer complete — welcome to " .. destLabel .. "!")
 		return true
 	end
@@ -3724,7 +3748,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		end
 		if not r then
 			if pl:GetAttribute("ShuttleTicket") ~= true then
-				notifyPlayer(pl, ("Line S1 Ticket required (%d SC at the pier kiosk)."):format(S1_TICKET_PRICE))
+				notifyPlayer(pl, ("Line S1 ticket required (%d Coins at the pier kiosk or gate)."):format(S1_TICKET_PRICE))
 				return
 			end
 			if not st.doorsOpen then
@@ -3858,11 +3882,26 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 			end
 		end
 
-		-- Handle door CLOSE transition -> collect standing riders smoothly in place & eject unticketed trespassers
+		-- Handle door CLOSE transition -> eject unpaid seated/standing riders & collect ticketed standing riders
 		if (not st.doorsOpen) and lastDoorsOpen and st.stopKey ~= nil then
 			lastTripOrigin = st.stopKey
 			local activePad = (st.stopKey == "Aster") and asterPad or aetheriaPad
 			local ejectPos = (activePad.pierCenterCF * CF(-2.5, 3.2, 0)).Position
+
+			local unpaidRiders = {}
+			for pl, r in pairs(riders) do
+				if pl:GetAttribute("ShuttleTicket") ~= true then
+					table.insert(unpaidRiders, { pl = pl, root = r.root })
+				end
+			end
+			for _, entry in ipairs(unpaidRiders) do
+				releaseRider(entry.pl)
+				if entry.root and entry.root.Parent then
+					entry.root.Anchored = false
+					entry.root.CFrame = CF(ejectPos)
+				end
+				notifyPlayer(entry.pl, ("Buy a Line S1 ticket (%d Coins) for the next trip!"):format(S1_TICKET_PRICE))
+			end
 
 			for _, pl in ipairs(Players:GetPlayers()) do
 				if not riders[pl] then
@@ -3884,7 +3923,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 							else
 								hrp.Anchored = false
 								hrp.CFrame = CF(ejectPos)
-								notifyPlayer(pl, "Line S1 Ticket required to board the Skybus.")
+								notifyPlayer(pl, ("Line S1 ticket required (%d Coins) to board."):format(S1_TICKET_PRICE))
 							end
 						end
 					end
@@ -3918,8 +3957,10 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 				releaseRider(pl)
 			else
 				r.root.CFrame = curCF * r.offset
-				pl:SetAttribute("CabinO2State", "PRESSURIZED")
-				pl:SetAttribute("SuitO2", 100)
+				if r.char then
+					r.char:SetAttribute("CabinO2State", "PRESSURIZED")
+					r.char:SetAttribute("SuitO2", 100)
+				end
 				if r.seat and r.h and not r.h.Sit then
 					r.h.Sit = true
 				end
@@ -3954,6 +3995,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 			S1Board_2 = aetheriaPad.boardPart,
 		},
 		quickTransfer = quickTransfer,
+		releaseRider = releaseRider,
 		asterBoardPos = asterBoardPos,
 		aetheriaBoardPos = aetheriaBoardPos,
 		P0 = P0,
@@ -3994,7 +4036,6 @@ setmetatable(M, {
 		root.Name = "OrbitalStation"
 		root:SetAttribute("StationName", "AETHERIA")
 		root:SetAttribute("Bonus", bonus)
-		root.Parent = workspace
 
 		-- 1. Central Concourse Dome, Planetary Orrery & Orbital Rings
 		local animConcourse = buildConcourse(root, center)
@@ -4005,6 +4046,13 @@ setmetatable(M, {
 		-- 3. 4 Mega Capital Drydocks (13..16) + East Wing Titan Mega-Yard (17) + Aetheria Registry (100)
 		local bayMeta = buildCapitalDrydocks(root, center, signal)
 		M.capitalBays = bayMeta
+		for bayIdx = 13, 16 do
+			local bm = bayMeta[bayIdx]
+			if bm and bm.center then
+				root:SetAttribute("BayCenter" .. bayIdx, bm.center)
+				root:SetAttribute("BaySpawn" .. bayIdx, V(bm.center.X + 10, center.Y + 3.8, bm.center.Z + 34.5))
+			end
+		end
 		root:SetAttribute("BayCenter17", V(center.X + TITAN_X_OFFSET, center.Y + 0.4, center.Z + TITAN_Z_OFFSET))
 		root:SetAttribute("BaySpawn17", V(center.X + TITAN_X_OFFSET + 22, center.Y + 3.8, center.Z + TITAN_Z_OFFSET + 60))
 
@@ -4014,6 +4062,9 @@ setmetatable(M, {
 		-- 5. Line S1 Skybus System (Sakura Pier, Aetheria Pier, Enclosed Glass Skybridge & Meridian Skybus)
 		local skybus = setupSkybusSystem(root, center, signal, buildSkybusModel, S1_SEAT_OFFSETS)
 		activeSkybus = skybus
+
+		-- Parent once after all children and attributes are ready
+		root.Parent = workspace
 
 		local runService = safeGetService("RunService")
 		if runService and runService.Heartbeat then

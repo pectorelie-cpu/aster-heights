@@ -122,19 +122,20 @@ local function suit(rig,owner,coarse,root)
   draw("CollarRim",frame*F(0,1.52,-.26),V(.92,.1,.48),white)
   return chest
  end
- local function leg(id,hip,knee,foot,forward,bend)
+ local function leg(id,hip,knee,foot,forward,bend,up)
+   local u=up or V(0,1,0)
    if coarse then
     link(id.."leg",hip,knee,.62,.62,steel,forward)
     link(id.."shin",knee,foot,.54,.56,white,forward)
-    draw(id.."boot",F(foot),V(.6,.65,.78),dark)
+    draw(id.."boot",CFrame.lookAt(foot,foot+forward,u),V(.6,.65,.78),dark)
     return
    end
-   link(id.."leg",hip,knee,.66,.65,steel,forward+V(0,1.3,0))
+   link(id.."leg",hip,knee,.66,.65,steel,forward+u*1.3)
    draw(id.."knee",F(knee),V(.72,.72,.69),dark,true)
-   draw(id.."armor",F(knee+V(0,.23*(1-bend),0)+forward*(.20*bend)),V(.61,.39,.61),white,true)
-   local shin=link(id.."shin",knee,foot,.54,.52,dark,forward+V(0,1,0))
+   draw(id.."armor",F(knee+u*(.23*(1-bend))+forward*(.20*bend)),V(.61,.39,.61),white,true)
+   local shin=link(id.."shin",knee,foot,.54,.52,dark,forward+u)
    draw(id.."band",shin*F(0,0,-.17),V(.56,.54,.13),brass)
-   local boot=CFrame.lookAt(foot,foot+forward)*A((1-bend)*1.28,0,0)
+   local boot=CFrame.lookAt(foot,foot+forward,u)*A((1-bend)*1.28,0,0)
    draw(id.."boot",boot*F(0,-.1,-.16),V(.57,.53,.94),dark)
    draw(id.."sole",boot*F(0,-.33,-.16),V(.6,.11,.99),steel)
  end
@@ -205,7 +206,7 @@ local function suit(rig,owner,coarse,root)
     knee=knee+(sKnee-knee)*sitW
     foot=foot+(sFoot-foot)*sitW
    end
-   leg(id,hip,knee,foot,forward,1)
+   leg(id,hip,knee,foot,forward,1,waist.UpVector)
    local palm=waist*F(s*1.025,.01,-.21+.53*swing)*A(-1.22+.25*swing,0,-s*.72)
    if sitW>0 then
     local sPalm=waist*F(s*(pilot and .81 or .58),pilot and 1.1 or .18,-1.14)*A(0,0,-s*1.57)
@@ -264,6 +265,8 @@ local function wake(halves,sound,finish,char,valid)
  while not bed and os.clock()-born<6 do task.wait() bed=pl:GetAttribute("Berth") end
  if not valid() then return end
  if not bed then finish() return end
+ char:SetAttribute("Waking",true)
+ pl:SetAttribute("SkipWake",nil)
  local rig=Instance.new("Model",workspace) rig.Name="Suit"
  local outfit=suit(rig)
  local link,hand,leg,torso,draw=outfit.link,outfit.hand,outfit.leg,outfit.torso,outfit.draw
@@ -273,7 +276,6 @@ local function wake(halves,sound,finish,char,valid)
  local eyeEnd=V(0,1.65,-.28) -- Matches Body.lua's eye height (1.55) + CameraOffset (0, .1, -.28)
  local hidden={}
  for _,p in char:GetDescendants() do if p:IsA("BasePart") then table.insert(hidden,p) end end
- local cam=workspace.CurrentCamera
  local done=false
  local function armUp(a,b,primary,fallback)
   local d=b-a
@@ -286,13 +288,19 @@ local function wake(halves,sound,finish,char,valid)
  local function cleanup()
   if done then return end done=true
   run:UnbindFromRenderStep(id)
+  char:SetAttribute("Waking",nil)
+  pl:SetAttribute("SkipWake",nil)
   for _,p in hidden do if p.Parent then p.LocalTransparencyModifier=0 end end
   if not valid() then rig:Destroy() return end
 
   for _,p in halves do p.Size=UDim2.fromScale(1,0) end
-  rig:Destroy() cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=73
-  local endEye=root.Position+eyeEnd
-  cam.CFrame=CFrame.lookAt(endEye,endEye+V(0,-.09,-5))
+  rig:Destroy()
+  local curCam=workspace.CurrentCamera
+  if curCam then
+   curCam.CameraType=Enum.CameraType.Custom curCam.FieldOfView=73
+   local endEye=root.Position+eyeEnd
+   curCam.CFrame=CFrame.lookAt(endEye,endEye+V(0,-.09,-5))
+  end
   finish()
  end
  task.delay(10,cleanup)
@@ -302,7 +310,8 @@ local function wake(halves,sound,finish,char,valid)
   elapsed+=math.clamp(now-lastTick,0,.1)
   lastTick=now
   local t=elapsed
-  if not valid() or t>7.65 or not char.Parent then cleanup() return end
+  local cam=workspace.CurrentCamera
+  if not valid() or not cam or t>7.65 or not char.Parent or pl:GetAttribute("SkipWake")==true then cleanup() return end
   if t>.5 and step==0 then sound("Chime") step=1 end
   if t>3.1 and step==1 then sound("Cloth") step=2 end
   if t>4.78 and step==2 then sound("Step") step=3 end
