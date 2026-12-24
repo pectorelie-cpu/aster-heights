@@ -1404,6 +1404,22 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
   char:SetAttribute("PlanetUp",localUp)
  end
 end)
+run:BindToRenderStep("AsterMouseLock",Enum.RenderPriority.Input.Value+1,function()
+ local char=pl.Character
+ local hum=char and char:FindFirstChildOfClass("Humanoid")
+ local onFootFree=char~=nil and hum~=nil and hum.Health>0
+  and not waking and not menu and not invOpen and not scope
+  and not wrist.active() and not tablet.active()
+  and not pl:GetAttribute("Editing") and not pl:GetAttribute("CommsOpen")
+  and not char:GetAttribute("Piloting") and not char:GetAttribute("Flying")
+  and not input:GetFocusedTextBox()
+ if onFootFree then
+  if pl.CameraMode~=Enum.CameraMode.LockFirstPerson then pl.CameraMode=Enum.CameraMode.LockFirstPerson end
+  if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
+  if input.MouseIconEnabled then input.MouseIconEnabled=false end
+  if not prompts.Enabled then prompts.Enabled=true end
+ end
+end)
 run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function(dt)
  local cam=workspace.CurrentCamera
  local canGaze=available() and prompts.Enabled and not wrist.active() and (cam.CameraType~=Enum.CameraType.Scriptable or planetLookActive())
@@ -1514,7 +1530,6 @@ input.InputBegan:Connect(function(k,used)
    return
   elseif k.KeyCode==Enum.KeyCode.K then
    if closeInv then closeInv() end
-   if planetActive and not wrist.active() then workspace.CurrentCamera.CameraType=Enum.CameraType.Custom end
    wrist.toggle(signal,freeze) life.sound("Chime")
    return
   end
@@ -1543,7 +1558,6 @@ input.InputBegan:Connect(function(k,used)
  end
  if not used and k.KeyCode==Enum.KeyCode.K and (wrist.active() or (available() and not life.drinking())) then
   if stopDigging then stopDigging() end
-  if planetActive and not wrist.active() then workspace.CurrentCamera.CameraType=Enum.CameraType.Custom end
   wrist.toggle(signal,freeze) life.sound("Chime") return
  end
  if wrist.active() then return end
@@ -1596,6 +1610,14 @@ do
    and not char:GetAttribute("Piloting") and not char:GetAttribute("Flying")
    and not pl:GetAttribute("Editing") and not tablet.active() and not wrist.active()
  end
+ local function canOpenInv()
+  local char=pl.Character
+  local hum=char and char:FindFirstChildOfClass("Humanoid")
+  return char~=nil and hum~=nil and hum.Health>0
+   and not waking and not scope and not tablet.active()
+   and not pl:GetAttribute("Editing")
+   and not char:GetAttribute("Piloting") and not char:GetAttribute("Flying")
+ end
  local function isDrillVisible()
   return isOnFootHud() and equippedTool=="HandDrill" and not pl:GetAttribute("CommsOpen")
  end
@@ -1643,7 +1665,7 @@ do
  drillSlotPad.PaddingLeft=UDim.new(0,12)
  drillSlotPad.PaddingRight=UDim.new(0,12)
  local chipInv,stInv=makeSlot(3,"[I] INV  •  0 kg ORE",182,function()
-  if not invOpen and isOnFootHud() and prompts.Enabled then
+  if not invOpen and canOpenInv() then
    -- toggled via openInv below
    local fn=gui:GetAttribute("_InvToggleReq")
    gui:SetAttribute("_InvToggleReq",(fn or 0)+1)
@@ -2054,10 +2076,12 @@ do
  local function openInv()
   if invOpen then closeInv() return end
   if menu then closeMenu() end
+  if wrist.active() then wrist.close() end
   if lbOpen and closeLb then closeLb() end
   stopDigging()
   invOpen=true
   local hooks={}
+  local ok,err=pcall(function()
   local frame=Instance.new("Frame",gui)
   frame.Name="InventoryDrawer"
   frame.Size=UDim2.fromOffset(660,688)
@@ -2544,10 +2568,26 @@ do
   pl.CameraMode=Enum.CameraMode.Classic
   input.MouseBehavior=Enum.MouseBehavior.Default
   input.MouseIconEnabled=true
+  end)
+  if not ok then
+   warn("Inventory open error:",err)
+   if invFrame then invFrame:Destroy() invFrame=nil end
+   invOpen=false
+   invRefreshTools=nil
+   context:UnbindAction("InventoryPanel")
+   prompts.Enabled=not waking
+   local char=pl.Character
+   local inCraft=char and (char:GetAttribute("Piloting") or char:GetAttribute("Flying"))
+   if not menu and not tablet.active() and not wrist.active() and not scope and not inCraft then
+    pl.CameraMode=Enum.CameraMode.LockFirstPerson
+    input.MouseBehavior=Enum.MouseBehavior.LockCenter
+    input.MouseIconEnabled=false
+   end
+  end
  end
 
  gui:GetAttributeChangedSignal("_InvToggleReq"):Connect(function()
-  if invOpen then closeInv() elseif isOnFootHud() and prompts.Enabled then openInv() end
+  if invOpen then closeInv() elseif canOpenInv() then openInv() end
  end)
 
  context:BindActionAtPriority("AsterInvKey",function(_,state)
@@ -2559,12 +2599,12 @@ do
    closeInv()
    return Enum.ContextActionResult.Sink
   end
-  if isOnFootHud() and prompts.Enabled and not pl:GetAttribute("CommsOpen") then
+  if canOpenInv() then
    openInv()
    return Enum.ContextActionResult.Sink
   end
   return Enum.ContextActionResult.Pass
- end,false,4000,Enum.KeyCode.I)
+ end,false,8500,Enum.KeyCode.I)
 
  -- 3b. Custom Star Citizen Citizen Roster / Leaderboard (non-blocking Tab overlay)
  lbFrame=Instance.new("Frame",gui)

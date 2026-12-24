@@ -202,7 +202,7 @@ return function(pl,b,x,signal,say)
  for i,v in b.blocks do
   if isHelm(v[4]) then cockpit=i elseif isEngine(v[4]) then engine=i elseif isGyro(v[4]) then gyro=i end
  end
- if not cockpit or not engine or not gyro then say(pl,"Fit a cockpit, gyroscope and reactor before launch.") return end
+ if not cockpit then say(pl,"Fit a cockpit or helm before launch.") return end
  local isTitan=(b.isTitan==true) or (b.bayIndex==17)
  local bayCenter,entry,gateHalfW,gateHalfH,bayHalfZ
  if b.bayIndex and b.bayIndex>=13 and b.center then
@@ -224,13 +224,23 @@ return function(pl,b,x,signal,say)
  local bayBackZ=bayMidZ+bayHalfZ
  local origin=bayCenter+cell(b.blocks[cockpit])*3
  if (root.Position-origin).Magnitude>12 then say(pl,"Move within 12 studs of your cockpit.") return end
- local valid,reason=require(script.Parent.Airframe).validate(b.blocks)
+ local airframeMod=require(script.Parent.Airframe)
+ local valid,reason=airframeMod.validate(b.blocks)
  if not valid then say(pl,reason) return end
+ local analysis=airframeMod.analyze and airframeMod.analyze(b.blocks) or nil
  local c=b.blocks[cockpit]
  local sawCrew=false
  local coopUserIds={}
  local hp={} local pieces={} local spotLights={}
- for i,v in b.blocks do hp[i]=blockMaxHp(v[4]) pieces[i]={} end
+ for i,v in b.blocks do
+  local maxHp=blockMaxHp(v[4])
+  if analysis and analysis.unconnected and analysis.unconnected[i] then
+   hp[i]=math.max(1,math.floor(maxHp*0.55))
+  else
+   hp[i]=maxHp
+  end
+  pieces[i]={}
+ end
  for _,a in b.build:GetChildren() do
   local mod=a:GetAttribute("Module")
   if mod and pieces[mod] then
@@ -383,6 +393,10 @@ return function(pl,b,x,signal,say)
  end
  local notice,untilTime="",0
  local function notify(msg)notice=msg untilTime=t+2.4 end
+ if analysis and analysis.warnings and #analysis.warnings>0 then
+  say(pl,"Ship penalties: "..table.concat(analysis.warnings," | "))
+  notify(analysis.warnings[1])
+ end
  local swSess=nil
  if SW and SW.newSession then
   local okSW,s=pcall(SW.newSession,pl,b,cockpit,signal,notify)
@@ -570,20 +584,30 @@ return function(pl,b,x,signal,say)
     notify("SYSTEMS ONLINE")
    end
    local brakes,engines,drills,solars=0,0,0,0
+   local blockedLiveEngines=0
    local engineThrust,gyroTorque,solarGen,reactorGen,drillYieldSum,activeDrillYield,drillRange=0,0,0,0,0,0,95
    for i,v in b.blocks do
     if hp[i]<=0 then continue end
     local k=v[4]
     local spec=blockSpec(k)
     if isRetro(k) then
-     brakes+=(spec and spec.brake) or (k==53 and 0.7 or k==54 and 2.5 or 1)
+     local br=(spec and spec.brake) or (k==53 and 0.7 or k==54 and 2.5 or 1)
+     if analysis and analysis.blockedRetros and analysis.blockedRetros[i] then
+      br*=0.40
+     end
+     brakes+=br
     elseif isEngine(k) then
      engines+=1
-     engineThrust+=((spec and spec.thrust) or (k==47 and 24 or k==48 and 48 or k==49 and 160 or k==50 and 115 or k==51 and 240 or k==52 and 520 or 47))/47
-     if hp[i]>hp[engine] then engine=i end
+     local th=((spec and spec.thrust) or (k==47 and 24 or k==48 and 48 or k==49 and 160 or k==50 and 115 or k==51 and 240 or k==52 and 520 or 47))/47
+     if analysis and analysis.blockedEngines and analysis.blockedEngines[i] then
+      th*=0.50
+      blockedLiveEngines+=1
+     end
+     engineThrust+=th
+     if not engine or hp[i]>(hp[engine] or 0) then engine=i end
     elseif isGyro(k) then
      gyroTorque+=(spec and spec.torque) or (k==55 and 0.8 or k==56 and 3 or k==57 and 7 or 1)
-     if hp[i]>hp[gyro] then gyro=i end
+     if not gyro or hp[i]>(hp[gyro] or 0) then gyro=i end
     elseif k==9 or k==89 or k==90 then
      drills+=1
      local dy=(spec and spec.drillYield) or (k==89 and 3 or k==90 and 5 or 1)
@@ -619,6 +643,9 @@ return function(pl,b,x,signal,say)
      overlap.FilterDescendantsInstances=filter.FilterDescendantsInstances
     end
    end
+   local hasEngine=(engine~=nil and (hp[engine] or 0)>0 and engines>0 and engineThrust>0)
+   local hasGyro=(gyro~=nil and (hp[gyro] or 0)>0 and gyroTorque>0)
+   local fuelBurnMult=(blockedLiveEngines>0 and engines>0) and (1+0.35*(blockedLiveEngines/math.max(1,engines))) or 1
    local curSource=atmosphere(cf.Position)
    local o2Env=o2Source(cf.Position)
    genRate=1.5+((curSource=="BAY" or curSource=="DOME") and (solarGen/3) or solarGen)+reactorGen
@@ -813,11 +840,11 @@ return function(pl,b,x,signal,say)
     if effAutoLand then
      st.autoLand=false
      if cp then cp.autoLand=false end
-     if aDist<350 and live and hp[gyro]>0 then
+     if aDist<350 and live and hasGyro then
       autoLanding=not autoLanding
       autoLandTarget="AETHERIA"
       notify(autoLanding and "AETHERIA AUTO-LAND ENGAGED" or "AUTO-LAND CANCELLED")
-     elseif pDist<2200 and live and hp[gyro]>0 then
+     elseif pDist<2200 and live and hasGyro then
       autoLanding=not autoLanding
       autoLandTarget=nName
       notify(autoLanding and (nName.." AUTO-LAND ENGAGED") or "AUTO-LAND CANCELLED")
@@ -843,7 +870,7 @@ return function(pl,b,x,signal,say)
     local oxygen=totals(bins[1])
     if oxygen<=0 and hp[cockpit]>0 then depleted=true break end
     local approach=distance<125
-    if autoLanding and (effGas or effLand or hp[gyro]<=0 or not live) then
+    if autoLanding and (effGas or effLand or not hasGyro or not live) then
      autoLanding=false
      if effGas or effLand then st.land=false if cp then cp.land=false end notify("AUTO-LAND CANCELLED") end
     end
@@ -898,9 +925,10 @@ return function(pl,b,x,signal,say)
       vel=lateral+localUp*nextRad
      end
     else
-     if live and hp[gyro]>0 and not releasing then
+     if live and not releasing then
+      local rollRate=hasGyro and 1.65 or 0.55
       if effRoll~=0 then
-       cf=rotate(cf,cf*CFrame.Angles(0,0,-effRoll*1.65*dt))
+       cf=rotate(cf,cf*CFrame.Angles(0,0,-effRoll*rollRate*dt))
       end
       local upRef=cf.UpVector-effDir*vdot(cf.UpVector,effDir)
       if mag(upRef)<.05 then
@@ -908,7 +936,10 @@ return function(pl,b,x,signal,say)
        if mag(upRef)<.05 then upRef=V(1,0,0)-effDir*vdot(V(1,0,0),effDir) end
       end
       local target=CFrame.lookAt(cf.Position,cf.Position+effDir,unit(upRef))
-      local turnRate=math.clamp(3.2+gyroTorque*1.2,4.4,8.5)
+      local turnRate=hasGyro and math.clamp(3.2+gyroTorque*1.2,4.4,8.5) or 1.6
+      if analysis and analysis.obstructedHelm then
+       turnRate*=0.85
+      end
       cf=rotate(cf,cf:Lerp(target,1-math.exp(-turnRate*dt)))
      end
      if braking then
@@ -918,21 +949,27 @@ return function(pl,b,x,signal,say)
       local speed=vel.Magnitude
       if speed>0 then vel*=math.max(0,1-(52*brakes*dt)/speed) end
       vel+=lift
-     elseif live and fuel>0 and hp[engine]>0 and effGas then
-      local active=math.min(12,engineThrust)
-      adjust(bins[2],-3*math.min(4,engineThrust)*dt)
-      vel+=cf.LookVector*47*active*dt
-      if vel.Magnitude>210 then vel=vel.Unit*210 end
+     elseif live and fuel>0 and effGas then
+      if hasEngine then
+       local active=math.min(12,engineThrust)
+       adjust(bins[2],-3*math.min(4,engineThrust)*fuelBurnMult*dt)
+       vel+=cf.LookVector*47*active*dt
+       if vel.Magnitude>210 then vel=vel.Unit*210 end
+      else
+       adjust(bins[2],-0.8*dt)
+       vel+=cf.LookVector*47*0.22*dt
+       if vel.Magnitude>65 then vel=vel.Unit*65 end
+      end
      end
      if pDist<nSOI then
       local gPull=14*math.clamp(1-(pDist-nRad)/(nSOI-nRad),0,1)^1.5
       vel-=localUp*gPull*dt
-      if pDist<(nRad+200) and hp[gyro]>0 and live then
+      if pDist<(nRad+200) and hasGyro and live then
        vel+=localUp*(effVert*18*dt)
       end
      end
      if releasing and (t>=.68 or effVert~=0 or hp[cockpit]<=0) then releasing=false end
-     if releasing or (approach and hp[gyro]>0) then
+     if releasing or (approach and hasGyro) then
       local lift=releasing and 5 or live and fuel>0 and effVert*6 or 0
       if lift~=0 then adjust(bins[2],-.6*dt) end
       vel+=V(0,math.clamp(lift-vel.Y,-32*dt,32*dt),0)
@@ -1006,7 +1043,7 @@ return function(pl,b,x,signal,say)
        else cf=approachPose:Lerp(F(origin),smooth((u-.72)/.28)) end
        b.build:PivotTo(cf)
        shutter(initialGate*(1-smooth(u)))
-       signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],"TOUCHDOWN",100,brakes,false,nil,"LANDING",false,false,departed,gate,distance,false,telemetry(),nil,drills})
+       signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],engine and (hp[engine] or 0) or 0,gyro and (hp[gyro] or 0) or 0,"TOUCHDOWN",100,brakes,false,nil,"LANDING",false,false,departed,gate,distance,false,telemetry(),nil,drills})
       end
       landed=elapsed>=3
       break
@@ -1224,7 +1261,7 @@ return function(pl,b,x,signal,say)
     if not planetLanded and supplies[2]<=0 then nav="NO FUEL / HOLD R" end
     if supplies[1]<20 then nav="LOW OXYGEN" end
     local drillBeam=t<drillActiveUntil and drillHit or nil
-    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],hp[engine],hp[gyro],state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside,supplies,drillBeam,drills})
+    signal:FireClient(pl,"","Flight",{cf,vel,hp[cockpit],engine and (hp[engine] or 0) or 0,gyro and (hp[gyro] or 0) or 0,state,impact>0 and hp[impact] or 100,brakes,braking,entry,nav,cleared,crossed,departed,gate,distance,st.inside,supplies,drillBeam,drills})
    end
   end
  end)

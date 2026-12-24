@@ -317,11 +317,7 @@ return function(signal)
   local accent=i%2==0 and cyan or amber
   bays[i]=makeBayState(i)
   p(x,-72,-520,56,8,106,steel,true)
-  if i==7 then
-   p(x,-27,-527,56,6,92,ink,true)
-   p(5,-27,-474,10,6,14,ink,true)
-   p(39,-27,-474,34,6,14,ink,true)
-  else p(x,-27,-520,56,6,106,ink,true) end
+  p(x,-27,-520,56,6,106,ink,true)
   p(x,-49,-468,56,38,2,ink,true)
   p(x,-49,-471,15,37,4,steel,true)
   for _,s in {-1,1} do
@@ -1646,11 +1642,6 @@ return function(signal)
      if frame.distance(a,entry)==0 then return end
     end
     if remainingKindForPlayer(pl,v[4])<=0 then say(pl,"Out of stock.") return end
-    local supported=by0==0
-    if not supported then
-     for _,a in tb.blocks do if frame.distance(a,entry)==1 then supported=true break end end
-    end
-    if not supported then return end
     table.insert(tb.blocks,entry)
     tb.contribs[#tb.blocks]=pl.UserId
     autoLink(tb,#tb.blocks)

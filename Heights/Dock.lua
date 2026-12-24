@@ -99,20 +99,495 @@ local FALLBACK_BLOCKS={
  {id=142,name="Heavy Hangar Ramp Gate",cat="Structure",sx=3,sy=2,sz=1,scale="large",role="rampDoor",airtight=true,decorSize="3×2",accent="ffb967"},
 }
 
--- 11-tab filter list for the E inventory modal (all 142 blocks)
+-- 8 friendly, kid-readable category tabs for the E ship build menu (all 142 blocks)
+local ESSENTIALS_IDS={2,3,4,5,1,7,6,8,9,11,10,16,15,12,13,14,17}
+
 local INV_TABS={
- {id="Structure",label="HULL",color="84f5ed"},
- {id="PIPES",label="PIPES",color="ffb967"},
- {id="STORAGE",label="STOR",color="d2a97e"},
- {id="DECOR",label="DECOR",color="ff9ed2"},
- {id="Power",label="PWR",color="66e896"},
- {id="Propulsion",label="PROP",color="ffb967"},
- {id="Command",label="CMD",color="84f5ed"},
- {id="Weapons",label="WPN",color="ff6758"},
- {id="Life",label="LIFE",color="7ec8e3"},
- {id="Industry",label="IND",color="d2a97e"},
- {id="Logic",label="LOG",color="c6a4ff"},
+ {id="ESSENTIALS",label="ESSENTIALS",color="5de2e7"},
+ {id="HULL",label="HULL & SHAPES",color="7db8ff"},
+ {id="ENGINES",label="ENGINES & FLIGHT",color="ffb347"},
+ {id="WEAPONS",label="WEAPONS & TOOLS",color="ff6b6b"},
+ {id="POWER",label="POWER & PIPES",color="66e896"},
+ {id="ROOMS",label="ROOMS & DOORS",color="c09cff"},
+ {id="DECOR",label="DECOR & FUN",color="ff8ec7"},
+ {id="ALL",label="ALL BLOCKS",color="e8eef2"},
 }
+
+local FRIENDLY_DESCS={
+ -- Core 1..17 (matched to actual CapitalBlocks.lua block IDs)
+ [1]="Strong ship wall",
+ [2]="Pilot seat & glass!",
+ [3]="Pushes your ship!",
+ [4]="Turns your ship!",
+ [5]="Stops your ship fast!",
+ [6]="Air for long trips",
+ [7]="More rocket fuel!",
+ [8]="Holds ore & coffee",
+ [9]="Mines planets & ore!",
+ [10]="Stores extra power",
+ [11]="Free sun power!",
+ [12]="Seat for a friend!",
+ [13]="Roasts raw beans",
+ [14]="Brews super coffee!",
+ [15]="Bright ship lamp",
+ [16]="Extra-tough shield!",
+ [17]="Protects your ship!",
+ -- Structure 18..36
+ [18]="Small hull block",
+ [19]="Sloped mini hull",
+ [20]="Mini corner piece",
+ [21]="Super strong wall",
+ [22]="Strong sloped wall",
+ [23]="Strong corner wall",
+ [24]="Clear ship window",
+ [25]="Strong glass roof",
+ [26]="Safe room floor",
+ [27]="Walk-through tunnel",
+ [28]="Stairs up a deck",
+ [29]="Climb up fast!",
+ [30]="Metal walkway deck",
+ [31]="Inner room wall",
+ [32]="Air-tight ship door",
+ [33]="Huge hangar gate!",
+ [34]="Small landing foot",
+ [35]="Heavy landing leg",
+ [36]="Light metal frame",
+ -- Power 37..46
+ [37]="Tiny power pack",
+ [38]="Big power bank",
+ [39]="Huge power vault",
+ [40]="Wide solar panel",
+ [41]="Fuel power maker",
+ [42]="Mini power core",
+ [43]="Strong power core",
+ [44]="Super fusion core",
+ [45]="Mega ship core!",
+ [46]="Power switch box",
+ -- Propulsion 47..58
+ [47]="Tiny jet engine",
+ [48]="Clean ion engine",
+ [49]="Big ion engine",
+ [50]="Fast plasma drive",
+ [51]="Big plasma engine",
+ [52]="Giant ship engine!",
+ [53]="Tiny brake jet",
+ [54]="Strong brake jet",
+ [55]="Side turn thruster",
+ [56]="Strong turn wheel",
+ [57]="Mega turn system",
+ [58]="Space jump drive!",
+ -- Command 59..68
+ [59]="Captain pilot chair",
+ [60]="Armored bridge helm",
+ [61]="Turret gunner seat",
+ [62]="Chief engineer seat",
+ [63]="Crew bench seat",
+ [64]="Sleep & heal pod",
+ [65]="3D star map desk",
+ [66]="Big bridge table",
+ [67]="Coffee drink bar",
+ [68]="Suit & cabin light",
+ -- Weapons 69..80
+ [69]="Fast mini gun!",
+ [70]="Heavy ship cannon",
+ [71]="Super rail cannon!",
+ [72]="Glowing plasma gun",
+ [73]="Homing missile pod!",
+ [74]="Spinning gun turret",
+ [75]="Twin cannon turret",
+ [76]="Giant rail turret!",
+ [77]="Laser turret!",
+ [78]="Stores extra ammo",
+ [79]="Finds nearby ships",
+ [80]="Huge shield dome!",
+ -- Life 81..88
+ [81]="Walk on ship floor!",
+ [82]="Fills room with air",
+ [83]="Makes fresh air!",
+ [84]="Small air bottle",
+ [85]="Giant air tank",
+ [86]="Small fuel cell",
+ [87]="Giant fuel tank",
+ [88]="Spots air leaks!",
+ -- Industry 89..96
+ [89]="Big ore drill!",
+ [90]="Mining laser beam!",
+ [91]="Turns ore to bars",
+ [92]="Small cargo box",
+ [93]="Giant cargo box",
+ [94]="Big bean roaster",
+ [95]="Big coffee brewer",
+ [96]="Connects two ships",
+ -- Logic 97..100
+ [97]="Click to trigger!",
+ [98]="Senses walking crew",
+ [99]="Auto timer switch",
+ [100]="Flashing alert lamp",
+ -- Pipes 101..105
+ [101]="Moves items straight",
+ [102]="Turns pipes 90°",
+ [103]="Splits pipe 3 ways",
+ [104]="Connects 6 pipes!",
+ [105]="Sorts moving items",
+ -- Decor 106..115
+ [106]="Glowing trim light",
+ [107]="Tiny pink tree!",
+ [108]="Glowing space art",
+ [109]="Cozy arm chair",
+ [110]="Crew gear locker",
+ [111]="Comfy lounge sofa",
+ [112]="Spinning star map!",
+ [113]="Glass tree dome!",
+ [114]="Coffee lounge bar",
+ [115]="Glowing floor rug",
+ -- Storage 116..121
+ [116]="Handy storage crate",
+ [117]="Cargo shelf rack",
+ [118]="Locked loot vault",
+ [119]="Huge cargo silo",
+ [120]="Titan cargo bay!",
+ [121]="Keeps beans fresh",
+ -- Bath & Beds 122..127
+ [122]="Space shower stall",
+ [123]="Space toilet!",
+ [124]="Sink & LED mirror",
+ [125]="Warm bubble tub!",
+ [126]="Double bunk bed",
+ [127]="Big comfy bed!",
+ -- Plants 128..133
+ [128]="Green leafy plant",
+ [129]="Living herb wall",
+ [130]="Tall bamboo box",
+ [131]="Indoor garden bed",
+ [132]="Tall indoor tree!",
+ [133]="Mini glass tree",
+ -- Living & Multi-deck 134..140
+ [134]="Ship mini kitchen",
+ [135]="Crew snack table",
+ [136]="Big movie screen!",
+ [137]="Space game arcade!",
+ [138]="Heals hurt crew!",
+ [139]="Big clear wall",
+ [140]="Walk-up deck stairs",
+ -- Drop-down Ramps 141..142
+ [141]="Drop-down door!",
+ [142]="Giant ship ramp!",
+}
+
+local function friendlyDesc(spec)
+ if not spec then return "Ship building block" end
+ local d=FRIENDLY_DESCS[spec.id]
+ if d then return d end
+ local role=spec.role
+ if role=="engine" then return "Big ship engine"
+ elseif role=="retro" then return "Stops your ship!"
+ elseif role=="gyro" then return "Turns your ship!"
+ elseif role=="helm" then return "Pilot cockpit seat"
+ elseif role=="turret" then return "Auto-aim turret!"
+ elseif role=="weapon" then return "Ship blaster!"
+ elseif role=="drill" then return "Mines rocks & ore!"
+ elseif role=="shield" then return "Blocks laser hits!"
+ elseif role=="generator" then return "Makes ship power!"
+ elseif role=="battery" then return "Stores extra power"
+ elseif role=="cargo" then return "Stores extra loot"
+ elseif role=="pipe" then return "Moves items fast"
+ elseif role=="door" or role=="hangarDoor" then return "Opens & shuts tight"
+ elseif role=="rampDoor" then return "Drop-down door!"
+ elseif role=="landingGear" then return "Safe landing leg"
+ elseif role=="o2" then return "Air for long trips"
+ elseif role=="fuel" then return "More rocket fuel!"
+ elseif role=="roaster" then return "Roasts raw beans"
+ elseif role=="infuser" then return "Brews super coffee!"
+ elseif role=="decor" then return "Cozy ship decor"
+ end
+ return "Useful ship part"
+end
+
+-- === REAL 3D VIEWPORTFRAME PREVIEW BUILDERS ===
+local function pvPart(wm,w,h,d,x,y,z,hex,mat,shape,trans,rx,ry,rz)
+ local a=Instance.new("Part")
+ a.Anchored=true a.CanCollide=false a.CanTouch=false a.CanQuery=false a.CastShadow=false
+ a.Size=V(math.max(w,.04),math.max(h,.04),math.max(d,.04))
+ a.Color=C(hex or "84f5ed")
+ a.Material=mat or Enum.Material.Metal
+ if shape then a.Shape=shape end
+ if trans then a.Transparency=trans end
+ a.CFrame=F(x,y,z)*CFrame.Angles(math.rad(rx or 0),math.rad(ry or 0),math.rad(rz or 0))
+ a.Parent=wm
+ return a
+end
+
+local function pvWedge(wm,w,h,d,x,y,z,hex,mat,trans,rx,ry,rz)
+ local a=Instance.new("WedgePart")
+ a.Anchored=true a.CanCollide=false a.CanTouch=false a.CanQuery=false a.CastShadow=false
+ a.Size=V(math.max(w,.04),math.max(h,.04),math.max(d,.04))
+ a.Color=C(hex or "84f5ed")
+ a.Material=mat or Enum.Material.Metal
+ if trans then a.Transparency=trans end
+ a.CFrame=F(x,y,z)*CFrame.Angles(math.rad(rx or 0),math.rad(ry or 0),math.rad(rz or 0))
+ a.Parent=wm
+ return a
+end
+
+local function pvCyl(wm,len,diam,x,y,z,hex,mat,axis,trans)
+ local rx,ry,rz=0,0,0
+ if axis=="Y" then rz=90
+ elseif axis=="Z" then ry=90 end
+ return pvPart(wm,len,diam,diam,x,y,z,hex,mat,Enum.PartType.Cylinder,trans,rx,ry,rz)
+end
+
+local function pvBall(wm,diam,x,y,z,hex,mat,trans)
+ return pvPart(wm,diam,diam,diam,x,y,z,hex,mat,Enum.PartType.Ball,trans)
+end
+
+local function buildCorePreview(wm,kind)
+ local M=Enum.Material
+ local steel,dark,slate,ivory,brass,copper="3b5263","182530","283a48","c9d4d6","c98a4a","d07e46"
+ local cyan,amber,emerald,violet,glassCol="5de2e7","ffb347","66e896","c09cff","7fd8ff"
+
+ if kind==1 then
+  -- Hull plate: armored metallic block with lighter bevel trim bands
+  pvPart(wm,2.6,2.6,2.6,0,0,0,steel,M.Metal)
+  for _,sy in {-1.22,1.22} do
+   pvPart(wm,2.76,.22,2.76,0,sy,0,ivory,M.Metal)
+  end
+  for _,sx in {-1.22,1.22} do
+   for _,sz in {-1.22,1.22} do
+    pvPart(wm,.26,2.5,.26,sx,0,sz,slate,M.Metal)
+   end
+  end
+  pvPart(wm,1.6,.18,.12,0,0,-1.34,cyan,M.Neon)
+  pvPart(wm,.12,.18,1.6,1.34,0,0,cyan,M.Neon)
+ elseif kind==2 then
+  -- Cockpit: sloped dark-steel cabin + glowing cyan glass canopy + tiny seat silhouette
+  pvPart(wm,2.8,1.2,2.8,0,-1.2,0,steel,M.Metal)
+  pvPart(wm,2.8,3.6,.8,0,0,1.0,slate,M.Metal)
+  pvPart(wm,2.9,.18,2.9,0,-1.85,0,brass,M.Metal)
+  -- Pilot seat inside
+  pvPart(wm,1.1,.3,1.1,0,-.5,.1,dark,M.Fabric)
+  pvPart(wm,1.1,1.3,.3,0,.15,.5,dark,M.Fabric)
+  -- Console glow
+  pvPart(wm,1.8,.4,.6,0,-.2,-.75,dark,M.Metal)
+  pvPart(wm,1.4,.16,.12,0,.04,-1.0,cyan,M.Neon)
+  -- Glowing cyan glass canopy wedge facing -Z
+  pvWedge(wm,2.4,2.2,2.0,0,.6,-.2,glassCol,M.Glass,.32,0,0,0)
+  pvPart(wm,.22,2.1,.22,-1.18,.6,-1.1,ivory,M.Metal)
+  pvPart(wm,.22,2.1,.22,1.18,.6,-1.1,ivory,M.Metal)
+  pvPart(wm,2.5,.22,.22,0,1.68,.6,ivory,M.Metal)
+ elseif kind==3 then
+  -- Engine (Reactor): cylindrical dark housing + brass collar + glowing thruster bell
+  pvCyl(wm,1.6,2.3,0,0,.35,dark,M.Metal,"Z")
+  pvCyl(wm,.36,2.65,0,0,-.25,brass,M.Metal,"Z")
+  pvCyl(wm,.65,2.4,0,0,-.72,slate,M.Metal,"Z")
+  pvCyl(wm,.18,1.85,0,0,-1.08,amber,M.Neon,"Z")
+  pvCyl(wm,.14,1.25,0,0,-1.16,cyan,M.Neon,"Z")
+  for _,s1 in {-.92,.92} do
+   for _,s2 in {-.92,.92} do
+    pvPart(wm,.44,.44,1.9,s1,s2,.15,steel,M.Metal)
+   end
+  end
+ elseif kind==4 then
+  -- Gyro: frame cube + crossed golden brass gyro rings + cyan glowing core
+  for _,sx in {-1.15,1.15} do
+   for _,sz in {-1.15,1.15} do
+    pvPart(wm,.26,2.5,.26,sx,0,sz,slate,M.Metal)
+   end
+  end
+  for _,sy in {-1.15,1.15} do
+   pvPart(wm,2.55,.24,.24,0,sy,-1.15,steel,M.Metal)
+   pvPart(wm,2.55,.24,.24,0,sy,1.15,steel,M.Metal)
+   pvPart(wm,.24,.24,2.55,-1.15,sy,0,steel,M.Metal)
+   pvPart(wm,.24,.24,2.55,1.15,sy,0,steel,M.Metal)
+  end
+  pvCyl(wm,.24,2.1,0,0,0,brass,M.Metal,"Y")
+  pvCyl(wm,.24,1.85,0,0,0,amber,M.Metal,"X")
+  pvCyl(wm,.22,1.65,0,0,0,brass,M.Metal,"Z")
+  pvBall(wm,.98,0,0,0,cyan,M.Neon)
+ elseif kind==5 then
+  -- Retro thruster: compact steel housing + dual forward-facing brass/amber nozzle cones
+  pvPart(wm,2.6,1.6,1.5,0,0,.45,steel,M.Metal)
+  pvPart(wm,2.75,.22,1.65,0,.78,.45,ivory,M.Metal)
+  for _,sx in {-.68,.68} do
+   pvCyl(wm,.85,1.02,sx,0,-.45,brass,M.Metal,"Z")
+   pvCyl(wm,.45,1.16,sx,0,-.88,dark,M.Metal,"Z")
+   pvCyl(wm,.12,.82,sx,0,-1.12,amber,M.Neon,"Z")
+  end
+ elseif kind==6 then
+  -- O2 Tank: twin tall cyan cryo cylinders + brass end caps + white stripe
+  pvPart(wm,2.6,.26,2.2,0,-1.25,0,dark,M.Metal)
+  for _,sx in {-.66,.66} do
+   pvCyl(wm,2.35,1.16,sx,0,0,cyan,M.Metal,"Y")
+   pvCyl(wm,.28,1.24,sx,1.08,0,brass,M.Metal,"Y")
+   pvCyl(wm,.28,1.24,sx,-1.08,0,brass,M.Metal,"Y")
+   pvCyl(wm,.22,1.22,sx,.12,0,"f0fbff",M.Neon,"Y")
+  end
+  pvPart(wm,1.6,.22,.28,0,1.25,0,ivory,M.Metal)
+ elseif kind==7 then
+  -- Fuel Tank: twin amber pressurized canisters + dark mounting straps
+  pvPart(wm,2.6,.26,2.2,0,-1.25,0,dark,M.Metal)
+  for _,sx in {-.66,.66} do
+   pvCyl(wm,2.35,1.16,sx,0,0,amber,M.Metal,"Y")
+   pvCyl(wm,.22,1.26,sx,.55,0,dark,M.Metal,"Y")
+   pvCyl(wm,.22,1.26,sx,-.55,0,dark,M.Metal,"Y")
+   pvCyl(wm,.24,1.22,sx,1.1,0,brass,M.Metal,"Y")
+   pvCyl(wm,.14,.85,sx,1.25,0,"fff0c2",M.Neon,"Y")
+  end
+  pvPart(wm,1.6,.24,.32,0,.05,0,slate,M.Metal)
+ elseif kind==8 then
+  -- Cargo Pod: slatted industrial freight crate with amber corner brackets
+  pvPart(wm,2.45,2.45,2.45,0,0,0,copper,M.Metal)
+  for _,sy in {-.62,0,.62} do
+   pvPart(wm,2.56,.16,2.56,0,sy,0,dark,M.Metal)
+  end
+  for _,sx in {-1.16,1.16} do
+   for _,sy in {-1.16,1.16} do
+    for _,sz in {-1.16,1.16} do
+     pvPart(wm,.44,.44,.44,sx,sy,sz,amber,M.Metal)
+    end
+   end
+  end
+  pvPart(wm,.8,.18,.12,0,.4,-1.28,cyan,M.Neon)
+ elseif kind==9 then
+  -- Mining Drill: dark housing + tapered steel head + spiral brass rings + glowing cyan emitter
+  pvPart(wm,2.4,2.1,1.1,0,0,.8,slate,M.Metal)
+  pvCyl(wm,.75,2.05,0,0,.05,steel,M.Metal,"Z")
+  pvCyl(wm,.45,1.72,0,0,-.42,brass,M.Metal,"Z")
+  pvCyl(wm,.45,1.34,0,0,-.82,steel,M.Metal,"Z")
+  pvCyl(wm,.36,.96,0,0,-1.18,brass,M.Metal,"Z")
+  pvCyl(wm,.32,.56,0,0,-1.48,cyan,M.Neon,"Z")
+  pvBall(wm,.36,0,0,-1.68,"d8ffff",M.Neon)
+ elseif kind==10 then
+  -- Battery Pack: dark rack + 3 glowing emerald energy cells
+  pvPart(wm,2.7,2.4,2.2,0,0,0,dark,M.Metal)
+  pvPart(wm,2.82,.26,2.34,0,-1.15,0,slate,M.Metal)
+  pvPart(wm,2.82,.26,2.34,0,1.15,0,slate,M.Metal)
+  for _,sx in {-.78,0,.78} do
+   pvCyl(wm,1.88,.58,sx,0,-.15,emerald,M.Neon,"Y")
+   pvCyl(wm,.22,.68,sx,.85,-.15,brass,M.Metal,"Y")
+   pvCyl(wm,.22,.68,sx,-.85,-.15,brass,M.Metal,"Y")
+  end
+ elseif kind==11 then
+  -- Solar Generator: central brass hub + twin wide blue-gold solar wing panels
+  pvCyl(wm,1.6,.85,0,-.15,0,brass,M.Metal,"Y")
+  pvCyl(wm,.22,1.1,0,.7,0,amber,M.Metal,"Y")
+  for _,sx in {-1.25,1.25} do
+   pvPart(wm,1.85,.14,1.65,sx,.1,0,"1c4d82",M.Glass,.1)
+   pvPart(wm,1.92,.18,.12,sx,.1,-.82,amber,M.Metal)
+   pvPart(wm,1.92,.18,.12,sx,.1,.82,amber,M.Metal)
+   pvPart(wm,.1,.18,1.66,sx,.1,0,amber,M.Metal)
+  end
+  pvPart(wm,1.1,.16,.16,0,.1,0,cyan,M.Neon)
+ elseif kind==12 then
+  -- Crew Seat: sleek ergonomic flight chair
+  pvCyl(wm,.28,1.55,0,-1.15,0,slate,M.Metal,"Y")
+  pvCyl(wm,.65,.42,0,-.72,0,brass,M.Metal,"Y")
+  pvPart(wm,1.75,.34,1.55,0,-.32,-.05,dark,M.Fabric)
+  pvPart(wm,1.68,1.7,.32,0,.62,.62,steel,M.Fabric)
+  pvPart(wm,1.28,1.22,.16,0,.65,.45,cyan,M.Fabric)
+  pvPart(wm,1.05,.42,.28,0,1.65,.55,dark,M.Fabric)
+  for _,sx in {-.98,.98} do
+   pvPart(wm,.22,.62,1.45,sx,.12,-.12,slate,M.Metal)
+   pvPart(wm,.28,.12,1.3,sx,.46,-.22,amber,M.Neon)
+  end
+ elseif kind==13 then
+  -- Coffee Roaster: brass cylindrical roaster drum + glowing amber window
+  pvPart(wm,2.5,.38,2.2,0,-1.15,0,dark,M.Metal)
+  pvCyl(wm,1.75,1.85,0,0,0,copper,M.Metal,"Z")
+  pvCyl(wm,.22,2.0,0,0,-.55,brass,M.Metal,"Z")
+  pvCyl(wm,.22,2.0,0,0,.55,brass,M.Metal,"Z")
+  pvPart(wm,.95,.72,.18,0,.05,-.95,amber,M.Neon)
+  pvCyl(wm,.65,1.1,0,1.2,.25,brass,M.Metal,"Y")
+  pvPart(wm,.75,.18,.18,0,-.75,-1.05,slate,M.Metal)
+ elseif kind==14 then
+  -- Grinder & Infuser: twin copper brew tanks + cyan glass coil
+  pvPart(wm,2.6,.36,2.2,0,-1.15,0,dark,M.Metal)
+  for _,sx in {-.7,.7} do
+   pvCyl(wm,1.95,.98,sx,-.05,.15,copper,M.Metal,"Y")
+   pvCyl(wm,.22,1.12,sx,.95,.15,brass,M.Metal,"Y")
+  end
+  pvCyl(wm,1.4,.52,0,.15,-.75,glassCol,M.Glass,"Y",.35)
+  pvCyl(wm,.2,.66,0,.45,-.75,violet,M.Neon,"Y")
+  pvCyl(wm,.2,.66,0,-.15,-.75,cyan,M.Neon,"Y")
+  pvPart(wm,1.9,.2,.28,0,1.08,-.25,ivory,M.Metal)
+ elseif kind==15 then
+  -- Spotlight Array: angled metal lamp housing + bright warm-white neon lenses
+  pvPart(wm,2.2,.3,1.8,0,-1.12,0,dark,M.Metal)
+  pvPart(wm,.24,1.2,.28,-.92,-.45,0,slate,M.Metal)
+  pvPart(wm,.24,1.2,.28,.92,-.45,0,slate,M.Metal)
+  pvPart(wm,1.72,1.18,1.1,0,.22,0,steel,M.Metal,nil,nil,-14,0,0)
+  pvPart(wm,1.48,.88,.14,0,.28,-.54,"fff8d6",M.Neon,nil,nil,-14,0,0)
+  pvPart(wm,.18,.88,.18,0,.28,-.58,slate,M.Metal,nil,nil,-14,0,0)
+ elseif kind==16 then
+  -- Armor Wing: thick chamfered reinforced steel plate with gold rivets
+  pvPart(wm,2.85,1.2,2.6,0,-.45,.15,slate,M.Metal)
+  pvWedge(wm,2.85,1.2,1.65,0,.62,-.32,steel,M.Metal,nil,0,0,0)
+  for _,sx in {-1.05,0,1.05} do
+   pvPart(wm,.24,.24,.24,sx,.05,-1.2,amber,M.Metal)
+   pvPart(wm,.24,.24,.24,sx,-.65,-1.2,amber,M.Metal)
+  end
+  pvPart(wm,2.9,.14,.14,0,.18,1.42,cyan,M.Neon)
+ elseif kind==17 then
+  -- Shield Capacitor: armored steel base & cap + violet energy rings + glowing core
+  pvCyl(wm,.4,2.45,0,-1.05,0,slate,M.Metal,"Y")
+  pvCyl(wm,.4,2.45,0,1.05,0,slate,M.Metal,"Y")
+  pvCyl(wm,1.7,1.45,0,0,0,glassCol,M.Glass,"Y",.48)
+  pvBall(wm,1.1,0,0,0,violet,M.Neon)
+  pvCyl(wm,.18,2.1,0,-.35,0,violet,M.Neon,"Y")
+  pvCyl(wm,.18,2.1,0,.35,0,violet,M.Neon,"Y")
+  for _,sx in {-1.05,1.05} do
+   pvPart(wm,.26,2.1,.26,sx,0,0,brass,M.Metal)
+  end
+ end
+end
+
+local function buildBlockPreview(vp,kind,spec)
+ if not vp or not vp.Parent then return end
+ for _,ch in vp:GetChildren() do
+  if ch:IsA("WorldModel") or ch:IsA("Camera") then ch:Destroy() end
+ end
+ vp.Ambient=C("c4d4e0")
+ vp.LightColor=C("fff6e8")
+ vp.LightDirection=V(-1,-1.2,-0.8)
+ vp.BackgroundColor3=C("0d1924")
+ vp.BackgroundTransparency=.15
+
+ local wm=Instance.new("WorldModel",vp)
+ wm.Name="PreviewModel"
+ local accent=(spec and spec.accent) or ice
+
+ if kind>=18 and CB and CB.sculpt then
+  local function partFn(dx,dy,dz,w,h,d,hex,mat,_solid)
+   local a=Instance.new("Part")
+   a.Anchored=true a.CanCollide=false a.CanTouch=false a.CanQuery=false a.CastShadow=false
+   a.Size=V(math.max(w,.04),math.max(h,.04),math.max(d,.04))
+   a.CFrame=F(dx,dy,dz)
+   a.Color=(typeof(hex)=="Color3") and hex or C(hex or accent)
+   a.Material=mat or Enum.Material.Metal
+   a.Parent=wm
+   return a
+  end
+  pcall(function()
+   CB.sculpt(kind,0,0,0,0,partFn,{accent=accent})
+  end)
+ else
+  buildCorePreview(wm,kind)
+ end
+
+ if #wm:GetChildren()==0 then
+  -- Clean fallback stylized armored box
+  pvPart(wm,2.2,2.2,2.2,0,0,0,accent,Enum.Material.Metal)
+  pvPart(wm,2.34,.22,2.34,0,.95,0,"182530",Enum.Material.Metal)
+  pvPart(wm,2.34,.22,2.34,0,-.95,0,"182530",Enum.Material.Metal)
+ end
+
+ local bbCF,bbSize=wm:GetBoundingBox()
+ local maxDim=math.max(bbSize.X,bbSize.Y,bbSize.Z,1)
+ local d=maxDim*1.95
+ local pCam=Instance.new("Camera",vp)
+ pCam.FieldOfView=36
+ pCam.CFrame=CFrame.lookAt(bbCF.Position+V(d*0.85,d*0.62,-d*0.92),bbCF.Position)
+ vp.CurrentCamera=pCam
+end
 
 local DEFAULT_HOTBAR={18,2,3,4,32,101,10,13,34}
 
@@ -936,18 +1411,43 @@ function D.init(signal,freeze,canResume)
  local allBlocks=(CB and CB.blocks) or FALLBACK_BLOCKS
  local byTab={}
  for _,tab in INV_TABS do byTab[tab.id]={} end
+ local specById={}
+ for _,spec in allBlocks do specById[spec.id]=spec end
+ for _,id in ESSENTIALS_IDS do
+  if specById[id] then table.insert(byTab.ESSENTIALS,specById[id]) end
+ end
  for _,spec in allBlocks do
-  if spec.isPipe==true then
-   table.insert(byTab.PIPES,spec)
+  local id,cat,role=spec.id,spec.cat,spec.role
+  table.insert(byTab.ALL,spec)
+  -- HULL & SHAPES
+  if cat=="Structure" and role~="door" and role~="hangarDoor" and role~="rampDoor" and role~="landingGear" and id~=140 then
+   table.insert(byTab.HULL,spec)
+  elseif id==139 then
+   table.insert(byTab.HULL,spec)
   end
-  if isStorageSpec(spec) then
-   table.insert(byTab.STORAGE,spec)
+  -- ENGINES & FLIGHT
+  if cat=="Propulsion" or role=="helm" or role=="landingGear" then
+   table.insert(byTab.ENGINES,spec)
   end
-  if isDecorSpec(spec) then
+  -- WEAPONS & TOOLS
+  if cat=="Weapons" or role=="drill" or role=="gunnerSeat" then
+   table.insert(byTab.WEAPONS,spec)
+  end
+  -- POWER & PIPES
+  if cat=="Power" or spec.isPipe==true or isStorageSpec(spec) or role=="o2" or role=="fuel" or role=="o2Gen"
+   or role=="roaster" or role=="infuser" or role=="refinery" or role=="dockConnector" or role=="engineerSeat" then
+   table.insert(byTab.POWER,spec)
+  end
+  -- ROOMS & DOORS
+  if role=="door" or role=="hangarDoor" or role=="rampDoor" or role=="gravity" or role=="airVent"
+   or role=="o2Gen" or role=="breachSensor" or role=="medPod" or role=="crewSeat" or isStorageSpec(spec)
+   or cat=="Logic" or id==26 or id==27 or id==28 or id==29 or id==30 or id==31 or id==64 or id==68
+   or (id>=122 and id<=127) or id==138 or id==139 or id==140 then
+   table.insert(byTab.ROOMS,spec)
+  end
+  -- DECOR & FUN
+  if isDecorSpec(spec) or id==12 or id==15 or id==63 or id==64 or id==65 or id==66 or id==67 or id==68 or id==100 then
    table.insert(byTab.DECOR,spec)
-  end
-  if byTab[spec.cat] then
-   table.insert(byTab[spec.cat],spec)
   end
  end
 
@@ -1047,7 +1547,10 @@ function D.init(signal,freeze,canResume)
  local deleteMode=false
  local walkMode=false
  local invOpen=false
- local activeTab="Structure"
+ local activeTab="ESSENTIALS"
+ local searchQuery=""
+ local previewGen=0
+ local previewsDirty=true
  local buildRot,cell,angle,camHeight,camDist=0,nil,0,16,20
  local canPlace=false
  local outOfStockPreview=false
@@ -1172,87 +1675,91 @@ function D.init(signal,freeze,canResume)
  for ch=1,4 do
   local b=Instance.new("TextButton",chBar)
   b.Text=chInfo[ch].label.." "..chInfo[ch].name
-  b.TextScaled=true b.Font=Enum.Font.GothamBold b.Modal=true b.AutoButtonColor=false
+  b.TextScaled=true b.Font=Enum.Font.GothamBold b.Modal=false b.AutoButtonColor=false
   b.Size=UDim2.fromOffset(90,30) b.Position=UDim2.fromOffset((ch-1)*96,1)
-  chStrokes[ch]=styleGlass(b,chInfo[ch].color,.18,4)
+  chStrokes[ch]=styleGlass(b,chInfo[ch].color,.18,6)
   Instance.new("UITextSizeConstraint",b).MaxTextSize=11
   chButtons[ch]=b
  end
 
- -- === BOTTOM MINECRAFT-STYLE 9-SLOT HOTBAR + [X] DELETE PILL ===
+ -- === BOTTOM MINECRAFT-STYLE 9-SLOT HOTBAR + [X] ERASE PILL ===
  local hotbarDock=Instance.new("Frame",gui)
  hotbarDock.AnchorPoint=Vector2.new(.5,1)
  hotbarDock.Position=UDim2.fromScale(.5,.952)
- hotbarDock.Size=UDim2.fromOffset(788,92)
+ hotbarDock.Size=UDim2.fromOffset(788,96)
  hotbarDock.BackgroundTransparency=1 hotbarDock.BorderSizePixel=0
  hotbarDock.Visible=false
 
- -- Thin utility strip directly above hotbar
+ -- Friendly utility strip directly above hotbar
  local utilStrip=Instance.new("Frame",hotbarDock)
- utilStrip.Position=UDim2.fromOffset(0,0) utilStrip.Size=UDim2.fromOffset(664,22)
+ utilStrip.Position=UDim2.fromOffset(0,0) utilStrip.Size=UDim2.fromOffset(664,24)
  utilStrip.BackgroundTransparency=1 utilStrip.BorderSizePixel=0
 
  local function makeUtilPill(x,w,txt,col)
   local b=Instance.new("TextButton",utilStrip)
-  b.Position=UDim2.fromOffset(x,0) b.Size=UDim2.fromOffset(w,21)
+  b.Position=UDim2.fromOffset(x,0) b.Size=UDim2.fromOffset(w,23)
   b.Text=txt b.Font=Enum.Font.GothamBold b.TextSize=10
-  b.TextColor3=C(col) b.Modal=true b.AutoButtonColor=false
-  local st=styleGlass(b,col,.22,4)
+  b.TextColor3=C(col) b.Modal=false b.AutoButtonColor=false
+  local st=styleGlass(b,col,.2,8)
   return b,st
  end
 
- local invPill,invPillStroke=makeUtilPill(0,136,"[E] BLOCKS (142)",ice)
- local rotPill,rotPillStroke=makeUtilPill(142,102,"[R] ROT: 0°",gold)
- local viewPill,viewPillStroke=makeUtilPill(250,148,"[V] ORBIT DRONE",ice)
- local wirePill,wirePillStroke=makeUtilPill(404,126,"[C] WIRE MODE",ice)
+ local invPill,invPillStroke=makeUtilPill(0,118,"[E] BLOCKS",ice)
+ local rotPill,rotPillStroke=makeUtilPill(124,116,"[R] TURN 0°",gold)
+ local viewPill,viewPillStroke=makeUtilPill(246,124,"[V] FLY MODE",ice)
+ local wirePill,wirePillStroke=makeUtilPill(376,104,"[C] WIRE",ice)
+ local exitPill,exitPillStroke=makeUtilPill(486,96,"[B] EXIT",ghostRed)
+ exitPill.BackgroundColor3=C("241013")
+ exitPillStroke.Transparency=.36
 
  -- 9-slot bar frame
  local hotbarBg=Instance.new("Frame",hotbarDock)
- hotbarBg.Position=UDim2.fromOffset(0,25) hotbarBg.Size=UDim2.fromOffset(664,67)
- styleGlass(hotbarBg,"9fd0de",.2,6)
+ hotbarBg.Position=UDim2.fromOffset(0,28) hotbarBg.Size=UDim2.fromOffset(664,68)
+ styleGlass(hotbarBg,"9fd0de",.18,8)
 
  local slotWidgets={}
  for s=1,9 do
   local btn=Instance.new("TextButton",hotbarBg)
-  btn.Position=UDim2.fromOffset(5+(s-1)*73,5) btn.Size=UDim2.fromOffset(69,57)
-  btn.Text="" btn.Modal=true btn.AutoButtonColor=false
-  local st=styleGlass(btn,"4e6c7a",.28,4)
+  btn.Position=UDim2.fromOffset(5+(s-1)*73,5) btn.Size=UDim2.fromOffset(69,58)
+  btn.Text="" btn.Modal=false btn.AutoButtonColor=false
+  local st=styleGlass(btn,"4e6c7a",.26,8)
 
   local accentBar=Instance.new("Frame",btn)
-  accentBar.BorderSizePixel=0 accentBar.Size=UDim2.new(1,-6,0,2)
-  accentBar.Position=UDim2.fromOffset(3,0)
+  accentBar.BorderSizePixel=0 accentBar.Size=UDim2.new(1,-10,0,3)
+  accentBar.Position=UDim2.fromOffset(5,0)
+  Instance.new("UICorner",accentBar).CornerRadius=UDim.new(1,0)
 
   local numLbl=Instance.new("TextLabel",btn)
-  numLbl.BackgroundTransparency=1 numLbl.Position=UDim2.fromOffset(4,3)
+  numLbl.BackgroundTransparency=1 numLbl.Position=UDim2.fromOffset(5,4)
   numLbl.Size=UDim2.fromOffset(14,12) numLbl.Font=Enum.Font.GothamBold
   numLbl.TextSize=10 numLbl.Text=tostring(s) numLbl.TextColor3=C("8aa3b0")
   numLbl.TextXAlignment=Enum.TextXAlignment.Left
 
   local badgeLbl=Instance.new("TextLabel",btn)
   badgeLbl.BackgroundTransparency=1 badgeLbl.AnchorPoint=Vector2.new(1,0)
-  badgeLbl.Position=UDim2.new(1,-3,0,3) badgeLbl.Size=UDim2.fromOffset(34,11)
+  badgeLbl.Position=UDim2.new(1,-4,0,4) badgeLbl.Size=UDim2.fromOffset(36,11)
   badgeLbl.Font=Enum.Font.GothamBold badgeLbl.TextSize=8
   badgeLbl.TextXAlignment=Enum.TextXAlignment.Right badgeLbl.Text=""
 
   local nameLbl=Instance.new("TextLabel",btn)
-  nameLbl.BackgroundTransparency=1 nameLbl.Position=UDim2.fromOffset(3,16)
-  nameLbl.Size=UDim2.new(1,-6,0,22) nameLbl.Font=Enum.Font.GothamBold
+  nameLbl.BackgroundTransparency=1 nameLbl.Position=UDim2.fromOffset(4,17)
+  nameLbl.Size=UDim2.new(1,-8,0,22) nameLbl.Font=Enum.Font.GothamBold
   nameLbl.TextSize=10 nameLbl.TextWrapped=true nameLbl.TextColor3=C(white)
   nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
 
   local fpLbl=Instance.new("TextLabel",btn)
-  fpLbl.BorderSizePixel=0 fpLbl.Position=UDim2.fromOffset(3,41)
+  fpLbl.BorderSizePixel=0 fpLbl.Position=UDim2.fromOffset(4,42)
   fpLbl.Size=UDim2.fromOffset(26,12) fpLbl.Font=Enum.Font.GothamBold
   fpLbl.TextSize=7 fpLbl.TextColor3=C(ice) fpLbl.BackgroundColor3=C("0d1c29")
   fpLbl.TextXAlignment=Enum.TextXAlignment.Center
-  Instance.new("UICorner",fpLbl).CornerRadius=UDim.new(0,2)
+  Instance.new("UICorner",fpLbl).CornerRadius=UDim.new(0,3)
   local fpStroke=Instance.new("UIStroke",fpLbl)
   fpStroke.Thickness=1 fpStroke.Color=C(ice) fpStroke.Transparency=.4
   fpStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
 
   local stockLbl=Instance.new("TextLabel",btn)
   stockLbl.BackgroundTransparency=1 stockLbl.AnchorPoint=Vector2.new(1,0)
-  stockLbl.Position=UDim2.new(1,-3,0,41) stockLbl.Size=UDim2.fromOffset(31,12)
+  stockLbl.Position=UDim2.new(1,-4,0,42) stockLbl.Size=UDim2.fromOffset(31,12)
   stockLbl.Font=Enum.Font.GothamBold stockLbl.TextSize=8
   stockLbl.TextXAlignment=Enum.TextXAlignment.Right
 
@@ -1261,86 +1768,139 @@ function D.init(signal,freeze,canResume)
   }
  end
 
- -- Highlighted Red [X] DELETE Pill directly beside the 9-slot hotbar
+ -- Highlighted Red [X] ERASE Pill directly beside the 9-slot hotbar
  local deletePill=Instance.new("TextButton",hotbarDock)
- deletePill.Position=UDim2.fromOffset(674,25) deletePill.Size=UDim2.fromOffset(114,67)
- deletePill.Text="[X]\nDELETE" deletePill.Font=Enum.Font.GothamBold deletePill.TextSize=14
- deletePill.TextColor3=C("ff8d85") deletePill.Modal=true deletePill.AutoButtonColor=false
- local deletePillStroke=styleGlass(deletePill,ghostRed,.22,6)
+ deletePill.Position=UDim2.fromOffset(674,28) deletePill.Size=UDim2.fromOffset(114,68)
+ deletePill.Text="[X]\nERASE" deletePill.Font=Enum.Font.GothamBold deletePill.TextSize=15
+ deletePill.TextColor3=C("ff8d85") deletePill.Modal=false deletePill.AutoButtonColor=false
+ local deletePillStroke=styleGlass(deletePill,ghostRed,.2,8)
 
- -- === FULL 142-BLOCK INVENTORY MODAL ([E]) ===
+ -- === KID-FRIENDLY SHIP BUILD MENU ([E]) WITH LIVE SEARCH & 3D PREVIEWS ===
  local invModal=Instance.new("Frame",gui)
  invModal.AnchorPoint=Vector2.new(.5,.5)
- invModal.Position=UDim2.fromScale(.5,.465)
- invModal.Size=UDim2.fromScale(.74,.70)
+ invModal.Position=UDim2.fromScale(.5,.46)
+ invModal.Size=UDim2.fromScale(.82,.78)
  invModal.ZIndex=8
  invModal.Visible=false
- styleGlass(invModal,ice,.08,8)
+ styleGlass(invModal,"5de2e7",.06,12)
+ invModal.BackgroundColor3=C("0b1622")
  local invModalStroke=invModal:FindFirstChildOfClass("UIStroke")
- if invModalStroke then invModalStroke.Transparency=.32 invModalStroke.Thickness=1.5 end
+ if invModalStroke then invModalStroke.Transparency=.22 invModalStroke.Thickness=2 end
 
- -- Modal Header
+ -- Modal Header Bar
  local invTitle=Instance.new("TextLabel",invModal)
- invTitle.BackgroundTransparency=1 invTitle.Position=UDim2.fromOffset(18,10)
- invTitle.Size=UDim2.new(1,-160,0,28) invTitle.Font=Enum.Font.GothamBold
- invTitle.TextSize=16 invTitle.TextColor3=C(ice) invTitle.TextXAlignment=Enum.TextXAlignment.Left
- invTitle.Text="BLOCK CATALOG  •  142 BLOCKS" invTitle.ZIndex=9
+ invTitle.BackgroundTransparency=1 invTitle.Position=UDim2.fromOffset(20,12)
+ invTitle.Size=UDim2.fromOffset(190,34) invTitle.Font=Enum.Font.GothamBlack
+ invTitle.TextSize=21 invTitle.TextColor3=C("5de2e7") invTitle.TextXAlignment=Enum.TextXAlignment.Left
+ invTitle.Text="PICK A BLOCK" invTitle.ZIndex=9
 
+ -- Live Search Pill in Header
+ local searchWrap=Instance.new("Frame",invModal)
+ searchWrap.Position=UDim2.fromOffset(212,12)
+ searchWrap.Size=UDim2.new(1,-496,0,34)
+ searchWrap.BackgroundColor3=C("102233") searchWrap.BackgroundTransparency=.06
+ searchWrap.BorderSizePixel=0 searchWrap.ZIndex=9
+ Instance.new("UICorner",searchWrap).CornerRadius=UDim.new(1,0)
+ local searchStroke=Instance.new("UIStroke",searchWrap)
+ searchStroke.Thickness=1.5 searchStroke.Color=C("5de2e7") searchStroke.Transparency=.52
+ searchStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+
+ local searchIcon=Instance.new("TextLabel",searchWrap)
+ searchIcon.BackgroundTransparency=1 searchIcon.Position=UDim2.fromOffset(12,0)
+ searchIcon.Size=UDim2.fromOffset(18,34) searchIcon.Font=Enum.Font.GothamBold
+ searchIcon.TextSize=14 searchIcon.Text="⌕" searchIcon.TextColor3=C("5de2e7")
+ searchIcon.ZIndex=10
+
+ local searchBox=Instance.new("TextBox",searchWrap)
+ searchBox.BackgroundTransparency=1 searchBox.Position=UDim2.fromOffset(32,0)
+ searchBox.Size=UDim2.new(1,-68,1,0) searchBox.Font=Enum.Font.GothamMedium
+ searchBox.TextSize=13 searchBox.TextColor3=C(white)
+ searchBox.PlaceholderText="Search blocks (e.g. engine, door, chair)..."
+ searchBox.PlaceholderColor3=C("7b9ab0")
+ searchBox.TextXAlignment=Enum.TextXAlignment.Left
+ searchBox.ClearTextOnFocus=false searchBox.Text=""
+ searchBox.ZIndex=10
+
+ local searchClearBtn=Instance.new("TextButton",searchWrap)
+ searchClearBtn.AnchorPoint=Vector2.new(1,.5) searchClearBtn.Position=UDim2.new(1,-6,.5,0)
+ searchClearBtn.Size=UDim2.fromOffset(24,24) searchClearBtn.Text="×"
+ searchClearBtn.Font=Enum.Font.GothamBold searchClearBtn.TextSize=16
+ searchClearBtn.TextColor3=C("cfe4f0") searchClearBtn.BackgroundColor3=C("223a4f")
+ searchClearBtn.BorderSizePixel=0 searchClearBtn.Modal=false searchClearBtn.AutoButtonColor=false
+ searchClearBtn.Visible=false searchClearBtn.ZIndex=10
+ Instance.new("UICorner",searchClearBtn).CornerRadius=UDim.new(1,0)
+
+ -- Active Slot Badge
  local invSlotLbl=Instance.new("TextLabel",invModal)
- invSlotLbl.BackgroundTransparency=1 invSlotLbl.AnchorPoint=Vector2.new(1,0)
- invSlotLbl.Position=UDim2.new(1,-118,0,10) invSlotLbl.Size=UDim2.fromOffset(180,28)
- invSlotLbl.Font=Enum.Font.GothamMedium invSlotLbl.TextSize=12
- invSlotLbl.TextColor3=C(gold) invSlotLbl.TextXAlignment=Enum.TextXAlignment.Right
- invSlotLbl.Text="ASSIGNING → SLOT 1" invSlotLbl.ZIndex=9
+ invSlotLbl.AnchorPoint=Vector2.new(1,0)
+ invSlotLbl.Position=UDim2.new(1,-192,0,13) invSlotLbl.Size=UDim2.fromOffset(82,32)
+ invSlotLbl.Font=Enum.Font.GothamBold invSlotLbl.TextSize=12
+ invSlotLbl.TextColor3=C("0b1622") invSlotLbl.BackgroundColor3=C("ffb347")
+ invSlotLbl.BorderSizePixel=0 invSlotLbl.Text="SLOT 1" invSlotLbl.ZIndex=9
+ Instance.new("UICorner",invSlotLbl).CornerRadius=UDim.new(0,8)
 
+ -- Big Friendly Green Close & Build Button
  local invCloseBtn=Instance.new("TextButton",invModal)
  invCloseBtn.AnchorPoint=Vector2.new(1,0)
- invCloseBtn.Position=UDim2.new(1,-14,0,10) invCloseBtn.Size=UDim2.fromOffset(92,28)
- invCloseBtn.Text="CLOSE [E]" invCloseBtn.Font=Enum.Font.GothamBold invCloseBtn.TextSize=11
- invCloseBtn.TextColor3=C(white) invCloseBtn.Modal=true invCloseBtn.AutoButtonColor=false
+ invCloseBtn.Position=UDim2.new(1,-16,0,12) invCloseBtn.Size=UDim2.fromOffset(168,34)
+ invCloseBtn.Text="CLOSE & BUILD (E)" invCloseBtn.Font=Enum.Font.GothamBlack invCloseBtn.TextSize=12
+ invCloseBtn.TextColor3=C("081a12") invCloseBtn.BackgroundColor3=C("66e896")
+ invCloseBtn.BorderSizePixel=0 invCloseBtn.Modal=false invCloseBtn.AutoButtonColor=false
  invCloseBtn.ZIndex=9
- styleGlass(invCloseBtn,ice,.24,4)
+ Instance.new("UICorner",invCloseBtn).CornerRadius=UDim.new(0,8)
+ local closeStroke=Instance.new("UIStroke",invCloseBtn)
+ closeStroke.Thickness=1.5 closeStroke.Color=C("b8ffd0") closeStroke.Transparency=.25
+ closeStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
 
- -- 11 Filter Tabs Row
+ -- 8 Friendly Category Tabs Row
  local tabBar=Instance.new("Frame",invModal)
  tabBar.BackgroundTransparency=1 tabBar.BorderSizePixel=0
- tabBar.Position=UDim2.fromOffset(16,44) tabBar.Size=UDim2.new(1,-32,0,32)
+ tabBar.Position=UDim2.fromOffset(16,56) tabBar.Size=UDim2.new(1,-32,0,34)
  tabBar.ZIndex=9
  local tabLayout=Instance.new("UIListLayout",tabBar)
  tabLayout.FillDirection=Enum.FillDirection.Horizontal
- tabLayout.Padding=UDim.new(0,4)
+ tabLayout.Padding=UDim.new(0,6)
  tabLayout.SortOrder=Enum.SortOrder.LayoutOrder
 
  local tabButtons,tabStrokes={},{}
  for idx,tab in INV_TABS do
   local b=Instance.new("TextButton",tabBar)
   b.LayoutOrder=idx
-  b.Size=UDim2.new(1/#INV_TABS,-4,1,0)
+  b.Size=UDim2.new(1/#INV_TABS,-6,1,0)
   b.Text=tab.label b.Font=Enum.Font.GothamBold b.TextSize=10
-  b.Modal=true b.AutoButtonColor=false b.ZIndex=9
-  tabStrokes[tab.id]=styleGlass(b,tab.color,.22,4)
+  b.TextWrapped=true
+  b.Modal=false b.AutoButtonColor=false b.ZIndex=9
+  tabStrokes[tab.id]=styleGlass(b,tab.color,.18,8)
   tabButtons[tab.id]=b
  end
 
- -- Scrolling Grid of Block Cards
+ -- Scrolling Grid of Block Cards (with Real 3D ViewportFrame Previews)
  local invGrid=Instance.new("ScrollingFrame",invModal)
- invGrid.Position=UDim2.fromOffset(16,84) invGrid.Size=UDim2.new(1,-32,1,-100)
- invGrid.ScrollBarThickness=5 invGrid.ScrollBarImageColor3=C(ice) invGrid.ScrollBarImageTransparency=.35
+ invGrid.Position=UDim2.fromOffset(16,98) invGrid.Size=UDim2.new(1,-32,1,-114)
+ invGrid.ScrollBarThickness=7 invGrid.ScrollBarImageColor3=C("5de2e7") invGrid.ScrollBarImageTransparency=.25
  invGrid.BorderSizePixel=0 invGrid.CanvasSize=UDim2.fromOffset(0,0)
  invGrid.AutomaticCanvasSize=Enum.AutomaticSize.Y
  invGrid.ScrollingDirection=Enum.ScrollingDirection.Y
- invGrid.BackgroundColor3=C("04090f") invGrid.BackgroundTransparency=.35
+ invGrid.BackgroundColor3=C("071019") invGrid.BackgroundTransparency=.22
  invGrid.ZIndex=9
- Instance.new("UICorner",invGrid).CornerRadius=UDim.new(0,5)
+ Instance.new("UICorner",invGrid).CornerRadius=UDim.new(0,10)
 
  local gridPad=Instance.new("UIPadding",invGrid)
- gridPad.PaddingTop=UDim.new(0,10) gridPad.PaddingBottom=UDim.new(0,10)
- gridPad.PaddingLeft=UDim.new(0,10) gridPad.PaddingRight=UDim.new(0,10)
+ gridPad.PaddingTop=UDim.new(0,12) gridPad.PaddingBottom=UDim.new(0,12)
+ gridPad.PaddingLeft=UDim.new(0,12) gridPad.PaddingRight=UDim.new(0,12)
 
  local gridLayout=Instance.new("UIGridLayout",invGrid)
- gridLayout.CellSize=UDim2.fromOffset(166,74)
- gridLayout.CellPadding=UDim2.fromOffset(8,8)
+ gridLayout.CellSize=UDim2.fromOffset(158,172)
+ gridLayout.CellPadding=UDim2.fromOffset(10,10)
  gridLayout.SortOrder=Enum.SortOrder.LayoutOrder
+
+ local emptySearchLbl=Instance.new("TextLabel",invModal)
+ emptySearchLbl.BackgroundTransparency=1 emptySearchLbl.AnchorPoint=Vector2.new(.5,.5)
+ emptySearchLbl.Position=UDim2.fromScale(.5,.56) emptySearchLbl.Size=UDim2.fromOffset(420,60)
+ emptySearchLbl.Font=Enum.Font.GothamBold emptySearchLbl.TextSize=16
+ emptySearchLbl.TextColor3=C("9ab6c4") emptySearchLbl.TextWrapped=true
+ emptySearchLbl.Text="No blocks match your search!\nTry words like engine, door, chair, or laser."
+ emptySearchLbl.Visible=false emptySearchLbl.ZIndex=11
 
  local cardWidgets={}
 
@@ -1349,9 +1909,9 @@ function D.init(signal,freeze,canResume)
  elev.BackgroundTransparency=1 elev.Size=UDim2.fromScale(.075,.145) elev.Position=UDim2.fromScale(.905,.425) elev.Visible=false
  local function elevBtn(y,txt,setFn)
   local b=Instance.new("TextButton",elev)
-  b.Text=txt b.TextScaled=true b.Font=Enum.Font.GothamBold b.TextColor3=C(ice) b.Modal=true b.AutoButtonColor=false
+  b.Text=txt b.TextScaled=true b.Font=Enum.Font.GothamBold b.TextColor3=C(ice) b.Modal=false b.AutoButtonColor=false
   b.Size=UDim2.fromScale(1,.44) b.Position=UDim2.fromScale(0,y)
-  local st=styleGlass(b,ice,.2,4)
+  local st=styleGlass(b,ice,.2,8)
   Instance.new("UITextSizeConstraint",b).MaxTextSize=14
   local function set(on)
    setFn(on)
@@ -1422,16 +1982,16 @@ function D.init(signal,freeze,canResume)
   deletePillStroke.Thickness=deleteMode and 2 or 1
   deletePillStroke.Transparency=deleteMode and .02 or .52
 
-  rotPill.Text="[R] ROT: "..tostring((buildRot%4)*90).."°"
+  rotPill.Text="[R] TURN "..tostring((buildRot%4)*90).."°"
   rotPill.BackgroundColor3=C(((buildRot%4)~=0) and "261d0f" or "060d14")
   rotPillStroke.Color=C(gold)
   rotPillStroke.Transparency=((buildRot%4)~=0) and .18 or .52
-  viewPill.Text=walkMode and "[V] WALK BUILD" or "[V] ORBIT DRONE"
+  viewPill.Text=walkMode and "[V] WALK" or "[V] FLY"
   viewPill.TextColor3=C(walkMode and green or ice)
   viewPillStroke.Color=C(walkMode and green or ice)
   viewPillStroke.Transparency=walkMode and .25 or .62
 
-  wirePill.Text=wireMode and "[C] WIRE ON" or "[C] WIRE MODE"
+  wirePill.Text=wireMode and "[C] WIRE ON" or "[C] WIRE"
   wirePill.BackgroundColor3=C(wireMode and "163540" or "060d14")
   wirePill.TextColor3=C(wireMode and chInfo[wireChannel].color or ice)
   wirePillStroke.Color=C(wireMode and chInfo[wireChannel].color or ice)
@@ -1457,17 +2017,19 @@ function D.init(signal,freeze,canResume)
  end
 
  local function refreshModalTabs()
-  invSlotLbl.Text="ASSIGNING → SLOT "..tostring(activeSlot)
+  invSlotLbl.Text="SLOT "..tostring(activeSlot)
+  local searching=#searchQuery>0
   for _,tab in INV_TABS do
    local b=tabButtons[tab.id]
    local st=tabStrokes[tab.id]
    if b and st then
-    local act=activeTab==tab.id
-    b.BackgroundColor3=C(act and tab.color or "0a1520")
-    b.BackgroundTransparency=act and .08 or .26
+    local act=(not searching) and (activeTab==tab.id)
+    b.BackgroundColor3=C(act and tab.color or "0f2030")
+    b.BackgroundTransparency=act and .04 or .22
     b.TextColor3=C(act and "08131a" or tab.color)
     st.Color=C(tab.color)
-    st.Transparency=act and .05 or .55
+    st.Thickness=act and 2 or 1
+    st.Transparency=act and .04 or .52
    end
   end
  end
@@ -1480,16 +2042,33 @@ function D.init(signal,freeze,canResume)
    local locked=isDrillLocked(id)
    local cur=hotbar[activeSlot]==id
    local isDecor=isDecorSpec(spec)
-   cw.btn.BackgroundColor3=C(cur and "143440" or "0b1621")
-   cw.stroke.Color=C(cur and ice or locked and amber or (isDecor and sakura) or (spec.accent or ice))
-   cw.stroke.Thickness=cur and 1.8 or 1
-   cw.stroke.Transparency=cur and .08 or (locked and .25 or .62)
-   cw.stock.Text="x"..tostring(count)
-   cw.stock.TextColor3=C(locked and amber or count==0 and "768a96" or ice)
+   local accent=isDecor and sakura or (spec.accent or ice)
+   cw.btn.BackgroundColor3=C(cur and "163a49" or "0e1d2b")
+   cw.stroke.Color=C(cur and "5de2e7" or locked and amber or accent)
+   cw.stroke.Thickness=cur and 2.2 or 1.2
+   cw.stroke.Transparency=cur and .02 or (locked and .22 or .48)
    if locked then
-    cw.lock.Visible=true
+    cw.pill.Text="NEED T4 DRILL"
+    cw.pill.TextColor3=C("0b1622")
+    cw.pill.BackgroundColor3=C(amber)
+   elseif count>0 then
+    cw.pill.Text="OWNED: x"..tostring(count)
+    cw.pill.TextColor3=C("081a12")
+    cw.pill.BackgroundColor3=C(green)
    else
-    cw.lock.Visible=false
+    cw.pill.Text="OUT OF STOCK"
+    cw.pill.TextColor3=C("0b1622")
+    cw.pill.BackgroundColor3=C(amber)
+   end
+  end
+ end
+
+ local function setHotbarModal(enabled)
+  for _,root in {hotbarDock,utilStrip,chBar,elev,invModal} do
+   if root then
+    for _,d in root:GetDescendants() do
+     if d:IsA("GuiButton") then d.Modal=enabled end
+    end
    end
   end
  end
@@ -1497,21 +2076,17 @@ function D.init(signal,freeze,canResume)
  local function applyCameraMode()
   if not edit then return end
   local cam=workspace.CurrentCamera
-  if walkMode then
+  if walkMode and not invOpen then
    cas:UnbindAction("BayEdit")
+   setHotbarModal(false)
+   pl.CameraMode=Enum.CameraMode.LockFirstPerson
    cam.CameraType=Enum.CameraType.Custom
-   if invOpen then
-    pl.CameraMode=Enum.CameraMode.Classic
-    input.MouseBehavior=Enum.MouseBehavior.Default
-    input.MouseIconEnabled=true
-    crosshair.Visible=false
-   else
-    pl.CameraMode=Enum.CameraMode.LockFirstPerson
-    input.MouseIconEnabled=false
-    crosshair.Visible=true
-   end
+   input.MouseBehavior=Enum.MouseBehavior.LockCenter
+   input.MouseIconEnabled=false
+   crosshair.Visible=true
   else
    freeze("BayEdit")
+   setHotbarModal(true)
    pl.CameraMode=Enum.CameraMode.Classic
    cam.CameraType=Enum.CameraType.Scriptable
    cam.FieldOfView=72
@@ -1530,117 +2105,184 @@ function D.init(signal,freeze,canResume)
    cell=nil wireHit=nil canPlace=false
    ghost.Parent=nil ghostArrow.Parent=nil
    refreshModalTabs()
-   refreshModalCards()
+   if previewsDirty then
+    previewsDirty=false
+    rebuildInvTab()
+   else
+    refreshModalCards()
+   end
+  else
+   previewGen+=1
   end
   applyCameraMode()
   refreshHotbar()
   updateBanners()
  end
 
+ local function getFilteredBlocks()
+  local q=string.lower(string.gsub(searchQuery,"^%s*(.-)%s*$","%1"))
+  if q=="" then
+   return byTab[activeTab] or {}
+  end
+  local out={}
+  for _,spec in allBlocks do
+   local name=string.lower(spec.name or "")
+   local desc=string.lower(friendlyDesc(spec))
+   local cat=string.lower(spec.cat or "")
+   local role=string.lower(spec.role or "")
+   local idStr=tostring(spec.id)
+   local extra=""
+   if isDecorSpec(spec) then extra=" decor fun" end
+   if spec.isPipe==true then extra=extra.." pipe conveyor" end
+   if isStorageSpec(spec) then extra=extra.." storage cargo" end
+   if string.find(name,q,1,true) or string.find(desc,q,1,true)
+    or string.find(cat,q,1,true) or string.find(role,q,1,true)
+    or string.find(idStr,q,1,true) or string.find(extra,q,1,true) then
+    table.insert(out,spec)
+   end
+  end
+  return out
+ end
+
  rebuildInvTab=function()
+  previewGen+=1
+  local myGen=previewGen
   for _,cw in cardWidgets do
    if cw.btn then cw.btn:Destroy() end
   end
   table.clear(cardWidgets)
   invGrid.CanvasPosition=Vector2.new(0,0)
 
-  local list=byTab[activeTab] or {}
+  local list=getFilteredBlocks()
+  emptySearchLbl.Visible=(#list==0)
+  local pendingPreviews={}
+  local modalNow=(not walkMode) or invOpen
+
   for idx,spec in list do
    local isDecor=isDecorSpec(spec)
    local accent=isDecor and sakura or (spec.accent or ice)
    local card=Instance.new("TextButton",invGrid)
    card.LayoutOrder=idx
-   card.Text="" card.Modal=true card.AutoButtonColor=false
+   card.Text="" card.Modal=modalNow card.AutoButtonColor=false
    card.ZIndex=10
-   local st=styleGlass(card,accent,.24,5)
+   local st=styleGlass(card,accent,.12,10)
+   card.BackgroundColor3=C("0e1d2b")
+   st.Thickness=1.2
 
-   local bar=Instance.new("Frame",card)
-   bar.BorderSizePixel=0 bar.BackgroundColor3=C(accent)
-   bar.Size=UDim2.new(0,4,1,0) bar.ZIndex=10
+   -- Top 86px glowing 3D ViewportFrame preview box
+   local vpFrame=Instance.new("Frame",card)
+   vpFrame.Position=UDim2.fromOffset(6,6)
+   vpFrame.Size=UDim2.new(1,-12,0,86)
+   vpFrame.BackgroundColor3=C("0d1924") vpFrame.BackgroundTransparency=.1
+   vpFrame.BorderSizePixel=0 vpFrame.ClipsDescendants=true vpFrame.ZIndex=11
+   Instance.new("UICorner",vpFrame).CornerRadius=UDim.new(0,8)
+   local vpStroke=Instance.new("UIStroke",vpFrame)
+   vpStroke.Thickness=1 vpStroke.Color=C(accent) vpStroke.Transparency=.58
+   vpStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
 
-   local nameLbl=Instance.new("TextLabel",card)
-   nameLbl.BackgroundTransparency=1 nameLbl.Position=UDim2.fromOffset(10,6)
-   nameLbl.Size=UDim2.new(1,-16,0,34) nameLbl.Font=Enum.Font.GothamBold
-   nameLbl.TextSize=12 nameLbl.TextWrapped=true nameLbl.TextXAlignment=Enum.TextXAlignment.Left
-   nameLbl.TextYAlignment=Enum.TextYAlignment.Top
-   nameLbl.TextColor3=C(isDecor and "ffe6f3" or white) nameLbl.Text=spec.name nameLbl.ZIndex=10
+   local vp=Instance.new("ViewportFrame",vpFrame)
+   vp.Size=UDim2.fromScale(1,1)
+   vp.BackgroundColor3=C("0d1924") vp.BackgroundTransparency=.15
+   vp.BorderSizePixel=0 vp.ZIndex=11
+   Instance.new("UICorner",vp).CornerRadius=UDim.new(0,8)
 
-   -- Colored Size Badge (1×1, 2×2, 2×1×2, 3×3, MICRO)
+   -- Colored Size Badge (1×1, 2×2, MICRO) in top-right of preview
    local fpText=footprintLabel(spec)
    local fpCol=sizeBadgeColor(spec,fpText)
-   local fpW=#fpText>=5 and 46 or 38
-   local fpLbl=Instance.new("TextLabel",card)
-   fpLbl.BorderSizePixel=0 fpLbl.Position=UDim2.fromOffset(10,48)
-   fpLbl.Size=UDim2.fromOffset(fpW,18) fpLbl.Font=Enum.Font.GothamBold
-   fpLbl.TextSize=9 fpLbl.Text=fpText
-   fpLbl.TextColor3=C(fpCol) fpLbl.BackgroundColor3=C(fpCol):Lerp(C("060d14"),.78)
-   fpLbl.ZIndex=10
-   Instance.new("UICorner",fpLbl).CornerRadius=UDim.new(0,3)
+   local fpW=#fpText>=5 and 42 or 34
+   local fpLbl=Instance.new("TextLabel",vpFrame)
+   fpLbl.BorderSizePixel=0 fpLbl.AnchorPoint=Vector2.new(1,0)
+   fpLbl.Position=UDim2.new(1,-4,0,4)
+   fpLbl.Size=UDim2.fromOffset(fpW,16) fpLbl.Font=Enum.Font.GothamBold
+   fpLbl.TextSize=8 fpLbl.Text=fpText
+   fpLbl.TextColor3=C(fpCol) fpLbl.BackgroundColor3=C("08131d")
+   fpLbl.BackgroundTransparency=.15 fpLbl.ZIndex=12
+   Instance.new("UICorner",fpLbl).CornerRadius=UDim.new(0,4)
    local fpStroke=Instance.new("UIStroke",fpLbl)
    fpStroke.Thickness=1 fpStroke.Color=C(fpCol) fpStroke.Transparency=.35
    fpStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
 
-   -- Sakura DECOR pill on decoration blocks (106..115, 122..140)
-   if isDecor then
-    local decorLbl=Instance.new("TextLabel",card)
-    decorLbl.BorderSizePixel=0 decorLbl.Position=UDim2.fromOffset(10+fpW+5,48)
-    decorLbl.Size=UDim2.fromOffset(42,18) decorLbl.Font=Enum.Font.GothamBold
-    decorLbl.TextSize=8 decorLbl.Text="DECOR"
-    decorLbl.TextColor3=C(sakura) decorLbl.BackgroundColor3=C(sakura):Lerp(C("060d14"),.80)
-    decorLbl.ZIndex=10
-    Instance.new("UICorner",decorLbl).CornerRadius=UDim.new(0,3)
-    local dStroke=Instance.new("UIStroke",decorLbl)
-    dStroke.Thickness=1 dStroke.Color=C(sakura) dStroke.Transparency=.4
-    dStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+   -- Optional tiny category tag in top-left of preview (DECOR / PIPE / STOR)
+   local tagTxt,tagCol=nil,nil
+   if isDecor then tagTxt,tagCol="DECOR",sakura
+   elseif spec.conveyor==true and spec.isPipe==true then tagTxt,tagCol="PIPE",brass
+   elseif isStorageSpec(spec) then tagTxt,tagCol="STOR","d2a97e"
+   end
+   if tagTxt then
+    local tagLbl=Instance.new("TextLabel",vpFrame)
+    tagLbl.BorderSizePixel=0 tagLbl.Position=UDim2.fromOffset(4,4)
+    tagLbl.Size=UDim2.fromOffset(38,16) tagLbl.Font=Enum.Font.GothamBold
+    tagLbl.TextSize=8 tagLbl.Text=tagTxt
+    tagLbl.TextColor3=C(tagCol) tagLbl.BackgroundColor3=C("08131d")
+    tagLbl.BackgroundTransparency=.15 tagLbl.ZIndex=12
+    Instance.new("UICorner",tagLbl).CornerRadius=UDim.new(0,4)
+    local tStroke=Instance.new("UIStroke",tagLbl)
+    tStroke.Thickness=1 tStroke.Color=C(tagCol) tStroke.Transparency=.35
+    tStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
    end
 
-   -- Brass PIPE dot if spec.conveyor == true
-   if spec.conveyor==true then
-    local px=10+fpW+6
-    local pipeDot=Instance.new("Frame",card)
-    pipeDot.Position=UDim2.fromOffset(px,53) pipeDot.Size=UDim2.fromOffset(8,8)
-    pipeDot.BackgroundColor3=C(brass) pipeDot.BorderSizePixel=0 pipeDot.ZIndex=10
-    Instance.new("UICorner",pipeDot).CornerRadius=UDim.new(1,0)
+   -- Bold white block title
+   local nameLbl=Instance.new("TextLabel",card)
+   nameLbl.BackgroundTransparency=1 nameLbl.Position=UDim2.fromOffset(8,95)
+   nameLbl.Size=UDim2.new(1,-16,0,18) nameLbl.Font=Enum.Font.GothamBold
+   nameLbl.TextSize=12 nameLbl.TextXAlignment=Enum.TextXAlignment.Left
+   nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
+   nameLbl.TextColor3=C(white) nameLbl.Text=spec.name nameLbl.ZIndex=11
 
-    local pipeTxt=Instance.new("TextLabel",card)
-    pipeTxt.BackgroundTransparency=1 pipeTxt.Position=UDim2.fromOffset(px+10,48)
-    pipeTxt.Size=UDim2.fromOffset(30,18) pipeTxt.Font=Enum.Font.GothamBold
-    pipeTxt.TextSize=8 pipeTxt.Text="PIPE" pipeTxt.TextColor3=C(brass)
-    pipeTxt.TextXAlignment=Enum.TextXAlignment.Left pipeTxt.ZIndex=10
-   end
+   -- Kid-friendly 1-line subtitle
+   local descLbl=Instance.new("TextLabel",card)
+   descLbl.BackgroundTransparency=1 descLbl.Position=UDim2.fromOffset(8,113)
+   descLbl.Size=UDim2.new(1,-16,0,26) descLbl.Font=Enum.Font.GothamMedium
+   descLbl.TextSize=10 descLbl.TextWrapped=true
+   descLbl.TextXAlignment=Enum.TextXAlignment.Left
+   descLbl.TextYAlignment=Enum.TextYAlignment.Top
+   descLbl.TextColor3=C("9ab6c4") descLbl.Text=friendlyDesc(spec) descLbl.ZIndex=11
 
-   -- Amber T4 lock badge for gated drills (9, 89, 90)
-   local lockLbl=Instance.new("TextLabel",card)
-   lockLbl.BorderSizePixel=0 lockLbl.AnchorPoint=Vector2.new(1,0)
-   lockLbl.Position=UDim2.new(1,-46,0,48) lockLbl.Size=UDim2.fromOffset(22,18)
-   lockLbl.Font=Enum.Font.GothamBold lockLbl.TextSize=9 lockLbl.Text="T4"
-   lockLbl.TextColor3=C("08131a") lockLbl.BackgroundColor3=C(amber)
-   lockLbl.Visible=false lockLbl.ZIndex=10
-   Instance.new("UICorner",lockLbl).CornerRadius=UDim.new(0,3)
-
-   -- Live Stock<id> count
-   local stockLbl=Instance.new("TextLabel",card)
-   stockLbl.BackgroundTransparency=1 stockLbl.AnchorPoint=Vector2.new(1,0)
-   stockLbl.Position=UDim2.new(1,-8,0,48) stockLbl.Size=UDim2.fromOffset(36,18)
-   stockLbl.Font=Enum.Font.GothamBold stockLbl.TextSize=11
-   stockLbl.TextXAlignment=Enum.TextXAlignment.Right stockLbl.TextColor3=C(ice)
-   stockLbl.ZIndex=10
+   -- Clear bottom status pill (OWNED: x5 green / OUT OF STOCK amber / NEED T4 DRILL amber)
+   local pill=Instance.new("TextLabel",card)
+   pill.BorderSizePixel=0 pill.Position=UDim2.fromOffset(8,143)
+   pill.Size=UDim2.new(1,-16,0,21) pill.Font=Enum.Font.GothamBold
+   pill.TextSize=10 pill.TextColor3=C("081a12") pill.BackgroundColor3=C(green)
+   pill.ZIndex=11
+   Instance.new("UICorner",pill).CornerRadius=UDim.new(0,6)
 
    card.Activated:Connect(function()
     hotbar[activeSlot]=spec.id
     activeKind=spec.id
     deleteMode=false
     if wireMode then wireMode=false wireSrc=nil wireHit=nil clearWireVisuals() end
+    card.BackgroundColor3=C("1d5466")
+    st.Color=C("66e896")
+    st.Thickness=2.5
     setInvOpen(false)
     refreshHotbar()
     updateBanners()
    end)
 
    table.insert(cardWidgets,{
-    spec=spec,btn=card,stroke=st,stock=stockLbl,lock=lockLbl,
+    spec=spec,btn=card,stroke=st,pill=pill,
    })
+   table.insert(pendingPreviews,{vp=vp,id=spec.id,spec=spec})
   end
+
   refreshModalCards()
+
+  if #pendingPreviews>0 and invOpen then
+   task.spawn(function()
+    for i=1,#pendingPreviews do
+     if previewGen~=myGen then return end
+     local item=pendingPreviews[i]
+     if item.vp and item.vp.Parent then
+      pcall(buildBlockPreview,item.vp,item.id,item.spec)
+     end
+     if i%12==0 then
+      task.wait()
+     end
+    end
+   end)
+  else
+   previewsDirty=true
+  end
  end
 
  local function selectSlot(slot)
@@ -1720,6 +2362,16 @@ function D.init(signal,freeze,canResume)
  wirePill.Activated:Connect(function()
   if edit then setWireMode(not wireMode) end
  end)
+ searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+  searchQuery=searchBox.Text or ""
+  searchClearBtn.Visible=#searchQuery>0
+  refreshModalTabs()
+  rebuildInvTab()
+ end)
+ searchClearBtn.Activated:Connect(function()
+  searchBox.Text=""
+  searchBox:CaptureFocus()
+ end)
  for ch=1,4 do
   chButtons[ch].Activated:Connect(function()
    wireChannel=ch refreshHotbar() updateBanners()
@@ -1728,6 +2380,14 @@ function D.init(signal,freeze,canResume)
  for _,tab in INV_TABS do
   tabButtons[tab.id].Activated:Connect(function()
    activeTab=tab.id
+   if searchQuery~="" then
+    searchQuery=""
+    searchClearBtn.Visible=false
+    if searchBox.Text~="" then
+     searchBox.Text=""
+     return
+    end
+   end
    refreshModalTabs()
    rebuildInvTab()
   end)
@@ -1751,12 +2411,15 @@ function D.init(signal,freeze,canResume)
  rebuildInvTab()
 
  local function stop()
+  previewGen+=1
+  setHotbarModal(false)
   if edit then
    local cam=workspace.CurrentCamera
    cam.CameraType=Enum.CameraType.Custom
    if oldFov then cam.FieldOfView=oldFov end
    pl.CameraMode=Enum.CameraMode.LockFirstPerson
-   if oldIcon~=nil then input.MouseIconEnabled=oldIcon end
+   input.MouseBehavior=Enum.MouseBehavior.LockCenter
+   input.MouseIconEnabled=false
    cas:UnbindAction("BayEdit")
   end
   setUp(false) setDown(false)
@@ -1772,6 +2435,10 @@ function D.init(signal,freeze,canResume)
   ghost.Parent=nil ghostArrow.Parent=nil srcGhost.Parent=nil
   prompts.Enabled=canResume()
  end
+
+ exitPill.Activated:Connect(function()
+  if edit then stop() end
+ end)
 
  local function nearby()
   local r=pl.Character and pl.Character.PrimaryPart
@@ -2228,7 +2895,7 @@ function D.init(signal,freeze,canResume)
  local acceptInviteBtn=Instance.new("TextButton",inviteCard)
  acceptInviteBtn.Position=UDim2.fromOffset(14,72) acceptInviteBtn.Size=UDim2.fromOffset(186,34)
  acceptInviteBtn.Text="ACCEPT & TELEPORT" acceptInviteBtn.Font=Enum.Font.GothamBold acceptInviteBtn.TextSize=12
- acceptInviteBtn.TextColor3=C(green) acceptInviteBtn.Modal=true acceptInviteBtn.AutoButtonColor=false acceptInviteBtn.ZIndex=21
+ acceptInviteBtn.TextColor3=C(green) acceptInviteBtn.Modal=false acceptInviteBtn.AutoButtonColor=false acceptInviteBtn.ZIndex=21
  local accStroke=styleGlass(acceptInviteBtn,green,.18,4)
  accStroke.Transparency=.22 accStroke.Thickness=1.2
  acceptInviteBtn.BackgroundColor3=C("0d261c")
@@ -2236,24 +2903,28 @@ function D.init(signal,freeze,canResume)
  local dismissInviteBtn=Instance.new("TextButton",inviteCard)
  dismissInviteBtn.Position=UDim2.fromOffset(208,72) dismissInviteBtn.Size=UDim2.fromOffset(114,34)
  dismissInviteBtn.Text="DISMISS" dismissInviteBtn.Font=Enum.Font.GothamBold dismissInviteBtn.TextSize=12
- dismissInviteBtn.TextColor3=C("9cb2be") dismissInviteBtn.Modal=true dismissInviteBtn.AutoButtonColor=false dismissInviteBtn.ZIndex=21
+ dismissInviteBtn.TextColor3=C("9cb2be") dismissInviteBtn.Modal=false dismissInviteBtn.AutoButtonColor=false dismissInviteBtn.ZIndex=21
  styleGlass(dismissInviteBtn,"566d7a",.22,4)
  dismissInviteBtn.BackgroundColor3=C("13202a")
 
  local activeInviteBay=nil
  local inviteToken=0
+ local function hideInvite()
+  activeInviteBay=nil
+  acceptInviteBtn.Modal=false
+  dismissInviteBtn.Modal=false
+  inviteCard.Visible=false
+ end
  acceptInviteBtn.Activated:Connect(function()
   if activeInviteBay then
    signal:FireServer("Dock","AcceptInvite",activeInviteBay)
   end
   inviteToken+=1
-  activeInviteBay=nil
-  inviteCard.Visible=false
+  hideInvite()
  end)
  dismissInviteBtn.Activated:Connect(function()
   inviteToken+=1
-  activeInviteBay=nil
-  inviteCard.Visible=false
+  hideInvite()
  end)
 
  signal.OnClientEvent:Connect(function(_,key,data)
@@ -2262,13 +2933,14 @@ function D.init(signal,freeze,canResume)
    local ownerName=tostring(data.ownerName or "A player")
    local bayLabel=(data.isTitan or data.bay==17) and "Titan Bay 17" or ("Bay "..tostring(data.bay))
    invMsg.Text=ownerName.." invited you to "..bayLabel.."!"
+   acceptInviteBtn.Modal=true
+   dismissInviteBtn.Modal=true
    inviteCard.Visible=true
    inviteToken+=1
    local tok=inviteToken
    task.delay(20,function()
     if inviteToken==tok then
-     activeInviteBay=nil
-     inviteCard.Visible=false
+     hideInvite()
     end
    end)
    return

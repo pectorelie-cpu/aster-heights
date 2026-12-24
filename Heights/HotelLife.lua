@@ -139,7 +139,6 @@ local function buildDroidRig(m,name,coat,initFrame)
  local porcelain=Enum.Material.SmoothPlastic
  local metal=Enum.Material.Metal
  local neon=Enum.Material.Neon
- local glass=Enum.Material.Glass
  local trim,brass,obs,glow=pal.trim,pal.metal,pal.obs,pal.glow
 
  -- Server/prompt invisible anchor + decoupled anchored visual root (eliminates ALL 8 Hz snaps).
@@ -244,36 +243,6 @@ local function buildDroidRig(m,name,coat,initFrame)
   deco(shin,F(0,-1.05,-.32),V(.34,.18,.26),brass,metal,ball) -- brass toe accent
  end
 
- -- Role-distinct articulated accessory arm mounted to right upper power-pack (1 root + 4–5 deco parts).
- local auxC0=F(.74,.62,.42)*A(.48,.32,.46)
- local auxArm=seg("AuxArm",chassis,auxC0,V(.16,.92,.16),brass,metal)
- deco(auxArm,F(0,-.48,0),V(.24,.24,.24),obs,metal,ball) -- aux wrist joint
- if pal.aux=="espresso" then
-  -- Sol: luxury service tray with tiny porcelain espresso cup & dark crema.
-  deco(auxArm,F(0,-.68,-.28)*A(-.42,0,0),V(.92,.06,.72),brass,metal)
-  deco(auxArm,F(0,-.64,-.28)*A(-.42,0,0),V(.76,.04,.56),glow,glass,nil,.42)
-  deco(auxArm,F(-.12,-.52,-.32)*A(-.42,0,0)*rotZ,V(.24,.22,.22),trim,porcelain,cyl)
-  deco(auxArm,F(-.12,-.4,-.32)*A(-.42,0,0)*rotZ,V(.03,.18,.18),"462b20",porcelain,cyl)
- elseif pal.aux=="scanner" then
-  -- Ivo: articulated diagnostic scanner head with cyan beam lens & telemetry dial.
-  deco(auxArm,F(0,-.74,-.24)*A(.35,0,0),V(.38,.28,.58),trim,metal)
-  deco(auxArm,F(0,-.74,-.54)*A(.35,0,0)*A(0,math.pi/2,0),V(.08,.24,.24),glow,neon,cyl)
-  deco(auxArm,F(.22,-.66,-.16),V(.06,.22,.22),brass,metal,cyl)
-  deco(auxArm,F(-.14,-.78,-.46),V(.1,.1,.32),obs,metal)
- elseif pal.aux=="astrolabe" then
-  -- Mina: mini brass astrolabe / optic scope arm with glowing star-core.
-  deco(auxArm,F(0,-.78,-.28)*A(.28,0,0),V(.08,.68,.68),brass,metal,cyl)
-  deco(auxArm,F(0,-.78,-.28)*A(.28,math.pi/2,0),V(.06,.56,.56),trim,metal,cyl)
-  deco(auxArm,F(0,-.78,-.28),V(.22,.22,.22),glow,neon,ball)
-  deco(auxArm,F(0,-.62,-.12)*A(.45,0,0)*rotZ,V(.26,.16,.16),obs,metal,cyl)
- else
-  -- Nell / Elio: glowing concierge holo-tablet / service tray.
-  deco(auxArm,F(0,-.72,-.24)*A(-.48,0,0),V(.84,.06,.6),obs,metal)
-  deco(auxArm,F(0,-.69,-.24)*A(-.48,0,0),V(.74,.04,.5),glow,neon,nil,.22)
-  deco(auxArm,F(0,-.58,-.36)*A(-.48,0,0),V(.42,.04,.06),brass,metal)
-  deco(auxArm,F(0,-.68,-.53)*A(-.48,0,0),V(.78,.07,.06),brass,metal)
- end
-
  return body
 end
 
@@ -282,9 +251,8 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
  local startV=base+V(x,12,z)
  local startDir=(dx~=0 or dz~=0) and V(dx,0,dz) or V(1,0,0)
  local startFrame=CFrame.lookAt(startV,startV+startDir)*F(0,3.04,0)
- local pal=PALETTES[name] or PALETTES.Nell
  local body,chassis
- local chassisWeld,wHead,wAntL,wAntR,wThighL,wThighR,wShinL,wShinR,wArmL,wArmR,wForeL,wForeR,wAux
+ local chassisWeld,wHead,wAntL,wAntR,wThighL,wThighR,wShinL,wShinR,wArmL,wArmR,wForeL,wForeR
  if server then
   m.Name=name
   m.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
@@ -362,7 +330,6 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
  wArmR=getWeld("UpperArmR")
  wForeL=getWeld("ForearmL")
  wForeR=getWeld("ForearmR")
- wAux=getWeld("AuxArm")
 
  local foot=-1
  local talkBeat=-1
@@ -476,32 +443,6 @@ local function agent(name,role,x,z,dx,dz,coat,lines)
   if wForeL then wForeL.C0=F(0,-.92,0)*A(foreLPitch,0,0) end
   if wArmR then wArmR.C0=F(.96,.62,0)*A(armRPitch,0,armRRoll) end
   if wForeR then wForeR.C0=F(0,-.92,0)*A(foreRPitch,0,foreRRoll) end
-
-  -- Role-distinct articulated accessory arm presentation.
-  local auxPitch,auxYaw,auxRoll
-  local auxType=pal.aux
-  if auxType=="espresso" then
-   -- Level, steady espresso service presentation.
-   auxPitch=.44+.03*math.sin(now*1.8+seed)+(.48+.04*math.sin(now*2.3+seed))*talkMix
-   auxYaw=.30+.24*talkMix+.03*math.cos(now*1.6+seed)
-   auxRoll=.46-.14*talkMix+.02*math.sin(now*2.1+seed)
-  elseif auxType=="scanner" then
-   -- Smooth diagnostic sweep arc.
-   auxPitch=.52+.16*math.sin(now*2.2+seed)+.42*talkMix
-   auxYaw=.28+.24*math.sin(now*1.5+seed)+.22*talkMix
-   auxRoll=.44-.16*talkMix+.06*math.sin(now*2.8+seed)
-  elseif auxType=="astrolabe" then
-   -- Serene celestial pan & elevation.
-   auxPitch=.58+.14*math.sin(now*1.1+seed)+.48*talkMix
-   auxYaw=.36+.22*math.cos(now*.85+seed)+.18*talkMix
-   auxRoll=.48-.16*talkMix+.05*math.sin(now*1.4+seed)
-  else
-   -- Poised concierge holo-tray / tablet presentation.
-   auxPitch=.48+.06*math.sin(now*2.1+seed)+(.52+.08*math.sin(now*3.0+seed))*talkMix
-   auxYaw=.30+.28*talkMix+.05*math.cos(now*1.7+seed)
-   auxRoll=.46-.18*talkMix+.03*math.sin(now*2.6+seed)
-  end
-  if wAux then wAux.C0=F(.74,.62,.42)*A(auxPitch,auxYaw,auxRoll) end
  end)
 end
 

@@ -93,7 +93,7 @@ local function blockedForward(x0,x1,y0,y1,z0,z1,dx,dz,ax0,ax1,ay0,ay1,az0,az1)
  return false
 end
 function A.validate(blocks)
- local helmCount,propCount,gyroCount=0,0,0
+ local helmCount=0
  local pilot
  for i,v in blocks do
   local kind=v[4]
@@ -104,25 +104,67 @@ function A.validate(blocks)
    helmCount+=1
    if not pilot then pilot=i end
   end
-  if PROPULSION[kind] then propCount+=1 end
-  if GYRO[kind] then gyroCount+=1 end
   for j=1,i-1 do
    if A.distance(v,blocks[j])==0 then return nil,"Overlapping parts. Check multi-cell clearances." end
   end
  end
- if not pilot or helmCount<1 or helmCount>2 or propCount<1 or gyroCount<1 then
-  return nil,"Fit 1 or 2 helms (Cockpit, Bridge Chair, or Armored Cockpit) and at least one engine/reactor and gyroscope."
+ if not pilot or helmCount<1 then
+  return nil,"Fit at least one cockpit or helm (Cockpit, Bridge Chair, or Armored Cockpit)."
  end
- local reached={[pilot]=true}
- local queue={pilot}
- local head=1
- while head<=#queue do
-  local a=blocks[queue[head]] head+=1
-  for j,b in blocks do
-   if not reached[j] and A.distance(a,b)==1 then reached[j]=true table.insert(queue,j) end
+ return pilot
+end
+function A.analyze(blocks)
+ local helmCount,propCount,gyroCount,retroCount=0,0,0,0
+ local pilot
+ for i,v in blocks do
+  local kind=v[4]
+  if HELM[kind] then
+   helmCount+=1
+   if not pilot then pilot=i end
+  end
+  if PROPULSION[kind] then propCount+=1 end
+  if GYRO[kind] then gyroCount+=1 end
+  if RETRO[kind] then retroCount+=1 end
+ end
+ local unconnected={}
+ local unconnectedCount=0
+ if pilot then
+  local reached={[pilot]=true}
+  local queue={pilot}
+  local head=1
+  while head<=#queue do
+   local a=blocks[queue[head]] head+=1
+   for j,b in blocks do
+    if not reached[j] and A.distance(a,b)==1 then reached[j]=true table.insert(queue,j) end
+   end
+  end
+  for i=1,#blocks do
+   if not reached[i] then
+    unconnected[i]=true
+    unconnectedCount+=1
+   end
   end
  end
- if #queue<#blocks then return nil,"Connect all parts face to face. Check loose blocks." end
+ local blockedEngines={}
+ local blockedEngineCount=0
+ for i,eng in blocks do
+  if PROPULSION[eng[4]] then
+   local ex0,ex1,ey0,ey1,ez0,ez1=A.bounds(eng)
+   local dx,dz=forwardDir(eng[5])
+   for j,a in blocks do
+    if j~=i then
+     local ax0,ax1,ay0,ay1,az0,az1=A.bounds(a)
+     if blockedForward(ex0,ex1,ey0,ey1,ez0,ez1,-dx,-dz,ax0,ax1,ay0,ay1,az0,az1) then
+      blockedEngines[i]=true
+      blockedEngineCount+=1
+      break
+     end
+    end
+   end
+  end
+ end
+ local blockedRetros={}
+ local blockedRetroCount=0
  for i,nozzle in blocks do
   if RETRO[nozzle[4]] then
    local nx0,nx1,ny0,ny1,nz0,nz1=A.bounds(nozzle)
@@ -131,12 +173,15 @@ function A.validate(blocks)
     if j~=i then
      local ax0,ax1,ay0,ay1,az0,az1=A.bounds(a)
      if blockedForward(nx0,nx1,ny0,ny1,nz0,nz1,dx,dz,ax0,ax1,ay0,ay1,az0,az1) then
-      return nil,"Clear the retro exhaust."
+      blockedRetros[i]=true
+      blockedRetroCount+=1
+      break
      end
     end
    end
   end
  end
+ local obstructedHelm=false
  for i,c in blocks do
   if ENCLOSED_HELM[c[4]] then
    local cx0,cx1,cy0,cy1,cz0,cz1=A.bounds(c)
@@ -146,12 +191,47 @@ function A.validate(blocks)
     if j~=i then
      local ax0,ax1,ay0,ay1,az0,az1=A.bounds(v)
      if blockedForward(cx0,cx1,wy0,cy1,cz0,cz1,dx,dz,ax0,ax1,ay0,ay1,az0,az1) then
-      return nil,"Clear the forward windscreen."
+      obstructedHelm=true
+      break
      end
     end
    end
   end
+  if obstructedHelm then break end
  end
- return pilot
+ local warnings={}
+ if propCount==0 then
+  table.insert(warnings,"No engine — emergency thrusters only (65 SU/s max)")
+ end
+ if gyroCount==0 then
+  table.insert(warnings,"No gyroscope — sluggish steering")
+ end
+ if unconnectedCount>0 then
+  table.insert(warnings,unconnectedCount.." loose block(s) — 55% hull strength")
+ end
+ if blockedEngineCount>0 then
+  table.insert(warnings,blockedEngineCount.." blocked engine exhaust(s) — -50% thrust, +35% fuel")
+ end
+ if blockedRetroCount>0 then
+  table.insert(warnings,blockedRetroCount.." blocked retro thruster(s) — -60% braking")
+ end
+ if obstructedHelm then
+  table.insert(warnings,"Obstructed windscreen — -15% turn rate")
+ end
+ return {
+  pilot=pilot,
+  helmCount=helmCount,
+  propCount=propCount,
+  gyroCount=gyroCount,
+  retroCount=retroCount,
+  unconnected=unconnected,
+  unconnectedCount=unconnectedCount,
+  blockedEngines=blockedEngines,
+  blockedEngineCount=blockedEngineCount,
+  blockedRetros=blockedRetros,
+  blockedRetroCount=blockedRetroCount,
+  obstructedHelm=obstructedHelm,
+  warnings=warnings,
+ }
 end
 return A

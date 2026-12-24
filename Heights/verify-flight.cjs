@@ -197,6 +197,7 @@ function signal:FireClient(_,_,_,state)
   if clock>9 and state[9] and math.abs(velocity)<.01 then stopped=true end
   return
  end
+ if mission<0 then velocity=state[2].Z return end
  if state[6]=="STRANDED" then damaged=true end
  if not crash and clock>6 and clock<7 then
   assert(state[2].Z< -39)
@@ -242,7 +243,7 @@ game.RunService={Heartbeat={Wait=function()
   return .025
  end
  if clock<9 then
-  remote.OnServerEvent.callback(pl,V(0,0,-1),clock>=4 and clock<(crash and 6.7 or 4.9),mission==0 and clock>8.3,false,pulse(.5) or pulse(1.6) or pulse(3),clock>.5 and clock<2.4 and 1 or 0)
+  remote.OnServerEvent.callback(pl,V(0,0,-1),clock>=4 and clock<(crash and 6.7 or 4.9),mission<=0 and clock>8.3,false,pulse(.5) or pulse(1.6) or pulse(3),clock>.5 and clock<2.4 and 1 or 0)
   return .025
  end
  if mission>0 then
@@ -271,9 +272,19 @@ local fly=(function()
 ${src}
 end)()
 local function test() fly(pl,b,0,signal,function(_,msg)pl.last=msg end)end
-b.blocks={{0,0,0,2}} test() assert(pl.last:find('gyro'))
-b.blocks={{0,0,0,2},{0,0,3,3},{0,0,1,4}} test() assert(pl.last:find('Connect'))
-b.blocks[2][3]=2 test()
+-- Unrestricted building: helm-only & loose-block ships now launch with penalty warnings instead of hard refusal
+mission=-1
+b.blocks={{0,0,0,2}}
+assert(script.Parent.Airframe.validate(b.blocks),"helm-only ship must pass validate")
+do local an=script.Parent.Airframe.analyze(b.blocks) assert(an.propCount==0 and an.gyroCount==0 and #an.warnings>=2,"helm-only analyze must warn about missing engine and gyro") end
+clock=0 velocity=0 test()
+assert(velocity< -4 and velocity>= -65.1,"helm-only ship should fly slowly on emergency thrusters (<=65 SU/s)")
+b.blocks={{0,0,0,2},{0,0,3,3},{0,0,1,4}}
+assert(script.Parent.Airframe.validate(b.blocks),"loose-block ship must pass validate")
+do local an=script.Parent.Airframe.analyze(b.blocks) assert(an.unconnectedCount==1,"loose engine must be flagged unconnected") end
+clock=0 test()
+mission=0 pl.attrs.Credits=0
+b.blocks[2][3]=2 clock=0 previous=0 test()
 assert(pl.attrs.Credits==15 and coast and not root.Anchored and not char.attrs.Flying)
 clock=0 previous=0 crash=true explosions={} test()
 assert(damaged and #b.blocks==2 and pl.attrs.Credits==15 and not root.Anchored)
@@ -281,14 +292,18 @@ assert(#explosions>=1 and explosions[1].intensity>0.5,"mission 0 expected ShipEx
 local m0Removed=3-#b.blocks
 local m0Intensity=explosions[1].intensity
 clock=0 crash=false mission=1
-b.blocks={{0,0,0,2},{0,0,1,3},{0,0,2,4}}
+b.blocks={{0,0,0,2},{0,0,2,3},{0,0,1,4}}
 test() assert(rejection and not stopped and velocity< -39)
-table.insert(b.blocks,{0,0,3,5})
-local valid,reason=script.Parent.Airframe.validate(b.blocks)
-assert(not valid and reason:lower():find("exhaust"),"blocked retro behind hull should fail exhaust check")
+do
+ local blockedEx={{0,0,0,2},{0,0,1,3},{0,0,2,4},{0,0,3,5}}
+ local valid=script.Parent.Airframe.validate(blockedEx)
+ assert(valid,"unrestricted build: blocked retro behind hull must be allowed")
+ local an=script.Parent.Airframe.analyze(blockedEx)
+ assert(an.blockedRetroCount==1 and an.blockedEngineCount>=1,"analyze() must flag blocked retro & blocked engine")
+end
 local retroFree={{0,0,0,2},{0,0,1,3},{0,0,2,4},{1,0,1,5}}
 assert(script.Parent.Airframe.validate(retroFree),"relaxed rule: retro beside/behind cockpit with clear exhaust should pass")
-b.blocks[4][3]=-1
+table.insert(b.blocks,{0,0,-1,5})
 mission=2 clock=0
 test()
 assert(stopped and passed and landing and gate==0)
@@ -307,10 +322,10 @@ test()
 mission=8 clock=0 crash=true explosions={} test()
 assert(#b.blocks==6 and #explosions>=1,"mission 8 expected #b.blocks==6 and >=1 explosion")
 mission=9 crash=false clock=0
-table.insert(b.blocks,{1,0,1,3}) table.insert(b.blocks,{1,0,2,4})
+table.insert(b.blocks,{1,0,2,3}) table.insert(b.blocks,{1,0,1,4})
 test()
 mission=10 crash=false clock=0 explosions={}
-b.blocks={{0,0,0,2},{0,0,1,3},{0,0,2,4},{0,0,-1,5}}
+b.blocks={{0,0,0,2},{0,0,2,3},{0,0,1,4},{0,0,-1,5}}
 test()
 assert(moderateHp and moderateHp>0 and moderateHp<100,"mission 10 expected partial cockpit damage")
 assert(#b.blocks==4,"mission 10 expected no blocks destroyed")
@@ -318,7 +333,7 @@ assert(#explosions>=1,"mission 10 expected ShipExplosion")
 moderateFx=explosions[1]
 assert(not moderateFx.catastrophic and moderateFx.blocksBroken==0,"mission 10 expected non-catastrophic explosion with 0 blocks broken")
 mission=11 crash=false clock=0 explosions={}
-b.blocks={{0,0,0,2},{0,0,1,3},{0,0,2,4},{0,0,-1,5},{1,0,0,3},{2,0,0,4},{1,0,1,3},{1,1,0,6}}
+b.blocks={{0,0,0,2},{0,0,2,3},{0,0,1,4},{0,0,-1,5},{1,0,0,3},{2,0,0,4},{1,0,1,3},{1,1,0,6}}
 local m11Initial=#b.blocks
 test()
 local m11Removed=m11Initial-#b.blocks

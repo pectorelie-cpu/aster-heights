@@ -842,8 +842,12 @@ local function finish()
  pl:SetAttribute("ExternalPilot",nil)
  local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=oldFov or 70
  run:UnbindFromRenderStep("Pilot")
+ pcall(function() run:UnbindFromRenderStep("PilotMouseLock") end)
  pcall(function() run:UnbindFromRenderStep("TurretCam") end)
  actions:UnbindAction("CockpitControls")
+ pl.CameraMode=Enum.CameraMode.LockFirstPerson
+ input.MouseBehavior=Enum.MouseBehavior.LockCenter
+ input.MouseIconEnabled=false
 end
 local pendingPower=-1
 local function power()
@@ -944,6 +948,7 @@ local function step(dt)
    input.MouseBehavior=Enum.MouseBehavior.Default
    input.MouseIconEnabled=true
   else
+   if pl.CameraMode~=Enum.CameraMode.LockFirstPerson then pl.CameraMode=Enum.CameraMode.LockFirstPerson end
    input.MouseBehavior=Enum.MouseBehavior.LockCenter
    input.MouseIconEnabled=false
   end
@@ -959,7 +964,7 @@ local function step(dt)
  if ready and starting>0 and now>retryAt then
   if now-starting>2 then starting=0 else signal:FireServer("Dock","Launch") retryAt=now+.4 end
  end
- local rmb=not turretCamOn and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+ local rmb=not turretCamOn and not manifest.Visible and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
  local looking=cockpit and rmb and not turretCamOn
  if looking then
   aimX=math.clamp(aimX-delta.X*.004,-2.8,2.8)
@@ -981,7 +986,14 @@ local function step(dt)
    shipRot=shipRot:Lerp(craft[1].Rotation,1-math.exp(-6*dt))
   else
    if rollInput~=0 then shipRot=shipRot*CFrame.Angles(0,0,-rollInput*1.65*dt) end
-   if not looking and not turretCamOn then shipRot=shipRot*CFrame.Angles(-delta.Y*.003,-delta.X*.003,0) end
+   if not looking and not turretCamOn then shipRot=shipRot*CFrame.Angles(-delta.Y*.0032,-delta.X*.0032,0) end
+   if not manifest.Visible and not turretCamOn and not input:GetFocusedTextBox() then
+    local pitchKey=(input:IsKeyDown(Enum.KeyCode.Up) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.Down) and 1 or 0)
+    local yawKey=(input:IsKeyDown(Enum.KeyCode.Left) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.Right) and 1 or 0)
+    if pitchKey~=0 or yawKey~=0 then
+     shipRot=shipRot*CFrame.Angles(pitchKey*1.15*dt,yawKey*1.15*dt,0)
+    end
+   end
   end
   local lmb=not rmb and not manifest.Visible and not input:GetFocusedTextBox() and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
   local drill=lmb and not turretCamOn
@@ -1074,6 +1086,7 @@ local function start(c)
  if not seat then signal:FireServer("Dock","Exit") return end
  pilotSeatMod=seat:GetAttribute("Module")
  oldFov=workspace.CurrentCamera.FieldOfView
+ pl.CameraMode=Enum.CameraMode.LockFirstPerson
  input.MouseBehavior=Enum.MouseBehavior.LockCenter input.MouseIconEnabled=false
  starting=0 aimX=0 aimY=0 requesting=false cockpit=true gui.Enabled=true prompts.Enabled=false nextSend=0 recall=false
  pendingReload=false pendingTriggerCh=nil rPressStart=nil
@@ -1104,6 +1117,14 @@ local function start(c)
  actions:BindActionAtPriority("CockpitControls",control,false,8000,Enum.KeyCode.O,Enum.KeyCode.G,Enum.KeyCode.H,Enum.KeyCode.X,Enum.KeyCode.L,Enum.KeyCode.I,Enum.KeyCode.V,Enum.KeyCode.T,Enum.KeyCode.R,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.Q,Enum.KeyCode.A,Enum.KeyCode.E,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four)
  if pendingPower>os.clock() then power() end
  pendingPower=-1
+ pcall(function() run:UnbindFromRenderStep("PilotMouseLock") end)
+ run:BindToRenderStep("PilotMouseLock",Enum.RenderPriority.Input.Value+1,function()
+  if gui.Enabled and not manifest.Visible and not turretCamOn then
+   if pl.CameraMode~=Enum.CameraMode.LockFirstPerson then pl.CameraMode=Enum.CameraMode.LockFirstPerson end
+   if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
+   if input.MouseIconEnabled then input.MouseIconEnabled=false end
+  end
+ end)
  run:BindToRenderStep("Pilot",Enum.RenderPriority.Camera.Value+25,step)
 end
 local function watch(c)

@@ -119,20 +119,27 @@ do
  assert(g1.roasterFed[3] and g1.infuserFed[5] and g1.weaponFed[7] and #g1.warnings==0,"piped network should feed roaster, grinder & turret cleanly")
 end
 
--- 2. Verify relaxed Airframe rules + multi-cell + rotations + Bridge Chair
+-- 2. Verify unrestricted Airframe rules + penalties via analyze() + multi-cell + rotations + Bridge Chair
 -- Retro behind cockpit passes when exhaust is clear
 assert(Airframe.validate({{0,0,0,2},{0,0,1,3},{0,0,2,4},{1,0,1,5}}),"retro beside/behind cockpit should pass when clear")
--- Retro blocked directly in front fails
-assert(not Airframe.validate({{0,0,0,2},{0,0,1,3},{0,0,2,4},{0,0,3,5}}),"retro blocked by reactor should fail")
+-- Retro blocked directly in front is now ALLOWED, but analyze() reports blockedRetroCount penalty!
+do
+ local blockedShip={{0,0,0,2},{0,0,1,3},{0,0,2,4},{0,0,3,5}}
+ assert(Airframe.validate(blockedShip),"unrestricted build: blocked retro should still be allowed")
+ local info=Airframe.analyze(blockedShip)
+ assert(info.blockedRetroCount==1 and info.blockedEngineCount>=1,"analyze() must flag blocked retro and blocked engine exhaust")
+ assert(#info.warnings>=2,"analyze() must emit penalty warnings for blocked retro/engine")
+end
 -- Captain's Bridge Chair (59) & Armored Bridge Cockpit (60) accepted as helm
 assert(Airframe.validate({{0,0,0,59},{0,0,1,3},{0,0,2,4}}),"Bridge Chair 59 should be valid helm")
 assert(Airframe.validate({{0,0,0,60},{0,0,2,3},{0,0,3,4}}),"Armored Cockpit 60 should be valid helm")
 -- Open Bridge Chair ignores front block windscreen check
 assert(Airframe.validate({{0,0,0,59},{0,0,-1,1},{0,0,1,3},{0,0,2,4}}),"Open Bridge Chair should ignore windscreen check")
--- Dual-Helm support: accepts 2 helms, rejects 3 helms!
+-- Unrestricted helms: 2 or 3 helms both pass now!
 assert(Airframe.validate({{0,0,0,2},{1,0,0,59},{0,0,1,3},{0,0,2,4}}),"Dual helm (2+59) must pass")
-assert(not Airframe.validate({{0,0,0,2},{1,0,0,59},{-1,0,0,59},{0,0,1,3},{0,0,2,4}}),"3 helms must fail")
--- Multi-cell overlap detection (2x2x2 Fusion Reactor 44 vs Hull 1)
+assert(Airframe.validate({{0,0,0,2},{1,0,0,59},{-1,0,0,59},{0,0,1,3},{0,0,2,4}}),"3 helms must pass under unrestricted building")
+assert(Airframe.analyze({{0,0,0,2},{1,0,0,59},{-1,0,0,59},{0,0,1,3},{0,0,2,4}}).helmCount==3,"analyze() must count all 3 helms")
+-- Multi-cell overlap detection (2x2x2 Fusion Reactor 44 vs Hull 1) still fails!
 assert(not Airframe.validate({{0,0,0,59},{0,0,1,44},{1,1,2,1},{0,0,-1,4}}),"overlapping 2x2x2 block should fail")
 -- Rotation footprint swaps sx and sz on odd rotations (Hangargate 33 is 3x2x1 -> 1x2x3 at rot=1)
 local sx0,sy0,sz0=CB.size(33,0)

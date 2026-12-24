@@ -347,7 +347,16 @@ local muted=false
 local function close()
  if not gui.Enabled then return end
  gui.Enabled=false
- input.MouseIconEnabled=icon input.MouseBehavior=mouse
+ local char=pl.Character
+ local inUI=pl:GetAttribute("Editing") or (char and char:GetAttribute("Piloting"))
+ if not inUI then
+  pl.CameraMode=Enum.CameraMode.LockFirstPerson
+  input.MouseBehavior=Enum.MouseBehavior.LockCenter
+  input.MouseIconEnabled=false
+ else
+  input.MouseIconEnabled=icon
+  input.MouseBehavior=mouse
+ end
  prompts.Enabled=true pl:SetAttribute("CommsOpen",nil)
 end
 

@@ -15,7 +15,8 @@ function W.close()
  run:UnbindFromRenderStep("AsterCuff")
  game:GetService("ContextActionService"):UnbindAction("CuffControls")
  local cam=workspace.CurrentCamera
- cam.CameraType=s.kind cam.FieldOfView=s.fov cam.CFrame=s.start
+ cam.CameraType=s.onPlanet and Enum.CameraType.Scriptable or s.kind
+ cam.FieldOfView=s.fov cam.CFrame=s.start
  pl.CameraMode=s.mode
  input.MouseBehavior=s.behavior input.MouseIconEnabled=s.icon
  prompts.Enabled=s.enabled
@@ -23,18 +24,28 @@ end
 function W.toggle(remote,freeze)
  if session then W.close() return end
  local cam=workspace.CurrentCamera
- local root=pl.Character and pl.Character.PrimaryPart
- if not root or root.Anchored or not prompts.Enabled or cam.CameraType==Enum.CameraType.Scriptable then return end
+ local char=pl.Character
+ local root=char and char.PrimaryPart
+ local rawUp=char and char:GetAttribute("PlanetUp")
+ local onPlanet=typeof(rawUp)=="Vector3" and rawUp.Magnitude>1e-3
+ local up=onPlanet and rawUp.Unit or Vector3.new(0,1,0)
+ if not root or root.Anchored or not prompts.Enabled or (cam.CameraType==Enum.CameraType.Scriptable and not onPlanet) then return end
  signal=remote
  local s={start=cam.CFrame,kind=cam.CameraType,fov=cam.FieldOfView,mode=pl.CameraMode,enabled=prompts.Enabled,
-  icon=input.MouseIconEnabled,behavior=input.MouseBehavior,root=root.Position,t=0}
+  icon=input.MouseIconEnabled,behavior=input.MouseBehavior,root=root.Position,t=0,up=up,onPlanet=onPlanet}
  session=s
  signal:FireServer("Cuff",true)
  freeze("CuffControls")
  prompts.Enabled=false cam.CameraType=Enum.CameraType.Scriptable pl.CameraMode=Enum.CameraMode.Classic
- local heading=cam.CFrame.LookVector*Vector3.new(1,0,1)
- if heading.Magnitude<.001 then heading=root.CFrame.LookVector end
- local target=F(s.start.Position,s.start.Position+heading.Unit+Vector3.new(0,-.18,0))
+ local heading=cam.CFrame.LookVector-up*cam.CFrame.LookVector:Dot(up)
+ if heading.Magnitude<.001 then
+  heading=root.CFrame.LookVector-up*root.CFrame.LookVector:Dot(up)
+ end
+ if heading.Magnitude<.001 then
+  local ref=math.abs(up.X)<.9 and Vector3.new(1,0,0) or Vector3.new(0,0,1)
+  heading=ref-up*ref:Dot(up)
+ end
+ local target=CFrame.lookAt(s.start.Position,s.start.Position+heading.Unit-up*.18,up)
  input.MouseIconEnabled=true
  run:BindToRenderStep("AsterCuff",Enum.RenderPriority.Camera.Value+3,function(dt)
   if not root.Parent or root.Anchored or (root.Position-s.root).Magnitude>1.5 then W.close() return end

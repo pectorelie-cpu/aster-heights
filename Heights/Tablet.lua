@@ -168,7 +168,11 @@ local function surface(part,lift,active)
    or m=="Decor" and "DECOR KIOSK"
    or "ORDER & CART"
  end
- local headerTitle=part:GetAttribute("Commerce") or kioskHeader or (part.Name=="MiningTerminal" and "MINING & ROASTERY" or (part:GetAttribute("Dock") or (lift and "EAST LIFT" or "HOSPITALITY")))
+ local rawComm=part:GetAttribute("Commerce")
+ local commTitle=(type(rawComm)=="string" and rawComm~="") and rawComm or nil
+ local rawDock=part:GetAttribute("Dock")
+ local dockTitle=(type(rawDock)=="string" and rawDock~="") and rawDock or nil
+ local headerTitle=commTitle or kioskHeader or (part.Name=="MiningTerminal" and "MINING & ROASTERY" or (dockTitle or (lift and "EAST LIFT" or "HOSPITALITY")))
  tile(screen,32,28,536,42,"A S T E R     /     "..headerTitle,#headerTitle>20 and 16 or 21,gold,nil,nil,nil,Enum.Font.GothamMedium)
  accent(screen,32,87,536,1,ice,.70)
  return g,screen
@@ -296,7 +300,8 @@ return function(signal,life,freeze,canResume)
    return
   end
   if part:GetAttribute("Dock") then
-   local dockTxt=part:GetAttribute("Dock")
+   local rawDock=part:GetAttribute("Dock")
+   local dockTxt=(type(rawDock)=="string" and rawDock~="") and rawDock or "DOCK"
    for i=0,2 do
     local sz=240-i*54
     local diamond=tile(s,300-sz/2,322-sz/2,sz,sz,"",1,ice,i==0 and glass or i==1 and ink or glass,nil,i==0 and .55 or i==1 and .72 or .42,nil,0)
