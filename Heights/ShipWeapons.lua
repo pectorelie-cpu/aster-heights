@@ -330,15 +330,97 @@ local function updateStatusLeds(sess, hp)
  end
 end
 
+local AMMO_STORAGE_BONUS = {
+ [8] = 150,
+ [78] = 600,
+ [92] = 100,
+ [93] = 400,
+ [116] = 150,
+ [117] = 180,
+ [118] = 400,
+ [119] = 650,
+ [120] = 1200,
+ [121] = 200,
+}
+
+local ACTION_KINDS = {
+ [114] = true, -- Espresso Bar
+ [122] = true, -- Shower
+ [123] = true, -- Toilet
+ [124] = true, -- Sink
+ [125] = true, -- Jacuzzi
+ [136] = true, -- Holo Cinema
+ [138] = true, -- Medical Cryo-Pod
+}
+
+local RELOAD_DURATION = 1.4
+
+local function weaponMagSize(kind)
+ if CB and type(CB.weaponMagSize) == "function" then
+  local ok, sz = pcall(CB.weaponMagSize, kind)
+  if ok and type(sz) == "number" and sz > 0 then return math.floor(sz) end
+ end
+ if kind == 69 or kind == 74 then return 24 end
+ if kind == 70 or kind == 72 or kind == 75 or kind == 76 then return 10 end
+ if kind == 71 or kind == 73 then return 4 end
+ if kind == 77 then return 16 end
+ return 10
+end
+
 local function computeAmmoMax(blocks, hp)
- local bays = 0
+ local total = 120
  for i, blk in ipairs(blocks or {}) do
   if isAlive(hp, i) then
    local _, _, _, kind = unpackBlock(blk)
-   if kind == 78 then bays += 1 end
+   local bonus = AMMO_STORAGE_BONUS[kind]
+   if bonus then total += bonus end
   end
  end
- return 120 + bays * 250
+ return total
+end
+
+local function syncTotalAmmo(sess, b, t, force, hp)
+ if not sess then return end
+ local useHp = hp or sess.lastHp
+ local sumMag = 0
+ local sumMagMax = 0
+ local anyReloading = false
+
+ for idx, tur in pairs(sess.turrets or {}) do
+  if isAlive(useHp, idx) then
+   sumMag += tur.mag or 0
+   sumMagMax += tur.magMax or 0
+   if (tur.reloadUntil or 0) > 0 then anyReloading = true end
+  end
+ end
+ for idx, wpn in pairs(sess.weapons or {}) do
+  if isAlive(useHp, idx) then
+   sumMag += wpn.mag or 0
+   sumMagMax += wpn.magMax or 0
+   if (wpn.reloadUntil or 0) > 0 then anyReloading = true end
+  end
+ end
+
+ local reserve = sess.ammoReserve or 0
+ sess.ammo = reserve + sumMag
+ sess.ammoMax = (sess.ammoReserveMax or 0) + sumMagMax
+
+ local now = (type(t) == "number") and t or ((os and os.clock and os.clock()) or 0)
+ if force or now >= (sess.nextAmmoAttr or 0) then
+  sess.nextAmmoAttr = now + 0.2
+  local build = (b and b.build) or (sess.buildRef and sess.buildRef.build)
+  if build then
+   writeAttr(build, "AmmoLoaded", sumMag)
+   writeAttr(build, "AmmoMagMax", sumMagMax)
+   writeAttr(build, "AmmoReserve", reserve)
+   writeAttr(build, "AmmoReserveMax", sess.ammoReserveMax or 0)
+   writeAttr(build, "AmmoReloading", anyReloading)
+   for idx, tur in pairs(sess.turrets or {}) do
+    writeAttr(build, "TurretMag_" .. tostring(idx), tur.mag or 0)
+    writeAttr(build, "TurretMax_" .. tostring(idx), tur.magMax or 0)
+   end
+  end
+ end
 end
 
 local function filterAliveBlocks(blocks, doorStates, hp)
@@ -506,7 +588,14 @@ local function runPressurization(sess, b, hp)
  end
 
  sess.pressInfo = info
- sess.pressurized = (info.cellCount or 0) > 0
+ local hasEnabledVent = false
+ for idx, vent in pairs(sess.vents or {}) do
+  if isAlive(hp, idx) and vent.enabled ~= false then
+   hasEnabledVent = true
+   break
+  end
+ end
+ sess.pressurized = ((info.cellCount or 0) > 0) and hasEnabledVent
  if (prevPressurized and not sess.pressurized) or (info.breached and not prevBreached) then
   sess.breachAlert = true
  elseif sess.pressurized and not info.breached then
@@ -556,8 +645,16 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
   xlRoasters = {},
   xlInfusers = {},
   dockConnectors = {},
+  actions = {},
+  buildRef = b,
+  ammoReserveMax = 120,
+  ammoReserve = 120,
   ammoMax = 120,
   ammo = 120,
+  nextAmmoAttr = 0,
+  cabinPressure = 0,
+  nextO2Attr = 0,
+  o2AttrTimer = 0.25,
   conveyor = nil,
   pipeOk = true,
   pipeWarn = nil,
@@ -578,7 +675,6 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
  local minX, maxX = math.huge, -math.huge
  local minY, maxY = math.huge, -math.huge
  local minZ, maxZ = math.huge, -math.huge
- local ammoBays = 0
 
  for i, blk in ipairs(blocks) do
   local _, _, _, kind, rot = unpackBlock(blk)
@@ -601,7 +697,67 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
   local parts = byMod[i] or {}
   local spec = CB and CB.get and CB.get(kind) or nil
 
-  if kind == 32 or kind == 33 then
+  if kind == 141 or kind == 142 then
+   local rampParts = {}
+   local leds = {}
+   local fdx, fdz = rotXZ(0, -1, rot)
+   local hingeLocal = V(vx(localPos), ly0 + 0.25, vz(localPos))
+   local outLocal = V(fdx, 0, fdz)
+   local hingeYaw = rot * (math.pi * 0.5)
+   local hingeBaseLocalCF = nil
+   if CF and CFA then
+    local okB, bcf = pcall(function() return CF(hingeLocal) * CFA(0, hingeYaw, 0) end)
+    if okB and bcf then hingeBaseLocalCF = bcf end
+   end
+   local hingeWorldBase = hingeBaseLocalCF and pivotCF
+   for _, part in ipairs(parts) do
+    local nm = part.Name or ""
+    if getAttr(part, "RampPart") == true or nm == "RampLeaf" then
+     local cf = part.CFrame
+     local relFromHinge = nil
+     local relOffsetLocal = V(0, 0, 0)
+     if hingeWorldBase and cf then
+      local okH, hwcf = pcall(function() return pivotCF * hingeBaseLocalCF end)
+      if okH and hwcf then
+       local okR, rcf = pcall(function() return hwcf:ToObjectSpace(cf) end)
+       if okR and rcf then
+        relFromHinge = rcf
+        if rcf.Position then relOffsetLocal = rcf.Position end
+       end
+      end
+     elseif cf and cf.Position then
+      local hingeWorldPos = cfToWorldPoint(pivotCF, hingeLocal)
+      relOffsetLocal = cfToObjectVec(pivotCF, vsub(cf.Position, hingeWorldPos))
+     end
+     rampParts[#rampParts + 1] = {
+      part = part,
+      origCF = cf,
+      origCollide = true,
+      relFromHinge = relFromHinge,
+      relOffsetLocal = relOffsetLocal,
+     }
+    elseif nm == "DoorStatusLed" then
+     leds[#leds + 1] = part
+    end
+   end
+   local isOpen = b.doorStates[i] == true
+   sess.doors[i] = {
+    isRamp = true,
+    leaves = rampParts,
+    leds = leds,
+    kind = kind,
+    rot = rot,
+    open = isOpen,
+    openFrac = isOpen and 1 or 0,
+    pos = localPos,
+    hingeLocal = hingeLocal,
+    outLocal = outLocal,
+    hingeYaw = hingeYaw,
+    hingeBaseLocalCF = hingeBaseLocalCF,
+    closedCFs = {},
+   }
+
+  elseif kind == 32 or kind == 33 then
    local leaves = {}
    local closedCFs = {}
    local leds = {}
@@ -661,12 +817,16 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
    }
 
   elseif kind >= 69 and kind <= 73 then
+   local magMax = weaponMagSize(kind)
    sess.weapons[i] = {
     kind = kind,
     rot = rot,
     spec = spec,
     nextFire = 0,
     localPos = localPos,
+    magMax = magMax,
+    mag = magMax,
+    reloadUntil = 0,
    }
 
   elseif kind >= 74 and kind <= 77 then
@@ -711,6 +871,7 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
      end
     end
    end
+   local magMax = weaponMagSize(kind)
    sess.turrets[i] = {
     kind = kind,
     rot = rot,
@@ -722,10 +883,10 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
     yaw = baseYaw,
     pitch = 0,
     barrelPivotY = barrelPivotY,
+    magMax = magMax,
+    mag = magMax,
+    reloadUntil = 0,
    }
-
-  elseif kind == 78 then
-   ammoBays += 1
 
   elseif kind == 81 then
    local cores = {}
@@ -739,7 +900,7 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
    for _, part in ipairs(parts) do
     if part.Name == "VentLed" then leds[#leds + 1] = part end
    end
-   sess.vents[i] = {leds = leds, localPos = localPos}
+   sess.vents[i] = {leds = leds, localPos = localPos, enabled = true}
 
   elseif kind == 83 then
    sess.o2Gens[i] = {kind = kind, localPos = localPos}
@@ -778,6 +939,9 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
     if part.Name == "SirenBeacon" then beacons[#beacons + 1] = part end
    end
    sess.sirens[i] = {beacons = beacons, localPos = localPos}
+
+  elseif ACTION_KINDS[kind] then
+   sess.actions[i] = {kind = kind, localPos = localPos, parts = parts, state = false, lastUse = 0}
   end
  end
 
@@ -785,13 +949,17 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
   sess.bbox = {minX = minX, maxX = maxX, minY = minY, maxY = maxY, minZ = minZ, maxZ = maxZ}
  end
 
- sess.ammoMax = 120 + ammoBays * 250
- sess.ammo = sess.ammoMax
+ sess.ammoReserveMax = computeAmmoMax(blocks, nil)
+ sess.ammoReserve = sess.ammoReserveMax
+ syncTotalAmmo(sess, b, 0, true, nil)
 
  sess.conveyor = (CB and CB.computeConveyorGraph) and CB.computeConveyorGraph(b.blocks) or nil
  updateConveyorTelemetry(sess)
 
  runPressurization(sess, b, nil)
+ if sess.pressurized then
+  sess.cabinPressure = 100
+ end
  return sess
 end
 
@@ -819,24 +987,64 @@ function SW.toggleDoor(sess, b, modIdx, forceState)
  b.doorStates[modIdx] = newState
 
  local shipCF = getBuildPivot(b)
- for _, leaf in ipairs(d.leaves) do
-  local part = leaf.part
-  if part and (part.Parent == nil or part.Parent) then
-   if math.abs(deltaFrac) > 1e-4 then
-    local moveLocal = vscale(leaf.slideLocal, deltaFrac)
-    local moveWorld = cfToWorldVec(shipCF, moveLocal)
-    if part.CFrame ~= nil then
-     pcall(function() part.CFrame = part.CFrame + moveWorld end)
+ if d.isRamp then
+  local angle = newState and math.rad(92) or 0
+  local hingeWorldCF = nil
+  if shipCF and CF and CFA then
+   local okH, hcf = pcall(function()
+    local base = d.hingeBaseLocalCF or (CF(d.hingeLocal) * CFA(0, d.hingeYaw or 0, 0))
+    return shipCF * base * CFA(-angle, 0, 0)
+   end)
+   if okH and hcf then hingeWorldCF = hcf end
+  end
+  local hingeWorldPos = cfToWorldPoint(shipCF, d.hingeLocal or d.pos)
+  local cosA, sinA = math.cos(angle), math.sin(angle)
+  for _, leaf in ipairs(d.leaves) do
+   local part = leaf.part
+   if part and (part.Parent == nil or part.Parent) then
+    local appliedMatrix = false
+    if hingeWorldCF and leaf.relFromHinge then
+     local okSet, newCF = pcall(function() return hingeWorldCF * leaf.relFromHinge end)
+     if okSet and newCF and part.CFrame ~= nil then
+      local okA = pcall(function() part.CFrame = newCF end)
+      appliedMatrix = okA
+     end
+    end
+    if not appliedMatrix and part.CFrame ~= nil and CF then
+     local rel = leaf.relOffsetLocal or V(0, 0, 0)
+     local ry = vy(rel)
+     local rotatedLocal = vadd(
+      V(vx(rel), ry * cosA, vz(rel)),
+      vscale(d.outLocal or V(0, 0, -1), ry * sinA)
+     )
+     local worldPos = vadd(hingeWorldPos, cfToWorldVec(shipCF, rotatedLocal))
+     pcall(function() part.CFrame = CF(worldPos) end)
+    end
+    if part.CanCollide ~= nil then
+     pcall(function() part.CanCollide = true end)
     end
    end
-   if part.CanCollide ~= nil then
-    pcall(function()
-     if newState then
-      part.CanCollide = false
-     else
-      part.CanCollide = leaf.origCollide
+  end
+ else
+  for _, leaf in ipairs(d.leaves) do
+   local part = leaf.part
+   if part and (part.Parent == nil or part.Parent) then
+    if math.abs(deltaFrac) > 1e-4 then
+     local moveLocal = vscale(leaf.slideLocal, deltaFrac)
+     local moveWorld = cfToWorldVec(shipCF, moveLocal)
+     if part.CFrame ~= nil then
+      pcall(function() part.CFrame = part.CFrame + moveWorld end)
      end
-    end)
+    end
+    if part.CanCollide ~= nil then
+     pcall(function()
+      if newState then
+       part.CanCollide = false
+      else
+       part.CanCollide = leaf.origCollide
+      end
+     end)
+    end
    end
   end
  end
@@ -865,13 +1073,181 @@ function SW.recomputePressure(sess, b, hp)
  sess.lastHp = hp
  local blocks = (b and b.blocks) or {}
  if hp then
-  local maxAmmo = computeAmmoMax(blocks, hp)
-  sess.ammoMax = maxAmmo
-  if sess.ammo > maxAmmo then sess.ammo = maxAmmo end
+  local maxReserve = computeAmmoMax(blocks, hp)
+  sess.ammoReserveMax = maxReserve
+  if (sess.ammoReserve or 0) > maxReserve then sess.ammoReserve = maxReserve end
+  syncTotalAmmo(sess, b, nil, true, hp)
  end
  sess.conveyor = recomputeConveyorAlive(blocks, hp)
  updateConveyorTelemetry(sess)
  return runPressurization(sess, b, hp)
+end
+
+-- === 3b. SCRAP MECHANIC WIRE-TO-ANYTHING ACTION TRIGGERS ===
+function SW.triggerChannelActions(sess, b, srcModIdx, ch, actorPl, shipCF, t)
+ if not sess then return 0 end
+ local links = getLinks(b)
+ if not links then return 0 end
+ local now = (type(t) == "number") and t or ((os and os.clock and os.clock()) or 0)
+ shipCF = shipCF or getBuildPivot(b)
+ local sig = sess.signal
+ local hp = sess.lastHp
+ local count = 0
+
+ local function fireFX(payload)
+  if sig and sig.FireAllClients then
+   pcall(function() sig:FireAllClients("", "ShipActionFX", payload) end)
+  end
+ end
+
+ local function notifyActor(msg)
+  if type(sess.notify) == "function" then
+   pcall(sess.notify, msg)
+  end
+ end
+
+ for _, lnk in ipairs(links) do
+  if type(lnk) == "table" and lnk[1] == srcModIdx and (ch == nil or lnk[3] == ch) then
+   local dst = lnk[2]
+   if isAlive(hp, dst) then
+    if sess.doors and sess.doors[dst] then
+     local d = sess.doors[dst]
+     SW.toggleDoor(sess, b, dst)
+     local worldPos = cfToWorldPoint(shipCF, d.pos)
+     fireFX({"RampWhoosh", worldPos})
+     count += 1
+    elseif sess.vents and sess.vents[dst] then
+     local vent = sess.vents[dst]
+     vent.enabled = not (vent.enabled ~= false)
+     runPressurization(sess, b, hp)
+     notifyActor("AIR VENT " .. (vent.enabled and "PRESSURIZING" or "DEPRESSURIZING"))
+     count += 1
+    elseif sess.actions and sess.actions[dst] then
+     local act = sess.actions[dst]
+     local worldPos = cfToWorldPoint(shipCF, act.localPos)
+     if act.kind == 123 then
+      fireFX({"ToiletFlush", worldPos})
+      notifyActor("TOILET FLUSHED!")
+     elseif act.kind == 122 then
+      act.state = not act.state
+      fireFX({"ShowerToggle", worldPos, act.state})
+      notifyActor("SHOWER " .. (act.state and "ON" or "OFF"))
+     elseif act.kind == 125 then
+      act.state = not act.state
+      fireFX({"JacuzziToggle", worldPos, act.state})
+      notifyActor("SPA HYDRO-JETS " .. (act.state and "ON" or "OFF"))
+     elseif act.kind == 124 or act.kind == 114 or act.kind == 136 then
+      act.state = not act.state
+      fireFX({"InteriorFX", worldPos, act.kind, act.state})
+      local label = (act.kind == 124 and "SINK") or (act.kind == 114 and "ESPRESSO BAR") or "HOLO CINEMA"
+      notifyActor(label .. " " .. (act.state and "ON" or "OFF"))
+     elseif act.kind == 138 then
+      if (not act.usedOnce) or (now - (act.lastUse or 0)) >= 4 then
+       act.usedOnce = true
+       act.lastUse = now
+       local plist = safePlayersList(nil)
+       for _, p in ipairs(plist) do
+        local _, root, hum = getCharRootAndHum(p)
+        if root and hum and root.Position and (hum.Health == nil or hum.Health > 0) then
+         if vdist(root.Position, worldPos) <= 10 then
+          local maxHp = hum.MaxHealth or 100
+          if hum.Health ~= nil then
+           hum.Health = math.min(maxHp, hum.Health + 25)
+          end
+         end
+        end
+       end
+       fireFX({"MedPulse", worldPos})
+       notifyActor("MED-POD HEAL +25 HP")
+      end
+     end
+     count += 1
+    end
+   end
+  end
+ end
+
+ return count
+end
+
+-- === 3c. CABIN PRESSURIZATION & SUIT OXYGEN ===
+function SW.stepOxygen(sess, b, shipCF, hp, bins, adjust, dt, players, inSafeAtmo)
+ if not sess then return end
+ dt = dt or 0
+
+ local hasEnabledVent = false
+ for idx, vent in pairs(sess.vents or {}) do
+  if isAlive(hp, idx) and vent.enabled ~= false then
+   hasEnabledVent = true
+   break
+  end
+ end
+
+ local o2Avail = true
+ if bins and bins[1] then
+  local totalO2 = 0
+  for _, cell in ipairs(bins[1]) do
+   if type(cell) == "table" and type(cell[2]) == "number" then
+    totalO2 += cell[2]
+   end
+  end
+  o2Avail = totalO2 > 0
+  if o2Avail and sess.pressurized and hasEnabledVent and type(adjust) == "function" then
+   pcall(adjust, bins[1], -0.25 * dt)
+  end
+ end
+
+ if sess.pressurized and hasEnabledVent and o2Avail then
+  sess.cabinPressure = math.min(100, (sess.cabinPressure or 0) + 28 * dt)
+ else
+  sess.cabinPressure = math.max(0, (sess.cabinPressure or 0) - 38 * dt)
+ end
+
+ local now = (os and os.clock and os.clock()) or 0
+ sess.o2AttrTimer = (sess.o2AttrTimer or 0) + dt
+ if sess.o2AttrTimer >= 0.25 or now >= (sess.nextO2Attr or 0) then
+  sess.o2AttrTimer = 0
+  sess.nextO2Attr = now + 0.25
+  local build = b and b.build
+  writeAttr(build, "CabinPressure", math.floor(sess.cabinPressure or 0))
+  writeAttr(build, "CabinPressurized", (sess.cabinPressure or 0) >= 50)
+  writeAttr(build, "CabinBreached", not (sess.pressurized and hasEnabledVent))
+ end
+
+ local ownerId = sess.ownerId or (b and b.owner and b.owner.UserId) or nil
+ local bb = sess.bbox or {minX = -CELL, maxX = CELL, minY = -CELL, maxY = CELL, minZ = -CELL, maxZ = CELL}
+ local x0, x1 = bb.minX - 2, bb.maxX + 2
+ local y0, y1 = bb.minY - 1, bb.maxY + 5
+ local z0, z1 = bb.minZ - 2, bb.maxZ + 2
+ local playerList = safePlayersList(players)
+
+ for _, p in ipairs(playerList) do
+  local char, root, hum = getCharRootAndHum(p)
+  if char and root and root.Position and (not hum or hum.Health == nil or hum.Health > 0) then
+   local lp = cfToObjectPoint(shipCF, root.Position)
+   local px, py, pz = vx(lp), vy(lp), vz(lp)
+   local insideBBox = (px >= x0 and px <= x1 and py >= y0 and py <= y1 and pz >= z0 and pz <= z1)
+   local seatedCrew = (ownerId ~= nil and getAttr(char, "CrewShip") == ownerId)
+    or (getAttr(char, "Piloting") == true and (p == sess.owner or (ownerId ~= nil and p.UserId == ownerId)))
+   if insideBBox or seatedCrew then
+    local suitO2 = getAttr(char, "SuitO2")
+    if type(suitO2) ~= "number" then suitO2 = 100 end
+    local pressurizedHere = (inSafeAtmo == true)
+     or ((sess.cabinPressure or 0) >= 50 and SW.isPointPressurized(sess, root.Position, shipCF))
+    if pressurizedHere then
+     suitO2 = math.min(100, suitO2 + 18 * dt)
+     writeAttr(char, "CabinO2State", "PRESSURIZED")
+    else
+     suitO2 = math.max(0, suitO2 - 3.5 * dt)
+     writeAttr(char, "CabinO2State", "VACUUM")
+     if suitO2 <= 0 and hum and hum.Health ~= nil and hum.Health > 10 then
+      hum.Health = math.max(10, hum.Health - 4 * dt)
+     end
+    end
+    writeAttr(char, "SuitO2", suitO2)
+   end
+  end
+ end
 end
 
 -- === 4. POINT PRESSURIZATION CHECK ===
@@ -1109,14 +1485,66 @@ local function findShipModel(inst)
  return nil
 end
 
+function SW.requestReload(sess, modIdx, t)
+ if not sess then return false end
+ local now = (type(t) == "number") and t or ((os and os.clock and os.clock()) or 0)
+ if (sess.ammoReserve or 0) <= 0 then return false end
+ local started = false
+ local function tryStart(idx, wpn)
+  if not wpn then return end
+  if not isAlive(sess.lastHp, idx) then return end
+  local magMax = wpn.magMax or weaponMagSize(wpn.kind)
+  wpn.magMax = magMax
+  if wpn.mag == nil then wpn.mag = magMax end
+  if (wpn.reloadUntil or 0) > now then return end
+  if wpn.mag < magMax and (sess.ammoReserve or 0) > 0 then
+   wpn.reloadUntil = now + RELOAD_DURATION
+   started = true
+  end
+ end
+ if modIdx ~= nil then
+  tryStart(modIdx, (sess.turrets and sess.turrets[modIdx]) or (sess.weapons and sess.weapons[modIdx]))
+ else
+  for idx, tur in pairs(sess.turrets or {}) do tryStart(idx, tur) end
+  for idx, wpn in pairs(sess.weapons or {}) do tryStart(idx, wpn) end
+ end
+ if started then
+  syncTotalAmmo(sess, nil, now, true, sess.lastHp)
+ end
+ return started
+end
+
 function SW.stepWeapons(sess, b, shipCF, t, dt, hp, energy, fireInput, aimDir, moduleActive, signal, gunnerInputs)
  if not sess then return {energyUsed = 0, shotsFired = 0} end
  dt = dt or 0.05
  local energyLeft = energy or 0
  local energyUsed = 0
  local shotsFired = 0
+ local ammoDirty = false
  local links = getLinks(b)
  local sig = signal or sess.signal
+
+ -- Finish any active reloads that completed by time t
+ local function finishReloadIfReady(wpn)
+  if (wpn.reloadUntil or 0) > 0 and t >= wpn.reloadUntil then
+   local magMax = wpn.magMax or weaponMagSize(wpn.kind)
+   wpn.magMax = magMax
+   local need = magMax - (wpn.mag or 0)
+   if need > 0 and (sess.ammoReserve or 0) > 0 then
+    local take = math.min(need, sess.ammoReserve)
+    sess.ammoReserve -= take
+    wpn.mag = (wpn.mag or 0) + take
+   end
+   wpn.reloadUntil = 0
+   ammoDirty = true
+  end
+ end
+ for idx, tur in pairs(sess.turrets or {}) do
+  if isAlive(hp, idx) then finishReloadIfReady(tur) end
+ end
+ for idx, wpn in pairs(sess.weapons or {}) do
+  if isAlive(hp, idx) then finishReloadIfReady(wpn) end
+ end
 
  -- Build turret/weapon -> gunner seat mapping from wiring links
  local seatForModule = {}
@@ -1151,12 +1579,28 @@ function SW.stepWeapons(sess, b, shipCF, t, dt, hp, energy, fireInput, aimDir, m
   local isLaser = (entry.kind == 77 or spec.wpnType == "laser")
   local eCost = spec.energyCost or 0
   if energyLeft < eCost then return end
-  if (not isLaser) and sess.ammo < 1 then return end
+  if not isLaser then
+   if (entry.reloadUntil or 0) > t then return end
+   local magMax = entry.magMax or weaponMagSize(entry.kind)
+   entry.magMax = magMax
+   if entry.mag == nil then entry.mag = magMax end
+   if entry.mag <= 0 then
+    if (sess.ammoReserve or 0) > 0 then
+     entry.reloadUntil = t + RELOAD_DURATION
+     ammoDirty = true
+    end
+    return
+   end
+  end
 
   energyLeft -= eCost
   energyUsed += eCost
   if not isLaser then
-   sess.ammo = math.max(0, sess.ammo - 1)
+   entry.mag = math.max(0, entry.mag - 1)
+   if entry.mag <= 0 and (sess.ammoReserve or 0) > 0 then
+    entry.reloadUntil = t + RELOAD_DURATION
+   end
+   ammoDirty = true
   end
   entry.nextFire = t + (spec.cooldown or 0.5)
   shotsFired += 1
@@ -1284,6 +1728,7 @@ function SW.stepWeapons(sess, b, shipCF, t, dt, hp, energy, fireInput, aimDir, m
   end
  end
 
+ syncTotalAmmo(sess, b, t, ammoDirty, hp)
  return {energyUsed = energyUsed, shotsFired = shotsFired}
 end
 

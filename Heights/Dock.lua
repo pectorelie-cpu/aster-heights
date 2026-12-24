@@ -95,9 +95,11 @@ local FALLBACK_BLOCKS={
  {id=138,name="Medical Cryo-Pod",cat="Life",sx=1,sy=1,sz=1,scale="standard",role="decor",isDecor=true,decorSize="1×1",accent="66e896"},
  {id=139,name="Panoramic Glass Wall",cat="Structure",sx=1,sy=1,sz=1,scale="micro",role="decor",isDecor=true,decorSize="1×1",airtight=true,accent="8fd6f2"},
  {id=140,name="Interior Deck Staircase",cat="Structure",sx=2,sy=1,sz=2,scale="large",role="decor",isDecor=true,decorSize="2×2",accent="ffb967"},
+ {id=141,name="Drop-Down Boarding Ramp",cat="Structure",sx=2,sy=2,sz=1,scale="large",role="rampDoor",airtight=true,decorSize="2×2",accent="ffb967"},
+ {id=142,name="Heavy Hangar Ramp Gate",cat="Structure",sx=3,sy=2,sz=1,scale="large",role="rampDoor",airtight=true,decorSize="3×2",accent="ffb967"},
 }
 
--- 11-tab filter list for the E inventory modal (all 140 blocks)
+-- 11-tab filter list for the E inventory modal (all 142 blocks)
 local INV_TABS={
  {id="Structure",label="HULL",color="84f5ed"},
  {id="PIPES",label="PIPES",color="ffb967"},
@@ -202,6 +204,8 @@ local SHORT_NAMES={
  [138]="Med Cryo",
  [139]="Glass Wall",
  [140]="Deck Stair",
+ [141]="Drop Ramp",
+ [142]="Mega Ramp",
 }
 
 local function shortName(spec)
@@ -256,6 +260,26 @@ end
 local function isControllable(mKind)
  if CB and CB.isControllable then return CB.isControllable(mKind) end
  return mKind==3 or mKind==5 or mKind==9 or mKind==13 or mKind==14 or mKind==15 or mKind==17
+  or mKind==32 or mKind==33 or mKind==81 or mKind==82 or mKind==100
+  or mKind==114 or mKind==122 or mKind==123 or mKind==124 or mKind==125
+  or mKind==136 or mKind==138 or mKind==141 or mKind==142
+end
+
+local FALLBACK_ACTION_LABELS={
+ [123]="FLUSH TOILET",[122]="SHOWER",[124]="SINK",[125]="SPA JETS",
+ [114]="BREW ESPRESSO",[136]="CINEMA",[138]="MED-POD",
+ [141]="DROP RAMP",[142]="MEGA RAMP",
+ [32]="AIRLOCK",[33]="HANGAR GATE",[82]="AIR VENT",[81]="GRAVITY",
+ [9]="DRILL",[89]="DRILL",[90]="DRILL",[13]="ROASTER",[94]="ROASTER",
+ [14]="INFUSER",[95]="INFUSER",[15]="LIGHTS",[17]="SHIELD",[100]="SIREN",
+}
+local function actionLabel(mKind)
+ if CB and CB.actionLabel then return CB.actionLabel(mKind) end
+ local direct=FALLBACK_ACTION_LABELS[mKind]
+ if direct then return direct end
+ if mKind and mKind>=74 and mKind<=77 then return "TURRET" end
+ if mKind and mKind>=69 and mKind<=73 then return "WEAPON" end
+ return "ACTION"
 end
 
 local function isDecorSpec(spec)
@@ -1032,6 +1056,7 @@ function D.init(signal,freeze,canResume)
  local wireFolder=nil
  local wireSig=""
  local wireHit=nil
+ local lastWireHoverKey=nil
  local lastConvWarn,lastConvOk=nil,nil
  local oldFov,oldIcon
 
@@ -1061,6 +1086,7 @@ function D.init(signal,freeze,canResume)
  local function clearWireVisuals()
   if wireFolder then wireFolder:Destroy() wireFolder=nil end
   wireSig=""
+  lastWireHoverKey=nil
   srcGhost.Parent=nil
  end
 
@@ -1121,14 +1147,14 @@ function D.init(signal,freeze,canResume)
    local selName=spec and spec.name or ("Block #"..activeKind)
    hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  OUT OF STOCK — BUY AT FOUNDRY OR USE P CHEAT"
    hud.TextColor3=C(amber)
-   hint.Text="1-9 Hotbar  •  E All 140 Blocks  •  R Rotate "..deg.."°  •  X Delete  •  V "..camTag.."  •  C Wire  •  B Exit"
+   hint.Text="1-9 Hotbar  •  E All 142 Blocks  •  R Rotate "..deg.."°  •  X Delete  •  V "..camTag.."  •  C Wire  •  B Exit"
   else
    local spec=getSpec(activeKind)
    local selName=spec and spec.name or ("Block #"..activeKind)
    hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  "..camTag
    hud.TextColor3=C(m and m.isCoop and green or ice)
    if walkMode then
-    hint.Text="LMB Place  •  1-9 Hotbar  •  E All 140 Blocks  •  R Rotate  •  X Delete  •  V Orbit Drone  •  C Wire  •  B Exit"
+    hint.Text="LMB Place  •  1-9 Hotbar  •  E All 142 Blocks  •  R Rotate  •  X Delete  •  V Orbit Drone  •  C Wire  •  B Exit"
    else
     hint.Text="LMB Place  •  A/D Orbit  •  W/S Up/Down  •  Scroll Zoom  •  1-9 Hotbar  •  E Blocks  •  R Rot  •  X Del  •  V Walk  •  B Exit"
    end
@@ -1175,7 +1201,7 @@ function D.init(signal,freeze,canResume)
   return b,st
  end
 
- local invPill,invPillStroke=makeUtilPill(0,136,"[E] BLOCKS (140)",ice)
+ local invPill,invPillStroke=makeUtilPill(0,136,"[E] BLOCKS (142)",ice)
  local rotPill,rotPillStroke=makeUtilPill(142,102,"[R] ROT: 0°",gold)
  local viewPill,viewPillStroke=makeUtilPill(250,148,"[V] ORBIT DRONE",ice)
  local wirePill,wirePillStroke=makeUtilPill(404,126,"[C] WIRE MODE",ice)
@@ -1242,7 +1268,7 @@ function D.init(signal,freeze,canResume)
  deletePill.TextColor3=C("ff8d85") deletePill.Modal=true deletePill.AutoButtonColor=false
  local deletePillStroke=styleGlass(deletePill,ghostRed,.22,6)
 
- -- === FULL 140-BLOCK INVENTORY MODAL ([E]) ===
+ -- === FULL 142-BLOCK INVENTORY MODAL ([E]) ===
  local invModal=Instance.new("Frame",gui)
  invModal.AnchorPoint=Vector2.new(.5,.5)
  invModal.Position=UDim2.fromScale(.5,.465)
@@ -1258,7 +1284,7 @@ function D.init(signal,freeze,canResume)
  invTitle.BackgroundTransparency=1 invTitle.Position=UDim2.fromOffset(18,10)
  invTitle.Size=UDim2.new(1,-160,0,28) invTitle.Font=Enum.Font.GothamBold
  invTitle.TextSize=16 invTitle.TextColor3=C(ice) invTitle.TextXAlignment=Enum.TextXAlignment.Left
- invTitle.Text="BLOCK CATALOG  •  140 BLOCKS" invTitle.ZIndex=9
+ invTitle.Text="BLOCK CATALOG  •  142 BLOCKS" invTitle.ZIndex=9
 
  local invSlotLbl=Instance.new("TextLabel",invModal)
  invSlotLbl.BackgroundTransparency=1 invSlotLbl.AnchorPoint=Vector2.new(1,0)
@@ -1632,6 +1658,7 @@ function D.init(signal,freeze,canResume)
   wireMode=on
   wireSrc=nil
   wireHit=nil
+  lastWireHoverKey=nil
   outOfStockPreview=false
   if on then
    deleteMode=false
@@ -1734,7 +1761,7 @@ function D.init(signal,freeze,canResume)
   end
   setUp(false) setDown(false)
   clearWireVisuals()
-  wireMode=false wireSrc=nil wireHit=nil deleteMode=false invOpen=false
+  wireMode=false wireSrc=nil wireHit=nil lastWireHoverKey=nil deleteMode=false invOpen=false
   editMeta=nil cell=nil canPlace=false outOfStockPreview=false
   lastConvWarn=nil lastConvOk=nil
   edit=false
@@ -1891,7 +1918,7 @@ function D.init(signal,freeze,canResume)
      camDist=m.titan and 72 or (m.capital and 42 or 20)
      camHeight=m.titan and 38 or (m.capital and 24 or 16)
      edit=true
-     wireMode=false wireSrc=nil wireHit=nil deleteMode=false invOpen=false
+     wireMode=false wireSrc=nil wireHit=nil lastWireHoverKey=nil deleteMode=false invOpen=false
      outOfStockPreview=false lastConvWarn=nil lastConvOk=nil
      activeKind=hotbar[activeSlot]
      pl:SetAttribute("Editing",true)
@@ -2050,6 +2077,34 @@ function D.init(signal,freeze,canResume)
       ghostOutline.Color3=wCol
       ghost.Parent=workspace
      end
+    end
+   end
+   local hoverKey
+   if wireHit then
+    hoverKey=tostring(wireHit[1])..":"..tostring(wireHit[2])..":"..tostring(wireChannel)..":"..tostring(wireSrc or 0)
+   else
+    hoverKey=""
+   end
+   if hoverKey~=lastWireHoverKey then
+    lastWireHoverKey=hoverKey
+    if wireHit then
+     local mKind=wireHit[2]
+     if isController(mKind) then
+      local cSpec=getSpec(mKind)
+      local cName=cSpec and cSpec.name or ("Controller #"..tostring(mKind))
+      hint.Text="WIRE SOURCE: "..string.upper(cName).."  •  CLICK TO SELECT  •  1-4 Channel"
+     else
+      local actTxt=actionLabel(mKind)
+      local info=chInfo[wireChannel]
+      if wireSrc then
+       hint.Text="WIRE → "..actTxt.." ("..info.label..")  •  CLICK TARGET"
+      else
+       hint.Text="WIRE → "..actTxt.." ("..info.label..")  •  SELECT CONTROLLER FIRST"
+      end
+     end
+    else
+     local camTag=walkMode and "WALK" or "ORBIT"
+     hint.Text="LMB Wire  •  1-4 Channel  •  RMB Clear Src  •  V "..camTag.."  •  C Exit Wire  •  B Exit Build"
     end
    end
    return

@@ -493,12 +493,219 @@ end
 local function freeze(key)
  context:BindActionAtPriority(key,function()return Enum.ContextActionResult.Sink end,false,4000,unpack(Enum.PlayerActions:GetEnumItems()))
 end
+-- === INTERACTIVE SHIP ACTION VFX & SFX (Toilet, Shower, Jacuzzi, Ramp, Med-Pod, Interior) ===
+local activeShowers,activeJacuzzis={},{}
+local function fxToVec3(v)
+ if typeof(v)=="Vector3" then return v end
+ if type(v)=="table" then
+  return V(tonumber(v[1] or v.X or v.x) or 0,tonumber(v[2] or v.Y or v.y) or 0,tonumber(v[3] or v.Z or v.z) or 0)
+ end
+ return nil
+end
+local function fxPosKey(pos)
+ return string.format("%d,%d,%d",math.floor(pos.X+.5),math.floor(pos.Y+.5),math.floor(pos.Z+.5))
+end
+local function safeSound(key,data)
+ if life and type(life.sound)=="function" then
+  pcall(life.sound,key,data)
+ end
+end
+local function safeDebris(inst,ttl)
+ if debris and inst then
+  pcall(function() debris:AddItem(inst,ttl) end)
+ end
+end
+local function fxMkPart(shape,size,colHex,trans,mat)
+ local p=Instance.new("Part")
+ p.Shape=shape
+ p.Size=size
+ p.Color=C(colHex)
+ p.Transparency=trans or 0
+ p.Material=mat or Enum.Material.Neon
+ p.Anchored=true
+ p.CanCollide=false
+ p.CanQuery=false
+ p.CanTouch=false
+ p.CastShadow=false
+ p.Parent=workspace
+ return p
+end
+local function fxVoice(pos,voiceKind,vol,pitch,dur,dist)
+ if not (acoustics and type(acoustics.voice)=="function") then return end
+ local sp=Instance.new("Part")
+ sp.Size=V(.2,.2,.2) sp.Transparency=1
+ sp.Anchored=true sp.CanCollide=false sp.CanQuery=false sp.CanTouch=false
+ sp.Position=pos sp.Parent=workspace
+ safeDebris(sp,math.max(1.2,(dur or .5)+.6))
+ pcall(acoustics.voice,sp,voiceKind,vol,pitch,dur,dist or 140)
+end
+local function spawnShipActionFX(data)
+ if type(data)~="table" then return end
+ local fxType=data[1] or data.fxType
+ local pos=fxToVec3(data[2] or data.worldPos)
+ if not fxType or not pos then return end
+ local arg3=(data[3]~=nil) and data[3] or data.state
+ local arg4=(data[4]~=nil) and data[4] or data.extra
+ if fxType=="ToiletFlush" then
+  safeVoice(pos,"air",.38,1.25,.55,100)
+  safeSound("Cloth")
+  for i=1,3 do
+   task.delay((i-1)*.09,function()
+    local ring=fxMkPart(Enum.PartType.Cylinder,V(.14,1.1+i*.35,1.1+i*.35),"7ec8e3",.18,Enum.Material.Neon)
+    ring.CFrame=F(pos+V(0,-.15+i*.12,0))*A(0,i*.6,math.pi/2)
+    tweenService:Create(ring,TweenInfo.new(.55,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+     Size=V(.06,3.1-i*.45,3.1-i*.45),
+     CFrame=F(pos+V(0,-.45,0))*A(0,i*.6+math.pi*1.5,math.pi/2),
+     Transparency=1,
+    }):Play()
+    safeDebris(ring,.62)
+   end)
+  end
+  for i=1,8 do
+   local ang=(i/8)*math.pi*2
+   local drop=fxMkPart(Enum.PartType.Ball,V(.24,.24,.24),"a8ecff",.1,Enum.Material.Neon)
+   drop.Position=pos+V(math.cos(ang)*.45,.1,math.sin(ang)*.45)
+   local target=pos+V(math.cos(ang)*(1.1+math.random()*.45),.65+math.random()*.4,math.sin(ang)*(1.1+math.random()*.45))
+   tweenService:Create(drop,TweenInfo.new(.45,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+    Position=target,
+    Size=V(.05,.05,.05),
+    Transparency=1,
+   }):Play()
+   safeDebris(drop,.52)
+  end
+ elseif fxType=="ShowerToggle" then
+  local key=fxPosKey(pos)
+  local existing=activeShowers[key]
+  if arg3==false then
+   if existing then pcall(function() existing:Destroy() end) activeShowers[key]=nil end
+   safeSound("Cloth")
+   return
+  end
+  if existing then pcall(function() existing:Destroy() end) activeShowers[key]=nil end
+  local fxPart=Instance.new("Part")
+  fxPart.Name="ShowerFX_"..key
+  fxPart.Size=V(1.6,.2,1.6)
+  fxPart.Transparency=1
+  fxPart.Anchored=true fxPart.CanCollide=false fxPart.CanQuery=false fxPart.CanTouch=false
+  fxPart.Position=pos+V(0,1.2,0)
+  fxPart.Parent=workspace
+  local mist=Instance.new("PointLight",fxPart)
+  mist.Color=C("8fd6f2") mist.Range=9 mist.Brightness=.75
+  local att=Instance.new("Attachment",fxPart)
+  local emitter=Instance.new("ParticleEmitter",att)
+  emitter.Color=ColorSequence.new(C("a8ecff"),C("56c7e8"))
+  emitter.LightEmission=.65
+  emitter.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.14),NumberSequenceKeypoint.new(1,.06)})
+  emitter.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.25),NumberSequenceKeypoint.new(1,1)})
+  emitter.Rate=42
+  emitter.Lifetime=NumberRange.new(.42,.62)
+  emitter.Speed=NumberRange.new(5.5,7.2)
+  emitter.EmissionDirection=Enum.NormalId.Bottom
+  emitter.SpreadAngle=Vector2.new(14,14)
+  emitter.Drag=.6
+  activeShowers[key]=fxPart
+  safeSound("Cloth")
+  safeVoice(pos,"air",.22,1.45,.45,90)
+ elseif fxType=="JacuzziToggle" then
+  local key=fxPosKey(pos)
+  local existing=activeJacuzzis[key]
+  if arg3==false then
+   if existing then pcall(function() existing:Destroy() end) activeJacuzzis[key]=nil end
+   safeSound("Cloth")
+   return
+  end
+  if existing then pcall(function() existing:Destroy() end) activeJacuzzis[key]=nil end
+  local fxPart=Instance.new("Part")
+  fxPart.Name="JacuzziFX_"..key
+  fxPart.Size=V(3.6,.2,3.6)
+  fxPart.Transparency=1
+  fxPart.Anchored=true fxPart.CanCollide=false fxPart.CanQuery=false fxPart.CanTouch=false
+  fxPart.Position=pos+V(0,.25,0)
+  fxPart.Parent=workspace
+  local glowDisc=Instance.new("PointLight",fxPart)
+  glowDisc.Color=C("56e8df") glowDisc.Range=14 glowDisc.Brightness=1.1
+  local att=Instance.new("Attachment",fxPart)
+  local bubbles=Instance.new("ParticleEmitter",att)
+  bubbles.Color=ColorSequence.new(C("84f5ed"),C("56c7e8"))
+  bubbles.LightEmission=.8
+  bubbles.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.18),NumberSequenceKeypoint.new(.7,.28),NumberSequenceKeypoint.new(1,.05)})
+  bubbles.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.2),NumberSequenceKeypoint.new(1,1)})
+  bubbles.Rate=26
+  bubbles.Lifetime=NumberRange.new(.9,1.5)
+  bubbles.Speed=NumberRange.new(1.4,2.8)
+  bubbles.EmissionDirection=Enum.NormalId.Top
+  bubbles.SpreadAngle=Vector2.new(38,38)
+  bubbles.Acceleration=V(0,1.2,0)
+  activeJacuzzis[key]=fxPart
+  safeSound("Cup")
+  safeVoice(pos,"air",.26,1.15,.55,110)
+ elseif fxType=="RampWhoosh" then
+  safeSound("Door")
+  safeVoice(pos,"air",.48,.88,.72,180)
+  local ring=fxMkPart(Enum.PartType.Cylinder,V(.32,1.8,1.8),"d8f2f5",.22,Enum.Material.Neon)
+  ring.CFrame=F(pos)*A(0,0,math.pi/2)
+  tweenService:Create(ring,TweenInfo.new(.55,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{
+   Size=V(.1,9.5,9.5),
+   Transparency=1,
+  }):Play()
+  safeDebris(ring,.62)
+  for i=1,6 do
+   local ang=(i/6)*math.pi*2
+   local puff=fxMkPart(Enum.PartType.Ball,V(.7,.7,.7),"c4dae3",.35,Enum.Material.SmoothPlastic)
+   puff.Position=pos+V(math.cos(ang)*1.0,.1,math.sin(ang)*1.0)
+   tweenService:Create(puff,TweenInfo.new(.68,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+    Position=pos+V(math.cos(ang)*4.4,1.2+math.random()*.8,math.sin(ang)*4.4),
+    Size=V(2.2,2.2,2.2),
+    Transparency=1,
+   }):Play()
+   safeDebris(puff,.75)
+  end
+ elseif fxType=="MedPulse" then
+  safeSound("Chime")
+  safeVoice(pos,"tone",.32,1.65,.55,130)
+  local ring=fxMkPart(Enum.PartType.Cylinder,V(.2,1.2,1.2),"66e896",.12,Enum.Material.Neon)
+  ring.CFrame=F(pos)*A(0,0,math.pi/2)
+  tweenService:Create(ring,TweenInfo.new(.72,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{
+   Size=V(.08,8.5,8.5),
+   Transparency=1,
+  }):Play()
+  safeDebris(ring,.8)
+  local halo=fxMkPart(Enum.PartType.Cylinder,V(3.8,2.2,2.2),"66e896",.68,Enum.Material.Neon)
+  halo.CFrame=F(pos+V(0,1.2,0))*A(0,0,math.pi/2)
+  tweenService:Create(halo,TweenInfo.new(.68,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+   Size=V(5.2,3.4,3.4),
+   Transparency=1,
+  }):Play()
+  safeDebris(halo,.74)
+ elseif fxType=="InteriorFX" then
+  safeSound("Chime")
+  local tint=(arg3==114 and "ffb971") or (arg3==124 and "7ec8e3") or (arg3==136 and "c6a4ff") or "84f5ed"
+  local orb=fxMkPart(Enum.PartType.Ball,V(.8,.8,.8),tint,arg4==false and .55 or .22,Enum.Material.Neon)
+  orb.Position=pos+V(0,.35,0)
+  tweenService:Create(orb,TweenInfo.new(.5,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+   Size=V(3.6,3.6,3.6),
+   Transparency=1,
+  }):Play()
+  safeDebris(orb,.56)
+  local ring=fxMkPart(Enum.PartType.Cylinder,V(.14,1.0,1.0),tint,.25,Enum.Material.Neon)
+  ring.CFrame=F(pos)*A(0,0,math.pi/2)
+  tweenService:Create(ring,TweenInfo.new(.48,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{
+   Size=V(.06,4.8,4.8),
+   Transparency=1,
+  }):Play()
+  safeDebris(ring,.54)
+ end
+end
 local tablet=require(script.Parent:WaitForChild("Tablet"))(signal,life,freeze,function()
  return not waking and not scope and not wrist.active() and not invOpen
 end)
 signal.OnClientEvent:Connect(function(txt,key,data)
  if waking then return end
  if key=="Transfer" or key=="Flight" or key=="DockStatus" then return end
+ if key=="ShipActionFX" then
+  spawnShipActionFX(data)
+  return
+ end
  if key=="ShipExplosion" then
   if type(data)=="table" then spawnExplosion(data[1],data[2],data[3],data[4]) end
   return
@@ -792,7 +999,7 @@ local function profileMenu(dev)
      local b=ui(body,q[1],q[2],32,q[3],28,q[6])
      b.Font=Enum.Font.GothamBold b.TextSize=10 corner(b,2) glassBtn(b,q[5],q[4],q[5] and "fff1d6" or nil)
     end
-    local all9999Btn=ui(body,"ALL 140 BLOCKS → 9999 + CONSUMABLES",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
+    local all9999Btn=ui(body,"ALL 142 BLOCKS → 9999 + CONSUMABLES",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
     all9999Btn.Font=Enum.Font.GothamBold all9999Btn.TextSize=10 corner(all9999Btn,2)
     glassBtn(all9999Btn,true,"ffd46a","fff4d4")
     all9999Btn.BackgroundColor3=C("2c220a") all9999Btn.BackgroundTransparency=.12
@@ -2169,7 +2376,7 @@ do
   end
   refreshConsumables()
 
-  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital, Storage, Pipe & Decor Blocks 18..140 + Companion Bots)
+  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital, Storage, Pipe, Decor & Ramp Blocks 18..142 + Companion Bots)
   local modHead=secHead("SHIPYARD MODULES (17 CORE)",24,448,436)
   modHead.TextTruncate=Enum.TextTruncate.AtEnd
   local botReadout=secHead("COMPANION BOTS   0 / 3",464,448,172,Enum.TextXAlignment.Right)
@@ -2239,7 +2446,7 @@ do
   local modTiles={}
   local function updateModHeader()
    local capOwned,storageOwned,pipeOwned,decorOwned=0,0,0,0
-   for k=18,140 do
+   for k=18,142 do
     if (tonumber(pl:GetAttribute("Stock"..k)) or 0)>0 then
      local spec=getBlockSpec(k)
      if (spec and spec.isDecor==true) or (k>=106 and k<=115) or (k>=122 and k<=140) then
@@ -2323,7 +2530,7 @@ do
    entry.count.TextColor3=C(n>0 and entry.acc or "5c7282")
    entry.st.Transparency=n>0 and .60 or .84
   end
-  for k=1,140 do
+  for k=1,142 do
    ensureModTile(k)
    table.insert(hooks,pl:GetAttributeChangedSignal("Stock"..k):Connect(function()
     ensureModTile(k)
@@ -2717,6 +2924,102 @@ do
    if lbOpen then refreshLb() end
   end
  end)
+
+ -- 4b. Cabin Pressurization & Suit O2 Status Pill (bottom-left Star Citizen HUD)
+ local cabinPill=Instance.new("Frame",gui)
+ cabinPill.Name="CabinO2Pill"
+ cabinPill.AnchorPoint=Vector2.new(0,1)
+ cabinPill.Position=UDim2.new(0,20,1,-20)
+ cabinPill.Size=UDim2.fromOffset(0,32)
+ cabinPill.AutomaticSize=Enum.AutomaticSize.X
+ cabinPill.BackgroundColor3=C("060d14")
+ cabinPill.BackgroundTransparency=.22
+ cabinPill.BorderSizePixel=0
+ cabinPill.Visible=false
+ corner(cabinPill,3)
+ local cabinStroke=hairline(cabinPill,"66e896",.35)
+ local cabinBar=accentBar(cabinPill,"66e896",.08,"left")
+ local cabinLbl=Instance.new("TextLabel",cabinPill)
+ cabinLbl.Name="Label"
+ cabinLbl.BackgroundTransparency=1
+ cabinLbl.Size=UDim2.fromOffset(0,32)
+ cabinLbl.AutomaticSize=Enum.AutomaticSize.X
+ cabinLbl.Font=Enum.Font.GothamBold
+ cabinLbl.TextSize=11
+ cabinLbl.TextColor3=C("b8f7cf")
+ cabinLbl.Text="CABIN: PRESSURIZED  •  SUIT O2: 100%"
+ local cabinPad=Instance.new("UIPadding",cabinLbl)
+ cabinPad.PaddingLeft=UDim.new(0,14) cabinPad.PaddingRight=UDim.new(0,14)
+
+ local cabinCharHooks={}
+ local cabinPulseConn=nil
+ local cabinCurrentState=nil
+ local function clearCabinHooks()
+  for _,h in cabinCharHooks do h:Disconnect() end
+  table.clear(cabinCharHooks)
+  if cabinPulseConn then cabinPulseConn:Disconnect() cabinPulseConn=nil end
+ end
+ local function updateCabinPill()
+  local ch=pl.Character
+  if not ch or waking then
+   cabinPill.Visible=false
+   if cabinPulseConn then cabinPulseConn:Disconnect() cabinPulseConn=nil end
+   return
+  end
+  local o2State=ch:GetAttribute("CabinO2State")
+  local suitO2=ch:GetAttribute("SuitO2")
+  local onGrav=ch:GetAttribute("OnShipGravity")
+  local crewShip=ch:GetAttribute("CrewShip")
+  local o2Num=type(suitO2)=="number" and math.clamp(math.floor(suitO2+.5),0,100) or 100
+  local shouldShow=(o2State~=nil) or (onGrav==true) or (crewShip~=nil) or (type(suitO2)=="number" and suitO2<99.5)
+  if not shouldShow then
+   cabinPill.Visible=false
+   cabinCurrentState=nil
+   if cabinPulseConn then cabinPulseConn:Disconnect() cabinPulseConn=nil end
+   return
+  end
+  cabinPill.Visible=true
+  if o2State=="VACUUM" then
+   cabinCurrentState="VACUUM"
+   cabinLbl.Text=string.format("VACUUM / RAMP OPEN  •  SUIT O2: %d%%",o2Num)
+   if not cabinPulseConn then
+    cabinPulseConn=run.Heartbeat:Connect(function()
+     if not cabinPill.Visible or cabinCurrentState~="VACUUM" then
+      if cabinPulseConn then cabinPulseConn:Disconnect() cabinPulseConn=nil end
+      return
+     end
+     local t=.5+.5*math.sin(os.clock()*6.5)
+     local col=C("ff5c5c"):Lerp(C("ffb967"),t)
+     cabinStroke.Color=col
+     cabinStroke.Transparency=.12+.22*t
+     cabinBar.BackgroundColor3=col
+     cabinLbl.TextColor3=col:Lerp(C("fff2e6"),.35)
+     cabinPill.BackgroundColor3=C("260c0c"):Lerp(C("1a1008"),t)
+    end)
+   end
+  else
+   cabinCurrentState="PRESSURIZED"
+   if cabinPulseConn then cabinPulseConn:Disconnect() cabinPulseConn=nil end
+   cabinLbl.Text=string.format("CABIN: PRESSURIZED  •  SUIT O2: %d%%",o2Num)
+   local em=C("66e896")
+   cabinStroke.Color=em
+   cabinStroke.Transparency=.34
+   cabinBar.BackgroundColor3=em
+   cabinLbl.TextColor3=C("b8f7cf")
+   cabinPill.BackgroundColor3=C("060d14")
+  end
+ end
+ local function bindCabinChar(ch)
+  clearCabinHooks()
+  if not ch then cabinPill.Visible=false return end
+  for _,attr in {"CabinO2State","SuitO2","OnShipGravity","CrewShip"} do
+   table.insert(cabinCharHooks,ch:GetAttributeChangedSignal(attr):Connect(updateCabinPill))
+  end
+  updateCabinPill()
+ end
+ if pl.Character then bindCabinChar(pl.Character) end
+ pl.CharacterAdded:Connect(bindCabinChar)
+ gui:GetAttributeChangedSignal("Started"):Connect(updateCabinPill)
 
  -- 4. Zero-G EVA Jetpack Controller
  local evaHud=Instance.new("Frame",gui)

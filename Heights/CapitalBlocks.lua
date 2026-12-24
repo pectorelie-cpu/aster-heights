@@ -1,5 +1,5 @@
 -- CapitalBlocks.lua
--- Shared 140-block catalog, pure-Luau spatial, 3D flood-fill pressurization & conveyor network helpers,
+-- Shared 142-block catalog, pure-Luau spatial, 3D flood-fill pressurization & conveyor network helpers,
 -- and parametric Star-Citizen-grade multi-part 3D sculptor for Aster Heights.
 -- Compatible with both Roblox Studio and standalone Luau (tools/luau.exe).
 -- Zero HttpService dependency. Zero raw .Magnitude / .Unit / :Dot() / :Lerp() calls.
@@ -43,7 +43,7 @@ CB.palette = {
 
 local P = CB.palette
 
--- 8 ordered categories covering all 140 blocks (Pipes 101..105 live in Industry with isPipe=true; Decor 106..140 span Command/Life/Structure with isDecor=true; Storage 116..121 live in Industry with isStorage=true)
+-- 8 ordered categories covering all 142 blocks (Pipes 101..105 live in Industry with isPipe=true; Decor 106..140 span Command/Life/Structure with isDecor=true; Storage 116..121 live in Industry with isStorage=true; Drop-Down Boarding Ramps 141..142 live in Structure with role="rampDoor")
 CB.categories = {
  {id = "Structure", label = "HULL & DOORS", short = "HULL", color = "84f5ed"},
  {id = "Power", label = "POWER & REACTORS", short = "PWR", color = "66e896"},
@@ -55,7 +55,7 @@ CB.categories = {
  {id = "Logic", label = "LOGIC & ALARMS", short = "LOG", color = "c6a4ff"},
 }
 
--- Complete 140-block catalog (IDs 1..140, unique, no gaps).
+-- Complete 142-block catalog (IDs 1..142, unique, no gaps).
 -- IDs 1..17 preserve 100% backward compatibility with original Bays/Origins/Dock IDs.
 CB.blocks = {
  -- === 1..17 ORIGINAL CORE BLOCKS ===
@@ -229,6 +229,10 @@ CB.blocks = {
  {id=138, name="Medical Cryo-Pod",          cat="Life",      sx=1,sy=1,sz=1, hp=160, price=560,  mass=24, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.green,  desc="1×1 glowing emerald shipboard medbay healing pod & monitor."},
  {id=139, name="Panoramic Glass Wall",      cat="Structure", sx=1,sy=1,sz=1, hp=150, price=290,  mass=12, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", airtight=true, accent=P.glass, desc="1×1 airtight floor-to-ceiling viewport glass wall (rotatable)."},
  {id=140, name="Interior Deck Staircase",   cat="Structure", sx=2,sy=1,sz=2, hp=210, price=640,  mass=30, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 walkable multi-step staircase for multi-deck capital ships."},
+
+ -- === 141..142 DROP-DOWN BOARDING RAMP DOORS ===
+ {id=141, name="Drop-Down Boarding Ramp",   cat="Structure", sx=2,sy=2,sz=1, hp=260, price=480,  mass=42, max=9999, scale="large",    role="rampDoor", airtight=true, decorSize="2×2", accent="ffb967", desc="2×2 airtight bulkhead door that hinges DOWNWARD 90° into a walkable boarding ramp."},
+ {id=142, name="Heavy Hangar Ramp Gate",    cat="Structure", sx=3,sy=2,sz=1, hp=440, price=1150, mass=85, max=9999, scale="large",    role="rampDoor", airtight=true, decorSize="3×2", accent="ffb967", desc="3×2×1 capital boarding ramp gate that folds downward for crew & freight."},
 }
 
 -- Fast lookup map by block ID
@@ -326,26 +330,95 @@ function CB.isController(kind)
   or r == "button" or r == "sensor" or r == "timer"
 end
 
+local ACTION_BY_ID = {
+ [122] = true, -- Space Shower Cabin
+ [123] = true, -- Zero-G Vacuum Toilet
+ [124] = true, -- Vanity Sink & Mirror
+ [125] = true, -- Luxury Spa Jacuzzi
+ [114] = true, -- Espresso Lounge Bar
+ [136] = true, -- Holo Cinema Screen
+ [138] = true, -- Medical Cryo-Pod
+ [141] = true, -- Drop-Down Boarding Ramp
+ [142] = true, -- Heavy Hangar Ramp Gate
+ [82]  = true, -- Pressurization Air Vent
+}
+
+local ACTION_LABELS = {
+ [123] = "FLUSH TOILET",
+ [122] = "SHOWER",
+ [124] = "SINK",
+ [125] = "SPA JETS",
+ [114] = "BREW ESPRESSO",
+ [136] = "CINEMA",
+ [138] = "MED-POD",
+ [141] = "DROP RAMP",
+ [142] = "MEGA RAMP",
+ [32]  = "AIRLOCK",
+ [33]  = "HANGAR GATE",
+ [82]  = "AIR VENT",
+ [81]  = "GRAVITY",
+ [9]   = "DRILL",
+ [89]  = "DRILL",
+ [90]  = "DRILL",
+ [13]  = "ROASTER",
+ [94]  = "ROASTER",
+ [14]  = "INFUSER",
+ [95]  = "INFUSER",
+ [15]  = "LIGHTS",
+ [17]  = "SHIELD",
+ [100] = "SIREN",
+}
+
+local WEAPON_MAG_SIZES = {
+ [69] = 24, [74] = 24,
+ [70] = 10, [72] = 10, [75] = 10, [76] = 10,
+ [71] = 4,  [73] = 4,
+ [77] = 16,
+}
+
 function CB.isControllable(kind)
+ if ACTION_BY_ID[kind] then return true end
  local s = byId[kind]
  if not s then return false end
  local r = s.role
  return r == "engine" or r == "retro" or r == "drill" or r == "roaster" or r == "infuser"
-  or r == "spotlight" or r == "shield" or r == "door" or r == "hangarDoor"
+  or r == "spotlight" or r == "shield" or r == "door" or r == "hangarDoor" or r == "rampDoor"
   or r == "landingGear" or r == "weapon" or r == "turret" or r == "gravity"
   or r == "airVent" or r == "warp" or r == "siren" or r == "breaker" or r == "dockConnector"
 end
 
 function CB.defaultChannel(kind)
+ if kind == 141 or kind == 142 or kind == 32 or kind == 33 or kind == 34 or kind == 35 or kind == 15 or kind == 82 then
+  return 3
+ elseif kind == 122 or kind == 123 or kind == 124 or kind == 125 or kind == 114 or kind == 136 or kind == 138
+  or kind == 13 or kind == 14 or kind == 94 or kind == 95 then
+  return 2
+ elseif (kind >= 69 and kind <= 77) or kind == 17 or kind == 100 then
+  return 4
+ elseif kind == 9 or kind == 89 or kind == 90 then
+  return 1
+ end
  local s = byId[kind]
  if not s then return 4 end
  local r = s.role
  if r == "drill" or r == "refinery" then return 1
  elseif r == "roaster" or r == "infuser" or r == "espresso" then return 2
- elseif r == "spotlight" or r == "door" or r == "hangarDoor" or r == "landingGear" or r == "cabinLight" then return 3
+ elseif r == "spotlight" or r == "door" or r == "hangarDoor" or r == "rampDoor" or r == "landingGear" or r == "cabinLight" or r == "airVent" then return 3
  elseif r == "weapon" or r == "turret" or r == "shield" or r == "warp" or r == "siren" then return 4
  end
  return 4
+end
+
+function CB.actionLabel(kind)
+ local direct = ACTION_LABELS[kind]
+ if direct then return direct end
+ if kind and kind >= 74 and kind <= 77 then return "TURRET" end
+ if kind and kind >= 69 and kind <= 73 then return "WEAPON" end
+ return "ACTION"
+end
+
+function CB.weaponMagSize(kind)
+ return WEAPON_MAG_SIZES[kind] or 10
 end
 
 local function cellKey(cx, cy, cz)
@@ -354,7 +427,7 @@ end
 
 -- True 3D flood-fill pressurization solver.
 -- Pads the ship/station bounding box by 1 cell on all 6 faces as exterior vacuum.
--- Airtight non-hollow blocks (and closed door/hangarDoor blocks) seal against airflow.
+-- Airtight non-hollow blocks (and closed door/hangarDoor/rampDoor blocks) seal against airflow.
 -- Open doors (doorStates[i] == true), empty air, hollow corridors (27), and interior
 -- fittings (vents, seats, consoles, gravity gens, stairs, ladders, lamps, etc.) are breathable.
 function CB.computePressurization(blocks, doorStates)
@@ -391,7 +464,7 @@ function CB.computePressurization(blocks, doorStates)
   if bz1 > maxZ then maxZ = bz1 end
 
   if spec then
-   local isDoor = (spec.role == "door" or spec.role == "hangarDoor")
+   local isDoor = (spec.role == "door" or spec.role == "hangarDoor" or spec.role == "rampDoor" or kind == 141 or kind == 142)
    local isOpen = isDoor and (doorStates[i] == true)
    local blocksAir = (spec.airtight == true) and (not spec.hollow) and (not isOpen)
    for cx = bx0, bx1 do
@@ -795,7 +868,7 @@ local function makeCornerWedge(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, ry
  return cw
 end
 
--- Parametric multi-part 3D sculptor for all 140 blocks.
+-- Parametric multi-part 3D sculptor for all 142 blocks.
 -- (cx, cy, cz) is the world center of the block's full rotated bounding box.
 -- partFn(dx, dy, dz, w, h, d, hexColor, material, solid?) places a part at (cx+dx, cy+dy, cz+dz).
 -- CB.sculpt handles rotating local offsets (dx, dz) and dimensions (w, d) by rot * 90° around +Y.
@@ -2940,6 +3013,87 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
     p(sx * 2.66, -1.36 + postH * 0.5, sz, 0.18, postH, 0.18, P.brass, M.Metal, true)
    end
   end
+
+ elseif kind == 141 or kind == 142 then -- Drop-Down Boarding Ramp Door (2x2x1 / 3x2x1)
+  local isHeavy = (kind == 142)
+  local sx = isHeavy and 3 or 2
+  local sy = 2
+  local totalW = sx * CB.CELL
+  local frameW = totalW - 0.04
+  local jambW = isHeavy and 0.54 or 0.46
+  local frameD = isHeavy and 1.56 or 1.38
+  local sillD = isHeavy and 1.48 or 1.30
+  local hingeY = -(sy * 1.5) + 0.2 -- -2.8
+
+  -- Perimeter armored bulkhead frame (RampFrame: bottom sill, top lintel, left/right jambs)
+  local sill = p(0, -2.74, 0, frameW, 0.50, sillD, P.slate, M.Metal, true)
+  setName(sill, "RampFrame")
+  local lintel = p(0, 2.74, 0, frameW, 0.50, sillD, P.slate, M.Metal, true)
+  setName(lintel, "RampFrame")
+  -- Top lintel status strip
+  local topSeal = neon(0, 2.46, -(sillD * 0.5 + 0.02), frameW - jambW * 2 - 0.4, 0.07, 0.04, P.cyan)
+  setName(topSeal, "DoorStatusLed")
+  setAttr(topSeal, "DoorIndex", idx)
+
+  local jambOffset = (totalW * 0.5) - (jambW * 0.5) - 0.02
+  for _, s in ipairs({-1, 1}) do
+   local jamb = p(s * jambOffset, 0, 0, jambW, 5.04, frameD, hull, M.Metal, true)
+   setName(jamb, "RampFrame")
+   local trim = p(s * jambOffset, 0, 0, jambW + 0.06, 5.04, 0.34, P.brass, M.Metal, false)
+   setName(trim, "RampFrame")
+   -- Stationary hinge knuckle blocks on lower sill corners
+   local knuckle = cyl(s * (jambOffset - jambW * 0.72), hingeY, -(frameD * 0.34), 0.38, 0.36, P.ink, M.Metal, "X", false)
+   setName(knuckle, "RampFrame")
+   -- Amber/cyan status LEDs on both exterior (-Z) and interior (+Z) faces
+   for _, sz in ipairs({-1, 1}) do
+    local led = neon(s * jambOffset, 1.32, sz * (frameD * 0.5 + 0.03), isHeavy and 0.22 or 0.18, 0.86, 0.08, P.amber)
+    setName(led, "DoorStatusLed")
+    setAttr(led, "DoorIndex", idx)
+   end
+  end
+
+  -- Helper to tag every piece of the downward-hinging boarding ramp door
+  local function tagRamp(part)
+   setName(part, "RampLeaf")
+   setAttr(part, "DoorIndex", idx)
+   setAttr(part, "RampPart", true)
+   setAttr(part, "RampHingeLocalY", hingeY)
+   return part
+  end
+
+  local leafW = totalW - jambW * 2 - 0.10
+  local leafH = 4.92
+  local leafD = isHeavy and 0.58 or 0.50
+
+  -- Heavy hinged diamond-plate ramp door leaf
+  local leaf = tagRamp(p(0, 0, 0, leafW, leafH, leafD, hull, M.DiamondPlate, true))
+  setName(leaf, "RampLeaf")
+
+  -- Armored center hinge axle bar
+  tagRamp(cyl(0, hingeY, -(leafD * 0.5 + 0.06), leafW - 0.36, 0.24, P.brass, M.Metal, "X", false))
+
+  -- Recessed amber hazard edge strips along left/right edges and top/bottom lips (both sides)
+  for _, s in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    tagRamp(p(s * (leafW * 0.5 - 0.22), 0, sz * (leafD * 0.5 + 0.03), 0.28, leafH - 0.28, 0.05, P.amber, M.Metal, false))
+    tagRamp(p(0, s * (leafH * 0.5 - 0.24), sz * (leafD * 0.5 + 0.03), leafW - 0.28, 0.30, 0.05, P.amber, M.Metal, false))
+   end
+  end
+
+  -- Inner grip ribs (horizontal anti-slip boarding treads across +Z inner face)
+  local ribCount = 6
+  for r = 0, ribCount - 1 do
+   local ry = -1.75 + r * 0.70
+   tagRamp(p(0, ry, leafD * 0.5 + 0.05, leafW - 0.74, 0.14, 0.09, P.ink, M.Metal, false))
+   tagRamp(neon(0, ry + 0.11, leafD * 0.5 + 0.04, leafW - 1.18, 0.04, 0.04, (r % 2 == 0) and P.amber or P.cyan))
+  end
+
+  -- Exterior heavy structural reinforcement ribs & cyan lock beacon (-Z face)
+  for _, rx in ipairs(isHeavy and {-2.2, 0, 2.2} or {-1.15, 1.15}) do
+   tagRamp(p(rx, 0, -(leafD * 0.5 + 0.04), 0.26, leafH - 0.88, 0.07, P.slate, M.Metal, false))
+  end
+  tagRamp(neon(0, 0.62, -(leafD * 0.5 + 0.05), isHeavy and 2.8 or 1.8, 0.12, 0.04, P.cyan))
+  tagRamp(neon(0, -0.62, -(leafD * 0.5 + 0.05), isHeavy and 2.8 or 1.8, 0.12, 0.04, P.amber))
 
  else
   -- Safe fallback for any unexpected ID

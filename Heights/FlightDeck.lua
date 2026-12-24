@@ -33,8 +33,9 @@ function D.parked(parts,coffee)
    local limit=(spec and spec.fuel) or (kind==86 and 45 or kind==87 and 340 or 80)
    limits[2]+=limit
    table.insert(bins[2],{i,limit,limit})
-  elseif kind==8 or kind==92 or kind==93 then
-   local limit=(spec and spec.cargo) or (kind==92 and 12 or kind==93 and 180 or 25)
+  elseif kind==8 or kind==92 or kind==93 or (kind>=116 and kind<=121) or (spec and spec.role=="cargo") then
+   local fallback=(kind==92 and 12 or kind==93 and 180 or kind==116 and 20 or kind==117 and 25 or kind==118 and 90 or kind==119 and 220 or kind==120 and 520 or kind==121 and 35 or 25)
+   local limit=(spec and spec.cargo) or fallback
    limits[3]+=limit
    table.insert(bins[3],{i,0,limit})
   end
@@ -88,8 +89,8 @@ function D.manifest(gui)
  local sysStrip=box(panel,.02,.836,.96,.042,"08131d")
  sysStrip.BackgroundTransparency=.42
  stroke(sysStrip,"7ef2eb",.7)
- local sysLabel=box(sysStrip,.012,.08,.445,.84,"7ef2eb","CABIN: VAC   •   GRAV: OFF   •   GEAR: DOWN   •   AMMO: 0")
- local pipeLabel=box(sysStrip,.465,.08,.25,.84,"66e896","PIPES: OK")
+ local sysLabel=box(sysStrip,.012,.08,.50,.84,"7ef2eb","CABIN: VAC   •   AMMO: 0/0   •   GEAR: DOWN")
+ local pipeLabel=box(sysStrip,.52,.08,.195,.84,"66e896","PIPES: OK")
  local function cargoBtn(x,bg,accent,label,cargoAction)
   local okB,btn=pcall(Instance.new,"TextButton")
   if not okB or not btn then return nil end
@@ -177,8 +178,18 @@ function D.manifest(gui)
    local sealed=s14[1]==true
    local grav=s14[2]==true
    local gear=s14[3]==true
-   local ammo=math.floor(s14[4] or 0)
-   sysLabel.Text=string.format("CABIN: %s   •   GRAV: %s   •   GEAR: %s   •   AMMO: %d",sealed and "SEALED" or "VAC",grav and "ON" or "OFF",gear and "DOWN" or "UP",ammo)
+   local ammoTotal=math.floor(s14[4] or 0)
+   local hasExt=s14[9]~=nil or s14[10]~=nil or s14[11]~=nil or s14[12]~=nil or s14[13]~=nil
+   if hasExt then
+    local ammoLoaded=math.floor(s14[9] or ammoTotal)
+    local ammoReserve=math.floor(s14[11] or 0)
+    local cabPct=(type(s14[12])=="number") and math.clamp(math.floor(s14[12]+.5),0,100) or (sealed and 100 or 0)
+    local cabText=sealed and string.format("SEALED %d%%",cabPct) or (cabPct>0 and string.format("LEAK %d%%",cabPct) or "VAC")
+    local hasCoPilot=s14[13]==true
+    sysLabel.Text=string.format("CABIN: %s   •   AMMO: %d/%d   •   GEAR: %s%s",cabText,ammoLoaded,ammoReserve,gear and "DOWN" or "UP",hasCoPilot and "   •   DUAL HELM" or "")
+   else
+    sysLabel.Text=string.format("CABIN: %s   •   GRAV: %s   •   GEAR: %s   •   AMMO: %d",sealed and "SEALED" or "VAC",grav and "ON" or "OFF",gear and "DOWN" or "UP",ammoTotal)
+   end
    sysLabel.TextColor3=C(sealed and "66e896" or "f5b864")
    local pipeOk=s14[7]~=false
    local pipeWarn=(type(s14[8])=="string" and s14[8]~="") and s14[8] or ""

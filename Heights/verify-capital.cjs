@@ -45,11 +45,11 @@ local OS=(function()
 ${load('OrbitalStation')}
 end)()
 
--- 1. Verify exact 140 unique blocks across 8 categories (incl. Pipes 101..105, Decor 106..115, Storage 116..121, Interior/Bath/Plants 122..140)
+-- 1. Verify exact 142 unique blocks across 8 categories (incl. Pipes 101..105, Decor 106..115, Storage 116..121, Interior/Bath/Plants 122..140, Drop-Down Ramps 141..142)
 assert(#CB.categories==8,"expected 8 categories")
-assert(#CB.blocks==140,"expected EXACTLY 140 blocks, got "..#CB.blocks)
+assert(#CB.blocks==142,"expected EXACTLY 142 blocks, got "..#CB.blocks)
 local seenCats={}
-for i=1,140 do
+for i=1,142 do
  local sp=CB.get(i)
  assert(sp and sp.id==i and type(sp.name)=="string" and sp.price>0,"invalid block "..i)
  seenCats[sp.cat]=true
@@ -92,6 +92,22 @@ for i=122,140 do
  end
 end
 assert(CB.get(139).airtight==true,"Panoramic Glass Wall 139 must be airtight")
+-- Verify Drop-Down Boarding Ramp Doors 141 & 142 + Dual-Helm Airframe + Action Wiring
+for i=141,142 do
+ local sp=CB.get(i)
+ assert(sp.role=="rampDoor" and sp.airtight==true,"ramp door "..i.." missing flags")
+ local sawRamp=false
+ CB.sculpt(i,0,0,0,0,function()
+  local pt=Instance.new("Part")
+  local origSet=pt.SetAttribute
+  pt.SetAttribute=function(self,k,v) if k=="RampPart" and v==true then sawRamp=true end origSet(self,k,v) end
+  return pt
+ end)
+ assert(sawRamp,"ramp door "..i.." did not tag RampPart")
+end
+assert(CB.isControllable(123) and CB.isControllable(141) and CB.isControllable(142) and CB.isControllable(82),"wireable action kinds missing")
+assert(CB.actionLabel(123)=="FLUSH TOILET" and CB.actionLabel(141)=="DROP RAMP","actionLabel mismatch")
+assert(CB.weaponMagSize(74)==24 and CB.weaponMagSize(75)==10,"weaponMagSize mismatch")
 for _,cat in CB.categories do assert(seenCats[cat.id],"empty category "..cat.id) end
 -- 1b. Verify pure-Luau Conveyor Graph BFS
 do
@@ -113,6 +129,9 @@ assert(Airframe.validate({{0,0,0,59},{0,0,1,3},{0,0,2,4}}),"Bridge Chair 59 shou
 assert(Airframe.validate({{0,0,0,60},{0,0,2,3},{0,0,3,4}}),"Armored Cockpit 60 should be valid helm")
 -- Open Bridge Chair ignores front block windscreen check
 assert(Airframe.validate({{0,0,0,59},{0,0,-1,1},{0,0,1,3},{0,0,2,4}}),"Open Bridge Chair should ignore windscreen check")
+-- Dual-Helm support: accepts 2 helms, rejects 3 helms!
+assert(Airframe.validate({{0,0,0,2},{1,0,0,59},{0,0,1,3},{0,0,2,4}}),"Dual helm (2+59) must pass")
+assert(not Airframe.validate({{0,0,0,2},{1,0,0,59},{-1,0,0,59},{0,0,1,3},{0,0,2,4}}),"3 helms must fail")
 -- Multi-cell overlap detection (2x2x2 Fusion Reactor 44 vs Hull 1)
 assert(not Airframe.validate({{0,0,0,59},{0,0,1,44},{1,1,2,1},{0,0,-1,4}}),"overlapping 2x2x2 block should fail")
 -- Rotation footprint swaps sx and sz on odd rotations (Hangargate 33 is 3x2x1 -> 1x2x3 at rot=1)
@@ -201,6 +220,40 @@ assert((shipPl:GetAttribute("RefinedAlloy") or 0)>=1,"Refinery should produce Re
 assert((shipPl:GetAttribute("JavaRoasted") or 0)==100 and (shipPl:GetAttribute("JavaRaw") or 0)==0,"XL Roaster should roast 1000g JavaRaw -> 100g JavaRoasted")
 assert((shipPl:GetAttribute("AlbaRoasted") or 0)==100 and (shipPl:GetAttribute("AlbaRaw") or 0)==0,"XL Roaster should roast 1000g AlbaRaw -> 100g AlbaRoasted")
 
-print("Capital: 140 blocks (pipes + decor + storage + interior/bath/plants), Titan Bay 17 (25x15x35), conveyor BFS, relaxed Airframe, 3D flood-fill pressurization, Aetheria, ShipWeapons & 1000g->100g Alba/Java coffee OK")
+-- 6. Verify Unified Pooled Ammo (10/1200+), Drop-Down Ramp breach, Wired Toilet Flush & StepOxygen
+do
+ local fxLog={}
+ local fxSig={FireAllClients=function(_,_,k,d) table.insert(fxLog,{k,d}) end,FireClient=function()end}
+ local shipModel=Instance.new("Model")
+ local rampLeaf=Instance.new("Part",shipModel) rampLeaf.Name="RampLeaf" rampLeaf:SetAttribute("Module",4) rampLeaf:SetAttribute("RampPart",true) rampLeaf.CanCollide=true
+ local dShip={
+  owner=shipPl,
+  build=shipModel,
+  blocks={{0,0,0,2},{1,0,0,12},{2,0,0,123},{3,0,0,141},{4,0,0,75},{5,0,0,78},{6,0,0,120},{7,0,0,82}},
+  doorStates={},
+  links={{2,3,2},{2,4,3},{2,8,1}},
+ }
+ local ds=SW.newSession(shipPl,dShip,1,fxSig,function()end)
+ assert(ds.ammoReserveMax>=1920,"expected pooled ammo reserve >= 1920 (120+600+1200), got "..tostring(ds.ammoReserveMax))
+ assert(ds.turrets[5] and ds.turrets[5].magMax==10 and ds.turrets[5].mag==10,"turret 75 should have mag 10")
+ -- Fire wired toilet flush (CH 2) and drop-down ramp (CH 3)
+ local trigT=SW.triggerChannelActions(ds,dShip,2,2,shipPl,CFrame.new(),10)
+ assert(trigT==1 and fxLog[1][1]=="ShipActionFX" and fxLog[1][2][1]=="ToiletFlush","toilet flush trigger failed")
+ local trigR=SW.triggerChannelActions(ds,dShip,2,3,shipPl,CFrame.new(),11)
+ assert(trigR==1 and ds.doors[4].open==true and rampLeaf.CanCollide==true,"ramp door must open and stay walkable")
+ -- StepOxygen drains SuitO2 in vacuum and recharges when safe
+ local o2Char=Instance.new("Model")
+ local o2Root=Instance.new("Part",o2Char) o2Root.Position=V(0,0,0) o2Char.PrimaryPart=o2Root
+ local o2Hum=Instance.new("Humanoid",o2Char) o2Hum.Health=100
+ local o2Pl={Character=o2Char,UserId=42}
+ o2Char:SetAttribute("SuitO2",100)
+ SW.stepOxygen(ds,dShip,CFrame.new(),{100,100,100,100,100,100,100,100},bins,adjust,2.0,{o2Pl},false)
+ assert((o2Char:GetAttribute("SuitO2") or 100)<100 and o2Char:GetAttribute("CabinO2State")=="VACUUM","SuitO2 should drain in vacuum")
+ local drained=o2Char:GetAttribute("SuitO2")
+ SW.stepOxygen(ds,dShip,CFrame.new(),{100,100,100,100,100,100,100,100},bins,adjust,1.0,{o2Pl},true)
+ assert((o2Char:GetAttribute("SuitO2") or 0)>drained and o2Char:GetAttribute("CabinO2State")=="PRESSURIZED","SuitO2 should recharge in safe atmo")
+end
+
+print("Capital: 142 blocks (incl. Drop-Down Ramps 141-142), Dual-Helm, Pooled Ammo (10/1920), Wired Toilet/Ramp Actions, Cabin O2, Titan Bay 17 & Alba/Java coffee OK")
 `)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}

@@ -33,7 +33,7 @@ local LEGACY_STARTER={
  Batteries=1,Generators=0,CrewSeats=0,Roasters=0,
  Infusers=0,Spotlights=0,Wings=0,ShieldCaps=0
 }
-local MAX_BLOCK_ID=140
+local MAX_BLOCK_ID=142
 local MAX_CAP_STOCK=9999
 local MAX_SLOTS=4
 local CAPITAL_KIT={
@@ -619,7 +619,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
      p:SetAttribute(item.key,math.max(number(p:GetAttribute(item.key)),10))
     end
    end
-   tell(p,"All 140 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
+   tell(p,"All 142 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
   elseif n=="CoffeePack" then
    p:SetAttribute("AlbaRaw",math.min(1000000000,(p:GetAttribute("AlbaRaw") or 0)+2000))
    p:SetAttribute("JavaRaw",math.min(1000000000,(p:GetAttribute("JavaRaw") or 0)+2000))

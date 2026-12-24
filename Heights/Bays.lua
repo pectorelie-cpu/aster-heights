@@ -67,7 +67,7 @@ wall(44,9,-370,52,21,.5) wall(23,9,-416,10,21,.5) wall(55,9,-416,32,21,.5)
 end
 local bays,owned,panels,busy={},{},{},{}
 local boundPrompts={}
-local MAX_BLOCK_ID=140
+local MAX_BLOCK_ID=142
 local TITAN_FEE=2500
 do
  local ok,org=pcall(function()
@@ -87,7 +87,8 @@ local function makeBayState(idx)
   bayIndex=idx or 0,isTitan=(idx==17),
   blocks={},contribs={},leaves={},links={},crewSeats={},
   doors={},doorStates={},landingGears={},turrets={},
-  buttons={},buttonStates={},placedCache={},lastWrittenStock={},shipCargo={},
+  buttons={},buttonStates={},actions={},actionStates={},actionCooldowns={},
+  placedCache={},lastWrittenStock={},shipCargo={},
   invited={},builders={},allowGuestRemoveAny=false,lastContribUsers={},
  }
 end
@@ -625,6 +626,8 @@ return function(signal)
    or (kind>=47 and kind<=54) or kind==58
    or (kind>=69 and kind<=77) or kind==80 or kind==81 or kind==82
    or kind==89 or kind==90 or kind==94 or kind==95 or kind==96 or kind==100
+   or kind==114 or kind==122 or kind==123 or kind==124 or kind==125
+   or kind==136 or kind==138 or kind==141 or kind==142
  end
  local function defaultChannel(kind)
   local cb=getCB()
@@ -727,6 +730,62 @@ return function(signal)
   end
   return false
  end
+ local function say(pl,msg) signal:FireClient(pl,msg,"Chime") end
+ local function isActionableProp(kind)
+  return kind==114 or kind==122 or kind==123 or kind==124 or kind==125 or kind==136 or kind==138
+ end
+ local function fireInteriorProp(pl,b,index,kind,pos)
+  if not b or not pl then return false end
+  b.actionStates=b.actionStates or {}
+  b.actionCooldowns=b.actionCooldowns or {}
+  local function emitFX(payload)
+   if signal and signal.FireAllClients then
+    pcall(function() signal:FireAllClients("","ShipActionFX",payload) end)
+   end
+  end
+  if kind==123 then
+   emitFX({"ToiletFlush",pos})
+   say(pl,"Toilet flushed!")
+   return true
+  elseif kind==122 then
+   local st=not b.actionStates[index]
+   b.actionStates[index]=st
+   emitFX({"ShowerToggle",pos,st})
+   say(pl,"Shower "..(st and "ON" or "OFF"))
+   return true
+  elseif kind==125 then
+   local st=not b.actionStates[index]
+   b.actionStates[index]=st
+   emitFX({"JacuzziToggle",pos,st})
+   say(pl,"Spa Jacuzzi jets "..(st and "ON" or "OFF"))
+   return true
+  elseif kind==138 then
+   local now=(os and os.clock and os.clock()) or 0
+   local last=b.actionCooldowns[index]
+   if last~=nil and (now-last)<4 then
+    say(pl,"Med-Pod recharging...")
+    return false
+   end
+   b.actionCooldowns[index]=now
+   local char=pl.Character
+   local hum=char and char:FindFirstChild("Humanoid")
+   if hum and (hum.Health==nil or hum.Health>0) then
+    local maxHp=hum.MaxHealth or 100
+    if hum.Health~=nil then hum.Health=math.min(maxHp,hum.Health+25) end
+   end
+   emitFX({"MedPulse",pos})
+   say(pl,"Med-Pod healed +25 HP!")
+   return true
+  elseif kind==124 or kind==114 or kind==136 then
+   local st=not b.actionStates[index]
+   b.actionStates[index]=st
+   emitFX({"InteriorFX",pos,kind,st})
+   local label=(kind==124 and "Sink") or (kind==114 and "Espresso Bar") or "Holo Cinema"
+   say(pl,label.." "..(st and "ON" or "OFF"))
+   return true
+  end
+  return false
+ end
  local function toggleDoor(b,index,forceState)
   local door=b.doors and b.doors[index]
   if not door then return false end
@@ -735,11 +794,80 @@ return function(signal)
   door.token=(door.token or 0)+1
   local tok=door.token
   b.doorStates[index]=open
-  local closedHex=(door.kind==33) and amber or cyan
+  local closedHex=(door.kind==33 or door.kind==141 or door.kind==142) and amber or cyan
   if door.leds then
    for _,led in door.leds do
     if led and led.Parent then led.Color=C(open and green or closedHex) end
    end
+  end
+  if door.isRamp then
+   -- Keep ramp leaves solid so players can walk right up/down the lowered ramp.
+   for _,entry in door.leaves do
+    if entry.part and entry.part.Parent and entry.solid then
+     entry.part.CanCollide=true
+    end
+   end
+   if signal and signal.FireAllClients then
+    pcall(function() signal:FireAllClients("","ShipActionFX",{"RampWhoosh",door.pos}) end)
+   end
+   task.spawn(function()
+    local steps=14
+    local startRatio=door.ratio or (open and 0 or 1)
+    local targetRatio=open and 1 or 0
+    local ax,az=rotXZ(1,0,door.rot)
+    local fx,fz=rotXZ(0,-1,door.rot)
+    local hingePos=door.hingePos or door.pos
+    local hingeAxis=V(ax,0,az)
+    local outDir=V(fx,0,fz)
+    for s=1,steps do
+     if door.token~=tok then return end
+     local alpha=s/steps
+     local u=startRatio+(targetRatio-startRatio)*alpha
+     door.ratio=u
+     local angle=math.rad(92)*u
+     local turnCF=nil
+     if CFrame and CFrame.fromAxisAngle then
+      local okR,rcf=pcall(function()
+       return F(hingePos)*CFrame.fromAxisAngle(hingeAxis,-angle)*F(-hingePos.X,-hingePos.Y,-hingePos.Z)
+      end)
+      if okR and rcf then turnCF=rcf end
+     end
+     if not turnCF and CFrame and CFrame.Angles then
+      local okR2,rcf2=pcall(function()
+       local ry=(door.rot or 0)*math.pi*0.5
+       return F(hingePos)*CFrame.Angles(0,ry,0)*CFrame.Angles(-angle,0,0)*CFrame.Angles(0,-ry,0)*F(-hingePos.X,-hingePos.Y,-hingePos.Z)
+      end)
+      if okR2 and rcf2 then turnCF=rcf2 end
+     end
+     local cosA,sinA=math.cos(angle),math.sin(angle)
+     for _,entry in door.leaves do
+      local a=entry.part
+      if a and a.Parent then
+       local applied=false
+       if turnCF and entry.origCF then
+        local okA=pcall(function() a.CFrame=turnCF*entry.origCF end)
+        applied=okA
+       end
+       if not applied then
+        local rel=entry.relOffset or V(0,0,0)
+        local np=V(
+         hingePos.X+rel.X+outDir.X*(rel.Y*sinA),
+         hingePos.Y+rel.Y*cosA,
+         hingePos.Z+rel.Z+outDir.Z*(rel.Y*sinA)
+        )
+        if a.CFrame then
+         pcall(function() a.CFrame=F(np) end)
+        else
+         a.Position=np
+        end
+       end
+       if entry.solid then a.CanCollide=true end
+      end
+     end
+     if s<steps then task.wait(.03) end
+    end
+   end)
+   return open
   end
   -- Immediately toggle leaf collision so players can walk straight through
   for _,entry in door.leaves do
@@ -776,9 +904,9 @@ return function(signal)
  end
  local function draw(i)
   local b=bays[i]
-  b.seat=nil b.prompt=nil b.crewSeats={}
+  b.seat=nil b.prompt=nil b.copilot=nil b.copilotSeat=nil b.copilotPrompt=nil b.crewSeats={}
   b.doors={} b.doorStates={} b.landingGears={} b.turrets={}
-  b.buttons={} b.buttonStates={}
+  b.buttons={} b.buttonStates={} b.actions={} b.actionStates={} b.actionCooldowns={}
   b.links=b.links or {}
   b.contribs=b.contribs or {}
   if b.owner then
@@ -1095,7 +1223,65 @@ return function(signal)
      created[#created+1]=part(0,0,0,2.8,2.8,2.8,steel,M.Metal,true)
     end
     -- Collect animated/interactive sub-parts
-    if kind==32 or kind==33 then
+    if kind==141 or kind==142 then
+     local leafList,ledList,anchor={}, {}, nil
+     local hingeLocalY=nil
+     for _,a in created do
+      if a and a.Parent then
+       local isRampLeaf=(a.GetAttribute and a:GetAttribute("RampPart")==true) or a.Name=="RampLeaf"
+       if isRampLeaf then
+        if hingeLocalY==nil and a.GetAttribute then
+         local hy=a:GetAttribute("RampHingeLocalY")
+         if type(hy)=="number" then hingeLocalY=hy end
+        end
+        leafList[#leafList+1]={
+         part=a,
+         origPos=a.Position,
+         origCF=a.CFrame,
+         solid=(a.CanCollide==true),
+        }
+       elseif a.Name=="DoorStatusLed" then
+        ledList[#ledList+1]=a
+       elseif not anchor then
+        anchor=a
+       end
+      end
+     end
+     local hingePos=V(wx,wy+(hingeLocalY or -2.8),wz)
+     for _,entry in leafList do
+      local op=entry.origPos or hingePos
+      entry.relOffset=V(op.X-hingePos.X,op.Y-hingePos.Y,op.Z-hingePos.Z)
+     end
+     b.doors[index]={
+      isRamp=true,
+      leaves=leafList,
+      leds=ledList,
+      open=false,
+      ratio=0,
+      kind=kind,
+      pos=V(wx,wy,wz),
+      hingePos=hingePos,
+      rot=rot,
+      toggle=function(state)return toggleDoor(b,index,state)end,
+     }
+     b.doorStates[index]=false
+     if b.assembled then
+      local qHost=anchor or created[1]
+      if qHost and qHost.Parent then
+       local q=Instance.new("ProximityPrompt",qHost)
+       q.KeyboardKeyCode=Enum.KeyCode.F q.HoldDuration=.12 q.RequiresLineOfSight=false
+       q.ObjectText=(kind==142) and "Mega Ramp Gate" or "Drop-Down Ramp"
+       q.ActionText=(kind==142) and "Cycle Ramp" or "Drop Boarding Ramp"
+       q.MaxActivationDistance=14
+       q.Triggered:Connect(function(pl)
+        local char=pl.Character local root=char and char.PrimaryPart
+        if not root then return end
+        if sqDist(root.Position,V(wx,wy,wz))>256 then return end
+        toggleDoor(b,index)
+       end)
+      end
+     end
+    elseif kind==32 or kind==33 then
      local leafList,ledList,anchor={}, {}, nil
      for _,a in created do
       if a and a.Parent then
@@ -1177,12 +1363,45 @@ return function(signal)
        if neonPart and neonPart.Parent then neonPart.Color=C(st and amber or green) end
        if b.links then
         for _,l in b.links do
-         if l[1]==index and b.doors[l[2]] then
-          toggleDoor(b,l[2])
+         if l[1]==index then
+          if b.doors[l[2]] then
+           toggleDoor(b,l[2])
+          elseif b.blocks[l[2]] and isActionableProp(b.blocks[l[2]][4]) then
+           local dstAct=b.actions and b.actions[l[2]]
+           local dstPos=dstAct and dstAct.pos or V(wx,wy,wz)
+           fireInteriorProp(pl,b,l[2],b.blocks[l[2]][4],dstPos)
+          end
          end
         end
        end
       end)
+     end
+    elseif isActionableProp(kind) then
+     local host
+     for _,a in created do
+      if a and a.Parent and a.CanCollide then host=a break end
+     end
+     host=host or created[1]
+     local propPos=V(wx,wy,wz)
+     b.actions[index]={kind=kind,pos=propPos,host=host}
+     if b.assembled and host and host.Parent then
+      local objText,actText
+      if kind==123 then objText,actText="Zero-G Toilet","Flush Toilet"
+      elseif kind==122 then objText,actText="Space Shower","Toggle Shower"
+      elseif kind==125 then objText,actText="Spa Jacuzzi","Toggle Spa Jets"
+      elseif kind==138 then objText,actText="Medical Cryo-Pod","Use Med-Pod"
+      end
+      if objText and actText then
+       local q=Instance.new("ProximityPrompt",host)
+       q.KeyboardKeyCode=Enum.KeyCode.F q.HoldDuration=.12 q.RequiresLineOfSight=false
+       q.ObjectText=objText q.ActionText=actText
+       q.MaxActivationDistance=10
+       q.Triggered:Connect(function(pl)
+        local char=pl.Character local root=char and char.PrimaryPart
+        if not root or sqDist(root.Position,propPos)>144 then return end
+        fireInteriorProp(pl,b,index,kind,propPos)
+       end)
+      end
      end
     end
     -- Assembled helms & crew/gunner/engineer seats
@@ -1256,9 +1475,10 @@ return function(signal)
   end
   b.lastContribUsers=refundUsers
   owned[pl]=nil
-  b.assembled=false b.pilot=nil b.blocks={} b.contribs={} b.links={} b.crewSeats={}
+  b.assembled=false b.pilot=nil b.copilot=nil b.copilotSeat=nil b.copilotPrompt=nil
+  b.blocks={} b.contribs={} b.links={} b.crewSeats={}
   b.doors={} b.doorStates={} b.landingGears={} b.turrets={}
-  b.buttons={} b.buttonStates={}
+  b.buttons={} b.buttonStates={} b.actions={} b.actionStates={} b.actionCooldowns={}
   b.invited={} b.builders={} b.allowGuestRemoveAny=false
   draw(i)
   b.placedCache={} b.lastWrittenStock={} b.shipCargo={}
@@ -1266,7 +1486,6 @@ return function(signal)
   syncCoopAttrs(i)
   setBayLabel(i,(i==17) and "LEASE: 2,500 SC" or "VACANT") setRegistryBayAttr(i,nil) pl:SetAttribute("Bay",nil)
  end
- local function say(pl,msg) signal:FireClient(pl,msg,"Chime") end
  profiles.release=function(pl)
   free(pl)
   busy[pl]=nil
@@ -1300,10 +1519,60 @@ return function(signal)
   if key~="Dock" then return end
   local char=pl.Character local root=char and char.PrimaryPart
   local i=owned[pl]
-  if not root or (root.Anchored and not (action=="TransferCargo" and char:GetAttribute("Piloting"))) then return end
+  if not root or (root.Anchored and not ((action=="TransferCargo" or action=="SeatAction") and char:GetAttribute("Piloting"))) then return end
   local function near(j)return panels[j]~=nil and sqDist(root.Position,panels[j].Position)<121 end
   if action=="CrewExit" then exitCrewChar(pl,char,root) return end
-  if char:GetAttribute("Piloting") and action~="Exit" and action~="Launch" and action~="TransferCargo" then return end
+  if action=="SeatAction" then
+   local ch=(type(n)=="number" and n%1==0 and n>=1 and n<=4) and n or nil
+   local h=char:FindFirstChild("Humanoid")
+   local foundBay,seatModIdx
+   for _,tb in bays do
+    if tb and tb.owner and tb.assembled then
+     if tb.seat and tb.seat.Parent and ((h and tb.seat.Occupant==h) or tb.pilot==char) then
+      foundBay=tb
+      seatModIdx=tb.seat.GetAttribute and tb.seat:GetAttribute("Module")
+      break
+     end
+     if tb.copilotSeat and tb.copilotSeat.Parent and ((h and tb.copilotSeat.Occupant==h) or tb.copilot==char) then
+      foundBay=tb
+      seatModIdx=tb.copilotSeat.GetAttribute and tb.copilotSeat:GetAttribute("Module")
+      break
+     end
+     if tb.crewSeats then
+      for sIdx,cs in tb.crewSeats do
+       if cs and cs.Parent and ((h and cs.Occupant==h) or (char:GetAttribute("CrewShip")==tb.owner.UserId and char:GetAttribute("CrewSeatModule")==sIdx)) then
+        foundBay=tb
+        seatModIdx=(cs.GetAttribute and cs:GetAttribute("Module")) or sIdx
+        break
+       end
+      end
+      if foundBay then break end
+     end
+    end
+   end
+   if foundBay and seatModIdx and foundBay.links then
+    for _,lnk in foundBay.links do
+     if lnk[1]==seatModIdx and (ch==nil or lnk[3]==ch) then
+      local dst=lnk[2]
+      if foundBay.doors and foundBay.doors[dst] then
+       toggleDoor(foundBay,dst)
+      elseif foundBay.blocks and foundBay.blocks[dst] and isActionableProp(foundBay.blocks[dst][4]) then
+       local dstKind=foundBay.blocks[dst][4]
+       local dstAct=foundBay.actions and foundBay.actions[dst]
+       local dstPos=dstAct and dstAct.pos
+       if not dstPos then
+        local bc=bayCenterPos(foundBay.bayIndex or 1)
+        local blk=foundBay.blocks[dst]
+        dstPos=V(bc.X+blk[1]*3,bc.Y+blk[2]*3,bc.Z+blk[3]*3)
+       end
+       fireInteriorProp(pl,foundBay,dst,dstKind,dstPos)
+      end
+     end
+    end
+   end
+   return
+  end
+  if char:GetAttribute("Piloting") and action~="Exit" and action~="Launch" and action~="TransferCargo" and action~="SeatAction" then return end
   if action=="Exit" and not char:GetAttribute("Piloting") and char:GetAttribute("CrewShip") then
    exitCrewChar(pl,char,root) return
   end

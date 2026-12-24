@@ -1,6 +1,6 @@
 local A={}
 local CB
-local MAX_BLOCK_ID=140
+local MAX_BLOCK_ID=142
 local FALLBACK_SIZE={
  [2]={1,2,1},[59]={1,2,1},[60]={2,2,2},
  [33]={3,2,1},
@@ -11,7 +11,8 @@ local FALLBACK_SIZE={
  [63]={2,1,1},[85]={2,1,1},[87]={2,1,1},[91]={2,2,1},[94]={2,2,1},[95]={2,2,1},
  [111]={2,1,2},[112]={2,1,2},[113]={2,2,2},[114]={2,1,2},[115]={2,1,2},
  [118]={2,1,2},[119]={2,2,2},[120]={3,2,3},[125]={2,1,2},[127]={2,1,2},
- [131]={2,1,2},[132]={2,2,2},[134]={2,1,2},[136]={2,1,2},[140]={2,1,2}
+ [131]={2,1,2},[132]={2,2,2},[134]={2,1,2},[136]={2,1,2},[140]={2,1,2},
+ [141]={2,2,1},[142]={3,2,1}
 }
 local HELM={[2]=true,[59]=true,[60]=true}
 local ENCLOSED_HELM={[2]=true,[60]=true}
@@ -99,15 +100,18 @@ function A.validate(blocks)
   local rot=v[5]
   if type(kind)~="number" or kind%1~=0 or kind<1 or kind>MAX_BLOCK_ID then return nil,"Invalid module type." end
   if rot~=nil and (type(rot)~="number" or rot%1~=0 or rot<0 or rot>3) then return nil,"Invalid module rotation." end
-  if HELM[kind] then helmCount+=1 pilot=i end
+  if HELM[kind] then
+   helmCount+=1
+   if not pilot then pilot=i end
+  end
   if PROPULSION[kind] then propCount+=1 end
   if GYRO[kind] then gyroCount+=1 end
   for j=1,i-1 do
    if A.distance(v,blocks[j])==0 then return nil,"Overlapping parts. Check multi-cell clearances." end
   end
  end
- if not pilot or helmCount~=1 or propCount<1 or gyroCount<1 then
-  return nil,"Fit exactly one helm (Cockpit, Bridge Chair, or Armored Cockpit) and at least one engine/reactor and gyroscope."
+ if not pilot or helmCount<1 or helmCount>2 or propCount<1 or gyroCount<1 then
+  return nil,"Fit 1 or 2 helms (Cockpit, Bridge Chair, or Armored Cockpit) and at least one engine/reactor and gyroscope."
  end
  local reached={[pilot]=true}
  local queue={pilot}
@@ -133,16 +137,17 @@ function A.validate(blocks)
    end
   end
  end
- local c=blocks[pilot]
- if ENCLOSED_HELM[c[4]] then
-  local cx0,cx1,cy0,cy1,cz0,cz1=A.bounds(c)
-  local dx,dz=forwardDir(c[5])
-  local wy0=math.min(cy1,cy0+1)
-  for j,v in blocks do
-   if j~=pilot then
-    local ax0,ax1,ay0,ay1,az0,az1=A.bounds(v)
-    if blockedForward(cx0,cx1,wy0,cy1,cz0,cz1,dx,dz,ax0,ax1,ay0,ay1,az0,az1) then
-     return nil,"Clear the forward windscreen."
+ for i,c in blocks do
+  if ENCLOSED_HELM[c[4]] then
+   local cx0,cx1,cy0,cy1,cz0,cz1=A.bounds(c)
+   local dx,dz=forwardDir(c[5])
+   local wy0=math.min(cy1,cy0+1)
+   for j,v in blocks do
+    if j~=i then
+     local ax0,ax1,ay0,ay1,az0,az1=A.bounds(v)
+     if blockedForward(cx0,cx1,wy0,cy1,cz0,cz1,dx,dz,ax0,ax1,ay0,ay1,az0,az1) then
+      return nil,"Clear the forward windscreen."
+     end
     end
    end
   end

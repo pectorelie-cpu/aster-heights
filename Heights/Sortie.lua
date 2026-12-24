@@ -93,6 +93,15 @@ local okCockpit,cockpitMod=pcall(function()return require(script.Parent.Cockpit)
 if not okCockpit then cockpitMod=nil end
 local pilots={}
 local crewStates={}
+local copilotStates={}
+local function pushTrigger(tbl,ch)
+ if type(ch)=="number" and ch%1==0 and ch>=1 and ch<=4 then
+  tbl.triggerQueue=tbl.triggerQueue or {}
+  if #tbl.triggerQueue<8 then
+   table.insert(tbl.triggerQueue,ch)
+  end
+ end
+end
 local function hasBit(mask,ch)
  return math.floor((mask or 0)/(2^(ch-1)))%2==1
 end
@@ -108,27 +117,57 @@ local function decodeWiring(str)
  return #out>0 and out or nil
 end
 if game.Players and game.Players.PlayerRemoving then
- game.Players.PlayerRemoving:Connect(function(pl) crewStates[pl]=nil end)
+ game.Players.PlayerRemoving:Connect(function(pl) crewStates[pl]=nil copilotStates[pl]=nil end)
 end
-remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land,disembark,roll,autoLand,drill,chMask,fireWeapon,aimDir)
+remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertical,land,disembark,roll,autoLand,drill,chMask,fireWeapon,aimDir,reloadReq,triggerCh)
  local st=pilots[pl]
  if not st then
   local c=pl.Character
   if c and c.GetAttribute then
+   local coOwnerId=c:GetAttribute("CoPiloting")
+   if coOwnerId~=nil then
+    local seatMod=c:GetAttribute("CrewSeatModule")
+    local prev=copilotStates[pl]
+    local validDir=(typeof(dir)=="Vector3" and mag(dir)>.99 and mag(dir)<1.01) and unit(dir) or (prev and prev.dir or nil)
+    local mask=(type(chMask)=="number") and math.clamp(math.floor(chMask),0,15) or (prev and prev.chMask or 0)
+    local aim=(typeof(aimDir)=="Vector3" and mag(aimDir)>0.1) and unit(aimDir) or (prev and prev.aim or validDir)
+    local cp=prev or {}
+    cp.shipOwnerId=coOwnerId
+    cp.seatMod=seatMod
+    cp.dir=validDir
+    cp.gas=thrust==true
+    cp.brake=braking==true
+    cp.vertical=(vertical==1 and 1) or (vertical==-1 and -1) or 0
+    cp.roll=(roll==1 and 1) or (roll==-1 and -1) or 0
+    cp.request=cp.request or request==true
+    cp.land=cp.land or land==true
+    cp.autoLand=cp.autoLand or autoLand==true
+    cp.drill=drill==true
+    cp.chMask=mask
+    cp.fire=fireWeapon==true
+    cp.aim=aim
+    cp.reloadReq=cp.reloadReq or (reloadReq==true)
+    cp.updated=os.clock()
+    pushTrigger(cp,triggerCh)
+    copilotStates[pl]=cp
+    return
+   end
    local shipOwnerId=c:GetAttribute("CrewShip")
    local seatMod=c:GetAttribute("CrewSeatModule")
    if shipOwnerId~=nil and seatMod~=nil then
     local prev=crewStates[pl]
     local mask=(type(chMask)=="number") and math.clamp(math.floor(chMask),0,15) or (prev and prev.chMask or 0)
     local aim=(typeof(aimDir)=="Vector3" and mag(aimDir)>0.1) and unit(aimDir) or (prev and prev.aim or nil)
-    crewStates[pl]={
-     shipOwnerId=shipOwnerId,
-     seatMod=seatMod,
-     chMask=mask,
-     fire=fireWeapon==true,
-     aim=aim,
-     updated=os.clock()
-    }
+    local cs=prev or {}
+    cs.shipOwnerId=shipOwnerId
+    cs.seatMod=seatMod
+    cs.chMask=mask
+    cs.fire=fireWeapon==true
+    cs.aim=aim
+    cs.reloadReq=cs.reloadReq or (reloadReq==true)
+    cs.updated=os.clock()
+    pushTrigger(cs,triggerCh)
+    crewStates[pl]=cs
    end
   end
   return
@@ -153,6 +192,8 @@ remote.OnServerEvent:Connect(function(pl,dir,thrust,home,braking,request,vertica
  else
   st.aimDir=st.dir
  end
+ st.reloadReq=st.reloadReq or (reloadReq==true)
+ pushTrigger(st,triggerCh)
 end)
 local function cell(v)return V(v[1],v[2],v[3])end
 return function(pl,b,x,signal,say)
@@ -395,7 +436,7 @@ return function(pl,b,x,signal,say)
   local seatObj=b.crewSeats[srcIdx]
   local crewPl=getCrewPlayer(seatObj)
   if not crewPl then return 0 end
-  local cs=crewStates[crewPl]
+  local cs=crewStates[crewPl] or copilotStates[crewPl]
   return cs and cs.chMask or 0
  end
  local function moduleActive(idx,kind)
@@ -476,7 +517,36 @@ return function(pl,b,x,signal,say)
   summary[13]={roasters,infusers,lights,shields,crewCount}
   local pipeOk=not (swSess and swSess.pipeOk==false)
   local pipeWarn=(swSess and type(swSess.pipeWarn)=="string" and swSess.pipeWarn) or ""
-  summary[14]={swSess and swSess.pressurized or false,gravOn or false,gearDown or false,swSess and swSess.ammo or 0,wCount,tCount,pipeOk,pipeWarn}
+  local ammoLoaded,ammoMagMax,ammoReserve=0,0,0
+  if swSess then
+   for idx,tur in pairs(swSess.turrets or {}) do
+    if hp[idx] and hp[idx]>0 then
+     ammoLoaded+=tur.mag or 0
+     ammoMagMax+=tur.magMax or 0
+    end
+   end
+   for idx,wpn in pairs(swSess.weapons or {}) do
+    if hp[idx] and hp[idx]>0 then
+     ammoLoaded+=wpn.mag or 0
+     ammoMagMax+=wpn.magMax or 0
+    end
+   end
+   ammoReserve=swSess.ammoReserve or 0
+  end
+  local cabinPressure=swSess and math.floor(swSess.cabinPressure or 0) or 0
+  local hasCoPilot=false
+  if b.copilotSeat and b.copilotSeat.Occupant then
+   hasCoPilot=true
+  else
+   local nowClk=os.clock()
+   for _,cState in copilotStates do
+    if cState and cState.shipOwnerId==pl.UserId and (nowClk-(cState.updated or 0))<0.6 then
+     hasCoPilot=true
+     break
+    end
+   end
+  end
+  summary[14]={swSess and swSess.pressurized or false,gravOn or false,gearDown or false,swSess and swSess.ammo or 0,wCount,tCount,pipeOk,pipeWarn,ammoLoaded,ammoMagMax,ammoReserve,cabinPressure,hasCoPilot}
   return summary
  end
  local depleted=false
@@ -556,6 +626,36 @@ return function(pl,b,x,signal,say)
    updateSpotlights(dt)
    local fuel=totals(bins[2])
    local live=os.clock()-st.updated<.5 and hp[cockpit]>0
+   local cp,cpPl=nil,nil
+   local nowClk=os.clock()
+   for cPl,cState in copilotStates do
+    if cState and cState.shipOwnerId==pl.UserId and (nowClk-(cState.updated or 0))<0.6 then
+     cp=cState
+     cpPl=cPl
+     if cPl~=pl then sawCrew=true coopUserIds[cPl.UserId]=true end
+     break
+    end
+   end
+   local effGas=(st.gas==true) or (cp and cp.gas==true) or false
+   local effBrake=(st.brake==true) or (cp and cp.brake==true) or false
+   local effVert=math.clamp((st.vertical or 0)+(cp and cp.vertical or 0),-1,1)
+   local effRoll=math.clamp((st.roll or 0)+(cp and cp.roll or 0),-1,1)
+   local effDir=st.dir
+   if cp and cp.dir then
+    if cp.gas and not st.gas then
+     effDir=cp.dir
+    elseif cp.gas or cp.brake then
+     effDir=unit(V(
+      st.dir.X*0.55+cp.dir.X*0.45,
+      st.dir.Y*0.55+cp.dir.Y*0.45,
+      st.dir.Z*0.55+cp.dir.Z*0.45
+     ))
+    end
+   end
+   local effRequest=(st.request==true) or (cp and cp.request==true) or false
+   local effAutoLand=(st.autoLand==true) or (cp and cp.autoLand==true) or false
+   local effLand=(st.land==true) or (cp and cp.land==true) or false
+   local effDrill=(st.drill==true) or (cp and cp.drill==true) or false
    local distance=(cf.Position-entry).Magnitude
    local nCenter,nRad,nSOI,nAtmo,nName,pDist=nearestPlanet(cf.Position)
    local pVec=cf.Position-nCenter
@@ -566,12 +666,14 @@ return function(pl,b,x,signal,say)
     if o2Env~="VACUUM" then adjust(bins[1],12*dt) end
     vel=V()
     st.disembark=false st.autoLand=false st.drill=false st.land=false autoLanding=false
+    if cp then cp.autoLand=false cp.land=false cp.request=false end
     continue
    end
    if st.disembark then
     st.disembark=false
     if seated() then
      autoLanding=false st.autoLand=false st.drill=false
+     if cp then cp.autoLand=false cp.land=false cp.request=false end
      vel=V()
      shipParked=true
      b.planetParked=true
@@ -588,8 +690,8 @@ return function(pl,b,x,signal,say)
      continue
     end
    end
-   local braking=not planetLanded and not autoLanding and live and fuel>0 and st.brake and brakes>0
-   if (st.drill or activeDrillYield>0) and live and drills>0 and not shipParked and t>=nextDrill then
+   local braking=not planetLanded and not autoLanding and live and fuel>0 and effBrake and brakes>0
+   if (effDrill or activeDrillYield>0) and live and drills>0 and not shipParked and t>=nextDrill then
     nextDrill=t+.30
     if totals(bins[4])<2.5 then
      notify("LOW ENERGY — ADD BATTERIES / GENERATORS")
@@ -698,16 +800,19 @@ return function(pl,b,x,signal,say)
     vel=V()
     st.inside=false
     st.autoLand=false
-    if st.land or st.gas then
+    if cp then cp.autoLand=false end
+    if effLand or effGas then
      local liftUp=aetheriaLanded and V(0,1,0) or localUp
      planetLanded=false aetheriaLanded=false st.land=false st.disembark=false autoLanding=false
+     if cp then cp.land=false end
      vel=liftUp*24
      cf+=liftUp*2.5
      notify("LIFTOFF")
     end
    else
-    if st.autoLand then
+    if effAutoLand then
      st.autoLand=false
+     if cp then cp.autoLand=false end
      if aDist<350 and live and hp[gyro]>0 then
       autoLanding=not autoLanding
       autoLandTarget="AETHERIA"
@@ -721,8 +826,9 @@ return function(pl,b,x,signal,say)
      end
     end
     local inDoor=math.abs(cf.Position.Z-gateZ)<radius+1 and math.abs(cf.Position.X-entry.X)<(gateHalfW+1)+radius and math.abs(cf.Position.Y-entry.Y)<gateHalfH+radius
-    if st.request then
+    if effRequest then
      st.request=false
+     if cp then cp.request=false end
      if not live then notify("LINK LOST")
      elseif distance>300 then notify("RANGE 300 SU")
      elseif cleared and inDoor then notify("GATE BLOCKED")
@@ -737,9 +843,9 @@ return function(pl,b,x,signal,say)
     local oxygen=totals(bins[1])
     if oxygen<=0 and hp[cockpit]>0 then depleted=true break end
     local approach=distance<125
-    if autoLanding and (st.gas or st.land or hp[gyro]<=0 or not live) then
+    if autoLanding and (effGas or effLand or hp[gyro]<=0 or not live) then
      autoLanding=false
-     if st.gas or st.land then st.land=false notify("AUTO-LAND CANCELLED") end
+     if effGas or effLand then st.land=false if cp then cp.land=false end notify("AUTO-LAND CANCELLED") end
     end
     if autoLanding and autoLandTarget=="AETHERIA" then
      local padPos,padDist=findAetheriaPad(cf.Position)
@@ -793,15 +899,15 @@ return function(pl,b,x,signal,say)
      end
     else
      if live and hp[gyro]>0 and not releasing then
-      if st.roll and st.roll~=0 then
-       cf=rotate(cf,cf*CFrame.Angles(0,0,-st.roll*1.65*dt))
+      if effRoll~=0 then
+       cf=rotate(cf,cf*CFrame.Angles(0,0,-effRoll*1.65*dt))
       end
-      local upRef=cf.UpVector-st.dir*vdot(cf.UpVector,st.dir)
+      local upRef=cf.UpVector-effDir*vdot(cf.UpVector,effDir)
       if mag(upRef)<.05 then
-       upRef=V(0,1,0)-st.dir*vdot(V(0,1,0),st.dir)
-       if mag(upRef)<.05 then upRef=V(1,0,0)-st.dir*vdot(V(1,0,0),st.dir) end
+       upRef=V(0,1,0)-effDir*vdot(V(0,1,0),effDir)
+       if mag(upRef)<.05 then upRef=V(1,0,0)-effDir*vdot(V(1,0,0),effDir) end
       end
-      local target=CFrame.lookAt(cf.Position,cf.Position+st.dir,unit(upRef))
+      local target=CFrame.lookAt(cf.Position,cf.Position+effDir,unit(upRef))
       local turnRate=math.clamp(3.2+gyroTorque*1.2,4.4,8.5)
       cf=rotate(cf,cf:Lerp(target,1-math.exp(-turnRate*dt)))
      end
@@ -812,7 +918,7 @@ return function(pl,b,x,signal,say)
       local speed=vel.Magnitude
       if speed>0 then vel*=math.max(0,1-(52*brakes*dt)/speed) end
       vel+=lift
-     elseif live and fuel>0 and hp[engine]>0 and st.gas then
+     elseif live and fuel>0 and hp[engine]>0 and effGas then
       local active=math.min(12,engineThrust)
       adjust(bins[2],-3*math.min(4,engineThrust)*dt)
       vel+=cf.LookVector*47*active*dt
@@ -822,16 +928,16 @@ return function(pl,b,x,signal,say)
       local gPull=14*math.clamp(1-(pDist-nRad)/(nSOI-nRad),0,1)^1.5
       vel-=localUp*gPull*dt
       if pDist<(nRad+200) and hp[gyro]>0 and live then
-       vel+=localUp*(st.vertical*18*dt)
+       vel+=localUp*(effVert*18*dt)
       end
      end
-     if releasing and (t>=.68 or st.vertical~=0 or hp[cockpit]<=0) then releasing=false end
+     if releasing and (t>=.68 or effVert~=0 or hp[cockpit]<=0) then releasing=false end
      if releasing or (approach and hp[gyro]>0) then
-      local lift=releasing and 5 or live and fuel>0 and st.vertical*6 or 0
+      local lift=releasing and 5 or live and fuel>0 and effVert*6 or 0
       if lift~=0 then adjust(bins[2],-.6*dt) end
       vel+=V(0,math.clamp(lift-vel.Y,-32*dt,32*dt),0)
      end
-     if live and st.brake and brakes==0 then notify("NO RETRO") end
+     if live and effBrake and brakes==0 then notify("NO RETRO") end
     end
     local inside=not releasing and hp[cockpit]>0 and cf.Position.Z> gateZ and cf.Position.Z< bayBackZ
     if inside then
@@ -847,8 +953,9 @@ return function(pl,b,x,signal,say)
      end
     end
     st.inside=inside
-    if st.land then
+    if effLand then
      st.land=false
+     if cp then cp.land=false end
      if aDist<350 then
       local padPos,padDist=findAetheriaPad(cf.Position)
       if padDist<=42 and mag(vel)<45 and live then
@@ -1031,15 +1138,58 @@ return function(pl,b,x,signal,say)
      local eDrain,gActive=SW.stepGravity(swSess,b,prevCF,cf,hp,totals(bins[4]),dt,activePlayers)
      gravOn=gActive==true
      if eDrain and eDrain>0 then adjust(bins[4],-eDrain) end
+     if SW.stepOxygen then
+      local inSafeAtmo=(not departed) or crossed or (pDist<=nAtmo) or (aDist<=130)
+      SW.stepOxygen(swSess,b,cf,hp,bins,adjust,dt,activePlayers,inSafeAtmo)
+     end
      SW.stepSensors(swSess,b,cf,t,activePlayers)
      gearDown=planetLanded or releasing or distance<120 or pDist<(nRad+90) or aDist<200
      SW.stepLandingGear(swSess,b,gearDown,dt)
+     if SW.triggerChannelActions then
+      if st.triggerQueue and #st.triggerQueue>0 then
+       local q=st.triggerQueue
+       st.triggerQueue={}
+       for _,ch in q do
+        SW.triggerChannelActions(swSess,b,cockpit,ch,pl,cf,t)
+       end
+      end
+      if cp and cp.triggerQueue and #cp.triggerQueue>0 then
+       local q=cp.triggerQueue
+       cp.triggerQueue={}
+       for _,ch in q do
+        SW.triggerChannelActions(swSess,b,cp.seatMod,ch,cpPl,cf,t)
+       end
+      end
+      for cPl,cs in crewStates do
+       if cs and cs.shipOwnerId==pl.UserId and cs.triggerQueue and #cs.triggerQueue>0 then
+        local q=cs.triggerQueue
+        cs.triggerQueue={}
+        for _,ch in q do
+         SW.triggerChannelActions(swSess,b,cs.seatMod,ch,cPl,cf,t)
+        end
+       end
+      end
+     end
+     if SW.requestReload then
+      local wantReload=st.reloadReq==true
+      st.reloadReq=false
+      if cp and cp.reloadReq then wantReload=true cp.reloadReq=false end
+      for _,cs in crewStates do
+       if cs and cs.shipOwnerId==pl.UserId and cs.reloadReq then
+        wantReload=true
+        cs.reloadReq=false
+       end
+      end
+      if wantReload then
+       SW.requestReload(swSess,nil,t)
+      end
+     end
      if live then
       local gunnerInputs={}
       if type(b.crewSeats)=="table" then
        for seatIdx,seatObj in b.crewSeats do
         local crewPl=getCrewPlayer(seatObj)
-        local cs=crewPl and crewStates[crewPl]
+        local cs=crewPl and (crewStates[crewPl] or copilotStates[crewPl])
         if cs and cs.shipOwnerId==pl.UserId then
          gunnerInputs[seatIdx]={fire=cs.fire==true,aim=cs.aim}
         end
@@ -1059,8 +1209,8 @@ return function(pl,b,x,signal,say)
      if p.Parent then
       local side=p:GetAttribute("Stick")
       local stick=cf*F(side*.81,1.47,-1.05)
-      local axis=cf:VectorToObjectSpace(st.dir)
-      local tilt=side==1 and math.clamp(-axis.Y,-.34,.34) or (braking and -.4 or st.gas and .32 or 0)
+      local axis=cf:VectorToObjectSpace(effDir)
+      local tilt=side==1 and math.clamp(-axis.Y,-.34,.34) or (braking and -.4 or effGas and .32 or 0)
       p.CFrame=stick*CFrame.Angles(tilt,0,side==1 and math.clamp(-axis.X,-.3,.3) or 0)*F(0,.29,0)
      end
     end
@@ -1082,15 +1232,32 @@ return function(pl,b,x,signal,say)
  for _,sl in spotLights do
   if sl.light and sl.light.Parent then sl.light.Enabled=false end
  end
+ if b.copilot then
+  local cpChar=b.copilot
+  local cpRoot=cpChar.PrimaryPart
+  if cockpitMod and cockpitMod.exitCoPilot then
+   pcall(function() cockpitMod.exitCoPilot(b,cpChar) end)
+  end
+  if cpRoot and cpRoot.Parent then
+   pcall(function()
+    cpRoot.Anchored=false
+    if b.bayIndex and b.bayIndex>=13 then
+     cpRoot.CFrame=F(bayCenter.X+4,bayCenter.Y+2.1,bayCenter.Z+(isTitan and 56 or 34))
+    else
+     cpRoot.CFrame=F(x+4,1536,-498)
+    end
+   end)
+  end
+ end
  if type(b.crewSeats)=="table" then
   for _,cs in b.crewSeats do
    local occ=cs and cs.Occupant
    local occChar=occ and occ.Parent
    if occChar then
     local crewPl=getCrewPlayer(cs)
-    if crewPl then crewStates[crewPl]=nil end
+    if crewPl then crewStates[crewPl]=nil copilotStates[crewPl]=nil end
     if cockpitMod and cockpitMod.exitCrew then
-     pcall(function() cockpitMod.exitCrew(b,occChar) end)
+     pcall(function() cockpitMod.exitCrew(cs,occChar) end)
     end
     local cRoot=occChar.PrimaryPart
     if cRoot and cRoot.Parent then
@@ -1108,6 +1275,9 @@ return function(pl,b,x,signal,say)
  end
  for crewPl,cs in crewStates do
   if cs.shipOwnerId==pl.UserId then crewStates[crewPl]=nil end
+ end
+ for cpPl,cpState in copilotStates do
+  if cpState.shipOwnerId==pl.UserId then copilotStates[cpPl]=nil end
  end
  b.planetParked=nil
  char:SetAttribute("PlanetLanded",nil)

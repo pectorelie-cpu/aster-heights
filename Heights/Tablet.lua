@@ -90,6 +90,7 @@ local function blockStatLine(spec)
  elseif spec.role=="gravity" then table.insert(bits,"GRAV GEN")
  elseif spec.role=="airVent" then table.insert(bits,"AIR VENT")
  elseif spec.role=="door" or spec.role=="hangarDoor" then table.insert(bits,"AIRLOCK")
+ elseif spec.role=="rampDoor" then table.insert(bits,"DROP RAMP")
  elseif spec.role=="landingGear" then table.insert(bits,"GEAR")
  elseif spec.role=="refinery" then table.insert(bits,"ALLOY LAB")
  elseif spec.role=="radar" then table.insert(bits,"RADAR")
@@ -234,7 +235,7 @@ return function(signal,life,freeze,canResume)
    return
   end
   if ORBITAL_TERMS[part.Name] then
-   local outerCol,midCol,titleTxt,subTxt,btnTxt=ice,gold,"CAPITAL FOUNDRY","140-BLOCK CATALOG   •   STORAGE & INTERIOR","F   /   OPEN FOUNDRY"
+   local outerCol,midCol,titleTxt,subTxt,btnTxt=ice,gold,"CAPITAL FOUNDRY","142-BLOCK CATALOG   •   RAMPS & INTERIOR","F   /   OPEN FOUNDRY"
    if part.Name=="ArmoryTerminal" then
     outerCol,midCol,titleTxt,subTxt,btnTxt=crimson,violet,"ARMORY LAB","WEAPONS   •   TURRETS   •   SHIELDS","F   /   OPEN ARMORY"
    elseif part.Name=="OrbitalExchange" then

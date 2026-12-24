@@ -121,7 +121,7 @@ handler(back,"Sell","JavaRoasted",100)
 assert(back.JavaRoasted==0 and back.Credits==jb+math.ceil(0.1*440*1.15),"JavaRoasted 100g orbital sell failed")
 atOrbital=false
 handler(back,"DevTool","AllBlocks9999")
-assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.ToolTier==4,"AllBlocks9999 failed")
+assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.Stock141==9999 and back.Stock142==9999 and back.ToolTier==4,"AllBlocks9999 failed")
 assert((back.CyberEspresso or 0)>=10 and (back.CoffeePizza or 0)>=10 and (back.CoffeeBurger or 0)>=10,"AllBlocks9999 consumables failed")
 -- Test BuyItem, atomic BuyCart (decor + new storage/bath/plant 120/122/123/128), and Titan +50% sell bonus
 local buyer=guest(88) register(buyer)

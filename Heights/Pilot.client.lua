@@ -3,6 +3,137 @@ local input=game:GetService("UserInputService")
 local run=game:GetService("RunService")
 local signal=game.ReplicatedStorage:WaitForChild("AsterSignal")
 local prompts=game:GetService("ProximityPromptService")
+local CB
+local function getCB()
+ if CB then return CB end
+ local m=game.ReplicatedStorage:FindFirstChild("CapitalBlocks")
+ if m then
+  local ok,mod=pcall(require,m)
+  if ok and type(mod)=="table" then CB=mod end
+ end
+ return CB
+end
+local function unitVec(v,fallback)
+ if typeof(v)=="Vector3" and v.Magnitude>1e-4 then return v.Unit end
+ return fallback or Vector3.new(0,0,-1)
+end
+local DEFAULT_CH_LABELS={"DRILL","COFFEE LAB","LIGHTS","SHIELD"}
+local CH_COLORS={"68ede7","ffb971","66e896","c6a4ff"}
+local function computeSeatActionLabels(shipModel,seatModIdx)
+ local labels={}
+ for i=1,4 do
+  labels[i]=string.format("[%d] %s",i,DEFAULT_CH_LABELS[i])
+ end
+ if not shipModel then return labels end
+ local modKinds={}
+ for _,p in shipModel:GetChildren() do
+  local idx=p:GetAttribute("Module")
+  local kind=p:GetAttribute("ModuleKind")
+  if idx and kind and not modKinds[idx] then
+   modKinds[idx]=kind
+  end
+ end
+ local raw=shipModel:GetAttribute("Wiring")
+ if type(raw)~="string" or raw=="" then return labels end
+ local cb=getCB()
+ local picked={}
+ local function assign(dst,ch)
+  if ch<1 or ch>4 or picked[ch] then return end
+  local kind=modKinds[dst]
+  if not kind then return end
+  local lbl=(cb and cb.actionLabel and cb.actionLabel(kind)) or nil
+  if type(lbl)=="string" and lbl~="" then
+   labels[ch]=string.format("[%d] %s",ch,lbl)
+   picked[ch]=true
+  end
+ end
+ local foundForSeat=false
+ for seg in string.gmatch(raw,"[^;]+") do
+  local s,d,c=string.match(seg,"^(%d+):(%d+):(%d+)$")
+  if s and d and c then
+   local src,dst,ch=tonumber(s),tonumber(d),tonumber(c)
+   if seatModIdx~=nil and src==seatModIdx then
+    foundForSeat=true
+    assign(dst,ch)
+   end
+  end
+ end
+ if not foundForSeat and seatModIdx==nil then
+  for seg in string.gmatch(raw,"[^;]+") do
+   local s,d,c=string.match(seg,"^(%d+):(%d+):(%d+)$")
+   if s and d and c then
+    assign(tonumber(d),tonumber(c))
+   end
+  end
+ end
+ return labels
+end
+local function findAvailableTurrets(shipModel,seatModIdx,role)
+ local out={}
+ if not shipModel then return out end
+ local byMod={}
+ for _,p in shipModel:GetChildren() do
+  if p:IsA("BasePart") then
+   local mIdx=p:GetAttribute("Module")
+   local kind=p:GetAttribute("ModuleKind")
+   if mIdx and kind and kind>=74 and kind<=77 then
+    local e=byMod[mIdx]
+    if not e then
+     e={modIdx=mIdx,kind=kind,heads={},barrels={},anchor=nil}
+     byMod[mIdx]=e
+    end
+    if p.Name=="TurretHead" then
+     table.insert(e.heads,p)
+     if not e.anchor then e.anchor=p end
+    elseif p.Name=="TurretBarrel" then
+     table.insert(e.barrels,p)
+    elseif not e.anchor then
+     e.anchor=p
+    end
+   end
+  end
+ end
+ local wired={}
+ local raw=shipModel:GetAttribute("Wiring")
+ if seatModIdx~=nil and type(raw)=="string" and raw~="" then
+  for seg in string.gmatch(raw,"[^;]+") do
+   local s,d=string.match(seg,"^(%d+):(%d+):(%d+)$")
+   if s and d and tonumber(s)==seatModIdx then
+    local dst=tonumber(d)
+    if byMod[dst] then wired[dst]=true end
+   end
+  end
+ end
+ local allowAll=(role=="Pilot" or role=="CoPilot" or role=="Gunner")
+ local wiredIdx,otherIdx={},{}
+ for mIdx in byMod do
+  if wired[mIdx] then table.insert(wiredIdx,mIdx)
+  elseif allowAll then table.insert(otherIdx,mIdx) end
+ end
+ table.sort(wiredIdx)
+ table.sort(otherIdx)
+ for _,mIdx in wiredIdx do
+  local e=byMod[mIdx]
+  if not e.anchor then e.anchor=e.barrels[1] end
+  if e.anchor then table.insert(out,e) end
+ end
+ if allowAll then
+  for _,mIdx in otherIdx do
+   local e=byMod[mIdx]
+   if not e.anchor then e.anchor=e.barrels[1] end
+   if e.anchor then table.insert(out,e) end
+  end
+ end
+ return out
+end
+local function hasBit(mask,ch)
+ return math.floor((mask or 0)/(2^(ch-1)))%2==1
+end
+local function toggleBit(mask,ch)
+ local b=2^(ch-1)
+ if math.floor(mask/b)%2==1 then return mask-b end
+ return mask+b
+end
 local gui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
 gui.ResetOnSpawn=false gui.Enabled=false
 local function readout(y)
@@ -28,6 +159,11 @@ local bins
 local rescue=readout(.82)
 rescue.Visible=false
 local hold=0
+local rPressStart=nil
+local pendingReload=false
+local pendingTriggerCh=nil
+local pilotSeatMod=nil
+local pilotTurrets={}
 canopy.WorldPivot=CFrame.new()
 local actions=game:GetService("ContextActionService")
 local requesting=false
@@ -39,8 +175,15 @@ local chMask=0
 local lastPower=0
 local crewMask=0
 local crewChar=nil
+local crewShipModel=nil
+local crewSeatMod=nil
+local crewTurrets={}
 local crewRole="Crew"
 local crewNextSend=0
+local crewReloadReq=false
+local crewTriggerCh=nil
+local coPilotRequest=false
+local coPilotAutoLand=false
 local A_CENTER=Vector3.new(2200,2650,-3200)
 local P_LIST={
  {name="NOVA-9",center=Vector3.new(0,2200,-10000),rad=560},
@@ -72,9 +215,354 @@ local gearHintUntil=0
 local pipeWarnText=""
 local pipeWarnUntil=0
 local lastPipeWarn=""
-local crewGui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
+
+-- === SHARED TURRET OPTICS OVERLAY (PILOT, CO-PILOT, GUNNER, WIRED CREW) ===
+local turretGui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
+turretGui.Name="TurretOpticsGui" turretGui.ResetOnSpawn=false turretGui.Enabled=false
+local function opticBox(parent,x,y,w,h,hex,trans)
+ local f=Instance.new("Frame",parent)
+ f.BorderSizePixel=0 f.BackgroundColor3=Color3.fromHex(hex) f.BackgroundTransparency=trans or 0
+ f.Position=UDim2.fromScale(x,y) f.Size=UDim2.fromScale(w,h)
+ return f
+end
+-- Subtle corner framing brackets
+for _,sx in {0,1} do
+ for _,sy in {0,1} do
+  local bx=sx==0 and .04 or .92
+  local by=sy==0 and .06 or .935
+  opticBox(turretGui,bx,by,.04,.003,"68ede7",.55)
+  local vx=sx==0 and .04 or .958
+  local vy=sy==0 and .06 or .865
+  opticBox(turretGui,vx,vy,.002,.073,"68ede7",.55)
+ end
+end
+local opticTop=opticBox(turretGui,.24,.032,.52,.056,"060d14",.24)
+Instance.new("UICorner",opticTop).CornerRadius=UDim.new(0,3)
+local opticTopStroke=Instance.new("UIStroke",opticTop)
+opticTopStroke.Thickness=1 opticTopStroke.Color=Color3.fromHex("68ede7") opticTopStroke.Transparency=.48
+local opticTitle=Instance.new("TextLabel",opticTop)
+opticTitle.BackgroundTransparency=1 opticTitle.Position=UDim2.fromScale(.02,.08) opticTitle.Size=UDim2.fromScale(.34,.84)
+opticTitle.Font=Enum.Font.Code opticTitle.TextScaled=true opticTitle.TextXAlignment=Enum.TextXAlignment.Left
+opticTitle.TextColor3=Color3.fromHex("e6f0f5") opticTitle.Text="TURRET 1/1"
+Instance.new("UITextSizeConstraint",opticTitle).MaxTextSize=15
+local opticAmmo=Instance.new("TextLabel",opticTop)
+opticAmmo.BackgroundTransparency=1 opticAmmo.Position=UDim2.fromScale(.37,.08) opticAmmo.Size=UDim2.fromScale(.36,.84)
+opticAmmo.Font=Enum.Font.Code opticAmmo.TextScaled=true
+opticAmmo.TextColor3=Color3.fromHex("68ede7") opticAmmo.Text="AMMO: 0 / 0"
+Instance.new("UITextSizeConstraint",opticAmmo).MaxTextSize=15
+local opticReloadBadge=Instance.new("TextLabel",opticTop)
+opticReloadBadge.BackgroundColor3=Color3.fromHex("331a0d") opticReloadBadge.BackgroundTransparency=.15 opticReloadBadge.BorderSizePixel=0
+opticReloadBadge.Position=UDim2.fromScale(.75,.16) opticReloadBadge.Size=UDim2.fromScale(.23,.68)
+opticReloadBadge.Font=Enum.Font.Code opticReloadBadge.TextScaled=true
+opticReloadBadge.TextColor3=Color3.fromHex("f5b864") opticReloadBadge.Text="RELOADING..."
+opticReloadBadge.Visible=false
+Instance.new("UICorner",opticReloadBadge).CornerRadius=UDim.new(0,2)
+local orbStroke=Instance.new("UIStroke",opticReloadBadge)
+orbStroke.Thickness=1 orbStroke.Color=Color3.fromHex("f5b864") orbStroke.Transparency=.25
+Instance.new("UITextSizeConstraint",opticReloadBadge).MaxTextSize=13
+local opticBot=opticBox(turretGui,.20,.908,.60,.046,"060d14",.26)
+Instance.new("UICorner",opticBot).CornerRadius=UDim.new(0,3)
+local opticBotStroke=Instance.new("UIStroke",opticBot)
+opticBotStroke.Thickness=1 opticBotStroke.Color=Color3.fromHex("68ede7") opticBotStroke.Transparency=.58
+local opticBotText=Instance.new("TextLabel",opticBot)
+opticBotText.BackgroundTransparency=1 opticBotText.Size=UDim2.fromScale(1,1)
+opticBotText.Font=Enum.Font.Code opticBotText.TextScaled=true opticBotText.TextColor3=Color3.fromHex("b8eee8")
+opticBotText.Text="[LMB] FIRE   •   [R] RELOAD   •   [Q/E] NEXT TURRET   •   [T] EXIT CAM"
+Instance.new("UITextSizeConstraint",opticBotText).MaxTextSize=14
+local opticCross=Instance.new("Frame",turretGui)
+opticCross.BackgroundTransparency=1 opticCross.AnchorPoint=Vector2.new(.5,.5)
+opticCross.Position=UDim2.fromScale(.5,.5) opticCross.Size=UDim2.fromOffset(76,76)
+local opticCrossParts={}
+local function cBar(x,y,w,h,hex)
+ local f=Instance.new("Frame",opticCross)
+ f.BorderSizePixel=0 f.BackgroundColor3=Color3.fromHex(hex) f.BackgroundTransparency=.1
+ f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+ table.insert(opticCrossParts,f)
+ return f
+end
+cBar(0,37,24,2,"68ede7")
+cBar(52,37,24,2,"68ede7")
+cBar(37,0,2,24,"68ede7")
+cBar(37,52,2,24,"68ede7")
+local opticPip=Instance.new("Frame",opticCross)
+opticPip.BorderSizePixel=0 opticPip.BackgroundColor3=Color3.fromHex("fff1d6")
+opticPip.Position=UDim2.fromOffset(36,36) opticPip.Size=UDim2.fromOffset(4,4)
+local opticStateLbl=Instance.new("TextLabel",opticCross)
+opticStateLbl.BackgroundTransparency=1 opticStateLbl.Position=UDim2.fromOffset(-42,82) opticStateLbl.Size=UDim2.fromOffset(160,16)
+opticStateLbl.Font=Enum.Font.Code opticStateLbl.TextSize=11 opticStateLbl.TextColor3=Color3.fromHex("68ede7")
+opticStateLbl.TextStrokeTransparency=.7 opticStateLbl.Text="OPTICS LOCKED"
+
+local turretCamOn=false
+local turretIdx=1
+local turretList={}
+local turretShip=nil
+local turretYaw=0
+local turretPitch=0
+local turretAimDir=Vector3.new(0,0,-1)
+local turretOldFov=70
+local turretOldCamType=Enum.CameraType.Custom
+local turretOldMouseBehavior=Enum.MouseBehavior.Default
+local turretOldMouseIcon=true
+local turretFiring=false
+
+local function turretKindLabel(kind)
+ if kind==74 then return "GATLING"
+ elseif kind==75 then return "AUTOCANNON"
+ elseif kind==76 then return "RAILGUN"
+ elseif kind==77 then return "PD LASER"
+ end
+ return "TURRET"
+end
+local function alignTurretAngles(anchor)
+ local look=anchor and anchor.CFrame.LookVector or Vector3.new(0,0,-1)
+ local flat=math.sqrt(look.X*look.X+look.Z*look.Z)
+ turretPitch=math.clamp(math.atan2(look.Y,math.max(flat,1e-4)),-1.2,1.2)
+ turretYaw=math.atan2(-look.X,-look.Z)
+ turretAimDir=unitVec(look)
+end
+
+-- Forward-declared UI helpers populated below
+local pilotActionBar,pilotPills,pilotTurretBtn
+local refreshPilotPills,refreshCrewPills
+local visibleHull,visuals,oldFov,frame,craft,nextSend
+local crewGui,crewBar,crewStroke,crewHead,turretReticle,crewPills,crewTurretBtn
+
+local function stopTurretCam()
+ if not turretCamOn then return end
+ turretCamOn=false
+ turretFiring=false
+ turretGui.Enabled=false
+ pcall(function() run:UnbindFromRenderStep("TurretCam") end)
+ local cam=workspace.CurrentCamera
+ if cam then
+  cam.FieldOfView=turretOldFov or oldFov or 70
+  if not gui.Enabled then
+   cam.CameraType=Enum.CameraType.Custom
+  end
+ end
+ if gui.Enabled then
+  info.Visible=not cockpit
+  keys.Visible=not cockpit
+  if pilotActionBar then pilotActionBar.Visible=not manifest.Visible end
+  if manifest.Visible then
+   input.MouseBehavior=Enum.MouseBehavior.Default
+   input.MouseIconEnabled=true
+  else
+   input.MouseBehavior=Enum.MouseBehavior.LockCenter
+   input.MouseIconEnabled=false
+  end
+ elseif crewGui and crewGui.Enabled then
+  input.MouseBehavior=turretOldMouseBehavior or Enum.MouseBehavior.Default
+  input.MouseIconEnabled=turretOldMouseIcon~=false
+  if turretReticle then turretReticle.Visible=(crewRole=="Gunner") end
+ else
+  input.MouseBehavior=Enum.MouseBehavior.Default
+  input.MouseIconEnabled=true
+ end
+end
+
+local function cycleTurret(dir)
+ if not turretCamOn or #turretList==0 then return end
+ turretIdx=((turretIdx-1+dir)%#turretList)+1
+ local t=turretList[turretIdx]
+ if t and t.anchor and t.anchor.Parent then
+  alignTurretAngles(t.anchor)
+ end
+end
+
+local function updateTurretOpticsReadout(t)
+ local ship=turretShip
+ local total=#turretList
+ opticTitle.Text=string.format("TURRET %d/%d  %s",turretIdx,math.max(1,total),turretKindLabel(t and t.kind))
+ local loaded,reserve,reloading
+ if ship and ship.Parent then
+  if t and t.modIdx~=nil then
+   loaded=ship:GetAttribute("TurretMag_"..tostring(t.modIdx))
+  end
+  if loaded==nil then loaded=ship:GetAttribute("AmmoLoaded") end
+  reserve=ship:GetAttribute("AmmoReserve")
+  reloading=ship:GetAttribute("AmmoReloading")==true
+ end
+ if (loaded==nil or reserve==nil) and gui.Enabled and craft and craft[18] and type(craft[18][14])=="table" then
+  local s14=craft[18][14]
+  if loaded==nil then loaded=s14[9] or s14[4] or 0 end
+  if reserve==nil then reserve=s14[11] or 0 end
+ end
+ loaded=math.floor(loaded or 0)
+ reserve=math.floor(reserve or 0)
+ opticAmmo.Text=string.format("AMMO: %d / %d",loaded,reserve)
+ opticAmmo.TextColor3=Color3.fromHex(loaded<=0 and "ff6758" or (reloading and "f5b864" or "68ede7"))
+ opticReloadBadge.Visible=reloading==true
+ local col=Color3.fromHex(turretFiring and "ff6758" or (reloading and "f5b864" or "68ede7"))
+ for _,p in opticCrossParts do p.BackgroundColor3=col end
+ opticStateLbl.TextColor3=col
+ opticStateLbl.Text=reloading and "RELOADING" or (turretFiring and "FIRING" or "OPTICS LOCKED")
+end
+
+local function startTurretCam(shipModel,list)
+ if not shipModel or not list or #list==0 then return false end
+ if turretCamOn then stopTurretCam() return false end
+ turretShip=shipModel
+ turretList=list
+ turretIdx=math.clamp(turretIdx,1,#list)
+ local t=list[turretIdx]
+ if not (t and t.anchor and t.anchor.Parent) then return false end
+ local cam=workspace.CurrentCamera
+ turretOldFov=cam and cam.FieldOfView or 70
+ turretOldCamType=cam and cam.CameraType or Enum.CameraType.Custom
+ turretOldMouseBehavior=input.MouseBehavior
+ turretOldMouseIcon=input.MouseIconEnabled
+ if gui.Enabled then
+  if manifest.Visible then
+   manifest.Visible=false
+  end
+  visibleHull(true)
+  visuals.Parent=nil
+  canopy.Parent=nil
+  hide()
+  info.Visible=false
+  keys.Visible=false
+  if pilotActionBar then pilotActionBar.Visible=false end
+ elseif crewGui and crewGui.Enabled and turretReticle then
+  turretReticle.Visible=false
+ end
+ alignTurretAngles(t.anchor)
+ turretCamOn=true
+ turretGui.Enabled=true
+ input.MouseBehavior=Enum.MouseBehavior.LockCenter
+ input.MouseIconEnabled=false
+ if cam then cam.FieldOfView=58 cam.CameraType=Enum.CameraType.Scriptable end
+ updateTurretOpticsReadout(t)
+ run:BindToRenderStep("TurretCam",Enum.RenderPriority.Camera.Value+35,function()
+  if not turretCamOn or (not gui.Enabled and not crewGui.Enabled) then stopTurretCam() return end
+  if not turretShip or not turretShip.Parent then stopTurretCam() return end
+  local cur=turretList[turretIdx]
+  if not cur or not cur.anchor or not cur.anchor.Parent then
+   local refreshed=findAvailableTurrets(turretShip,gui.Enabled and pilotSeatMod or crewSeatMod,gui.Enabled and "Pilot" or crewRole)
+   turretList=refreshed
+   if #refreshed==0 then stopTurretCam() return end
+   turretIdx=math.clamp(turretIdx,1,#refreshed)
+   cur=refreshed[turretIdx]
+   alignTurretAngles(cur.anchor)
+  end
+  local delta=input:GetMouseDelta()
+  turretYaw-=delta.X*.0034
+  turretPitch=math.clamp(turretPitch-delta.Y*.0034,-1.25,1.25)
+  local rotCF=CFrame.fromOrientation(turretPitch,turretYaw,0)
+  local look=unitVec(rotCF.LookVector)
+  turretAimDir=look
+  local camPos=cur.anchor.Position+rotCF.UpVector*2.0-look*3.7
+  local c=workspace.CurrentCamera
+  if c then
+   c.CameraType=Enum.CameraType.Scriptable
+   c.FieldOfView=58
+   c.CFrame=CFrame.lookAt(camPos,camPos+look*250,Vector3.new(0,1,0))
+   c.Focus=CFrame.new(camPos+look*40)
+  end
+  input.MouseBehavior=Enum.MouseBehavior.LockCenter
+  input.MouseIconEnabled=false
+  turretFiring=not input:GetFocusedTextBox() and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+  updateTurretOpticsReadout(cur)
+  if not gui.Enabled and crewGui.Enabled and crewRole~="Gunner" and crewRole~="CoPilot" then
+   local now=os.clock()
+   if now>=crewNextSend then
+    crewNextSend=now+.04
+    local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
+    if net then
+     local rel=crewReloadReq==true
+     local trig=crewTriggerCh
+     crewReloadReq=false
+     crewTriggerCh=nil
+     net:FireServer(Vector3.new(0,0,-1),false,false,false,false,0,false,false,0,false,false,crewMask,turretFiring,look,rel,trig)
+    end
+   end
+  end
+ end)
+ return true
+end
+
+local function toggleTurretCam()
+ if turretCamOn then
+  stopTurretCam()
+  return
+ end
+ if gui.Enabled and frame then
+  pilotTurrets=findAvailableTurrets(frame,pilotSeatMod,"Pilot")
+  if #pilotTurrets>0 then startTurretCam(frame,pilotTurrets) end
+ elseif crewGui.Enabled and crewShipModel then
+  crewTurrets=findAvailableTurrets(crewShipModel,crewSeatMod,crewRole)
+  if #crewTurrets>0 then startTurretCam(crewShipModel,crewTurrets) end
+ end
+end
+
+-- === PILOT ACTION BAR (DYNAMIC WIRED LABELS + CLICKABLE PILLS + TURRET CAM) ===
+pilotActionBar=Instance.new("Frame",gui)
+pilotActionBar.Name="PilotActionBar"
+pilotActionBar.BackgroundColor3=Color3.fromHex("060d14") pilotActionBar.BackgroundTransparency=.32 pilotActionBar.BorderSizePixel=0
+pilotActionBar.Position=UDim2.fromScale(.18,.866) pilotActionBar.Size=UDim2.fromScale(.64,.038)
+pilotActionBar.Visible=false
+Instance.new("UICorner",pilotActionBar).CornerRadius=UDim.new(0,3)
+local pabStroke=Instance.new("UIStroke",pilotActionBar)
+pabStroke.Thickness=1 pabStroke.Color=Color3.fromHex("68ede7") pabStroke.Transparency=.68
+pilotPills={}
+local function triggerPilotChannel(ch)
+ chMask=toggleBit(chMask,ch)
+ pendingTriggerCh=ch
+ nextSend=0
+ signal:FireServer("Dock","SeatAction",ch)
+ if refreshPilotPills then refreshPilotPills() end
+end
+for i=1,4 do
+ local p=Instance.new("TextButton",pilotActionBar)
+ p.Name="PilotCh"..i
+ p.Position=UDim2.fromScale(.01+(i-1)*.20,.14) p.Size=UDim2.fromScale(.19,.72)
+ p.BorderSizePixel=0 p.BackgroundColor3=Color3.fromHex("101c26") p.BackgroundTransparency=.3
+ p.Font=Enum.Font.Code p.TextScaled=true p.AutoButtonColor=true
+ p.Text=string.format("[%d] %s",i,DEFAULT_CH_LABELS[i])
+ p.TextColor3=Color3.fromHex("8aa8b5")
+ Instance.new("UICorner",p).CornerRadius=UDim.new(0,2)
+ local ps=Instance.new("UIStroke",p) ps.Thickness=1 ps.Color=Color3.fromHex(CH_COLORS[i]) ps.Transparency=.68
+ Instance.new("UITextSizeConstraint",p).MaxTextSize=12
+ p.Activated:Connect(function()
+  if not gui.Enabled then return end
+  triggerPilotChannel(i)
+ end)
+ pilotPills[i]={p,ps,CH_COLORS[i]}
+end
+pilotTurretBtn=Instance.new("TextButton",pilotActionBar)
+pilotTurretBtn.Name="PilotTurretCamBtn"
+pilotTurretBtn.Position=UDim2.fromScale(.815,.14) pilotTurretBtn.Size=UDim2.fromScale(.175,.72)
+pilotTurretBtn.BorderSizePixel=0 pilotTurretBtn.BackgroundColor3=Color3.fromHex("261214") pilotTurretBtn.BackgroundTransparency=.22
+pilotTurretBtn.Font=Enum.Font.Code pilotTurretBtn.TextScaled=true pilotTurretBtn.AutoButtonColor=true
+pilotTurretBtn.Text="[T] TURRET CAM" pilotTurretBtn.TextColor3=Color3.fromHex("ff6758")
+pilotTurretBtn.Visible=false
+Instance.new("UICorner",pilotTurretBtn).CornerRadius=UDim.new(0,2)
+local ptbStroke=Instance.new("UIStroke",pilotTurretBtn)
+ptbStroke.Thickness=1 ptbStroke.Color=Color3.fromHex("ff6758") ptbStroke.Transparency=.35
+Instance.new("UITextSizeConstraint",pilotTurretBtn).MaxTextSize=12
+pilotTurretBtn.Activated:Connect(function()
+ if not gui.Enabled then return end
+ toggleTurretCam()
+end)
+
+refreshPilotPills=function()
+ local labels=computeSeatActionLabels(frame,pilotSeatMod)
+ for i,pp in pilotPills do
+  local on=hasBit(chMask,i)
+  pp[1].Text=labels[i]
+  pp[1].BackgroundColor3=Color3.fromHex(on and pp[3] or "101c26")
+  pp[1].BackgroundTransparency=on and .62 or .3
+  pp[1].TextColor3=Color3.fromHex(on and pp[3] or "8aa8b5")
+  pp[2].Transparency=on and .12 or .68
+ end
+ pilotTurrets=findAvailableTurrets(frame,pilotSeatMod,"Pilot")
+ pilotTurretBtn.Visible=#pilotTurrets>0
+end
+
+-- === CREW / GUNNER / ENGINEER / DUAL CO-PILOT HUD ===
+crewGui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
 crewGui.Name="CrewStationGui" crewGui.ResetOnSpawn=false crewGui.Enabled=false
-local turretReticle=Instance.new("Frame",crewGui)
+turretReticle=Instance.new("Frame",crewGui)
 turretReticle.Name="GunnerReticle" turretReticle.BackgroundTransparency=1
 turretReticle.AnchorPoint=Vector2.new(.5,.5) turretReticle.Position=UDim2.fromScale(.5,.5)
 turretReticle.Size=UDim2.fromOffset(64,64) turretReticle.Visible=false
@@ -93,89 +581,205 @@ local retLabel=Instance.new("TextLabel",turretReticle)
 retLabel.BackgroundTransparency=1 retLabel.Position=UDim2.fromOffset(-28,68) retLabel.Size=UDim2.fromOffset(120,16)
 retLabel.Font=Enum.Font.Code retLabel.TextSize=11 retLabel.TextColor3=Color3.fromHex("ff6758")
 retLabel.TextStrokeTransparency=.7 retLabel.Text="TURRET ACTIVE"
-local crewBar=Instance.new("Frame",crewGui)
+crewBar=Instance.new("Frame",crewGui)
 crewBar.BackgroundColor3=Color3.fromHex("060d14") crewBar.BackgroundTransparency=.22 crewBar.BorderSizePixel=0
-crewBar.Position=UDim2.fromScale(.18,.86) crewBar.Size=UDim2.fromScale(.64,.09)
+crewBar.Position=UDim2.fromScale(.16,.86) crewBar.Size=UDim2.fromScale(.68,.092)
 Instance.new("UICorner",crewBar).CornerRadius=UDim.new(0,4)
-local crewStroke=Instance.new("UIStroke",crewBar)
-crewStroke.Thickness=1 crewStroke.Color=Color3.fromHex("68ede7") crewStroke.Transparency=.58
-local crewHead=Instance.new("TextLabel",crewBar)
+crewStroke=Instance.new("UIStroke",crewBar)
+crewStroke.Thickness=1 crewStroke.Color=Color3.fromHex("68ede7") crewStroke.Transparency=.48
+crewHead=Instance.new("TextLabel",crewBar)
 crewHead.BackgroundTransparency=1 crewHead.Position=UDim2.fromScale(.02,.06) crewHead.Size=UDim2.fromScale(.96,.34)
 crewHead.Font=Enum.Font.Code crewHead.TextScaled=true crewHead.TextColor3=Color3.fromHex("e6f0f5")
 crewHead.Text="CREW STATION   •   [1-4] TOGGLE SYSTEMS   •   [X] LEAVE SEAT"
 Instance.new("UITextSizeConstraint",crewHead).MaxTextSize=14
-local crewPills={}
-local crewMeta={{"[1] DRILL","68ede7"},{"[2] COFFEE LAB","ffb971"},{"[3] LIGHTS","66e896"},{"[4] SHIELD","c6a4ff"}}
-for i,m in crewMeta do
- local p=Instance.new("Frame",crewBar)
- p.Position=UDim2.fromScale(.02+(i-1)*.245,.46) p.Size=UDim2.fromScale(.225,.42)
+crewPills={}
+local function sendCrewState(fireNow,overrideDir,overrideThrust,overrideBrake,overrideRoll,overrideVert,overrideReq,overrideAutoLand)
+ local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
+ if not net then return end
+ local cam=workspace.CurrentCamera
+ local camLook=cam and unitVec(cam.CFrame.LookVector) or Vector3.new(0,0,-1)
+ local dir=unitVec(overrideDir or camLook)
+ local aim=turretCamOn and turretAimDir or camLook
+ local reload=crewReloadReq==true
+ local trig=crewTriggerCh
+ crewReloadReq=false
+ crewTriggerCh=nil
+ net:FireServer(
+  dir,
+  overrideThrust==true,
+  false,
+  overrideBrake==true,
+  overrideReq==true,
+  overrideVert or 0,
+  false,
+  false,
+  overrideRoll or 0,
+  overrideAutoLand==true,
+  fireNow==true and crewRole=="CoPilot",
+  crewMask,
+  fireNow==true,
+  aim,
+  reload,
+  trig
+ )
+end
+local function triggerCrewChannel(ch)
+ crewMask=toggleBit(crewMask,ch)
+ crewTriggerCh=ch
+ signal:FireServer("Dock","SeatAction",ch)
+ if refreshCrewPills then refreshCrewPills() end
+ sendCrewState(false)
+end
+for i=1,4 do
+ local p=Instance.new("TextButton",crewBar)
+ p.Name="CrewCh"..i
+ p.Position=UDim2.fromScale(.015+(i-1)*.195,.46) p.Size=UDim2.fromScale(.185,.42)
  p.BorderSizePixel=0 p.BackgroundColor3=Color3.fromHex("101c26") p.BackgroundTransparency=.32
+ p.Font=Enum.Font.Code p.TextScaled=true p.AutoButtonColor=true
+ p.Text=string.format("[%d] %s",i,DEFAULT_CH_LABELS[i])
+ p.TextColor3=Color3.fromHex("6f8d9c")
  Instance.new("UICorner",p).CornerRadius=UDim.new(0,3)
- local ps=Instance.new("UIStroke",p) ps.Thickness=1 ps.Color=Color3.fromHex(m[2]) ps.Transparency=.72
- local tl=Instance.new("TextLabel",p)
- tl.BackgroundTransparency=1 tl.Size=UDim2.fromScale(1,1) tl.Font=Enum.Font.Code tl.TextScaled=true
- tl.Text=m[1] tl.TextColor3=Color3.fromHex("6f8d9c")
- Instance.new("UITextSizeConstraint",tl).MaxTextSize=13
- crewPills[i]={p,tl,ps,m[2]}
+ local ps=Instance.new("UIStroke",p) ps.Thickness=1 ps.Color=Color3.fromHex(CH_COLORS[i]) ps.Transparency=.72
+ Instance.new("UITextSizeConstraint",p).MaxTextSize=13
+ p.Activated:Connect(function()
+  if not crewGui.Enabled then return end
+  triggerCrewChannel(i)
+ end)
+ crewPills[i]={p,p,ps,CH_COLORS[i]}
 end
-local function hasBit(mask,ch)
- return math.floor((mask or 0)/(2^(ch-1)))%2==1
-end
-local function toggleBit(mask,ch)
- local b=2^(ch-1)
- if math.floor(mask/b)%2==1 then return mask-b end
- return mask+b
-end
-local function refreshCrewPills()
+crewTurretBtn=Instance.new("TextButton",crewBar)
+crewTurretBtn.Name="CrewTurretCamBtn"
+crewTurretBtn.Position=UDim2.fromScale(.80,.46) crewTurretBtn.Size=UDim2.fromScale(.185,.42)
+crewTurretBtn.BorderSizePixel=0 crewTurretBtn.BackgroundColor3=Color3.fromHex("261214") crewTurretBtn.BackgroundTransparency=.22
+crewTurretBtn.Font=Enum.Font.Code crewTurretBtn.TextScaled=true crewTurretBtn.AutoButtonColor=true
+crewTurretBtn.Text="[T] TURRET CAM" crewTurretBtn.TextColor3=Color3.fromHex("ff6758")
+crewTurretBtn.Visible=false
+Instance.new("UICorner",crewTurretBtn).CornerRadius=UDim.new(0,3)
+local ctbStroke=Instance.new("UIStroke",crewTurretBtn)
+ctbStroke.Thickness=1 ctbStroke.Color=Color3.fromHex("ff6758") ctbStroke.Transparency=.32
+Instance.new("UITextSizeConstraint",crewTurretBtn).MaxTextSize=13
+crewTurretBtn.Activated:Connect(function()
+ if not crewGui.Enabled then return end
+ toggleTurretCam()
+end)
+
+refreshCrewPills=function()
+ local labels=computeSeatActionLabels(crewShipModel,crewSeatMod)
  for i,cp in crewPills do
   local on=hasBit(crewMask,i)
+  cp[1].Text=labels[i]
   cp[1].BackgroundColor3=Color3.fromHex(on and cp[4] or "101c26")
   cp[1].BackgroundTransparency=on and .62 or .32
-  cp[2].TextColor3=Color3.fromHex(on and cp[4] or "6f8d9c")
+  cp[2].TextColor3=Color3.fromHex(on and cp[4] or "8aa8b5")
   cp[3].Transparency=on and .1 or .72
  end
+ crewTurrets=findAvailableTurrets(crewShipModel,crewSeatMod,crewRole)
+ crewTurretBtn.Visible=#crewTurrets>0
 end
+
 local function endCrew()
+ stopTurretCam()
  if not crewGui.Enabled then return end
  crewGui.Enabled=false
  turretReticle.Visible=false
  crewChar=nil
+ crewShipModel=nil
+ crewSeatMod=nil
+ crewTurrets={}
  crewRole="Crew"
  crewMask=0
+ crewReloadReq=false
+ crewTriggerCh=nil
+ coPilotRequest=false
+ coPilotAutoLand=false
  pcall(function() run:UnbindFromRenderStep("GunnerAim") end)
+ pcall(function() run:UnbindFromRenderStep("CoPilotFly") end)
+ pcall(function() run:UnbindFromRenderStep("TurretCam") end)
  actions:UnbindAction("CrewControls")
 end
-local function sendCrewState(fireNow)
- local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
- if not net then return end
- local cam=workspace.CurrentCamera
- local aim=cam and cam.CFrame.LookVector or Vector3.new(0,0,-1)
- net:FireServer(Vector3.new(0,0,-1),false,false,false,false,0,false,false,0,false,false,crewMask,fireNow==true,aim)
-end
+
 local function crewControl(_,state,k)
  if state~=Enum.UserInputState.Begin then return Enum.ContextActionResult.Sink end
  if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
  local code=k.KeyCode
  local chMap={[Enum.KeyCode.One]=1,[Enum.KeyCode.Two]=2,[Enum.KeyCode.Three]=3,[Enum.KeyCode.Four]=4}
  if chMap[code] then
-  crewMask=toggleBit(crewMask,chMap[code])
-  refreshCrewPills()
+  triggerCrewChannel(chMap[code])
+ elseif code==Enum.KeyCode.T then
+  toggleTurretCam()
+ elseif code==Enum.KeyCode.Q then
+  if turretCamOn then cycleTurret(-1) else return Enum.ContextActionResult.Pass end
+ elseif code==Enum.KeyCode.E then
+  if turretCamOn then cycleTurret(1) else return Enum.ContextActionResult.Pass end
+ elseif code==Enum.KeyCode.R then
+  crewReloadReq=true
+  crewNextSend=0
   sendCrewState(false)
+ elseif code==Enum.KeyCode.L and crewRole=="CoPilot" then
+  coPilotRequest=true
+  crewNextSend=0
+ elseif code==Enum.KeyCode.G and crewRole=="CoPilot" then
+  coPilotAutoLand=true
+  crewNextSend=0
  elseif code==Enum.KeyCode.X then
+  stopTurretCam()
   signal:FireServer("Dock","CrewExit")
   endCrew()
  end
  return Enum.ContextActionResult.Sink
 end
+
 local function startCrew(c)
- if gui.Enabled or crewGui.Enabled or c~=pl.Character or c:GetAttribute("Piloting") or c:GetAttribute("CrewShip")==nil then return end
+ if gui.Enabled or c~=pl.Character or c:GetAttribute("Piloting") or c:GetAttribute("CrewShip")==nil then return end
+ if crewGui.Enabled and crewChar==c and (c:GetAttribute("CrewRole") or "Crew")==crewRole then return end
+ if crewGui.Enabled then endCrew() end
  crewChar=c
  crewMask=0
  crewNextSend=0
+ crewReloadReq=false
+ crewTriggerCh=nil
+ coPilotRequest=false
+ coPilotAutoLand=false
+ local shipOwnerId=c:GetAttribute("CrewShip")
+ local fleet=workspace:FindFirstChild("Ships")
+ crewShipModel=fleet and fleet:FindFirstChild("Ship "..tostring(shipOwnerId)) or nil
+ crewSeatMod=c:GetAttribute("CrewSeatModule")
  crewRole=c:GetAttribute("CrewRole") or "Crew"
- if crewRole=="Gunner" then
-  crewHead.Text="GUNNER TURRET   •   HOLD LMB FIRE   •   [1-4] SYSTEMS   •   [X] LEAVE SEAT"
+ if crewRole=="CoPilot" then
+  crewHead.Text="DUAL HELM CO-PILOT   •   WASD/Q/E/SPACE/CTRL FLY   •   [T] TURRET CAM   •   [1-4] ACTIONS   •   [X] LEAVE"
+  crewStroke.Color=Color3.fromHex("f5b864")
+  crewStroke.Transparency=.18
+  turretReticle.Visible=false
+  run:BindToRenderStep("CoPilotFly",Enum.RenderPriority.Camera.Value+20,function()
+   if not crewGui.Enabled or not crewChar or crewChar:GetAttribute("CrewShip")==nil then endCrew() return end
+   local now=os.clock()
+   if now>=crewNextSend then
+    crewNextSend=now+.04
+    local focused=input:GetFocusedTextBox()~=nil
+    local cam=workspace.CurrentCamera
+    local dir=cam and unitVec(cam.CFrame.LookVector) or Vector3.new(0,0,-1)
+    local thrust=not focused and (input:IsKeyDown(Enum.KeyCode.W) or input:IsKeyDown(Enum.KeyCode.Z))
+    local braking=not focused and input:IsKeyDown(Enum.KeyCode.S)
+    local roll=0
+    if not focused and not turretCamOn then
+     roll=(input:IsKeyDown(Enum.KeyCode.E) and 1 or 0)-((input:IsKeyDown(Enum.KeyCode.Q) or input:IsKeyDown(Enum.KeyCode.A)) and 1 or 0)
+    end
+    local vert=0
+    if not focused then
+     vert=(input:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
+    end
+    local firing=not focused and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+    local req=coPilotRequest
+    local autoL=coPilotAutoLand
+    coPilotRequest=false
+    coPilotAutoLand=false
+    sendCrewState(firing,dir,thrust,braking,roll,vert,req,autoL)
+   end
+  end)
+ elseif crewRole=="Gunner" then
+  crewHead.Text="GUNNER TURRET   •   HOLD LMB FIRE   •   [T] TURRET CAM   •   [R] RELOAD   •   [1-4] SYSTEMS   •   [X] LEAVE"
   crewStroke.Color=Color3.fromHex("ff6758")
+  crewStroke.Transparency=.38
   turretReticle.Visible=true
   run:BindToRenderStep("GunnerAim",Enum.RenderPriority.Camera.Value+20,function()
    if not crewGui.Enabled or not crewChar or crewChar:GetAttribute("CrewShip")==nil then endCrew() return end
@@ -190,43 +794,55 @@ local function startCrew(c)
  elseif crewRole=="Engineer" then
   crewHead.Text="ENGINEER STATION   •   [1-4] SYSTEM TOGGLES   •   [X] LEAVE SEAT"
   crewStroke.Color=Color3.fromHex("66e896")
+  crewStroke.Transparency=.45
   turretReticle.Visible=false
  else
   crewHead.Text="CREW STATION   •   [1-4] TOGGLE SYSTEMS   •   [X] LEAVE SEAT"
   crewStroke.Color=Color3.fromHex("68ede7")
+  crewStroke.Transparency=.52
   turretReticle.Visible=false
  end
  refreshCrewPills()
  crewGui.Enabled=true
- actions:BindActionAtPriority("CrewControls",crewControl,false,7900,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.X)
+ actions:BindActionAtPriority("CrewControls",crewControl,false,7900,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four,Enum.KeyCode.T,Enum.KeyCode.R,Enum.KeyCode.Q,Enum.KeyCode.E,Enum.KeyCode.L,Enum.KeyCode.G,Enum.KeyCode.X)
 end
+
 local fromPose,interval
 local retryAt=0
 local aimX,aimY=0,0
-local visuals=Instance.new("Model")
+visuals=Instance.new("Model")
 visuals.Name="Flight hull"
 local beamModel=Instance.new("Model")
 beamModel.Name="DrillBeamFX"
 local beamPart,sparkOrb,drillTipOffset
 local mirrors={}
-local craft,stamp,shipRot,nextSend,recall,view
-local char,frame,parts,oldFov
-local function visibleHull(visible)
+local stamp,shipRot,recall,view
+local char,parts
+visibleHull=function(visible)
  for _,p in parts or {} do
   if p.Parent then p.LocalTransparencyModifier=visible and 0 or 1 end
  end
 end
 local function finish()
+ stopTurretCam()
  if not gui.Enabled then return end
  visuals.Parent=nil visuals:ClearAllChildren() mirrors={}
  beamModel.Parent=nil beamModel:ClearAllChildren() beamPart=nil sparkOrb=nil drillTipOffset=nil
  visibleHull(true) hide() canopy.Parent=nil
+ pilotActionBar.Visible=false
+ pilotTurretBtn.Visible=false
+ pilotSeatMod=nil
+ pilotTurrets={}
+ pendingReload=false
+ pendingTriggerCh=nil
+ rPressStart=nil
  gui.Enabled=false prompts.Enabled=true
  manifest.Visible=false bins=nil
  pipeBanner.Visible=false pipeWarnText="" pipeWarnUntil=0 lastPipeWarn=""
  pl:SetAttribute("ExternalPilot",nil)
  local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=oldFov or 70
  run:UnbindFromRenderStep("Pilot")
+ pcall(function() run:UnbindFromRenderStep("TurretCam") end)
  actions:UnbindAction("CockpitControls")
 end
 local pendingPower=-1
@@ -243,34 +859,64 @@ local function power()
  starting=now retryAt=starting+.38 signal:FireServer("Dock","Launch")
 end
 input.InputBegan:Connect(function(key)
- if key.KeyCode~=Enum.KeyCode.O or input:GetFocusedTextBox() then return end
- if gui.Enabled then power() return end
- local h=pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
- if h and h.SeatPart and h.SeatPart.Name=="PilotSeat" then pendingPower=os.clock()+.65 end
+ if key.KeyCode==Enum.KeyCode.O and not input:GetFocusedTextBox() then
+  if gui.Enabled then power() return end
+  local h=pl.Character and pl.Character:FindFirstChildOfClass("Humanoid")
+  if h and h.SeatPart and h.SeatPart.Name=="PilotSeat" then pendingPower=os.clock()+.65 end
+ end
+end)
+input.InputEnded:Connect(function(key)
+ if key.KeyCode==Enum.KeyCode.R and rPressStart then
+  local held=os.clock()-rPressStart
+  rPressStart=nil
+  if gui.Enabled and not turretCamOn and held<.35 and not input:GetFocusedTextBox() then
+   pendingReload=true
+   nextSend=0
+  end
+ end
 end)
 local function control(_,state,k)
  if state==Enum.UserInputState.Begin then
   local code=k.KeyCode
   if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
   if code==Enum.KeyCode.I then
+   if turretCamOn then stopTurretCam() end
    manifest.Visible=not manifest.Visible
    if manifest.Visible then
     input.MouseBehavior=Enum.MouseBehavior.Default
     input.MouseIconEnabled=true
+    pilotActionBar.Visible=false
    else
     input.MouseBehavior=Enum.MouseBehavior.LockCenter
     input.MouseIconEnabled=false
+    pilotActionBar.Visible=gui.Enabled
    end
    refresh(craft[18],bins)
   elseif code==Enum.KeyCode.Left or code==Enum.KeyCode.Right then
    if not manifest.Visible then return Enum.ContextActionResult.Pass end
    refresh(craft[18],bins,code==Enum.KeyCode.Right and 1 or -1)
-  elseif code==Enum.KeyCode.V then cockpit=not cockpit
+  elseif code==Enum.KeyCode.T then
+   toggleTurretCam()
+  elseif code==Enum.KeyCode.V then
+   if turretCamOn then stopTurretCam() end
+   cockpit=not cockpit
   elseif code==Enum.KeyCode.O then power()
-  elseif code==Enum.KeyCode.One then chMask=toggleBit(chMask,1) nextSend=0
-  elseif code==Enum.KeyCode.Two then chMask=toggleBit(chMask,2) nextSend=0
-  elseif code==Enum.KeyCode.Three then chMask=toggleBit(chMask,3) nextSend=0
-  elseif code==Enum.KeyCode.Four then chMask=toggleBit(chMask,4) nextSend=0
+  elseif code==Enum.KeyCode.One then triggerPilotChannel(1)
+  elseif code==Enum.KeyCode.Two then triggerPilotChannel(2)
+  elseif code==Enum.KeyCode.Three then triggerPilotChannel(3)
+  elseif code==Enum.KeyCode.Four then triggerPilotChannel(4)
+  elseif code==Enum.KeyCode.Q then
+   if turretCamOn then cycleTurret(-1) else return Enum.ContextActionResult.Pass end
+  elseif code==Enum.KeyCode.E then
+   if turretCamOn then cycleTurret(1) else return Enum.ContextActionResult.Pass end
+  elseif code==Enum.KeyCode.R then
+   if turretCamOn then
+    pendingReload=true
+    nextSend=0
+    rPressStart=nil
+   else
+    rPressStart=os.clock()
+   end
   elseif code==Enum.KeyCode.G and char:GetAttribute("Flying") then
    autoLand=true nextSend=0
   elseif code==Enum.KeyCode.H and char:GetAttribute("Flying") then
@@ -279,8 +925,9 @@ local function control(_,state,k)
    gearHintText=gDown and "GEAR: DOWN (AUTO)" or "GEAR: UP (AUTO)"
    gearHintUntil=os.clock()+2.5
   elseif not char:GetAttribute("Flying") then
-   if code==Enum.KeyCode.X then signal:FireServer("Dock","Exit") end
+   if code==Enum.KeyCode.X then stopTurretCam() signal:FireServer("Dock","Exit") end
   elseif code==Enum.KeyCode.X then
+   stopTurretCam()
    disembark=true nextSend=0
   elseif code==Enum.KeyCode.L then
    requesting=true nextSend=0
@@ -291,82 +938,103 @@ end
 local function step(dt)
  if not char or char~=pl.Character or not char:GetAttribute("Piloting") then finish() return end
  local cam=workspace.CurrentCamera
- cam.CameraType=Enum.CameraType.Scriptable
- if manifest.Visible then
-  input.MouseBehavior=Enum.MouseBehavior.Default
-  input.MouseIconEnabled=true
- else
-  input.MouseBehavior=Enum.MouseBehavior.LockCenter
-  input.MouseIconEnabled=false
+ if not turretCamOn then
+  cam.CameraType=Enum.CameraType.Scriptable
+  if manifest.Visible then
+   input.MouseBehavior=Enum.MouseBehavior.Default
+   input.MouseIconEnabled=true
+  else
+   input.MouseBehavior=Enum.MouseBehavior.LockCenter
+   input.MouseIconEnabled=false
+  end
  end
  local ready=not char:GetAttribute("Flying")
- local delta=manifest.Visible and Vector2.zero or input:GetMouseDelta()
+ local delta=(manifest.Visible or turretCamOn) and Vector2.zero or input:GetMouseDelta()
  local gas=not ready and (input:IsKeyDown(Enum.KeyCode.Z) or input:IsKeyDown(Enum.KeyCode.W))
  local now=os.clock()
- pipeBanner.Visible=pipeWarnUntil>now and pipeWarnText~=""
+ pipeBanner.Visible=not turretCamOn and pipeWarnUntil>now and pipeWarnText~=""
  if pipeBanner.Visible then
   pipeBanner.Text="PIPES: "..pipeWarnText
  end
  if ready and starting>0 and now>retryAt then
   if now-starting>2 then starting=0 else signal:FireServer("Dock","Launch") retryAt=now+.4 end
  end
- local rmb=input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
- local looking=cockpit and rmb
+ local rmb=not turretCamOn and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+ local looking=cockpit and rmb and not turretCamOn
  if looking then
   aimX=math.clamp(aimX-delta.X*.004,-2.8,2.8)
   aimY=math.clamp(aimY-delta.Y*.004,-1.45,1.25)
  else aimX*=math.exp(-14*dt) aimY*=math.exp(-14*dt) end
- if not ready and craft[6]~="TOUCHDOWN" and input:IsKeyDown(Enum.KeyCode.R) and not input:GetFocusedTextBox() then
+ if not ready and not turretCamOn and craft[6]~="TOUCHDOWN" and input:IsKeyDown(Enum.KeyCode.R) and not input:GetFocusedTextBox() then
   hold+=dt
   rescue.Text=string.format("EMERGENCY RETURN TO BAY  /  HOLD R  %d%%",math.min(100,math.floor(hold*100/1.5)))
   if hold>=1.5 then recall=true end
  else hold=0 end
- rescue.Visible=hold>0
+ rescue.Visible=not turretCamOn and hold>=.25
  if not ready then
   starting=0
-  local rollInput=(input:IsKeyDown(Enum.KeyCode.E) and 1 or 0)-((input:IsKeyDown(Enum.KeyCode.Q) or input:IsKeyDown(Enum.KeyCode.A)) and 1 or 0)
+  local rollInput=0
+  if not turretCamOn then
+   rollInput=(input:IsKeyDown(Enum.KeyCode.E) and 1 or 0)-((input:IsKeyDown(Enum.KeyCode.Q) or input:IsKeyDown(Enum.KeyCode.A)) and 1 or 0)
+  end
   if craft[6]=="AUTO-LANDING" or craft[6]=="PLANET LANDED" then
    shipRot=shipRot:Lerp(craft[1].Rotation,1-math.exp(-6*dt))
   else
    if rollInput~=0 then shipRot=shipRot*CFrame.Angles(0,0,-rollInput*1.65*dt) end
-   if not looking then shipRot=shipRot*CFrame.Angles(-delta.Y*.003,-delta.X*.003,0) end
+   if not looking and not turretCamOn then shipRot=shipRot*CFrame.Angles(-delta.Y*.003,-delta.X*.003,0) end
   end
-  local lmb=not rmb and not manifest.Visible and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-  local drill=lmb
+  local lmb=not rmb and not manifest.Visible and not input:GetFocusedTextBox() and input:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+  local drill=lmb and not turretCamOn
   local s14=craft[18] and craft[18][14]
   local hasWpns=type(s14)=="table" and ((s14[5] or 0)>0 or (s14[6] or 0)>0)
-  local fireWeapon=lmb and (hasWpns or (craft[20] or 0)==0)
+  local fireWeapon=lmb and (turretCamOn or hasWpns or (craft[20] or 0)==0)
   if now>nextSend then
    nextSend=now+.04
    local net=game.ReplicatedStorage:FindFirstChild("VectorControl")
    if net then
     local vertical=(input:IsKeyDown(Enum.KeyCode.Space) and 1 or 0)-(input:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0)
-    net:FireServer(shipRot.LookVector,gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical,land,disembark,rollInput,autoLand,drill,chMask,fireWeapon,cam.CFrame.LookVector)
+    local aim=turretCamOn and turretAimDir or unitVec(cam.CFrame.LookVector)
+    local relReq=pendingReload
+    local trigCh=pendingTriggerCh
+    pendingReload=false
+    pendingTriggerCh=nil
+    net:FireServer(unitVec(shipRot.LookVector),gas,recall,input:IsKeyDown(Enum.KeyCode.S),requesting,vertical,land,disembark,rollInput,autoLand,drill,chMask,fireWeapon,aim,relReq,trigCh)
     requesting=false land=false disembark=false autoLand=false
    end
   end
  end
  local pose=fromPose:Lerp(craft[1],math.clamp((now-stamp)/interval,0,1))
  view=view:Lerp(pose,1-math.exp(-45*dt))
- cam.FieldOfView=72
- info.Visible=not cockpit keys.Visible=not cockpit
- visibleHull(not cockpit)
- pl:SetAttribute("ExternalPilot",not cockpit)
- if cockpit then
-  visuals.Parent=workspace
-  for source,copy in mirrors do
-   if source.Parent then copy.part.CFrame=view*copy.offset copy.part.Color=source.Color
-   else copy.part:Destroy() mirrors[source]=nil end
-  end
-  local head=view*CFrame.new(0,2.5,.33)
-  cam.CFrame=head*CFrame.fromOrientation(aimY,aimX,0)*CFrame.new(0,0,-.16)
-  canopy.Parent=workspace canopy:PivotTo(head)
-  cam.Focus=cam.CFrame*CFrame.new(0,0,-30)
+ if turretCamOn then
+  pilotActionBar.Visible=false
+  info.Visible=false
+  keys.Visible=false
+  visuals.Parent=nil
+  canopy.Parent=nil
+  hide()
  else
-  visuals.Parent=nil canopy.Parent=nil
-  local eye=ready and Vector3.new(6,4,-8) or Vector3.new(0,6,17)
-  cam.CFrame=CFrame.lookAt(view:PointToWorldSpace(eye),view:PointToWorldSpace(Vector3.new(0,1.45,0)),view.UpVector)
-  cam.Focus=view
+  cam.FieldOfView=72
+  info.Visible=not cockpit keys.Visible=not cockpit
+  pilotActionBar.Visible=not manifest.Visible
+  visibleHull(not cockpit)
+  pl:SetAttribute("ExternalPilot",not cockpit)
+  if cockpit then
+   visuals.Parent=workspace
+   for source,copy in mirrors do
+    if source.Parent then copy.part.CFrame=view*copy.offset copy.part.Color=source.Color
+    else copy.part:Destroy() mirrors[source]=nil end
+   end
+   local head=view*CFrame.new(0,2.5,.33)
+   cam.CFrame=head*CFrame.fromOrientation(aimY,aimX,0)*CFrame.new(0,0,-.16)
+   canopy.Parent=workspace canopy:PivotTo(head)
+   cam.Focus=cam.CFrame*CFrame.new(0,0,-30)
+  else
+   visuals.Parent=nil canopy.Parent=nil
+   local eye=ready and Vector3.new(6,4,-8) or Vector3.new(0,6,17)
+   cam.CFrame=CFrame.lookAt(view:PointToWorldSpace(eye),view:PointToWorldSpace(Vector3.new(0,1.45,0)),view.UpVector)
+   cam.Focus=view
+  end
+  draw(view*CFrame.new(0,2.5,.33),craft,looking and Vector2.zero or delta,gas,dt,cockpit,ready,starting>0)
  end
  local hitPos=craft[19]
  if typeof(hitPos)=="Vector3" then
@@ -394,7 +1062,6 @@ local function step(dt)
  else
   beamModel.Parent=nil
  end
- draw(view*CFrame.new(0,2.5,.33),craft,looking and Vector2.zero or delta,gas,dt,cockpit,ready,starting>0)
 end
 local function start(c)
  if gui.Enabled or c~=pl.Character or not c:GetAttribute("Piloting") then return end
@@ -405,9 +1072,11 @@ local function start(c)
  parts=frame and frame:GetChildren() or {}
  local seat=frame and frame:FindFirstChild("PilotSeat")
  if not seat then signal:FireServer("Dock","Exit") return end
+ pilotSeatMod=seat:GetAttribute("Module")
  oldFov=workspace.CurrentCamera.FieldOfView
  input.MouseBehavior=Enum.MouseBehavior.LockCenter input.MouseIconEnabled=false
  starting=0 aimX=0 aimY=0 requesting=false cockpit=true gui.Enabled=true prompts.Enabled=false nextSend=0 recall=false
+ pendingReload=false pendingTriggerCh=nil rPressStart=nil
  view=seat.CFrame*CFrame.new(0,.46,-.28)
  shipRot=view.Rotation
  drillTipOffset=nil
@@ -428,9 +1097,11 @@ local function start(c)
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
  craft[18]=deck.parked(parts,pl:GetAttribute("Coffee") or 0)
  bins=craft[18][8]
+ refreshPilotPills()
+ pilotActionBar.Visible=true
  info.Text="PILOT ONLINE  /  FLIGHT READY"
- keys.Text="O Power On  /  V Cockpit  /  I Stores  /  [1-4] Systems  /  X Exit"
- actions:BindActionAtPriority("CockpitControls",control,false,8000,Enum.KeyCode.O,Enum.KeyCode.G,Enum.KeyCode.H,Enum.KeyCode.X,Enum.KeyCode.L,Enum.KeyCode.I,Enum.KeyCode.V,Enum.KeyCode.R,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.Q,Enum.KeyCode.A,Enum.KeyCode.E,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four)
+ keys.Text="O Power On  /  V Cockpit  /  I Stores  /  [T] Turret Cam  /  [1-4] Actions  /  X Exit"
+ actions:BindActionAtPriority("CockpitControls",control,false,8000,Enum.KeyCode.O,Enum.KeyCode.G,Enum.KeyCode.H,Enum.KeyCode.X,Enum.KeyCode.L,Enum.KeyCode.I,Enum.KeyCode.V,Enum.KeyCode.T,Enum.KeyCode.R,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.Q,Enum.KeyCode.A,Enum.KeyCode.E,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four)
  if pendingPower>os.clock() then power() end
  pendingPower=-1
  run:BindToRenderStep("Pilot",Enum.RenderPriority.Camera.Value+25,step)
@@ -442,6 +1113,9 @@ local function watch(c)
  c:GetAttributeChangedSignal("CrewShip"):Connect(function()
   if c:GetAttribute("CrewShip")~=nil and not c:GetAttribute("Piloting") then startCrew(c)
   elseif crewChar==c then endCrew() end
+ end)
+ c:GetAttributeChangedSignal("CrewRole"):Connect(function()
+  if c:GetAttribute("CrewShip")~=nil and not c:GetAttribute("Piloting") then startCrew(c) end
  end)
  start(c)
  if not c:GetAttribute("Piloting") and c:GetAttribute("CrewShip")~=nil then startCrew(c) end
@@ -477,7 +1151,12 @@ signal.OnClientEvent:Connect(function(_,key,data)
   local s14=s18[14]
   local cab=s14[1] and "SEALED" or "VAC"
   local grv=s14[2] and "GRAV" or ""
-  local amm=(s14[5] or 0)+(s14[6] or 0)>0 and string.format("AMMO %d",s14[4] or 0) or ""
+  local amm=""
+  if s14[9]~=nil or s14[11]~=nil then
+   amm=string.format("AMMO %d/%d",math.floor(s14[9] or s14[4] or 0),math.floor(s14[11] or 0))
+  elseif (s14[5] or 0)+(s14[6] or 0)>0 then
+   amm=string.format("AMMO %d",math.floor(s14[4] or 0))
+  end
   sysTxt="  "..cab..(grv~="" and ("/"..grv) or "")..(amm~="" and ("  "..amm) or "")
   local pw=s14[8]
   if s14[7]==false and type(pw)=="string" and pw~="" then
@@ -502,9 +1181,9 @@ signal.OnClientEvent:Connect(function(_,key,data)
  info.Text=string.format("%s  %03d SU/s  CAB %d  ENG %d  GYRO %d%s%s%s%s%s%s",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5],drills,pwrTxt,sysTxt,pTxt,aTxt,gHint)
  local near=data[16] and data[16]<=750
  if data[6]=="PLANET LANDED" then
-  keys.Text="O Liftoff  /  X Exit Ship  /  V Cockpit  /  [1-4] Systems  /  LMB Drill  /  Hold R Return"
+  keys.Text="O Liftoff  /  X Exit Ship  /  V Cockpit  /  [T] Turret Cam  /  [1-4] Actions  /  LMB Drill  /  Hold R Return"
  else
   local pKey=(nearP and nearDist<=1600) and string.format("G Auto-Land %s",nearP.name) or "G Auto-Land"
-  keys.Text=(data[17] and "O Land  /  " or "")..(near and string.format("BAY %02d %s L Gate  /  ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z/W Thrust  S Brake  A/Q/E Roll  [1-4] Systems  "..pKey.."  X Exit  LMB Drill  Hold R Return"
+  keys.Text=(data[17] and "O Land  /  " or "")..(near and string.format("BAY %02d %s L Gate  /  ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z/W Thrust  S Brake  A/Q/E Roll  [T] Turret  [1-4] Actions  "..pKey.."  X Exit  Hold R Return"
  end
 end)

@@ -40,12 +40,58 @@ local function resolveSeatPos(baseOrPos,ox,oy,oz,rot)
  return V(0,0,0)
 end
 local function bindPilotSeat(b,index,kind,seatPos,rot,signal,objText,actionText)
+ local isCoPilot=b.seat~=nil and b.seat.Parent~=nil
  local seat=Instance.new("Seat")
- seat.Name="PilotSeat" seat.Size=V(2,.22,1.64)
+ seat.Name=isCoPilot and "CoPilotSeat" or "PilotSeat"
+ seat.Size=V(2,.22,1.64)
  applySeatCF(seat,seatPos,rot)
  seat.Anchored=true seat.CanCollide=false seat.CanTouch=false seat.Transparency=1
  seat:SetAttribute("Module",index)
  seat:SetAttribute("ModuleKind",kind or 2)
+ if isCoPilot then
+  seat:SetAttribute("SeatRole","CoPilot")
+  seat.Parent=b.build
+  b.copilotSeat=seat
+  b.crewSeats=b.crewSeats or {}
+  b.crewSeats[index]=seat
+  local q=Instance.new("ProximityPrompt",seat)
+  b.copilotPrompt=q q.KeyboardKeyCode=Enum.KeyCode.F q.HoldDuration=.22 q.RequiresLineOfSight=false
+  q.ObjectText="Co-Pilot Helm   /   Dual Flight Control"
+  q.ActionText="Board Co-Pilot Helm"
+  q.MaxActivationDistance=10
+  q.Triggered:Connect(function(pl)
+   if not b.assembled or seat.Occupant or (not q.Enabled and not b.planetParked) then return end
+   local char=pl.Character local root=char and char.PrimaryPart local h=char and char:FindFirstChild("Humanoid")
+   if not h or h.Health<=0 or h.Sit or not root or root.Anchored or sqDist(root.Position,seat.Position)>121 then return end
+   if b.seat and b.seat.Occupant==h then return end
+   q.Enabled=false
+   h.PlatformStand=false
+   seat:Sit(h)
+   task.delay(.25,function()
+    if not seat.Parent or b.copilotSeat~=seat then return end
+    if seat.Occupant~=h then
+     q.Enabled=true
+     if signal then signal:FireClient(pl,"Seat unavailable. Step closer and press F again.","Chime") end
+     return
+    end
+    h:SetStateEnabled(Enum.HumanoidStateType.Jumping,false)
+    h.AutoRotate=false
+    b.copilot=char
+    if b.owner then char:SetAttribute("CoPiloting",b.owner.UserId) char:SetAttribute("CrewShip",b.owner.UserId) end
+    char:SetAttribute("CrewSeatModule",index)
+    char:SetAttribute("CrewRole","CoPilot")
+    char:SetAttribute("PlanetLanded",nil)
+    char:SetAttribute("ZeroGEVA",nil)
+   end)
+  end)
+  seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+   if not seat.Occupant and seat.Parent then
+    q.Enabled=true
+    if b.copilot and not b.copilot:GetAttribute("Flying") then module.exitCoPilot(b,b.copilot) end
+   end
+  end)
+  return seat
+ end
  seat.Parent=b.build b.seat=seat
  local q=Instance.new("ProximityPrompt",seat)
  b.prompt=q q.KeyboardKeyCode=Enum.KeyCode.F q.HoldDuration=.22 q.RequiresLineOfSight=false
@@ -93,8 +139,27 @@ function module.exit(b,char)
  if b.prompt and b.prompt.Parent then b.prompt.Enabled=true end
  b.pilot=nil
 end
+function module.exitCoPilot(b,char)
+ if not char then return end
+ char:SetAttribute("CoPiloting",nil)
+ char:SetAttribute("CrewShip",nil)
+ char:SetAttribute("CrewSeatModule",nil)
+ char:SetAttribute("CrewRole",nil)
+ local h=char:FindFirstChild("Humanoid")
+ if h then
+  local weld=b and b.copilotSeat and b.copilotSeat:FindFirstChild("SeatWeld")
+  if weld and weld.Part1 and weld.Part1:IsDescendantOf(char) then weld:Destroy() end
+  h.Sit=false h.AutoRotate=true
+  h:SetStateEnabled(Enum.HumanoidStateType.Jumping,true)
+ end
+ if b then
+  if b.copilotPrompt and b.copilotPrompt.Parent then b.copilotPrompt.Enabled=true end
+  b.copilot=nil
+ end
+end
 function module.exitCrew(seat,char)
  if not char then return end
+ char:SetAttribute("CoPiloting",nil)
  char:SetAttribute("CrewShip",nil)
  char:SetAttribute("CrewSeatModule",nil)
  char:SetAttribute("CrewRole",nil)

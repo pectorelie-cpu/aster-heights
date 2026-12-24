@@ -235,7 +235,20 @@ do
  send(tycoon,"Edit",17,{8,0,12,2,0})
  send(tycoon,"Edit",17,{8,0,14,120,1}) -- 3x2x3 Titan Freight Hold at far edge of 25x15x35 grid!
  assert(tycoon.attrs.Used==2 and tycoon.attrs.Stock120==0,"Titan Bay 17 large-grid edit failed")
+ -- Dual-Helm (2nd helm 59 -> CoPilotSeat) + Seat->Toilet (123) & Ramp (141) wiring + Reactor (3) & Gyro (4)
+ tycoon:SetAttribute("Stock59",1) tycoon:SetAttribute("Stock123",1) tycoon:SetAttribute("Stock141",1)
+ send(tycoon,"Edit",17,{9,0,12,59,0})
+ send(tycoon,"Edit",17,{8,0,11,123,0})
+ send(tycoon,"Edit",17,{6,0,11,141,0})
+ send(tycoon,"Edit",17,{8,0,13,3,0})
+ send(tycoon,"Edit",17,{9,0,13,4,0})
+ assert(tycoon.attrs.Used==7,"Dual-Helm + Toilet + Ramp + Reactor + Gyro placement failed")
+ send(tycoon,"Wire",17,{3,4,2}) -- CoPilot Helm -> Flush Toilet (CH 2)
+ send(tycoon,"Wire",17,{3,5,3}) -- CoPilot Helm -> Drop Ramp (CH 3)
+ tr.Position=V(2222,2654.4,-3448.5)
+ send(tycoon,"Assemble")
+ assert(tycoon.attrs.Assembled,"Dual-Helm ship failed to assemble")
 end
-print("Co-op building (own stock, zero-dupe, delete protection, KickGuest), universal R rotation & paid Titan Bay 17 OK")
+print("Co-op building (own stock, zero-dupe, delete protection, KickGuest), universal R rotation, Dual-Helm, Wired Toilet/Ramp & paid Titan Bay 17 OK")
 `)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}
