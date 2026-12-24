@@ -470,6 +470,105 @@ local function buildMiningShop()
  print(string.format("[MiningShop] Built 2 MiningTerminal kiosks and %d OreNodes",#oreNodes))
 end
 task.spawn(buildMiningShop)
+local function setupCoffeeExchange()
+ local function ensurePrompt(part,actionText,objectText)
+  if not part or not part:IsA("BasePart") then return end
+  local existing=part:FindFirstChildOfClass("ProximityPrompt")
+  if existing then
+   existing.ActionText=actionText
+   existing.ObjectText=objectText
+   existing.MaxActivationDistance=12
+   existing.KeyboardKeyCode=Enum.KeyCode.F
+   existing.RequiresLineOfSight=false
+   return existing
+  end
+  local prompt=Instance.new("ProximityPrompt")
+  prompt.Name=part.Name.."Prompt"
+  prompt.ActionText=actionText
+  prompt.ObjectText=objectText
+  prompt.MaxActivationDistance=12
+  prompt.KeyboardKeyCode=Enum.KeyCode.F
+  prompt.RequiresLineOfSight=false
+  prompt.HoldDuration=0.14
+  prompt.Parent=part
+  return prompt
+ end
+ local spinTargets={}
+ local spinSeen={}
+ local function scanExchange(folder)
+  if not folder then return end
+  for _,obj in ipairs(folder:GetDescendants()) do
+   if obj.Name=="CoffeeExchangeTerminal" and obj:IsA("BasePart") then
+    ensurePrompt(obj,"Open Coffee Exchange","Aster Coffee Exchange")
+   elseif obj.Name=="ExchangeRoastTerminal" and obj:IsA("BasePart") then
+    ensurePrompt(obj,"Open Roastery","Industrial Roastery")
+   end
+   if (obj:IsA("BasePart") or obj:IsA("Model")) and obj:GetAttribute("AnimTag")=="SpinSlow" and not spinSeen[obj] then
+    spinSeen[obj]=true
+    table.insert(spinTargets,obj)
+   end
+  end
+ end
+ local boundFolder=nil
+ local function bindFolder(folder)
+  if not folder or folder==boundFolder then return end
+  boundFolder=folder
+  scanExchange(folder)
+  folder.DescendantAdded:Connect(function(obj)
+   if obj.Name=="CoffeeExchangeTerminal" and obj:IsA("BasePart") then
+    ensurePrompt(obj,"Open Coffee Exchange","Aster Coffee Exchange")
+   elseif obj.Name=="ExchangeRoastTerminal" and obj:IsA("BasePart") then
+    ensurePrompt(obj,"Open Roastery","Industrial Roastery")
+   end
+   if (obj:IsA("BasePart") or obj:IsA("Model")) and obj:GetAttribute("AnimTag")=="SpinSlow" and not spinSeen[obj] then
+    spinSeen[obj]=true
+    table.insert(spinTargets,obj)
+   end
+  end)
+ end
+ local curMap=workspace:FindFirstChild("Map")
+ if curMap then
+  local ex=curMap:FindFirstChild("Aster Coffee Exchange")
+  if ex then bindFolder(ex) end
+  curMap.ChildAdded:Connect(function(ch)
+   if ch.Name=="Aster Coffee Exchange" then
+    task.wait()
+    bindFolder(ch)
+   end
+  end)
+ else
+  task.spawn(function()
+   local m=workspace:WaitForChild("Map",15)
+   if not m then return end
+   local ex=m:FindFirstChild("Aster Coffee Exchange")
+   if ex then bindFolder(ex) end
+   m.ChildAdded:Connect(function(ch)
+    if ch.Name=="Aster Coffee Exchange" then
+     task.wait()
+     bindFolder(ch)
+    end
+   end)
+  end)
+ end
+ local runSvc=game:GetService("RunService")
+ local spinRate=math.rad(28)
+ runSvc.Heartbeat:Connect(function(dt)
+  if #spinTargets==0 then return end
+  local angle=CFrame.Angles(0,spinRate*math.clamp(dt or 1/60,0,0.1),0)
+  for idx=#spinTargets,1,-1 do
+   local obj=spinTargets[idx]
+   if not obj or not obj.Parent then
+    spinSeen[obj]=nil
+    table.remove(spinTargets,idx)
+   elseif obj:IsA("Model") then
+    obj:PivotTo(obj:GetPivot()*angle)
+   elseif obj:IsA("BasePart") then
+    obj.CFrame=obj.CFrame*angle
+   end
+  end
+ end)
+end
+task.spawn(setupCoffeeExchange)
 local orbitalStation
 signal.OnServerEvent:Connect(function(pl,key,on)
  if key=="DoorToggle" then return end
@@ -766,12 +865,78 @@ task.spawn(function()
  local ok,osMod=pcall(function()return require(script.Parent.OrbitalStation)end)
  if ok and osMod then orbitalStation=osMod osMod(signal) else warn("OrbitalStation init failed",osMod) end
 end)
+local function toVec3(c)
+ if typeof(c)=="Vector3" then return c end
+ if type(c)=="table" then return Vector3.new(c[1] or 0,c[2] or 0,c[3] or 0) end
+ return nil
+end
+local function getPlanetSpec(name,fallbackCenter,fallbackAtmo,fallbackOxygen)
+ local direct=(name=="JAVA-7" and catalog.java7) or (name=="NOVA-9" and catalog.planet) or nil
+ if type(direct)=="table" then
+  local pos=toVec3(direct.center) or fallbackCenter
+  local atmo=type(direct.atmo)=="number" and direct.atmo or fallbackAtmo
+  local hasO2=fallbackOxygen
+  if direct.hasOxygen~=nil then hasO2=(direct.hasOxygen==true) end
+  return pos,atmo,hasO2
+ end
+ local list=(type(catalog.planets)=="table" and catalog.planets) or FALLBACK_PLANETS
+ for _,plSpec in ipairs(list) do
+  if plSpec.name==name then
+   local pos=toVec3(plSpec.center) or fallbackCenter
+   local atmo=type(plSpec.atmo)=="number" and plSpec.atmo or fallbackAtmo
+   local hasO2=fallbackOxygen
+   if plSpec.hasOxygen~=nil then hasO2=(plSpec.hasOxygen==true) end
+   return pos,atmo,hasO2
+  end
+ end
+ return fallbackCenter,fallbackAtmo,fallbackOxygen
+end
+local lastO2Tick=os.clock()
 while task.wait(.5) do
+ local nowTick=os.clock()
+ local dt=math.clamp(nowTick-lastO2Tick,0.1,1.5)
+ lastO2Tick=nowTick
+ local javaPos,javaAtmo,javaO2=getPlanetSpec("JAVA-7",Vector3.new(-6500,2400,-6800),680,true)
+ local novaPos,novaAtmo,novaO2=getPlanetSpec("NOVA-9",Vector3.new(0,2200,-10000),720,false)
  for pl in pairs(active) do
   local char=pl.Character local root=char and char.PrimaryPart
   if root and char:GetAttribute("CheckedIn") and not char:GetAttribute("Flying") and not char:GetAttribute("Piloting") and not char:GetAttribute("PlanetLanded") and not char:GetAttribute("ZeroGEVA") and not char:GetAttribute("OnShipGravity") and root.Position.X*root.Position.X+root.Position.Z*root.Position.Z<950*950 and root.Position.Y<1460 then
    root.AssemblyLinearVelocity=Vector3.zero char:PivotTo(Hotel.start(pl))
    Hotel.message(pl,"Rescue beacon active. You are back in your suite.","Chime")
+  end
+  if root and not char:GetAttribute("Piloting") and not char:GetAttribute("CrewShip") then
+   local pos=root.Position
+   local dJava=(pos-javaPos).Magnitude
+   local dNova=(pos-novaPos).Magnitude
+   local suitO2=char:GetAttribute("SuitO2")
+   if type(suitO2)~="number" then suitO2=100 end
+   if dJava<=javaAtmo then
+    if javaO2 then
+     suitO2=math.min(100,suitO2+18*dt)
+     char:SetAttribute("SuitO2",suitO2)
+     char:SetAttribute("AtmoO2State","BREATHABLE")
+    else
+     suitO2=math.max(0,suitO2-3.5*dt)
+     char:SetAttribute("SuitO2",suitO2)
+     char:SetAttribute("AtmoO2State","TOXIC_NO_O2")
+    end
+   elseif dNova<=novaAtmo then
+    if novaO2 then
+     suitO2=math.min(100,suitO2+18*dt)
+     char:SetAttribute("SuitO2",suitO2)
+     char:SetAttribute("AtmoO2State","BREATHABLE")
+    else
+     suitO2=math.max(0,suitO2-3.5*dt)
+     char:SetAttribute("SuitO2",suitO2)
+     char:SetAttribute("AtmoO2State","TOXIC_NO_O2")
+    end
+   else
+    if pos.X*pos.X+pos.Z*pos.Z<560*560 and pos.Y>1520 and pos.Y<1980 then
+     char:SetAttribute("AtmoO2State","SAFE")
+    else
+     char:SetAttribute("AtmoO2State",nil)
+    end
+   end
   end
  end
 end

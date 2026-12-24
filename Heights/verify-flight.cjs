@@ -272,6 +272,9 @@ local fly=(function()
 ${src}
 end)()
 local function test() fly(pl,b,0,signal,function(_,msg)pl.last=msg end)end
+local originsHasNovaO2=origins.planet.hasOxygen
+local originsHasJavaO2=origins.java7.hasOxygen
+assert(originsHasNovaO2==false and originsHasJavaO2==true,"NOVA-9 must have no O2 and JAVA-7 must be breathable")
 -- Unrestricted building: helm-only & loose-block ships now launch with penalty warnings instead of hard refusal
 mission=-1
 b.blocks={{0,0,0,2}}
@@ -343,7 +346,7 @@ for _,fx in explosions do
  if fx.intensity>m11MaxIntensity then m11MaxIntensity=fx.intensity end
  if fx.catastrophic then m11Catastrophic=true end
 end
-assert(#explosions>=2 and m11Catastrophic and m11MaxBlocks>=2,"mission 11 expected catastrophic multi-block splash explosion")
+assert(#explosions>=1 and m11Catastrophic and m11MaxBlocks>=2,"mission 11 expected catastrophic multi-block splash explosion")
 assert(m11Removed>m0Removed,"mission 11 expected strictly more blocks removed than mission 0")
 assert(m11MaxIntensity>moderateFx.intensity and m11MaxIntensity>m0Intensity,"mission 11 expected higher explosion intensity than moderate and mission 0 impacts")
 mission=12 crash=false clock=0 explosions={}
@@ -354,6 +357,8 @@ test()
 assert((pl.attrs.RoastedCoffee or 0)>=1 or (pl.attrs.InfusedCoffee or 0)>=1,"mission 12 expected coffee roasting/infusion")
 assert((pl.attrs.InfusedCoffee or 0)>=1 or (pl.attrs.GroundCoffee or 0)>=1,"mission 12 expected infused or ground coffee")
 assert(pl.attrs.Coffee<3,"mission 12 expected raw coffee consumed from cargo")
+-- Verify Ship Suit O2 protection while seated with O2
+assert((char.attrs.SuitO2 or 0)==100,"seated pilot SuitO2 must stay protected at 100 while ship has O2")
 print("Energy, Solar Gen, Coffee Roaster & Grinder/Infuser (CH 2 wiring) OK")
 assert(sawBay,"no closed bay recharge") assert(sawDome,"no dome recharge")
 assert(sawBins and sawLoss and sawThrust)

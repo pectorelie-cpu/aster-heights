@@ -45,11 +45,12 @@ channels={
   {"VESPER UNION","Vesper Reach","c6a4ff","The night shift built a city inside a silent relay. Its founders kept the last message from Earth playing until dawn."}
  },
  colors={{"Graphite","303d48"},{"Porcelain","dfd8c8"},{"Saffron","ce8538"},{"Oxide","ae4940"},{"Lagoon","257c82"},{"Iris","78699a"}},
- planet={name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128},
+ planet={name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128,hasOxygen=false,atmoLabel="TOXIC SULFUR — NO O2",o2RefillRate=0},
  planets={
-  {name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",coffeeLabel="Alba Volcanic Beans",accent="ffb971"},
-  {name="JAVA-7",center={-6500,2400,-6800},radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",coffeeLabel="Java Bio-Crystal Beans",accent="66e896"}
+  {name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",coffeeLabel="Alba Volcanic Beans",accent="ffb971",hasOxygen=false,atmoLabel="TOXIC SULFUR — NO O2",o2RefillRate=0},
+  {name="JAVA-7",center={-6500,2400,-6800},radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",coffeeLabel="Java Bio-Crystal Beans",accent="66e896",hasOxygen=true,atmoLabel="BREATHABLE BIO-O2",o2RefillRate=18}
  },
+ coffeeExchange={name="Aster Coffee Exchange",center={400,1700,-60},bonus=1.25,bonusLabel="+25% DIRECT ROASTERY BONUS"},
  coffeeGrades={
   {key="AlbaRaw",name="Alba Raw Beans",origin="NOVA-9",sellPerKg=12,unit="g",color="d2a97e"},
   {key="AlbaRoasted",name="Alba Roasted",origin="NOVA-9",sellPerKg=240,unit="g",color="ffb971"},
@@ -86,4 +87,5 @@ for _,item in origins.consumables do
  consumableByKey[item.key]=item
 end
 origins.consumableByKey=consumableByKey
+origins.java7=origins.planets[2]
 return origins

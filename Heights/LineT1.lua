@@ -296,4 +296,158 @@ function T.bind(line,count,server,visuals)
   return cars
  end
 end
+-- Line T2: Hotel East <-> Aster Coffee Exchange (completely separate from T1).
+do
+ local function vecLen(d)
+  return math.sqrt(d.X*d.X+d.Y*d.Y+d.Z*d.Z)
+ end
+ local knots={
+  {V(34,1606,-155),V(60,0,0)},
+  {V(115,1628,-98),V(70,22,18)},
+  {V(240,1678,-98),V(75,22,12)},
+  {V(342,1706,-60),V(60,0,0)},
+ }
+ local nSeg=#knots-1
+ local function basePoint(s)
+  s=math.clamp(s,0,1)
+  local scaled=s*nSeg
+  local idx=math.min(nSeg,math.floor(scaled)+1)
+  local u=scaled-(idx-1)
+  local p0,t0=knots[idx][1],knots[idx][2]
+  local p1,t1=knots[idx+1][1],knots[idx+1][2]
+  local r=1-u
+  local h00=r*r*(1+2*u)
+  local h10=u*r*r
+  local h01=u*u*(3-2*u)
+  local h11=-r*u*u
+  return p0*h00+p1*h01+t0*h10+t1*h11
+ end
+ local arc={{0,knots[1][1]}}
+ local samples=96
+ for k=1,samples do
+  local pt=basePoint(k/samples)
+  local last=arc[#arc]
+  arc[#arc+1]={last[1]+vecLen(pt-last[2]),pt}
+ end
+ local totalLen=arc[#arc][1]
+ local T2={
+  stations={"HOTEL EAST","COFFEE EXCHANGE"},
+  cycle=56,
+  dwell=8,
+  trains=2,
+  knots=knots,
+ }
+ -- Station T2-02 Coffee Exchange platform sits at X=328 (track ends at X=342),
+ -- so dock the arriving tram centered beside the platform at s=0.96 (~X=328).
+ local DOCK_END_S=0.96
+ local function pointByS(s)
+  s=math.clamp(s,0,1)
+  local d=s*totalLen
+  local lo,hi=1,#arc
+  while hi-lo>1 do
+   local mid=math.floor((lo+hi)/2)
+   if arc[mid][1]<=d then lo=mid else hi=mid end
+  end
+  local a,b=arc[lo],arc[hi]
+  local span=b[1]-a[1]
+  if span<=1e-6 then return a[2] end
+  return a[2]+(b[2]-a[2])*((d-a[1])/span)
+ end
+ function T2.point(u)
+  u=u%2
+  local s=(u<=1) and (u*DOCK_END_S) or ((2-u)*DOCK_END_S)
+  return pointByS(s)
+ end
+ function T2.frame(u)
+  u=u%2
+  local s=(u<=1) and (u*DOCK_END_S) or ((2-u)*DOCK_END_S)
+  local eps=0.004
+  local s0=math.max(0,s-eps)
+  local s1=math.min(1,s+eps)
+  local a=pointByS(s)
+  local tangent=pointByS(s1)-pointByS(s0)
+  if vecLen(tangent)<1e-5 then tangent=V(60,0,0) end
+  return F(a,a+tangent)
+ end
+ function T2.seat(n)
+  local side=(n%2==1) and -1 or 1
+  local row=math.ceil(n/2)
+  local z=({-6,6,-2,2})[((row-1)%4)+1]
+  return F(side*2.8,2.8,z)*A(0,side*math.pi/2,0)
+ end
+ function T2.schedule(t,id,total)
+  local nTrains=total or T2.trains
+  local half=T2.cycle*0.5
+  local travelDur=half-T2.dwell
+  local elapsed=(t or 0)+((id or 1)-1)*(T2.cycle/nTrains)
+  local phase=elapsed%T2.cycle
+  local leg=(phase<half) and 0 or 1
+  local localT=phase%half
+  if localT<T2.dwell then
+   local stIdx=leg+1
+   local nxtIdx=(leg==0) and 2 or 1
+   local raw=math.clamp(math.min(localT,T2.dwell-localT)/1.0,0,1)
+   local dwellFrac=raw*raw*(3-2*raw)
+   local state=(localT<1.0 and "OPENING") or (localT>T2.dwell-1.0 and "CLOSING") or "BOARDING"
+   return {
+    pos=T2.point(leg),
+    u=leg,
+    station=T2.stations[stIdx],
+    stationIndex=stIdx,
+    nextStation=T2.stations[nxtIdx],
+    nextIndex=nxtIdx,
+    eta=math.max(0,T2.dwell-localT),
+    state=state,
+    dwellFrac=dwellFrac,
+    dir=(leg==0) and 1 or -1,
+    localT=localT,
+   }
+  else
+   local f=math.clamp((localT-T2.dwell)/travelDur,0,1)
+   local eased=0.5-0.5*math.cos(f*math.pi)
+   local u=(leg==0) and eased or (1+eased)
+   local nxtIdx=(leg==0) and 2 or 1
+   return {
+    pos=T2.point(u),
+    u=u,
+    station=T2.stations[nxtIdx],
+    stationIndex=nxtIdx,
+    nextStation=T2.stations[nxtIdx],
+    nextIndex=nxtIdx,
+    eta=math.max(0,half-localT),
+    state="IN_TRANSIT",
+    dwellFrac=0,
+    dir=(leg==0) and 1 or -1,
+    localT=localT,
+   }
+  end
+ end
+ function T2.arrival(t,stationIdx,total)
+  local nTrains=total or T2.trains
+  local half=T2.cycle*0.5
+  local bestEta=T2.cycle
+  local bestState="IN_TRANSIT"
+  local bestLocal=0
+  local targetLeg=(stationIdx==2) and 1 or 0
+  for id=1,nTrains do
+   local elapsed=(t or 0)+(id-1)*(T2.cycle/nTrains)
+   local phase=elapsed%T2.cycle
+   local leg=(phase<half) and 0 or 1
+   local localT=phase%half
+   if leg==targetLeg and localT<T2.dwell then
+    local st=(localT<1.0 and "OPENING") or (localT>T2.dwell-1.0 and "CLOSING") or "BOARDING"
+    return math.max(0,T2.dwell-localT),true,st,localT
+   end
+   local arrivePhase=targetLeg*half
+   local waitTime=(arrivePhase-phase)%T2.cycle
+   if waitTime<bestEta then
+    bestEta=waitTime
+    bestLocal=localT
+    bestState=(waitTime<=5) and "APPROACHING" or "NEXT TRAIN"
+   end
+  end
+  return bestEta,false,bestState,bestLocal
+ end
+ T.t2=T2
+end
 return T

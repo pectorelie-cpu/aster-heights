@@ -6,8 +6,8 @@ remote.Parent=game.ReplicatedStorage
 local function mag(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
 local function unit(v) local m=mag(v) return m>1e-5 and v/m or V(0,1,0) end
 local function vdot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
-local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME=V(0,2200,-10000),560,1500,720,"NOVA-9"
-local J_CENTER,J_RAD,J_SOI,J_ATMO,J_NAME=V(-6500,2400,-6800),500,1400,680,"JAVA-7"
+local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME,P_HAS_O2=V(0,2200,-10000),560,1500,720,"NOVA-9",false
+local J_CENTER,J_RAD,J_SOI,J_ATMO,J_NAME,J_HAS_O2=V(-6500,2400,-6800),500,1400,680,"JAVA-7",true
 local A_CENTER,A_NAME,A_PAD_RAD=V(2200,2650,-3200),"AETHERIA",240
 local TITAN_SORTIE_BASE,TITAN_SORTIE_PER_BLOCK,TITAN_SORTIE_CAP,TITAN_COOP_BONUS,TITAN_MINING_MULT=450,15,2500,0.50,2.5
 do
@@ -17,6 +17,7 @@ do
    local p=cat.planet
    P_CENTER=V(p.center[1],p.center[2],p.center[3])
    P_RAD=p.radius P_SOI=p.soi P_ATMO=p.atmo P_NAME=p.name
+   if p.hasOxygen~=nil then P_HAS_O2=p.hasOxygen==true end
   end
   if type(cat.planets)=="table" then
    for _,p in cat.planets do
@@ -24,9 +25,11 @@ do
      if p.name=="NOVA-9" then
       P_CENTER=V(p.center[1],p.center[2],p.center[3])
       P_RAD=p.radius or P_RAD P_SOI=p.soi or P_SOI P_ATMO=p.atmo or P_ATMO P_NAME=p.name
+      if p.hasOxygen~=nil then P_HAS_O2=p.hasOxygen==true end
      elseif p.name=="JAVA-7" then
       J_CENTER=V(p.center[1],p.center[2],p.center[3])
       J_RAD=p.radius or J_RAD J_SOI=p.soi or J_SOI J_ATMO=p.atmo or J_ATMO J_NAME=p.name
+      if p.hasOxygen~=nil then J_HAS_O2=p.hasOxygen==true end
      end
     end
    end
@@ -71,7 +74,11 @@ local function isHelm(k)
 end
 local function isEngine(k)
  if CB and CB.isEngine then return CB.isEngine(k) end
- return k==3 or (k>=47 and k<=52)
+ return k==3 or (k>=47 and k<=52) or k==148 or k==149
+end
+local function isDrill(k)
+ if CB and CB.isDrill then return CB.isDrill(k) end
+ return k==9 or k==89 or k==90 or (k>=143 and k<=147)
 end
 local function isRetro(k)
  if CB and CB.isRetro then return CB.isRetro(k) end
@@ -83,6 +90,51 @@ local function isGyro(k)
 end
 local function blockSpec(k)
  return CB and CB.get and CB.get(k) or nil
+end
+local FALLBACK_MASS={
+ [1]=2.5,[2]=3.0,[3]=1.5,[4]=1.0,[5]=1.0,[6]=2.0,[7]=2.0,[8]=2.5,
+ [9]=3.0,[10]=2.0,[11]=1.2,[12]=1.2,[13]=3.0,[14]=3.0,[15]=0.6,[16]=1.4,[17]=3.2,
+ [143]=2.2,[144]=6.5,[145]=5.0,[146]=15.0,[147]=22.0,[148]=10.0,[149]=24.0
+}
+local function blockMass(k)
+ if CB and CB.mass then
+  local m=CB.mass(k)
+  if type(m)=="number" and m>0 then return m end
+ end
+ local s=blockSpec(k)
+ if s and type(s.mass)=="number" and s.mass>0 then return s.mass end
+ return FALLBACK_MASS[k] or 2.0
+end
+local FALLBACK_MAX_SPEED={
+ [48]=340,[49]=400,[50]=400,[51]=450,[52]=500,[148]=450,[149]=520
+}
+local function engineMaxSpeed(k)
+ if CB and CB.maxSpeed then
+  local ms=CB.maxSpeed(k)
+  if type(ms)=="number" and ms>0 then return ms end
+ end
+ local s=blockSpec(k)
+ if s and type(s.maxSpeed)=="number" and s.maxSpeed>0 then return s.maxSpeed end
+ return FALLBACK_MAX_SPEED[k] or 300
+end
+local FALLBACK_DRILL={
+ [9]={yield=1,range=95,bore=9,bean=1},
+ [89]={yield=3,range=95,bore=9,bean=1},
+ [90]={yield=5,range=160,bore=9,bean=1},
+ [143]={yield=1,range=85,bore=7,bean=1},
+ [144]={yield=3,range=105,bore=10,bean=1.35},
+ [145]={yield=4,range=185,bore=8,bean=1},
+ [146]={yield=7,range=125,bore=14,bean=1},
+ [147]={yield=10,range=240,bore=16,bean=1.6},
+}
+local function drillProps(k)
+ local s=blockSpec(k)
+ local fb=FALLBACK_DRILL[k] or FALLBACK_DRILL[9]
+ local dy=(s and (s.drillYield or s.yield)) or fb.yield
+ local dr=(s and s.range) or fb.range
+ local bore=(s and (s.boreRadius or s.bore)) or fb.bore
+ local bean=(s and (s.beanBonus or s.bean)) or fb.bean
+ return dy,dr,bore,bean
 end
 local function blockMaxHp(k)
  local s=blockSpec(k)
@@ -342,6 +394,81 @@ return function(pl,b,x,signal,say)
  for _,p in b.build:GetChildren() do
   if p:GetAttribute("Stick") then table.insert(controls,p) end
  end
+ local function computeLivePipeGraph()
+  if not (CB and CB.computeConveyorGraph) then return nil end
+  local activeBlocks={}
+  local origToNew={}
+  local newToOrig={}
+  for i,blk in b.blocks do
+   if hp[i] and hp[i]>0 then
+    local ni=#activeBlocks+1
+    activeBlocks[ni]=blk
+    origToNew[i]=ni
+    newToOrig[ni]=i
+   end
+  end
+  local okG,raw=pcall(CB.computeConveyorGraph,activeBlocks)
+  if not okG or type(raw)~="table" then return nil end
+  local function remapFed(src)
+   local out={}
+   if type(src)=="table" then
+    for ni,fed in pairs(src) do
+     local oi=newToOrig[ni]
+     if oi~=nil then out[oi]=fed end
+    end
+   end
+   return out
+  end
+  local remappedComp={}
+  if type(raw.compOf)=="table" then
+   for ni,cid in pairs(raw.compOf) do
+    local oi=newToOrig[ni]
+    if oi~=nil then remappedComp[oi]=cid end
+   end
+  end
+  return {
+   compOf=remappedComp,
+   networkCount=raw.networkCount,
+   drillFed=remapFed(raw.drillFed),
+   engineFuelFed=remapFed(raw.engineFuelFed),
+   fuelTankFed=remapFed(raw.fuelTankFed),
+   o2TankFed=remapFed(raw.o2TankFed),
+   roasterFed=remapFed(raw.roasterFed),
+   infuserFed=remapFed(raw.infuserFed),
+   weaponFed=remapFed(raw.weaponFed),
+   refineryFed=remapFed(raw.refineryFed),
+   o2GenFed=remapFed(raw.o2GenFed),
+   warnings=raw.warnings or {},
+   isConnected=function(a,d)
+    local na,nd=origToNew[a],origToNew[d]
+    if not (na and nd) or not raw.isConnected then return false end
+    return raw.isConnected(na,nd)
+   end,
+   hasSource=function(oi,roleSet)
+    local ni=origToNew[oi]
+    if not ni or not raw.hasSource then return false end
+    return raw.hasSource(ni,roleSet)
+   end,
+  }
+ end
+ local pipeGraph=computeLivePipeGraph()
+ local hasExtFuel=false
+ local function calcShipCargoKg()
+  local usedG=0
+  if type(b.shipCargo)=="table" then
+   for ck,cv in pairs(b.shipCargo) do
+    if type(cv)=="number" and cv>0 then
+     if ck=="AlbaRaw" or ck=="AlbaRoasted" or ck=="AlbaGround" or ck=="AlbaInfused"
+      or ck=="JavaRaw" or ck=="JavaRoasted" or ck=="JavaGround" or ck=="JavaInfused" then
+      usedG+=cv
+     else
+      usedG+=cv*1000
+     end
+    end
+   end
+  end
+  return usedG/1000
+ end
  -- Each row is a physical module index, quantity and limit. Keep the cockpit
  -- reserves for last, so losing a full external tank actually costs its contents.
  local bins={{{cockpit,180,180}},{{cockpit,100,100}},{{cockpit,0,5}},{{cockpit,40,40}}}
@@ -349,13 +476,18 @@ return function(pl,b,x,signal,say)
   local k=v[4]
   local spec=blockSpec(k)
   if k==6 or k==84 or k==85 then
-   local limit=(spec and spec.o2) or (k==84 and 60 or k==85 and 450 or 120)
-   table.insert(bins[1],{i,limit,limit})
+   if not pipeGraph or not pipeGraph.o2TankFed or pipeGraph.o2TankFed[i]~=false then
+    local limit=(spec and spec.o2) or (k==84 and 60 or k==85 and 450 or 120)
+    table.insert(bins[1],{i,limit,limit})
+   end
   elseif k==7 or k==86 or k==87 then
-   local limit=(spec and spec.fuel) or (k==86 and 45 or k==87 and 340 or 80)
-   table.insert(bins[2],{i,limit,limit})
-  elseif k==8 or k==92 or k==93 then
-   local limit=(spec and spec.cargo) or (k==92 and 12 or k==93 and 180 or 25)
+   hasExtFuel=true
+   if not pipeGraph or not pipeGraph.fuelTankFed or pipeGraph.fuelTankFed[i]~=false then
+    local limit=(spec and spec.fuel) or (k==86 and 45 or k==87 and 340 or 80)
+    table.insert(bins[2],{i,limit,limit})
+   end
+  elseif k==8 or k==92 or k==93 or (k>=116 and k<=121) then
+   local limit=(spec and spec.cargo) or (k==92 and 12 or k==93 and 180 or k==116 and 20 or k==117 and 25 or k==118 and 90 or k==119 and 220 or k==120 and 520 or k==121 and 35 or 25)
    table.insert(bins[3],{i,0,limit})
   end
   local eCap=(spec and spec.energy) or (k==10 and 150 or k==37 and 60 or k==38 and 420 or k==39 and 950 or k==42 and 80 or k==43 and 220 or k==44 and 500 or k==45 and 1800 or k==58 and 150 or 0)
@@ -402,8 +534,13 @@ return function(pl,b,x,signal,say)
   local okSW,s=pcall(SW.newSession,pl,b,cockpit,signal,notify)
   if okSW and s then swSess=s end
  end
+ local function isBreathableEnv(src)
+  return src=="DOME" or src=="BAY" or src==A_NAME or src=="JAVA-7 O2" or src=="NOVA-9 O2"
+ end
  local function o2Source(p)
   local src=atmosphere(p)
+  if src==P_NAME then return P_HAS_O2 and (P_NAME.." O2") or (P_NAME.." (NO O2)") end
+  if src==J_NAME then return J_HAS_O2 and (J_NAME.." O2") or (J_NAME.." (NO O2)") end
   if src=="VACUUM" and aetheriaLanded then return A_NAME end
   if src=="VACUUM" and swSess and swSess.pressurized then return "CABIN" end
   return src
@@ -472,7 +609,7 @@ return function(pl,b,x,signal,say)
    end
   end
   if hasTarget then return false end
-  if kind==9 or kind==89 or kind==90 then return st.drill or hasBit(st.chMask,1)
+  if isDrill(kind) then return st.drill or hasBit(st.chMask,1)
   elseif kind==91 then return hasBit(st.chMask,1)
   elseif kind==13 or kind==14 or kind==94 or kind==95 or kind==67 then return hasBit(st.chMask,2)
   elseif kind==15 or kind==32 or kind==33 or kind==34 or kind==35 or kind==68 then return hasBit(st.chMask,3)
@@ -495,6 +632,9 @@ return function(pl,b,x,signal,say)
   end
  end
  local nextManifest=0
+ local lastTotalMass,lastShipMaxSpeed,lastAccelRate=0,65,0
+ local lastDrillPipeOk,lastFuelPipeOk,lastO2PipeOk=true,true,true
+ local lastPipeWarn=""
  local function telemetry()
   local air,airMax=totals(bins[1])
   local fuel,fuelMax=totals(bins[2])
@@ -519,7 +659,8 @@ return function(pl,b,x,signal,say)
    for idx in pairs(swSess.weapons or {}) do if hp[idx] and hp[idx]>0 then wCount+=1 end end
    for idx in pairs(swSess.turrets or {}) do if hp[idx] and hp[idx]>0 then tCount+=1 end end
   end
-  local summary={air,fuel,fuelMax,cargo,cargoMax,airMax,o2Source(cf.Position)}
+  local curO2Env=o2Source(cf.Position)
+  local summary={air,fuel,fuelMax,cargo,cargoMax,airMax,curO2Env}
   if t>=nextManifest then
    summary[8]=bins
    nextManifest=t+.25
@@ -529,8 +670,9 @@ return function(pl,b,x,signal,say)
   summary[11]=genRate
   summary[12]=st.chMask or 0
   summary[13]={roasters,infusers,lights,shields,crewCount}
-  local pipeOk=not (swSess and swSess.pipeOk==false)
-  local pipeWarn=(swSess and type(swSess.pipeWarn)=="string" and swSess.pipeWarn) or ""
+  local swPipeOk=not (swSess and swSess.pipeOk==false)
+  local pipeOk=swPipeOk and lastDrillPipeOk and lastFuelPipeOk and lastO2PipeOk
+  local pipeWarn=(lastPipeWarn~="" and lastPipeWarn) or (swSess and type(swSess.pipeWarn)=="string" and swSess.pipeWarn) or ""
   local ammoLoaded,ammoMagMax,ammoReserve=0,0,0
   if swSess then
    for idx,tur in pairs(swSess.turrets or {}) do
@@ -560,7 +702,18 @@ return function(pl,b,x,signal,say)
     end
    end
   end
+  local atmoO2Code
+  if isBreathableEnv(curO2Env) then
+   atmoO2Code="BREATHABLE"
+  elseif curO2Env==P_NAME.." (NO O2)" or curO2Env==J_NAME.." (NO O2)" then
+   atmoO2Code="NO_O2"
+  elseif air>0 then
+   atmoO2Code="SHIP_O2"
+  else
+   atmoO2Code="VACUUM"
+  end
   summary[14]={swSess and swSess.pressurized or false,gravOn or false,gearDown or false,swSess and swSess.ammo or 0,wCount,tCount,pipeOk,pipeWarn,ammoLoaded,ammoMagMax,ammoReserve,cabinPressure,hasCoPilot}
+  summary[15]={math.floor(lastTotalMass*10+0.5)/10,math.floor(lastShipMaxSpeed+0.5),math.floor(lastAccelRate+0.5),atmoO2Code,lastDrillPipeOk,lastFuelPipeOk,lastO2PipeOk}
   return summary
  end
  local depleted=false
@@ -586,10 +739,27 @@ return function(pl,b,x,signal,say)
    local brakes,engines,drills,solars=0,0,0,0
    local blockedLiveEngines=0
    local engineThrust,gyroTorque,solarGen,reactorGen,drillYieldSum,activeDrillYield,drillRange=0,0,0,0,0,0,95
+   local connActiveYield,connActiveRange,connActiveBore,connActiveBean=0,0,7,1
+   local connAllYield,connAllRange,connAllBore,connAllBean=0,0,7,1
+   local totalMass,shipMaxSpeed=0,0
+   local drillPipeOkNow,fuelPipeOkNow,o2PipeOkNow=true,true,true
+   local livePipeWarn=""
    for i,v in b.blocks do
     if hp[i]<=0 then continue end
     local k=v[4]
     local spec=blockSpec(k)
+    totalMass+=blockMass(k)
+    if k==6 or k==84 or k==85 then
+     if pipeGraph and pipeGraph.o2TankFed and pipeGraph.o2TankFed[i]==false then
+      o2PipeOkNow=false
+      if livePipeWarn=="" then livePipeWarn="O2 TANK NOT PIPED TO COCKPIT" end
+     end
+    elseif k==7 or k==86 or k==87 then
+     if pipeGraph and pipeGraph.fuelTankFed and pipeGraph.fuelTankFed[i]==false then
+      fuelPipeOkNow=false
+      if livePipeWarn=="" then livePipeWarn="FUEL TANK NOT PIPED TO COCKPIT" end
+     end
+    end
     if isRetro(k) then
      local br=(spec and spec.brake) or (k==53 and 0.7 or k==54 and 2.5 or 1)
      if analysis and analysis.blockedRetros and analysis.blockedRetros[i] then
@@ -598,23 +768,47 @@ return function(pl,b,x,signal,say)
      brakes+=br
     elseif isEngine(k) then
      engines+=1
-     local th=((spec and spec.thrust) or (k==47 and 24 or k==48 and 48 or k==49 and 160 or k==50 and 115 or k==51 and 240 or k==52 and 520 or 47))/47
+     local th=((spec and spec.thrust) or (k==47 and 24 or k==48 and 48 or k==49 and 160 or k==50 and 115 or k==51 and 240 or k==52 and 520 or k==148 and 185 or k==149 and 420 or 47))/47
      if analysis and analysis.blockedEngines and analysis.blockedEngines[i] then
       th*=0.50
       blockedLiveEngines+=1
      end
+     if pipeGraph and pipeGraph.engineFuelFed and pipeGraph.engineFuelFed[i]==false and (hasExtFuel or #b.blocks>8) then
+      th*=0.55
+      fuelPipeOkNow=false
+      if livePipeWarn=="" then livePipeWarn="ENGINE #"..tostring(i).." NEEDS FUEL PIPE" end
+     end
      engineThrust+=th
+     local ms=engineMaxSpeed(k)
+     if ms>shipMaxSpeed then shipMaxSpeed=ms end
      if not engine or hp[i]>(hp[engine] or 0) then engine=i end
     elseif isGyro(k) then
      gyroTorque+=(spec and spec.torque) or (k==55 and 0.8 or k==56 and 3 or k==57 and 7 or 1)
      if not gyro or hp[i]>(hp[gyro] or 0) then gyro=i end
-    elseif k==9 or k==89 or k==90 then
+    elseif isDrill(k) then
      drills+=1
-     local dy=(spec and spec.drillYield) or (k==89 and 3 or k==90 and 5 or 1)
+     local dy,dr,bore,bean=drillProps(k)
      drillYieldSum+=dy
-     local dr=(spec and spec.range) or (k==90 and 160 or 95)
      if dr>drillRange then drillRange=dr end
-     if moduleActive(i,k) then activeDrillYield+=dy end
+     local fed=(not pipeGraph or not pipeGraph.drillFed or pipeGraph.drillFed[i]==true)
+     if not fed then
+      drillPipeOkNow=false
+      if livePipeWarn=="" then livePipeWarn="DRILL #"..tostring(i).." NOT PIPED TO CARGO" end
+     else
+      connAllYield+=dy
+      if dr>connAllRange then connAllRange=dr end
+      if bore>connAllBore then connAllBore=bore end
+      if bean>connAllBean then connAllBean=bean end
+     end
+     if moduleActive(i,k) then
+      activeDrillYield+=dy
+      if fed then
+       connActiveYield+=dy
+       if dr>connActiveRange then connActiveRange=dr end
+       if bore>connActiveBore then connActiveBore=bore end
+       if bean>connActiveBean then connActiveBean=bean end
+      end
+     end
     elseif k==11 or k==40 then
      solars+=1
      solarGen+=(spec and spec.genRate) or (k==40 and 32 or 18)
@@ -643,11 +837,30 @@ return function(pl,b,x,signal,say)
      overlap.FilterDescendantsInstances=filter.FilterDescendantsInstances
     end
    end
+   local shipCargoKg=calcShipCargoKg()
+   totalMass+=shipCargoKg*0.015
    local hasEngine=(engine~=nil and (hp[engine] or 0)>0 and engines>0 and engineThrust>0)
    local hasGyro=(gyro~=nil and (hp[gyro] or 0)>0 and gyroTorque>0)
+   shipMaxSpeed=hasEngine and math.max(300,shipMaxSpeed) or 65
+   local massMult=math.clamp(26.5/(totalMass+14),0.15,1.15)
+   local activeEngines=math.min(24,engineThrust)
+   local accelRate=hasEngine and (47*activeEngines*massMult) or (47*0.22)
+   lastTotalMass=totalMass
+   lastShipMaxSpeed=shipMaxSpeed
+   lastAccelRate=accelRate
+   lastDrillPipeOk=drillPipeOkNow
+   lastFuelPipeOk=fuelPipeOkNow
+   lastO2PipeOk=o2PipeOkNow
+   lastPipeWarn=livePipeWarn
    local fuelBurnMult=(blockedLiveEngines>0 and engines>0) and (1+0.35*(blockedLiveEngines/math.max(1,engines))) or 1
    local curSource=atmosphere(cf.Position)
    local o2Env=o2Source(cf.Position)
+   if seated() and totals(bins[1])>0 and char and char.SetAttribute then
+    pcall(function()
+     char:SetAttribute("SuitO2",100)
+     char:SetAttribute("CabinO2State","SHIP O2")
+    end)
+   end
    genRate=1.5+((curSource=="BAY" or curSource=="DOME") and (solarGen/3) or solarGen)+reactorGen
    adjust(bins[4],genRate*dt)
    updateSpotlights(dt)
@@ -690,7 +903,11 @@ return function(pl,b,x,signal,say)
    local localUp=unit(pVec)
    local prevCF=cf
    if shipParked then
-    if o2Env~="VACUUM" then adjust(bins[1],12*dt) end
+    if isBreathableEnv(o2Env) then
+     adjust(bins[1],(o2Env=="JAVA-7 O2" and 18 or 14)*dt)
+    elseif o2Env~="CABIN" then
+     adjust(bins[1],-1*dt)
+    end
     vel=V()
     st.disembark=false st.autoLand=false st.drill=false st.land=false autoLanding=false
     if cp then cp.autoLand=false cp.land=false cp.request=false end
@@ -724,6 +941,11 @@ return function(pl,b,x,signal,say)
      notify("LOW ENERGY — ADD BATTERIES / GENERATORS")
     else
      adjust(bins[4],-2.5)
+     local connectedDrillYield=effDrill and connAllYield or connActiveYield
+     local connectedDrillRange=effDrill and connAllRange or connActiveRange
+     local connectedBoreRadius=effDrill and connAllBore or connActiveBore
+     local connectedBeanBonus=effDrill and connAllBean or connActiveBean
+     local useRange=(connectedDrillYield>0 and connectedDrillRange>0) and connectedDrillRange or drillRange
      local hit
      if workspace.Raycast then
       local okR,pr=pcall(function()
@@ -732,7 +954,7 @@ return function(pl,b,x,signal,say)
        rp.FilterDescendantsInstances={workspace.Terrain}
        return rp
       end)
-      if okR and pr then hit=workspace:Raycast(cf.Position,cf.LookVector*drillRange,pr) end
+      if okR and pr then hit=workspace:Raycast(cf.Position,cf.LookVector*useRange,pr) end
      end
      if hit then
       local hp0=hit.Position
@@ -740,45 +962,55 @@ return function(pl,b,x,signal,say)
       local inJava=mag(hp0-J_CENTER)<=J_ATMO
       local inOuterAster=hp0.X*hp0.X+hp0.Z*hp0.Z>460*460 or hp0.Y<1515
       if inNova or inJava or inOuterAster then
-       pcall(function() workspace.Terrain:FillBall(hp0,9,Enum.Material.Air) end)
-       local dy=math.min(12,activeDrillYield>0 and activeDrillYield or drillYieldSum)
-       local yield=3*dy
-       if isTitan then yield=math.ceil(yield*TITAN_MINING_MULT) end
-       pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
-       if inNova or inJava then
-        local beanKey=inNova and "AlbaRaw" or "JavaRaw"
-        local beans=math.floor(math.random(350,700)*dy)
-        if isTitan then beans=math.ceil(beans*TITAN_MINING_MULT) end
-        local _,cargoMax=totals(bins[3])
-        local usedG=0
-        b.shipCargo=b.shipCargo or {}
-        for ck,cv in pairs(b.shipCargo) do
-         if type(cv)=="number" and cv>0 then
-          if ck=="AlbaRaw" or ck=="AlbaRoasted" or ck=="AlbaGround" or ck=="AlbaInfused"
-           or ck=="JavaRaw" or ck=="JavaRoasted" or ck=="JavaGround" or ck=="JavaInfused" then
-           usedG+=cv
-          else
-           usedG+=cv*1000
-          end
-         end
-        end
-        local roomG=math.max(0,math.floor(cargoMax*1000-usedG))
-        local toShip=math.min(beans,roomG)
-        if toShip>0 then
-         b.shipCargo[beanKey]=(b.shipCargo[beanKey] or 0)+toShip
-         local newKg=math.floor((usedG+toShip)/10+0.5)/100
-         if b.build and b.build.SetAttribute then
-          pcall(function() b.build:SetAttribute("ShipCargoKg",newKg) end)
-         end
-        end
-        local overflow=beans-toShip
-        if overflow>0 then
-         pl:SetAttribute(beanKey,(pl:GetAttribute(beanKey) or 0)+overflow)
-        end
-        notify(string.format("+%d Ore  +%dg %s",yield,beans,beanKey))
-       end
        drillHit=hp0
        drillActiveUntil=t+.36
+       if connectedDrillYield<=0 then
+        notify("DRILL NOT PIPED TO CARGO POD OR COCKPIT — MATERIALS LOST!")
+       else
+        pcall(function() workspace.Terrain:FillBall(hp0,connectedBoreRadius,Enum.Material.Air) end)
+        local dy=math.min(20,connectedDrillYield)
+        local yield=3*dy
+        if isTitan then yield=math.ceil(yield*TITAN_MINING_MULT) end
+        pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
+        if inNova or inJava then
+         local beanKey=inNova and "AlbaRaw" or "JavaRaw"
+         local beans=math.floor(math.random(350,700)*dy*connectedBeanBonus)
+         if isTitan then beans=math.ceil(beans*TITAN_MINING_MULT) end
+         local _,cargoMax=totals(bins[3])
+         local usedG=math.floor(calcShipCargoKg()*1000+0.5)
+         b.shipCargo=b.shipCargo or {}
+         local roomG=math.max(0,math.floor(cargoMax*1000-usedG))
+         local toShip=math.min(beans,roomG)
+         if toShip>0 then
+          b.shipCargo[beanKey]=(b.shipCargo[beanKey] or 0)+toShip
+          local newKg=math.floor((usedG+toShip)/10+0.5)/100
+          if b.build and b.build.SetAttribute then
+           pcall(function() b.build:SetAttribute("ShipCargoKg",newKg) end)
+          end
+          if pl and pl.SetAttribute then
+           pcall(function() pl:SetAttribute("ShipCargoKg",newKg) end)
+          end
+         end
+         local overflow=beans-toShip
+         local hasCargoPod=false
+         for ci,cv in b.blocks do
+          if hp[ci]>0 then
+           local ck=cv[4]
+           if ck==8 or ck==92 or ck==93 or (ck>=116 and ck<=121) then hasCargoPod=true break end
+          end
+         end
+         if overflow>0 then
+          if hasCargoPod then
+           pl:SetAttribute(beanKey,(pl:GetAttribute(beanKey) or 0)+overflow)
+          else
+           notify("COCKPIT HOLD FULL — PIPE A CARGO POD!")
+          end
+         end
+         if overflow<=0 or hasCargoPod then
+          notify(string.format("+%d Ore  +%dg %s",yield,beans,beanKey))
+         end
+        end
+       end
       end
      end
     end
@@ -823,7 +1055,7 @@ return function(pl,b,x,signal,say)
    end
    if planetLanded then
     local source=o2Source(cf.Position)
-    adjust(bins[1],(source=="VACUUM" and -1 or 12)*dt)
+    adjust(bins[1],(isBreathableEnv(source) and (source=="JAVA-7 O2" and 18 or 14) or (source=="CABIN" and 0 or -1))*dt)
     vel=V()
     st.inside=false
     st.autoLand=false
@@ -866,7 +1098,7 @@ return function(pl,b,x,signal,say)
     if distance>500 and not inDoor then cleared=false end
     shutter(gate+(cleared and 1 or -1)*dt/.95)
     local source=o2Source(cf.Position)
-    adjust(bins[1],(source=="VACUUM" and -1 or 12)*dt)
+    adjust(bins[1],(isBreathableEnv(source) and (source=="JAVA-7 O2" and 18 or 14) or (source=="CABIN" and 0 or -1))*dt)
     local oxygen=totals(bins[1])
     if oxygen<=0 and hp[cockpit]>0 then depleted=true break end
     local approach=distance<125
@@ -951,14 +1183,13 @@ return function(pl,b,x,signal,say)
       vel+=lift
      elseif live and fuel>0 and effGas then
       if hasEngine then
-       local active=math.min(12,engineThrust)
        adjust(bins[2],-3*math.min(4,engineThrust)*fuelBurnMult*dt)
-       vel+=cf.LookVector*47*active*dt
-       if vel.Magnitude>210 then vel=vel.Unit*210 end
+       vel+=cf.LookVector*accelRate*dt
+       if mag(vel)>shipMaxSpeed then vel=unit(vel)*shipMaxSpeed end
       else
        adjust(bins[2],-0.8*dt)
        vel+=cf.LookVector*47*0.22*dt
-       if vel.Magnitude>65 then vel=vel.Unit*65 end
+       if mag(vel)>65 then vel=unit(vel)*65 end
       end
      end
      if pDist<nSOI then
@@ -1127,8 +1358,11 @@ return function(pl,b,x,signal,say)
          end
         end
        end
-       if blocksBroken>0 and swSess and SW and SW.recomputePressure then
-        pcall(SW.recomputePressure,swSess,b,hp)
+       if blocksBroken>0 then
+        pipeGraph=computeLivePipeGraph()
+        if swSess and SW and SW.recomputePressure then
+         pcall(SW.recomputePressure,swSess,b,hp)
+        end
        end
        if impactBroke and (b.blocks[impact][4]==3 or b.blocks[impact][4]==7) and speed>=145 then
         catastrophic=true
@@ -1176,7 +1410,7 @@ return function(pl,b,x,signal,say)
      gravOn=gActive==true
      if eDrain and eDrain>0 then adjust(bins[4],-eDrain) end
      if SW.stepOxygen then
-      local inSafeAtmo=(not departed) or crossed or (pDist<=nAtmo) or (aDist<=130)
+      local inSafeAtmo=isBreathableEnv(o2Env) or (not departed and o2Env~=P_NAME.." (NO O2)" and o2Env~=J_NAME.." (NO O2)")
       SW.stepOxygen(swSess,b,cf,hp,bins,adjust,dt,activePlayers,inSafeAtmo)
      end
      SW.stepSensors(swSess,b,cf,t,activePlayers)

@@ -12,7 +12,9 @@ local function isTitanBonusActive()
  return player:GetAttribute("TitanLeased")==true or player:GetAttribute("Bay")==17
 end
 local ORBITAL_TERMS={CapitalFoundry=true,ArmoryTerminal=true,OrbitalExchange=true}
+local EXCHANGE_TERMS={CoffeeExchangeTerminal=true,ExchangeRoastTerminal=true}
 local KIOSK_TERMS={SelfOrderKiosk=true,VendingTerminal=true,PizzaTablet=true,BurgerTablet=true}
+local copper="d2894e"
 local function getKioskMode(part)
  local attr=part:GetAttribute("KioskMode")
  if type(attr)=="string" and attr~="" then return attr end
@@ -172,7 +174,7 @@ local function surface(part,lift,active)
  local commTitle=(type(rawComm)=="string" and rawComm~="") and rawComm or nil
  local rawDock=part:GetAttribute("Dock")
  local dockTitle=(type(rawDock)=="string" and rawDock~="") and rawDock or nil
- local headerTitle=commTitle or kioskHeader or (part.Name=="MiningTerminal" and "MINING & ROASTERY" or (dockTitle or (lift and "EAST LIFT" or "HOSPITALITY")))
+ local headerTitle=commTitle or kioskHeader or (part.Name=="CoffeeExchangeTerminal" and "COFFEE EXCHANGE") or (part.Name=="ExchangeRoastTerminal" and "INDUSTRIAL ROASTERY") or (part.Name=="MiningTerminal" and "MINING & ROASTERY" or (dockTitle or (lift and "EAST LIFT" or "HOSPITALITY")))
  tile(screen,32,28,536,42,"A S T E R     /     "..headerTitle,#headerTitle>20 and 16 or 21,gold,nil,nil,nil,Enum.Font.GothamMedium)
  accent(screen,32,87,536,1,ice,.70)
  return g,screen
@@ -239,7 +241,7 @@ return function(signal,life,freeze,canResume)
    return
   end
   if ORBITAL_TERMS[part.Name] then
-   local outerCol,midCol,titleTxt,subTxt,btnTxt=ice,gold,"CAPITAL FOUNDRY","142-BLOCK CATALOG   •   RAMPS & INTERIOR","F   /   OPEN FOUNDRY"
+   local outerCol,midCol,titleTxt,subTxt,btnTxt=ice,gold,"CAPITAL FOUNDRY","149-BLOCK CATALOG   •   DRILLS, DRIVES & INTERIOR","F   /   OPEN FOUNDRY"
    if part.Name=="ArmoryTerminal" then
     outerCol,midCol,titleTxt,subTxt,btnTxt=crimson,violet,"ARMORY LAB","WEAPONS   •   TURRETS   •   SHIELDS","F   /   OPEN ARMORY"
    elseif part.Name=="OrbitalExchange" then
@@ -256,6 +258,25 @@ return function(signal,life,freeze,canResume)
    local access=tile(s,42,616,516,82,btnTxt,30,gold,glass,nil,.32,Enum.Font.GothamBold,2)
    stroke(access,outerCol,.56)
    accent(access,0,2,2,78,outerCol,.14)
+   return
+  end
+  if EXCHANGE_TERMS[part.Name] then
+   local isRoast=part.Name=="ExchangeRoastTerminal"
+   local outerCol,midCol=isRoast and copper or gold,emerald
+   local titleTxt=isRoast and "INDUSTRIAL ROASTERY" or "ASTER COFFEE EXCHANGE"
+   local subTxt="+25% DIRECT ROASTERY BONUS  •  LINE T2 EXPRESS"
+   local btnTxt=isRoast and "F   /   OPEN ROASTERY" or "F   /   OPEN EXCHANGE"
+   for i=0,2 do
+    local sz=216-i*48
+    local diamond=tile(s,300-sz/2,286-sz/2,sz,sz,"",1,ice,i==0 and glass or i==1 and ink or glass,nil,i==0 and .52 or i==1 and .74 or .40,nil,0)
+    stroke(diamond,i==0 and outerCol or i==1 and midCol or copper,i==0 and .26 or i==1 and .44 or .45)
+    diamond.Rotation=45
+   end
+   tile(s,22,472,556,58,titleTxt,isRoast and 34 or 31,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   tile(s,22,530,556,38,subTxt,16,emerald,nil,nil,nil,Enum.Font.GothamMedium)
+   local access=tile(s,42,616,516,82,btnTxt,29,gold,glass,nil,.28,Enum.Font.GothamBold,2)
+   stroke(access,outerCol,.48)
+   accent(access,0,2,3,78,emerald,.12)
    return
   end
   if KIOSK_TERMS[part.Name] then
@@ -343,7 +364,7 @@ return function(signal,life,freeze,canResume)
  end)
  local function isTerminalPart(p)
   if not p:IsA("BasePart") then return false end
-  return p:GetAttribute("Commerce")~=nil or KIOSK_TERMS[p.Name]==true or ORBITAL_TERMS[p.Name]==true or p.Name=="MiningTerminal" or p.Name=="PartsTerminal" or p.Name=="BankTerminal"
+  return p:GetAttribute("Commerce")~=nil or KIOSK_TERMS[p.Name]==true or ORBITAL_TERMS[p.Name]==true or EXCHANGE_TERMS[p.Name]==true or p.Name=="MiningTerminal" or p.Name=="PartsTerminal" or p.Name=="BankTerminal"
  end
  local function watchContainer(container)
   if not container then return end
@@ -437,8 +458,9 @@ return function(signal,life,freeze,canResume)
    local isFoundry=part.Name=="CapitalFoundry"
    local isArmory=part.Name=="ArmoryTerminal"
    local isOrbEx=part.Name=="OrbitalExchange"
+   local isExchange=EXCHANGE_TERMS[part.Name]==true
    local isKiosk=KIOSK_TERMS[part.Name]==true
-   local compactTop=isMining or isFoundry or isArmory or isOrbEx
+   local compactTop=isMining or isFoundry or isArmory or isOrbEx or isExchange
    local funds,status
    local extraRefresh
    local onServerMsg
@@ -760,6 +782,181 @@ return function(signal,life,freeze,canResume)
      end
     end
     extraRefresh()
+   elseif isExchange then
+    local exMult=(catalog.coffeeExchange and catalog.coffeeExchange.bonus) or 1.25
+    local exPct=math.floor((exMult-1)*100+0.5)
+    local exTabs={"VAULT & SELL (+25%)","INDUSTRIAL ROASTERY"}
+    local exTabBtns,exTabBars,exPages={},{},{}
+    local function setExTab(idx)
+     for i=1,2 do
+      local on=i==idx
+      exPages[i].Visible=on
+      local col=i==1 and emerald or copper
+      exTabBtns[i].TextColor3=C(on and col or ivory)
+      exTabBtns[i].BackgroundColor3=C(on and hover or glass)
+      exTabBtns[i].BackgroundTransparency=on and .14 or .42
+      local st=exTabBtns[i]:FindFirstChildOfClass("UIStroke")
+      if st then st.Color=C(on and col or ice) st.Transparency=on and .22 or .72 end
+      exTabBars[i].BackgroundColor3=C(on and col or ice)
+      exTabBars[i].BackgroundTransparency=on and .06 or .78
+     end
+    end
+    for i,lbl in ipairs(exTabs) do
+     local bx=32+(i-1)*274
+     local btn=tile(s,bx,144,262,40,lbl,14,ivory,glass,function()setExTab(i)end,.42,Enum.Font.GothamBold,3)
+     btn:SetAttribute("DynamicStyle",true)
+     exTabBtns[i]=btn
+     exTabBars[i]=accent(btn,6,36,250,2,i==1 and emerald or copper,.78)
+     local pg=Instance.new("Frame",s)
+     pg.Position=UDim2.fromOffset(0,192) pg.Size=UDim2.fromOffset(600,424)
+     pg.BackgroundTransparency=1 pg.BorderSizePixel=0
+     exPages[i]=pg
+    end
+
+    -- Tab 1: VAULT & SELL (+25%)
+    local vBanner=tile(exPages[1],32,2,536,42,"",13,emerald,"0b221a",nil,.20,Enum.Font.GothamBold,3)
+    stroke(vBanner,emerald,.30)
+    accent(vBanner,0,2,3,38,gold,.08)
+    local vLeft=tile(vBanner,14,0,260,42,"VAULT: 0.0 kg",14,emerald,nil,nil,nil,Enum.Font.GothamBold)
+    vLeft.TextXAlignment=Enum.TextXAlignment.Left
+    local vRight=tile(vBanner,276,0,246,42,"EST: 0 SC (+25%)",14,gold,nil,nil,nil,Enum.Font.GothamBold)
+    vRight.TextXAlignment=Enum.TextXAlignment.Right
+
+    local vScroll=Instance.new("ScrollingFrame",exPages[1])
+    vScroll.Position=UDim2.fromOffset(28,50) vScroll.Size=UDim2.fromOffset(548,298)
+    vScroll.ScrollBarThickness=4 vScroll.ScrollBarImageColor3=C(emerald) vScroll.ScrollBarImageTransparency=.35
+    vScroll.BackgroundTransparency=1 vScroll.BorderSizePixel=0
+    local vRows={}
+    local vy=0
+    local function vHeader(txt,col)
+     local h=tile(vScroll,4,vy,530,20,txt,11,col,nil,nil,nil,Enum.Font.GothamBold)
+     h.TextXAlignment=Enum.TextXAlignment.Left
+     accent(vScroll,4,vy+19,530,1,col,.50)
+     vy+=24
+    end
+    vHeader("ORIGIN COFFEE GRADES  •  +"..exPct.."% EXCHANGE BONUS",gold)
+    for _,grade in ipairs(catalog.coffeeGrades or {}) do
+     local row=tile(vScroll,4,vy,530,48,"",12,ivory,glass,nil,.30,Enum.Font.GothamMedium,2)
+     accent(row,0,2,3,44,grade.color or amber,.14)
+     local nm=tile(row,12,4,256,22,grade.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
+     local sub=tile(row,12,26,256,18,"",11,emerald,nil,nil,nil,Enum.Font.GothamMedium)
+     sub.TextXAlignment=Enum.TextXAlignment.Left sub.TextTruncate=Enum.TextTruncate.AtEnd
+     local cnt=tile(row,272,0,248,48,"",11,ice,nil,nil,nil,Enum.Font.GothamBold)
+     cnt.TextXAlignment=Enum.TextXAlignment.Right
+     table.insert(vRows,{item=grade,isGrade=true,sub=sub,cnt=cnt})
+     vy+=53
+    end
+    vy+=4
+    vHeader("ORE & BULK COMMODITIES  •  +"..exPct.."% EXCHANGE BONUS",ice)
+    for _,comm in ipairs(catalog.commodities or {}) do
+     local row=tile(vScroll,4,vy,530,48,"",12,ivory,glass,nil,.30,Enum.Font.GothamMedium,2)
+     accent(row,0,2,3,44,comm.color or ice,.14)
+     local nm=tile(row,12,4,256,22,comm.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
+     local sub=tile(row,12,26,256,18,"",11,emerald,nil,nil,nil,Enum.Font.GothamMedium)
+     sub.TextXAlignment=Enum.TextXAlignment.Left sub.TextTruncate=Enum.TextTruncate.AtEnd
+     local cnt=tile(row,272,0,248,48,"",11,ice,nil,nil,nil,Enum.Font.GothamBold)
+     cnt.TextXAlignment=Enum.TextXAlignment.Right
+     table.insert(vRows,{item=comm,isGrade=false,sub=sub,cnt=cnt})
+     vy+=53
+    end
+    vScroll.CanvasSize=UDim2.fromOffset(0,vy+4)
+
+    local sellVaultBtn=tile(exPages[1],32,356,262,56,"SELL ALL VAULT COFFEE (+25%)",12,emerald,"0b291c",function()
+     remote:FireServer("SellExchangeVault","Vault")
+    end,.14,Enum.Font.GothamBold,4)
+    sellVaultBtn:SetAttribute("DynamicStyle",true)
+    local svSt=sellVaultBtn:FindFirstChildOfClass("UIStroke")
+    if svSt then svSt.Color=C(emerald) svSt.Transparency=.20 end
+    accent(sellVaultBtn,0,2,3,52,emerald,.08)
+
+    local sellAllBtn=tile(exPages[1],306,356,262,56,"SELL ALL (VAULT + BAG) (+25%)",12,gold,"261d0f",function()
+     remote:FireServer("SellExchangeVault","All")
+    end,.16,Enum.Font.GothamBold,4)
+    sellAllBtn:SetAttribute("DynamicStyle",true)
+    local saSt=sellAllBtn:FindFirstChildOfClass("UIStroke")
+    if saSt then saSt.Color=C(gold) saSt.Transparency=.24 end
+    accent(sellAllBtn,0,2,3,52,gold,.08)
+
+    -- Tab 2: INDUSTRIAL ROASTERY
+    local rBanner=tile(exPages[2],32,2,536,38,"INDUSTRIAL ROASTERY  •  PROCESS EXCHANGE VAULT BEANS",13,copper,"22150c",nil,.20,Enum.Font.GothamBold,3)
+    stroke(rBanner,copper,.36)
+    accent(rBanner,0,2,3,34,gold,.10)
+
+    local stageCards={
+     {title="RAW BEANS",col="d2a97e",bg="1c150e"},
+     {title="ROASTED BEANS",col=amber,bg="22170c"},
+     {title="GROUND ESPRESSO",col=ice,bg="0c1c26"},
+     {title="INFUSED RESERVE",col=violet,bg="1b1328"},
+    }
+    local stageValLbls={}
+    for i,sc in ipairs(stageCards) do
+     local col=(i-1)%2
+     local row=math.floor((i-1)/2)
+     local card=tile(exPages[2],32+col*274,48+row*72,262,64,"",12,ivory,sc.bg,nil,.20,Enum.Font.GothamMedium,4)
+     stroke(card,sc.col,.42)
+     accent(card,0,2,3,60,sc.col,.12)
+     local tl=tile(card,14,8,236,20,sc.title,12,sc.col,nil,nil,nil,Enum.Font.GothamBold)
+     tl.TextXAlignment=Enum.TextXAlignment.Left
+     local vl=tile(card,14,29,236,28,"0 g",18,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     vl.TextXAlignment=Enum.TextXAlignment.Left
+     stageValLbls[i]=vl
+    end
+
+    local roastBtns={
+     {label="ROAST RAW BEANS  →  ROASTED",stage="Roast",col=amber,bg="261a0e",y=198},
+     {label="GRIND ROASTED  →  GROUND ESPRESSO",stage="Grind",col=ice,bg="0d202b",y=252},
+     {label="INFUSE GROUND  →  INFUSED RESERVE",stage="Infuse",col=violet,bg="1c132a",y=306},
+     {label="PROCESS ALL  →  INFUSED RESERVE",stage="ProcessAll",col=emerald,bg="0b291c",y=360},
+    }
+    for _,rb in ipairs(roastBtns) do
+     local b=tile(exPages[2],32,rb.y,536,48,rb.label,15,rb.col,rb.bg,function()
+      remote:FireServer("RoastExchangeVault",rb.stage)
+     end,.16,Enum.Font.GothamBold,4)
+     b:SetAttribute("DynamicStyle",true)
+     local bst=b:FindFirstChildOfClass("UIStroke")
+     if bst then bst.Color=C(rb.col) bst.Transparency=.24 end
+     accent(b,0,2,3,44,rb.col,.08)
+    end
+
+    extraRefresh=function()
+     local estVal=0
+     local hasVaultAttr=player:GetAttribute("VaultEstValue")~=nil
+     for _,entry in ipairs(vRows) do
+      local it=entry.item
+      local vQty=tonumber(player:GetAttribute("Vault_"..it.key)) or 0
+      local pQty=tonumber(player:GetAttribute(it.key)) or 0
+      if entry.isGrade then
+       local unitPrice=math.ceil(it.sellPerKg*exMult)
+       estVal+=math.ceil((vQty/1000)*unitPrice)
+       entry.sub.Text=string.format("%d SC/kg (+%d%%)%s",unitPrice,exPct,it.origin and (" • "..it.origin) or "")
+       entry.cnt.Text=string.format("VAULT %s  •  BAG %s",fmtGrams(vQty),fmtGrams(pQty))
+       entry.cnt.TextColor3=C(vQty>0 and emerald or (pQty>0 and gold or "78909e"))
+      else
+       local unitPrice=math.ceil(it.sell*exMult)
+       estVal+=vQty*unitPrice
+       entry.sub.Text=string.format("%d SC/%s (+%d%%)",unitPrice,it.unit,exPct)
+       entry.cnt.Text=string.format("VAULT %d %s  •  BAG %d %s",vQty,it.unit,pQty,it.unit)
+       entry.cnt.TextColor3=C(vQty>0 and emerald or (pQty>0 and gold or "78909e"))
+      end
+     end
+     local vKg=tonumber(player:GetAttribute("VaultCoffeeKg")) or 0
+     local dispEst=hasVaultAttr and (tonumber(player:GetAttribute("VaultEstValue")) or 0) or estVal
+     vLeft.Text=string.format("VAULT: %.1f kg",vKg)
+     vRight.Text=string.format("EST: %d SC (+%d%%)",math.floor(dispEst),exPct)
+
+     local rawG=(tonumber(player:GetAttribute("Vault_AlbaRaw")) or 0)+(tonumber(player:GetAttribute("Vault_JavaRaw")) or 0)+(tonumber(player:GetAttribute("Vault_Coffee")) or 0)*1000
+     local rstG=(tonumber(player:GetAttribute("Vault_AlbaRoasted")) or 0)+(tonumber(player:GetAttribute("Vault_JavaRoasted")) or 0)+(tonumber(player:GetAttribute("Vault_RoastedCoffee")) or 0)*1000
+     local grdG=(tonumber(player:GetAttribute("Vault_AlbaGround")) or 0)+(tonumber(player:GetAttribute("Vault_JavaGround")) or 0)+(tonumber(player:GetAttribute("Vault_GroundCoffee")) or 0)*1000
+     local infG=(tonumber(player:GetAttribute("Vault_AlbaInfused")) or 0)+(tonumber(player:GetAttribute("Vault_JavaInfused")) or 0)+(tonumber(player:GetAttribute("Vault_InfusedCoffee")) or 0)*1000
+     stageValLbls[1].Text=fmtGrams(rawG)
+     stageValLbls[2].Text=fmtGrams(rstG)
+     stageValLbls[3].Text=fmtGrams(grdG)
+     stageValLbls[4].Text=fmtGrams(infG)
+    end
+    extraRefresh()
+    setExTab(part.Name=="ExchangeRoastTerminal" and 2 or 1)
    elseif isKiosk then
     local mode=getKioskMode(part)
     local isFoodMode=(mode=="Vending" or mode=="Pizza" or mode=="Burger")
@@ -1311,11 +1508,18 @@ return function(signal,life,freeze,canResume)
     local upgStroke=upgradeBtn:FindFirstChildOfClass("UIStroke")
     local upgBar=accent(upgradeBtn,0,2,3,64,gold,.12)
 
-    -- Tab 2: Ship Parts (ScrollingFrame, all 16 products)
+    -- Tab 2: Ship Parts (ScrollingFrame, all 16 products + new drills 143..147 & drives 148..149)
     local cbParts=getCB()
+    local extraSpecs={}
+    if cbParts and cbParts.blocks then
+     for _,spec in ipairs(cbParts.blocks) do
+      if spec.id>=143 and spec.id<=149 then table.insert(extraSpecs,spec) end
+     end
+     table.sort(extraSpecs,function(a,b) return a.id<b.id end)
+    end
     local partsScroll=Instance.new("ScrollingFrame",pages[2])
     partsScroll.Position=UDim2.fromOffset(28,4) partsScroll.Size=UDim2.fromOffset(548,386)
-    partsScroll.CanvasSize=UDim2.fromOffset(0,#catalog.products*66)
+    partsScroll.CanvasSize=UDim2.fromOffset(0,(#catalog.products+#extraSpecs)*66)
     partsScroll.ScrollBarThickness=4 partsScroll.ScrollBarImageColor3=C(ice) partsScroll.ScrollBarImageTransparency=.4
     partsScroll.BackgroundTransparency=1 partsScroll.BorderSizePixel=0
     local partRows={}
@@ -1336,6 +1540,23 @@ return function(signal,life,freeze,canResume)
      local priceLbl=tile(btn,376,0,138,58,item[2].." SC",19,gold,nil,nil,nil,Enum.Font.GothamBold)
      priceLbl.TextXAlignment=Enum.TextXAlignment.Right
      partRows[i]={btn=btn,bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item=item}
+    end
+    for j,spec in ipairs(extraSpecs) do
+     local rowIdx=#catalog.products+j
+     local acc=spec.accent or ice
+     local btn=tile(partsScroll,4,(rowIdx-1)*66,530,58,"",14,ivory,glass,function()remote:FireServer("BuyBlock",spec.id)end,.34,Enum.Font.GothamMedium,2)
+     local bar=accent(btn,0,2,3,54,acc,.22)
+     local nameLbl=tile(btn,16,0,220,58,spec.name,17,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     nameLbl.TextXAlignment=Enum.TextXAlignment.Left
+     nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
+     local fpTxt,fpCol=footprintBadge(spec,cbParts)
+     local fp=tile(btn,240,19,56,20,fpTxt,10,fpCol,ink,nil,.18,Enum.Font.GothamBold,2)
+     stroke(fp,fpCol,.48)
+     local qtyLbl=tile(btn,302,0,68,58,"x0",17,ice,nil,nil,nil,Enum.Font.GothamMedium)
+     qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
+     local priceLbl=tile(btn,376,0,138,58,spec.price.." SC",19,gold,nil,nil,nil,Enum.Font.GothamBold)
+     priceLbl.TextXAlignment=Enum.TextXAlignment.Right
+     partRows[rowIdx]={btn=btn,bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item={spec.name,spec.price,"Stock"..spec.id,spec.max or 9999,spec.id,spec.requiresTool},acc=acc}
     end
 
     -- Tab 3: Sell Market (all 6 commodities + all 8 origin coffee grades in ScrollingFrame)
@@ -1552,7 +1773,7 @@ return function(signal,life,freeze,canResume)
  prompts.PromptTriggered:Connect(function(prompt,who)
   if who and who~=player then return end
   local targetPart=prompt and prompt.Parent
-  if targetPart and targetPart:IsA("BasePart") and (targetPart.Name=="MiningTerminal" or ORBITAL_TERMS[targetPart.Name] or KIOSK_TERMS[targetPart.Name]) and not session and canResume() then
+  if targetPart and targetPart:IsA("BasePart") and (targetPart.Name=="MiningTerminal" or ORBITAL_TERMS[targetPart.Name] or EXCHANGE_TERMS[targetPart.Name] or KIOSK_TERMS[targetPart.Name]) and not session and canResume() then
    tablet.open("Commerce",targetPart)
   end
  end)

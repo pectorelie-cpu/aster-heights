@@ -20,16 +20,38 @@ function D.parked(parts,coffee)
  local limits={180,100,5}
  local energyMax=40
  local genRate=1.5
+ local totalMass,totalThrust,shipMaxSpeed,propCount=0,0,0,0
+ local hasDrill,hasFuel,hasO2,hasPipe=false,false,false,false
  for _,i in modules do
   local kind=kinds[i]
   local spec=CB and CB.get and CB.get(kind) or nil
+  local m=(CB and type(CB.mass)=="function" and CB.mass(kind)) or (spec and type(spec.mass)=="number" and spec.mass) or 1.8
+  totalMass+=m
+  if kind==3 or (kind>=47 and kind<=52) or kind==148 or kind==149 or (spec and spec.role=="engine") then
+   propCount+=1
+   totalThrust+=(spec and type(spec.thrust)=="number") and spec.thrust or 47
+   local spd=(CB and type(CB.maxSpeed)=="function" and CB.maxSpeed(kind)) or (spec and spec.maxSpeed)
+   if not spd then
+    spd=(kind==149 and 520) or (kind==52 and 500) or (kind==148 and 450)
+     or ((kind==50 or kind==51) and 400) or ((kind==48 or kind==49) and 340) or 300
+   end
+   if spd>shipMaxSpeed then shipMaxSpeed=spd end
+  end
+  if kind==9 or kind==89 or kind==90 or (kind>=143 and kind<=147) or (spec and spec.role=="drill") then
+   hasDrill=true
+  end
+  if spec and spec.isPipe==true or (kind>=101 and kind<=105) then
+   hasPipe=true
+  end
   if kind==2 or kind==59 or kind==60 then
    for _,bank in bins do bank[1][1]=i end
   elseif kind==6 or kind==84 or kind==85 then
+   hasO2=true
    local limit=(spec and spec.o2) or (kind==84 and 60 or kind==85 and 450 or 120)
    limits[1]+=limit
    table.insert(bins[1],{i,limit,limit})
   elseif kind==7 or kind==86 or kind==87 then
+   hasFuel=true
    local limit=(spec and spec.fuel) or (kind==86 and 45 or kind==87 and 340 or 80)
    limits[2]+=limit
    table.insert(bins[2],{i,limit,limit})
@@ -49,12 +71,16 @@ function D.parked(parts,coffee)
    genRate+=gRate
   end
  end
+ if propCount==0 then shipMaxSpeed=65 end
+ local massMult=math.clamp(26.5/(totalMass+14),0.15,1.15)
+ local accelRate=47*math.min(24,totalThrust/47)*massMult
+ local s15={totalMass,shipMaxSpeed,accelRate,"PROTECTED",true,true,true}
  local remaining=coffee
  for _,row in bins[3] do
   row[2]=math.min(row[3],remaining)
   remaining-=row[2]
  end
- return {limits[1],limits[2],limits[2],coffee-remaining,limits[3],limits[1],"BAY",bins,energyMax,genRate}
+ return {limits[1],limits[2],limits[2],coffee-remaining,limits[3],limits[1],"BAY",bins,energyMax,genRate,nil,nil,nil,nil,s15}
 end
 
 function D.manifest(gui)
@@ -85,8 +111,8 @@ function D.manifest(gui)
  box(panel,.02,.031,.32,.053,"e6f0f5","VEHICLE  /  STORES")
  local source=box(panel,.35,.031,.4,.053,"7ef2eb","")
  box(panel,.8,.031,.17,.053,"f5b864","I   CLOSE")
- local footer=box(panel,.04,.945,.92,.042,"6f8d9c","")
- local sysStrip=box(panel,.02,.836,.96,.042,"08131d")
+ local footer=box(panel,.04,.951,.92,.038,"6f8d9c","")
+ local sysStrip=box(panel,.02,.826,.96,.038,"08131d")
  sysStrip.BackgroundTransparency=.42
  stroke(sysStrip,"7ef2eb",.7)
  local sysLabel=box(sysStrip,.012,.08,.50,.84,"7ef2eb","CABIN: VAC   •   AMMO: 0/0   •   GEAR: DOWN")
@@ -114,7 +140,12 @@ function D.manifest(gui)
  end
  cargoBtn(.722,"0e2220","66e896","DEPOSIT ALL","DepositAll")
  cargoBtn(.858,"241a0d","f5b864","WITHDRAW ALL","WithdrawAll")
- local pwrStrip=box(panel,.02,.885,.96,.05,"0a1622")
+ local statsStrip=box(panel,.02,.869,.96,.034,"07111a")
+ statsStrip.BackgroundTransparency=.38
+ stroke(statsStrip,"ffb971",.74)
+ local statsLabel=box(statsStrip,.015,.08,.60,.84,"e6f0f5","MASS 0.0t  •  MAX 65 SU/s  •  ACC 0  •  PIPES OK")
+ local atmoLabel=box(statsStrip,.625,.08,.36,.84,"84f5ed","O2: SHIP PROTECTED")
+ local pwrStrip=box(panel,.02,.908,.96,.038,"0a1622")
  pwrStrip.BackgroundTransparency=.42
  stroke(pwrStrip,"68ede7",.68)
  local pwrLabel=box(pwrStrip,.015,.1,.38,.8,"68ede7","PWR 40/40 kWh  (+1.5/s)")
@@ -206,6 +237,41 @@ function D.manifest(gui)
    sysLabel.TextColor3=C("6f8d9c")
    pipeLabel.Text="PIPES: OK"
    pipeLabel.TextColor3=C("6f8d9c")
+  end
+  local s15=summary[15]
+  if type(s15)=="table" then
+   local mass=tonumber(s15[1]) or 0
+   local maxS=math.round(tonumber(s15[2]) or 65)
+   local acc=math.round(tonumber(s15[3]) or 0)
+   local o2Code=tostring(s15[4] or "PROTECTED")
+   local dOk=s15[5]~=false
+   local fOk=s15[6]~=false
+   local oOk=s15[7]~=false
+   local bad={}
+   if not dOk then table.insert(bad,"DRILL") end
+   if not fOk then table.insert(bad,"FUEL") end
+   if not oOk then table.insert(bad,"O2") end
+   local pTxt=#bad==0 and "PIPES OK" or ("PIPE WARN: "..table.concat(bad,"/"))
+   statsLabel.Text=string.format("MASS %.1ft  •  MAX %d SU/s  •  ACC %d  •  %s",mass,maxS,acc,pTxt)
+   statsLabel.TextColor3=C(#bad==0 and "e6f0f5" or "ffb971")
+   if o2Code=="JAVA-7" or o2Code=="BREATHABLE" then
+    atmoLabel.Text="O2: JAVA-7 SCOOP"
+    atmoLabel.TextColor3=C("66e896")
+   elseif o2Code=="NO_O2" or o2Code=="NOVA-9" or o2Code=="TOXIC_NO_O2" then
+    atmoLabel.Text="O2: NOVA-9 NO O2"
+    atmoLabel.TextColor3=C("ffb971")
+   elseif o2Code=="VACUUM" then
+    atmoLabel.Text="O2: VACUUM"
+    atmoLabel.TextColor3=C("ff6758")
+   else
+    atmoLabel.Text="O2: SHIP PROTECTED"
+    atmoLabel.TextColor3=C("84f5ed")
+   end
+  else
+   statsLabel.Text="MASS --  •  MAX -- SU/s  •  ACC --  •  PIPES OK"
+   statsLabel.TextColor3=C("6f8d9c")
+   atmoLabel.Text="O2: SHIP PROTECTED"
+   atmoLabel.TextColor3=C("84f5ed")
   end
   for k,cp in chPills do
    local on=math.floor(chMask/(2^(k-1)))%2==1

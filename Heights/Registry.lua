@@ -33,9 +33,20 @@ local LEGACY_STARTER={
  Batteries=1,Generators=0,CrewSeats=0,Roasters=0,
  Infusers=0,Spotlights=0,Wings=0,ShieldCaps=0
 }
-local MAX_BLOCK_ID=142
+local MAX_BLOCK_ID=149
 local MAX_CAP_STOCK=9999
 local MAX_SLOTS=4
+local VAULT_KEYS={"Ore","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
+local VAULT_KEY_SET={}
+for _,k in VAULT_KEYS do VAULT_KEY_SET[k]=true end
+local GRAM_KEYS={AlbaRaw=true,AlbaRoasted=true,AlbaGround=true,AlbaInfused=true,JavaRaw=true,JavaRoasted=true,JavaGround=true,JavaInfused=true}
+local EXCHANGE_CENTER=Vector3.new(400,1700,-60)
+local EXCHANGE_BONUS=1.25
+local ROAST_STAGES={
+ Roast={{"Coffee","RoastedCoffee"},{"AlbaRaw","AlbaRoasted"},{"JavaRaw","JavaRoasted"}},
+ Grind={{"RoastedCoffee","GroundCoffee"},{"AlbaRoasted","AlbaGround"},{"JavaRoasted","JavaGround"}},
+ Infuse={{"GroundCoffee","InfusedCoffee"},{"AlbaGround","AlbaInfused"},{"JavaGround","JavaInfused"}},
+}
 local CAPITAL_KIT={
  {18,20},{32,4},{33,2},{34,4},{35,2},{81,2},{82,4},{74,2},{61,2},{43,2},{38,2},
  {59,1},{60,1},{91,1},{94,1},{95,1},{26,10},{24,10},{27,10},{98,2},{97,2},{100,2}
@@ -98,6 +109,63 @@ local function syncSlotCounts(p,r)
   p:SetAttribute("Slot"..s.."Count",(entry and entry.plan and #entry.plan) or 0)
  end
 end
+local function cleanVault(raw)
+ local out={}
+ if type(raw)~="table" then return out end
+ for _,k in VAULT_KEYS do
+  local v=raw[k]
+  if type(v)=="number" and v%1==0 and v>0 then
+   out[k]=math.min(1000000000,v)
+  end
+ end
+ return out
+end
+local function titanMultFor(p)
+ local active=p:GetAttribute("TitanLeased")==true or p:GetAttribute("Bay")==17
+ if not active then return 1,false end
+ local mult=(catalog.titanYard and catalog.titanYard.marketBonus) or 1.50
+ return mult,true
+end
+local function lineSellValue(key,qty,bonusMult,titanMult)
+ if qty<=0 then return 0 end
+ local base=0
+ for _,row in catalog.commodities or {} do
+  if row.key==key then base=qty*row.sell break end
+ end
+ if base==0 and catalog.coffeeGrades then
+  for _,row in catalog.coffeeGrades do
+   if row.key==key then base=(qty/1000)*row.sellPerKg break end
+  end
+ end
+ if base<=0 then return 0 end
+ local earned=bonusMult~=1 and math.ceil(base*bonusMult) or math.ceil(base)
+ if titanMult~=1 then earned=math.ceil(earned*titanMult) end
+ return earned
+end
+local function syncVaultAttrs(p,r)
+ local vault=r and r.vault or {}
+ local coffeeKg=0
+ local oreQty=0
+ local estValue=0
+ local titanMult=titanMultFor(p)
+ for _,k in VAULT_KEYS do
+  local qty=number(vault[k])
+  p:SetAttribute("Vault_"..k,qty)
+  if qty>0 then
+   if k=="Ore" or k=="RefinedAlloy" then
+    oreQty+=qty
+   elseif GRAM_KEYS[k] then
+    coffeeKg+=qty/1000
+   else
+    coffeeKg+=qty
+   end
+   estValue+=lineSellValue(k,qty,EXCHANGE_BONUS,titanMult)
+  end
+ end
+ p:SetAttribute("VaultCoffeeKg",math.floor(coffeeKg*100+0.5)/100)
+ p:SetAttribute("VaultOreQty",oreQty)
+ p:SetAttribute("VaultEstValue",estValue)
+end
 local function cleanCapInv(raw)
  local out={}
  if type(raw)~="table" then return out end
@@ -157,11 +225,13 @@ local function restore(p,r,v)
  r.plan=s1 and s1.plan or nil
  r.links=s1 and s1.links or nil
  r.capInv=cleanCapInv(v.capInv)
+ r.vault=cleanVault(v.vault)
  if valid(v.f,3) and valid(v.g,#catalog.colors) then
   r.f=v.f r.g=v.g r.s=valid(v.s,#catalog.suits) and v.s or 1
  end
  apply(p,r)
  syncSlotCounts(p,r)
+ syncVaultAttrs(p,r)
  for i,count in {2+p:GetAttribute("Plates"),1+p:GetAttribute("Cockpits"),1+p:GetAttribute("Reactors"),1+p:GetAttribute("Gyros"),2+p:GetAttribute("Retro"),p:GetAttribute("OxygenTanks"),p:GetAttribute("FuelTanks"),p:GetAttribute("CargoPods"),p:GetAttribute("MiningDrills"),1+p:GetAttribute("Batteries"),p:GetAttribute("Generators"),p:GetAttribute("CrewSeats"),p:GetAttribute("Roasters"),p:GetAttribute("Infusers"),p:GetAttribute("Spotlights"),p:GetAttribute("Wings"),p:GetAttribute("ShieldCaps")} do
   p:SetAttribute("Stock"..i,count)
  end
@@ -206,6 +276,12 @@ local function save(p,reset)
   local inv={}
   for k,v in r.capInv or {} do if type(v)=="number" and v>0 then inv[k]=v end end
   row.capInv=inv
+  local vaultOut={}
+  for _,k in VAULT_KEYS do
+   local amt=r.vault and r.vault[k]
+   if type(amt)=="number" and amt%1==0 and amt>0 then vaultOut[k]=math.min(1000000000,amt) end
+  end
+  row.vault=vaultOut
   for _,key in fields do row[key]=number(p:GetAttribute(key)) end
  end
  local ok,value
@@ -227,6 +303,122 @@ local function save(p,reset)
  if not success then warn("Profile write deferred for",p.UserId) end
  p:SetAttribute("SaveFailed",not success)
  return success==true
+end
+local function queueSave(p,r)
+ if r and r.online and not r.queued then
+  r.queued=true
+  task.delay(6,function()
+   r.queued=nil
+   if profiles[p]==r and not r.reset then save(p) end
+  end)
+ end
+end
+function api.depositToVault(p,itemsTable)
+ local r=profiles[p]
+ if not r or type(itemsTable)~="table" then return 0,0 end
+ r.vault=r.vault or {}
+ local totalCoffeeKg=0
+ local totalOre=0
+ for k,amt in itemsTable do
+  if VAULT_KEY_SET[k] and type(amt)=="number" and amt%1==0 and amt>0 then
+   local cur=r.vault[k] or 0
+   local add=math.min(amt,1000000000-cur)
+   if add>0 then
+    r.vault[k]=cur+add
+    if k=="Ore" or k=="RefinedAlloy" then
+     totalOre+=add
+    elseif GRAM_KEYS[k] then
+     totalCoffeeKg+=add/1000
+    else
+     totalCoffeeKg+=add
+    end
+   end
+  end
+ end
+ syncVaultAttrs(p,r)
+ if totalCoffeeKg>0 or totalOre>0 then queueSave(p,r) end
+ return math.floor(totalCoffeeKg*100+0.5)/100,totalOre
+end
+function api.sellVault(p,mode)
+ local r=profiles[p]
+ if not r then return 0,"Profile unavailable" end
+ r.vault=r.vault or {}
+ mode=(mode=="Vault" or mode=="Personal" or mode=="All") and mode or "Vault"
+ local sellVaultFlag=(mode=="Vault" or mode=="All")
+ local sellPersonalFlag=(mode=="Personal" or mode=="All")
+ local titanMult,titanBonus=titanMultFor(p)
+ local earnedSC=0
+ local soldCoffeeKg=0
+ local soldOre=0
+ for _,k in VAULT_KEYS do
+  local move=0
+  if sellVaultFlag then
+   local have=number(r.vault[k])
+   if have>0 then
+    move+=have
+    r.vault[k]=0
+   end
+  end
+  if sellPersonalFlag then
+   local have=number(p:GetAttribute(k))
+   if have>0 then
+    move+=have
+    p:SetAttribute(k,0)
+   end
+  end
+  if move>0 then
+   earnedSC+=lineSellValue(k,move,EXCHANGE_BONUS,titanMult)
+   if k=="Ore" or k=="RefinedAlloy" then
+    soldOre+=move
+   elseif GRAM_KEYS[k] then
+    soldCoffeeKg+=move/1000
+   else
+    soldCoffeeKg+=move
+   end
+  end
+ end
+ syncVaultAttrs(p,r)
+ if earnedSC<=0 then
+  return 0,"Nothing to sell ("..mode..")"
+ end
+ local cash=number(p:GetAttribute("Credits"))
+ p:SetAttribute("Credits",math.min(1000000000,cash+earnedSC))
+ if r.online then save(p) end
+ local note=titanBonus and " • TITAN" or ""
+ local summary=string.format("Sold %.2f kg coffee & %d ore (+25%% Exchange%s)   /   +%d SC",soldCoffeeKg,soldOre,note,earnedSC)
+ return earnedSC,summary
+end
+function api.roastVault(p,stage)
+ local r=profiles[p]
+ if not r then return 0 end
+ r.vault=r.vault or {}
+ local order
+ if stage=="ProcessAll" then
+  order={"Roast","Grind","Infuse"}
+ elseif ROAST_STAGES[stage] then
+  order={stage}
+ else
+  return 0
+ end
+ local countConverted=0
+ for _,st in order do
+  for _,pair in ROAST_STAGES[st] do
+   local src,dst=pair[1],pair[2]
+   local qty=number(r.vault[src])
+   if qty>0 then
+    local cur=number(r.vault[dst])
+    local add=math.min(qty,1000000000-cur)
+    if add>0 then
+     r.vault[src]=qty-add
+     r.vault[dst]=cur+add
+     countConverted+=add
+    end
+   end
+  end
+ end
+ syncVaultAttrs(p,r)
+ if countConverted>0 then queueSave(p,r) end
+ return countConverted
 end
 function api.blueprint(p,plan,links,slot)
  local r=profiles[p]
@@ -264,7 +456,7 @@ local function access(p)
  return false
 end
 local function load(p)
- local r={key="pilot_"..p.UserId,rev=0,capInv={},slots={}}
+ local r={key="pilot_"..p.UserId,rev=0,capInv={},slots={},vault={}}
  profiles[p]=r
  local ok,v=false,nil
  if store and p.UserId>0 then
@@ -342,6 +534,13 @@ local function nearSet(p,nameSet)
 end
 local function near(p,name)
  return nearSet(p,{[name]=true})
+end
+local function nearExchange(p)
+ local c=p.Character
+ local root=c and c.PrimaryPart
+ if not root then return studio end
+ if c:GetAttribute("Flying") then return false end
+ return dist(root.Position,EXCHANGE_CENTER)<=150
 end
 local function nearAnyKiosk(p)
  return nearSet(p,KIOSK_SET)
@@ -571,6 +770,24 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    p:SetAttribute("Credits",math.min(1000000000,cash+earned))
    tell(p,"Sold "..qty.." g "..grade.name.."   /   +"..earned.." SC"..bonusNote)
   end
+ elseif action=="SellExchangeVault" then
+  if not nearExchange(p) then
+   tell(p,"Visit Aster Coffee Exchange (Line T2 East) to sell at +25%!") return
+  end
+  local mode=(n=="Vault" or n=="Personal" or n=="All") and n or "Vault"
+  local _,summary=api.sellVault(p,mode)
+  tell(p,summary)
+ elseif action=="RoastExchangeVault" then
+  if not nearExchange(p) then
+   tell(p,"Visit the Industrial Roastery at Aster Coffee Exchange!") return
+  end
+  local stage=(n=="Roast" or n=="Grind" or n=="Infuse" or n=="ProcessAll") and n or "ProcessAll"
+  local count=api.roastVault(p,stage)
+  if count>0 then
+   tell(p,"Roastery complete ("..stage..")   /   processed "..count.." units")
+  else
+   tell(p,"No eligible beans in Exchange Vault for "..stage)
+  end
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
@@ -619,7 +836,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
      p:SetAttribute(item.key,math.max(number(p:GetAttribute(item.key)),10))
     end
    end
-   tell(p,"All 142 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
+   tell(p,"All 149 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
   elseif n=="CoffeePack" then
    p:SetAttribute("AlbaRaw",math.min(1000000000,(p:GetAttribute("AlbaRaw") or 0)+2000))
    p:SetAttribute("JavaRaw",math.min(1000000000,(p:GetAttribute("JavaRaw") or 0)+2000))

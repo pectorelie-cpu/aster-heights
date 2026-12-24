@@ -97,17 +97,27 @@ local FALLBACK_BLOCKS={
  {id=140,name="Interior Deck Staircase",cat="Structure",sx=2,sy=1,sz=2,scale="large",role="decor",isDecor=true,decorSize="2×2",accent="ffb967"},
  {id=141,name="Drop-Down Boarding Ramp",cat="Structure",sx=2,sy=2,sz=1,scale="large",role="rampDoor",airtight=true,decorSize="2×2",accent="ffb967"},
  {id=142,name="Heavy Hangar Ramp Gate",cat="Structure",sx=3,sy=2,sz=1,scale="large",role="rampDoor",airtight=true,decorSize="3×2",accent="ffb967"},
+ {id=143,name="Basic Ore Drill",cat="Industry",sx=1,sy=1,sz=1,role="drill",conveyor=true,mass=14,accent="84f5ed"},
+ {id=144,name="Twin Bean Drill",cat="Industry",sx=1,sy=1,sz=2,role="drill",conveyor=true,mass=26,accent="66e896"},
+ {id=145,name="Plasma Deep Drill",cat="Industry",sx=1,sy=1,sz=2,role="drill",conveyor=true,mass=38,accent="ffb971"},
+ {id=146,name="Crater Bore Drill",cat="Industry",sx=2,sy=2,sz=2,role="drill",conveyor=true,mass=82,accent="ff6758"},
+ {id=147,name="Quantum Core Drill",cat="Industry",sx=2,sy=2,sz=3,role="drill",conveyor=true,mass=120,accent="c6a4ff"},
+ {id=148,name="Overdrive Ion Engine",cat="Propulsion",sx=1,sy=1,sz=2,role="engine",maxSpeed=450,mass=28,accent="84f5ed"},
+ {id=149,name="Hyper-Quantum Drive",cat="Propulsion",sx=2,sy=2,sz=3,role="engine",maxSpeed=520,mass=65,accent="ffb971"},
 }
 
--- 8 friendly, kid-readable category tabs for the E ship build menu (all 142 blocks)
-local ESSENTIALS_IDS={2,3,4,5,1,7,6,8,9,11,10,16,15,12,13,14,17}
+local MAX_BLOCK_ID=149
+
+-- 9 friendly, kid-readable category tabs for the E ship build menu (all 149 blocks)
+local ESSENTIALS_IDS={2,3,4,5,1,7,6,8,9,143,148,149,11,10,16,15,12,13,14,17}
 
 local INV_TABS={
  {id="ESSENTIALS",label="ESSENTIALS",color="5de2e7"},
  {id="HULL",label="HULL & SHAPES",color="7db8ff"},
  {id="ENGINES",label="ENGINES & FLIGHT",color="ffb347"},
+ {id="MINING",label="MINING & FARM",color="66e896"},
  {id="WEAPONS",label="WEAPONS & TOOLS",color="ff6b6b"},
- {id="POWER",label="POWER & PIPES",color="66e896"},
+ {id="POWER",label="POWER & PIPES",color="84f5ed"},
  {id="ROOMS",label="ROOMS & DOORS",color="c09cff"},
  {id="DECOR",label="DECOR & FUN",color="ff8ec7"},
  {id="ALL",label="ALL BLOCKS",color="e8eef2"},
@@ -272,6 +282,14 @@ local FRIENDLY_DESCS={
  -- Drop-down Ramps 141..142
  [141]="Drop-down door!",
  [142]="Giant ship ramp!",
+ -- Drills & High-Speed Drives 143..149
+ [143]="Starter ore drill!",
+ [144]="Double bean drill!",
+ [145]="Long plasma drill!",
+ [146]="Giant crater drill!",
+ [147]="Super quantum drill!",
+ [148]="Fast 450 SU/s drive!",
+ [149]="Max 520 SU/s drive!",
 }
 
 local function friendlyDesc(spec)
@@ -540,6 +558,102 @@ local function buildCorePreview(wm,kind)
  end
 end
 
+local function buildNewBlockPreview(wm,kind)
+ local M=Enum.Material
+ local steel,dark,slate,ivory,brass,copper="3b5263","182530","283a48","c9d4d6","c98a4a","d07e46"
+ local cyan,amber,emerald,violet,crimson="84f5ed","ffb971","66e896","c6a4ff","ff6758"
+ if kind==143 then
+  -- Starter ore drill: compact chassis + brass collar + short cyan auger cone
+  pvPart(wm,2.2,1.9,1.3,0,0,.7,slate,M.Metal)
+  pvPart(wm,2.36,.2,1.42,0,.85,.7,ivory,M.Metal)
+  pvCyl(wm,.65,1.8,0,0,-.1,brass,M.Metal,"Z")
+  pvCyl(wm,.5,1.4,0,0,-.58,steel,M.Metal,"Z")
+  pvCyl(wm,.45,.95,0,0,-.98,brass,M.Metal,"Z")
+  pvCyl(wm,.4,.52,0,0,-1.35,cyan,M.Neon,"Z")
+  pvBall(wm,.34,0,0,-1.56,"e2ffff",M.Neon)
+ elseif kind==144 then
+  -- Twin bean drill: wide hopper housing + dual emerald/brass side-by-side augers
+  pvPart(wm,2.7,1.8,1.6,0,0,.85,dark,M.Metal)
+  pvPart(wm,2.8,.22,1.7,0,.86,.85,emerald,M.Neon)
+  pvPart(wm,2.5,.45,1.1,0,1.05,.75,copper,M.Metal)
+  for _,sx in {-.68,.68} do
+   pvCyl(wm,1.1,.96,sx,-.05,-.25,steel,M.Metal,"Z")
+   pvCyl(wm,.26,1.1,sx,-.05,-.12,brass,M.Metal,"Z")
+   pvCyl(wm,.26,1.06,sx,-.05,-.62,brass,M.Metal,"Z")
+   pvCyl(wm,.55,.68,sx,-.05,-1.05,emerald,M.Neon,"Z")
+   pvBall(wm,.32,sx,-.05,-1.38,"d8ffe8",M.Neon)
+  end
+ elseif kind==145 then
+  -- Long plasma drill: elongated lance + glowing amber plasma coils
+  pvPart(wm,2.1,1.9,1.8,0,0,1.25,slate,M.Metal)
+  pvCyl(wm,.45,1.85,0,0,.22,brass,M.Metal,"Z")
+  pvCyl(wm,2.6,.92,0,0,-1.05,dark,M.Metal,"Z")
+  for _,z in {-.25,-.85,-1.45} do
+   pvCyl(wm,.2,1.26,0,0,z,amber,M.Neon,"Z")
+  end
+  pvCyl(wm,.55,.72,0,0,-2.35,steel,M.Metal,"Z")
+  pvCyl(wm,.42,.44,0,0,-2.72,amber,M.Neon,"Z")
+  pvBall(wm,.42,0,0,-2.95,"fff0c4",M.Neon)
+ elseif kind==146 then
+  -- Giant crater drill: heavy 2x2 armored body + massive ribbed crimson boring head
+  pvPart(wm,4.4,3.8,2.2,0,0,1.2,dark,M.Metal)
+  for _,sx in {-1.95,1.95} do
+   for _,sy in {-1.65,1.65} do
+    pvPart(wm,.55,.55,2.5,sx,sy,.95,steel,M.Metal)
+   end
+  end
+  pvPart(wm,4.55,.22,.6,0,1.82,.65,crimson,M.Neon)
+  pvPart(wm,4.55,.22,.6,0,-1.82,.65,crimson,M.Neon)
+  pvCyl(wm,.95,3.7,0,0,-.25,steel,M.Metal,"Z")
+  pvCyl(wm,.45,3.9,0,0,-.52,brass,M.Metal,"Z")
+  pvCyl(wm,.75,2.95,0,0,-1.05,slate,M.Metal,"Z")
+  pvCyl(wm,.55,2.15,0,0,-1.55,crimson,M.Neon,"Z")
+  pvCyl(wm,.45,1.35,0,0,-1.95,amber,M.Neon,"Z")
+  pvBall(wm,.78,0,0,-2.28,"ffe3b8",M.Neon)
+ elseif kind==147 then
+  -- Quantum core drill: grand sleek chassis + violet/cyan floating energy rings + lance
+  pvPart(wm,4.2,3.4,2.8,0,0,1.5,dark,M.Metal)
+  pvWedge(wm,4.2,1.1,2.2,0,2.05,1.3,steel,M.Metal,nil,0,0,0)
+  pvCyl(wm,3.1,1.6,0,0,-.8,slate,M.Metal,"Z")
+  pvCyl(wm,.24,3.2,0,0,-.35,violet,M.Neon,"Z")
+  pvCyl(wm,.24,2.6,0,0,-1.15,cyan,M.Neon,"Z")
+  pvCyl(wm,.22,2.0,0,0,-1.9,violet,M.Neon,"Z")
+  for _,sx in {-1.5,1.5} do
+   pvPart(wm,.36,.36,3.4,sx,0,-.5,ivory,M.Metal)
+  end
+  pvCyl(wm,1.1,.82,0,0,-2.55,cyan,M.Neon,"Z")
+  pvBall(wm,1.05,0,0,-3.05,violet,M.Neon)
+  pvBall(wm,.58,0,0,-3.12,"f0fbff",M.Neon)
+ elseif kind==148 then
+  -- Fast 450 SU/s drive: streamlined nacelle + swept fins + dual cyan ion bells
+  pvPart(wm,2.5,1.7,3.2,0,0,.35,slate,M.Metal)
+  pvWedge(wm,.32,1.2,2.6,-1.4,.55,.25,ivory,M.Metal,nil,0,0,18)
+  pvWedge(wm,.32,1.2,2.6,1.4,.55,.25,ivory,M.Metal,nil,0,0,-18)
+  pvPart(wm,1.8,.2,2.6,0,.92,.25,cyan,M.Neon)
+  for _,sx in {-.62,.62} do
+   pvCyl(wm,1.1,1.08,sx,0,-1.45,dark,M.Metal,"Z")
+   pvCyl(wm,.26,1.22,sx,0,-1.15,brass,M.Metal,"Z")
+   pvCyl(wm,.18,.88,sx,0,-2.0,cyan,M.Neon,"Z")
+   pvCyl(wm,.14,.52,sx,0,-2.1,white,M.Neon,"Z")
+  end
+ elseif kind==149 then
+  -- Max 520 SU/s hyper-quantum drive: colossal twin-ring gold/cyan drive core
+  pvPart(wm,4.4,3.4,3.4,0,0,.7,dark,M.Metal)
+  pvWedge(wm,.5,2.2,3.4,-2.55,.95,.45,brass,M.Metal,nil,0,0,22)
+  pvWedge(wm,.5,2.2,3.4,2.55,.95,.45,brass,M.Metal,nil,0,0,-22)
+  pvCyl(wm,1.6,3.5,0,0,-1.2,steel,M.Metal,"Z")
+  pvCyl(wm,.32,3.9,0,0,-.75,gold,M.Metal,"Z")
+  pvCyl(wm,.26,3.85,0,0,-1.65,cyan,M.Neon,"Z")
+  pvCyl(wm,.26,3.1,0,0,-2.15,amber,M.Neon,"Z")
+  pvCyl(wm,.2,2.25,0,0,-2.28,cyan,M.Neon,"Z")
+  pvBall(wm,1.4,0,0,-2.4,"eefbff",M.Neon)
+  for _,sx in {-1.85,1.85} do
+   pvCyl(wm,3.6,.68,sx,-.85,.1,copper,M.Metal,"Z")
+   pvCyl(wm,.18,.82,sx,-.85,-1.75,amber,M.Neon,"Z")
+  end
+ end
+end
+
 local function buildBlockPreview(vp,kind,spec)
  if not vp or not vp.Parent then return end
  for _,ch in vp:GetChildren() do
@@ -555,7 +669,9 @@ local function buildBlockPreview(vp,kind,spec)
  wm.Name="PreviewModel"
  local accent=(spec and spec.accent) or ice
 
- if kind>=18 and CB and CB.sculpt then
+ if kind>=143 and kind<=149 then
+  buildNewBlockPreview(wm,kind)
+ elseif kind>=18 and CB and CB.sculpt then
   local function partFn(dx,dy,dz,w,h,d,hex,mat,_solid)
    local a=Instance.new("Part")
    a.Anchored=true a.CanCollide=false a.CanTouch=false a.CanQuery=false a.CastShadow=false
@@ -681,6 +797,13 @@ local SHORT_NAMES={
  [140]="Deck Stair",
  [141]="Drop Ramp",
  [142]="Mega Ramp",
+ [143]="Ore Drill",
+ [144]="Bean Drill",
+ [145]="Plsm Drill",
+ [146]="Crtr Drill",
+ [147]="Qntm Drill",
+ [148]="450 Drive",
+ [149]="520 Drive",
 }
 
 local function shortName(spec)
@@ -738,12 +861,14 @@ local function isControllable(mKind)
   or mKind==32 or mKind==33 or mKind==81 or mKind==82 or mKind==100
   or mKind==114 or mKind==122 or mKind==123 or mKind==124 or mKind==125
   or mKind==136 or mKind==138 or mKind==141 or mKind==142
+  or (mKind>=143 and mKind<=147)
 end
 
 local FALLBACK_ACTION_LABELS={
  [123]="FLUSH TOILET",[122]="SHOWER",[124]="SINK",[125]="SPA JETS",
  [114]="BREW ESPRESSO",[136]="CINEMA",[138]="MED-POD",
  [141]="DROP RAMP",[142]="MEGA RAMP",
+ [143]="DRILL",[144]="DRILL",[145]="DRILL",[146]="DRILL",[147]="DRILL",
  [32]="AIRLOCK",[33]="HANGAR GATE",[82]="AIR VENT",[81]="GRAVITY",
  [9]="DRILL",[89]="DRILL",[90]="DRILL",[13]="ROASTER",[94]="ROASTER",
  [14]="INFUSER",[95]="INFUSER",[15]="LIGHTS",[17]="SHIELD",[100]="SIREN",
@@ -1118,19 +1243,19 @@ function D.panel(s,part,tile,tablet,signal)
   tabCoopBtn=tile(s,304,152,264,30,"CO-OP / ACCESS",13,"7a909d","0a1622",function() setPanelTab("coop") end,.22,Enum.Font.GothamBold,4)
   tabCoopStroke=setStroke(tabCoopBtn,"38515e",.6,1.2)
 
-  -- === SHIPYARD TAB (all y <= 676, >=19px above Close / X at y=695) ===
-  -- Primary Action Row (y = 192..250)
-  local assembleBtn=tile(shipPage,32,192,536,58,"ASSEMBLE",24,gold,"152c38",function()
+  -- === SHIPYARD TAB (all y <= 680, >=15px above Close / X at y=695) ===
+  -- Primary Action Row (y = 190..238)
+  local assembleBtn=tile(shipPage,32,190,536,48,"ASSEMBLE",22,gold,"152c38",function()
    send("Assemble")
   end,.16,Enum.Font.GothamBold,4)
   setStroke(assembleBtn,gold,.22,1.5)
 
-  local unlockBtn=tile(shipPage,32,192,262,58,"UNLOCK TO EDIT",17,amber,"241a0d",function()
+  local unlockBtn=tile(shipPage,32,190,262,48,"UNLOCK TO EDIT",16,amber,"241a0d",function()
    send("Unassemble")
   end,.18,Enum.Font.GothamBold,4)
   setStroke(unlockBtn,amber,.28,1.2)
 
-  local boardBtn=tile(shipPage,306,192,262,58,"CLOSE TO BOARD",17,ice,"112b36",function()
+  local boardBtn=tile(shipPage,306,190,262,48,"CLOSE TO BOARD",16,ice,"112b36",function()
    tablet.close(false)
   end,.18,Enum.Font.GothamBold,4)
   setStroke(boardBtn,ice,.28,1.2)
@@ -1158,28 +1283,28 @@ function D.panel(s,part,tile,tablet,signal)
   refreshLock()
   table.insert(conns,pl:GetAttributeChangedSignal("Assembled"):Connect(refreshLock))
 
-  -- 4-Slot Blueprint Panel (y = 260..505)
-  local bpHeader=tile(shipPage,32,260,536,20,"BLUEPRINT SLOTS",12,"7da3b0",nil,nil,nil,Enum.Font.GothamBold)
+  -- 4-Slot Blueprint Panel (y = 244..436)
+  local bpHeader=tile(shipPage,32,244,536,18,"BLUEPRINT SLOTS",11,"7da3b0",nil,nil,nil,Enum.Font.GothamBold)
   bpHeader.TextXAlignment=Enum.TextXAlignment.Left
 
   local slotConfirmArmed={}
   for n=1,4 do
-   local rowY=284+(n-1)*57
-   local card=addGlassCard(shipPage,32,rowY,536,50,"0a1622",ice,.24)
+   local rowY=264+(n-1)*44
+   local card=addGlassCard(shipPage,32,rowY,536,40,"0a1622",ice,.24)
 
    local bar=Instance.new("Frame",card)
-   bar.BorderSizePixel=0 bar.Position=UDim2.fromOffset(0,7) bar.Size=UDim2.fromOffset(3,36)
+   bar.BorderSizePixel=0 bar.Position=UDim2.fromOffset(0,6) bar.Size=UDim2.fromOffset(3,28)
    bar.BackgroundColor3=C(ice)
 
-   local nameLbl=tile(card,16,0,104,50,"SLOT "..n,17,white,nil,nil,nil,Enum.Font.GothamBold)
+   local nameLbl=tile(card,16,0,104,40,"SLOT "..n,15,white,nil,nil,nil,Enum.Font.GothamBold)
    nameLbl.TextXAlignment=Enum.TextXAlignment.Left
 
-   local countLbl=tile(card,120,0,204,50,"0 blks",15,"738694",nil,nil,nil,Enum.Font.GothamMedium)
+   local countLbl=tile(card,120,0,204,40,"0 blks",14,"738694",nil,nil,nil,Enum.Font.GothamMedium)
    countLbl.TextXAlignment=Enum.TextXAlignment.Left
 
    local saveBtn
    local saveToken=0
-   saveBtn=tile(card,334,7,94,36,"SAVE",13,gold,"1f2419",function()
+   saveBtn=tile(card,334,5,94,30,"SAVE",12,gold,"1f2419",function()
     local curCount=pl:GetAttribute("Slot"..n.."Count") or 0
     if curCount>0 and not slotConfirmArmed[n] then
      slotConfirmArmed[n]=true
@@ -1194,7 +1319,7 @@ function D.panel(s,part,tile,tablet,signal)
        slotConfirmArmed[n]=false
        if saveBtn.Parent then
         saveBtn.Text="SAVE"
-        saveBtn.TextSize=13
+        saveBtn.TextSize=12
         saveBtn.TextColor3=C(gold)
         setStroke(saveBtn,gold,.48,1)
        end
@@ -1205,14 +1330,14 @@ function D.panel(s,part,tile,tablet,signal)
     slotConfirmArmed[n]=false
     saveToken+=1
     saveBtn.Text="SAVE"
-    saveBtn.TextSize=13
+    saveBtn.TextSize=12
     saveBtn.TextColor3=C(gold)
     setStroke(saveBtn,gold,.48,1)
     send("Save",n)
    end,.24,Enum.Font.GothamBold,3)
    setStroke(saveBtn,gold,.48,1)
 
-   local loadBtn=tile(card,436,7,88,36,"LOAD",13,ice,"112633",function()
+   local loadBtn=tile(card,436,5,88,30,"LOAD",12,ice,"112633",function()
     send("Load",n)
    end,.24,Enum.Font.GothamBold,3)
    setStroke(loadBtn,ice,.48,1)
@@ -1228,22 +1353,59 @@ function D.panel(s,part,tile,tablet,signal)
    table.insert(conns,pl:GetAttributeChangedSignal("Slot"..n.."Count"):Connect(refreshSlot))
   end
 
-  -- Ship Cargo Row (y = 522..596)
-  local cargoHeader=tile(shipPage,32,522,536,20,"SHIP CARGO TRANSFER",12,"7da3b0",nil,nil,nil,Enum.Font.GothamBold)
+  -- Ship Cargo Row (y = 442..502)
+  local cargoHeader=tile(shipPage,32,442,536,18,"SHIP CARGO TRANSFER",11,"7da3b0",nil,nil,nil,Enum.Font.GothamBold)
   cargoHeader.TextXAlignment=Enum.TextXAlignment.Left
 
-  local depBtn=tile(shipPage,32,546,262,50,"DEPOSIT ALL TO SHIP",14,green,"0d241b",function()
+  local depBtn=tile(shipPage,32,462,262,40,"DEPOSIT ALL TO SHIP",13,green,"0d241b",function()
    signal:FireServer("Dock","TransferCargo",0,"DepositAll")
   end,.22,Enum.Font.GothamBold,4)
   setStroke(depBtn,green,.38,1)
 
-  local wdrBtn=tile(shipPage,306,546,262,50,"WITHDRAW ALL",14,ice,"0f2532",function()
+  local wdrBtn=tile(shipPage,306,462,262,40,"WITHDRAW ALL",13,ice,"0f2532",function()
    signal:FireServer("Dock","TransferCargo",0,"WithdrawAll")
   end,.22,Enum.Font.GothamBold,4)
   setStroke(wdrBtn,ice,.38,1)
 
-  -- Bottom Utility Row (y = 624..676, 19px above Close / X at y = 695)
-  local skiffBtn=tile(shipPage,32,624,172,52,"SAMPLE SKIFF",14,ice,"122633",function()
+  -- Prominent Coffee & Cargo Logistics Strip (y = 510..626)
+  local logCard=addGlassCard(shipPage,32,510,536,116,"0b1822",gold,.16)
+  setStroke(logCard,gold,.36,1.2)
+  local logAccent=Instance.new("Frame",logCard)
+  logAccent.BorderSizePixel=0 logAccent.Position=UDim2.fromOffset(0,0) logAccent.Size=UDim2.fromOffset(536,2)
+  logAccent.BackgroundColor3=C(gold) logAccent.BackgroundTransparency=.12
+
+  local logTitle=tile(logCard,14,7,280,18,"COFFEE & CARGO LOGISTICS",11,gold,nil,nil,nil,Enum.Font.GothamBold)
+  logTitle.TextXAlignment=Enum.TextXAlignment.Left
+  local logSub=tile(logCard,294,7,228,18,"LINE T2 EXPRESS  •  DIRECT ROASTERY",10,"84f5ed",nil,nil,nil,Enum.Font.GothamMedium)
+  logSub.TextXAlignment=Enum.TextXAlignment.Right
+
+  local shipKgLbl=tile(logCard,14,27,250,28,"SHIP CARGO: 0.0 kg",14,ice,"060d14",nil,.22,Enum.Font.GothamBold,3)
+  setStroke(shipKgLbl,ice,.58,1)
+  local vaultKgLbl=tile(logCard,272,27,250,28,"VAULT COFFEE: 0.0 kg",14,green,"060d14",nil,.22,Enum.Font.GothamBold,3)
+  setStroke(vaultKgLbl,green,.58,1)
+
+  local function refreshLogistics()
+   local sc=tonumber(pl:GetAttribute("ShipCargoKg")) or 0
+   local vc=tonumber(pl:GetAttribute("VaultCoffeeKg")) or 0
+   shipKgLbl.Text=string.format("SHIP CARGO: %.1f kg",sc)
+   vaultKgLbl.Text=string.format("VAULT COFFEE: %.1f kg",vc)
+  end
+  refreshLogistics()
+  table.insert(conns,pl:GetAttributeChangedSignal("ShipCargoKg"):Connect(refreshLogistics))
+  table.insert(conns,pl:GetAttributeChangedSignal("VaultCoffeeKg"):Connect(refreshLogistics))
+
+  local xferBtn=tile(logCard,14,62,326,44,"TRANSFER → COFFEE EXCHANGE (+25%)",12,green,"0b291c",function()
+   signal:FireServer("Dock","TransferToExchange",0,"All")
+  end,.14,Enum.Font.GothamBold,4)
+  setStroke(xferBtn,green,.22,1.2)
+
+  local sellDockBtn=tile(logCard,348,62,174,44,"SELL AT DOCK (1×)",12,gold,"261d0f",function()
+   signal:FireServer("Dock","SellAtDock",0,"All")
+  end,.16,Enum.Font.GothamBold,4)
+  setStroke(sellDockBtn,gold,.28,1.2)
+
+  -- Bottom Utility Row (y = 634..680, 15px above Close / X at y = 695)
+  local skiffBtn=tile(shipPage,32,634,172,46,"SAMPLE SKIFF",13,ice,"122633",function()
    send("Example")
   end,.26,Enum.Font.GothamBold,4)
   setStroke(skiffBtn,ice,.52,1)
@@ -1251,7 +1413,7 @@ function D.panel(s,part,tile,tablet,signal)
   local clearArmed=false
   local clearTok=0
   local clearBtn
-  clearBtn=tile(shipPage,214,624,172,52,"CLEAR DECK",14,ghostRed,"2a1214",function()
+  clearBtn=tile(shipPage,214,634,172,46,"CLEAR DECK",13,ghostRed,"2a1214",function()
    if clearArmed then
     clearArmed=false
     clearTok+=1
@@ -1276,7 +1438,7 @@ function D.panel(s,part,tile,tablet,signal)
   end,.24,Enum.Font.GothamBold,4)
   setStroke(clearBtn,ghostRed,.45,1)
 
-  local regBtn=tile(shipPage,396,624,172,52,"REGISTRY",14,white,"172834",function()
+  local regBtn=tile(shipPage,396,634,172,46,"REGISTRY",13,white,"172834",function()
    depart("Return")
   end,.26,Enum.Font.GothamBold,4)
   setStroke(regBtn,ice,.55,1)
@@ -1426,11 +1588,15 @@ function D.init(signal,freeze,canResume)
    table.insert(byTab.HULL,spec)
   end
   -- ENGINES & FLIGHT
-  if cat=="Propulsion" or role=="helm" or role=="landingGear" then
+  if cat=="Propulsion" or role=="helm" or role=="landingGear" or role=="engine" or (id>=148 and id<=149) then
    table.insert(byTab.ENGINES,spec)
   end
+  -- MINING & FARM
+  if role=="drill" or role=="roaster" or role=="infuser" or role=="cargo" or role=="refinery" or (id>=143 and id<=147) then
+   table.insert(byTab.MINING,spec)
+  end
   -- WEAPONS & TOOLS
-  if cat=="Weapons" or role=="drill" or role=="gunnerSeat" then
+  if cat=="Weapons" or role=="drill" or role=="gunnerSeat" or (id>=143 and id<=147) then
    table.insert(byTab.WEAPONS,spec)
   end
   -- POWER & PIPES
@@ -1561,6 +1727,7 @@ function D.init(signal,freeze,canResume)
  local wireHit=nil
  local lastWireHoverKey=nil
  local lastConvWarn,lastConvOk=nil,nil
+ local lastStatsSig=""
  local oldFov,oldIcon
 
  local chInfo={
@@ -1650,17 +1817,166 @@ function D.init(signal,freeze,canResume)
    local selName=spec and spec.name or ("Block #"..activeKind)
    hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  OUT OF STOCK — BUY AT FOUNDRY OR USE P CHEAT"
    hud.TextColor3=C(amber)
-   hint.Text="1-9 Hotbar  •  E All 142 Blocks  •  R Rotate "..deg.."°  •  X Delete  •  V "..camTag.."  •  C Wire  •  B Exit"
+   hint.Text="1-9 Hotbar  •  E All "..MAX_BLOCK_ID.." Blocks  •  R Rotate "..deg.."°  •  X Delete  •  V "..camTag.."  •  C Wire  •  B Exit"
   else
    local spec=getSpec(activeKind)
    local selName=spec and spec.name or ("Block #"..activeKind)
    hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  "..camTag
    hud.TextColor3=C(m and m.isCoop and green or ice)
    if walkMode then
-    hint.Text="LMB Place  •  1-9 Hotbar  •  E All 142 Blocks  •  R Rotate  •  X Delete  •  V Orbit Drone  •  C Wire  •  B Exit"
+    hint.Text="LMB Place  •  1-9 Hotbar  •  E All "..MAX_BLOCK_ID.." Blocks  •  R Rotate  •  X Delete  •  V Orbit Drone  •  C Wire  •  B Exit"
    else
     hint.Text="LMB Place  •  A/D Orbit  •  W/S Up/Down  •  Scroll Zoom  •  1-9 Hotbar  •  E Blocks  •  R Rot  •  X Del  •  V Walk  •  B Exit"
    end
+  end
+ end
+
+ -- === LIVE SHIP STATS BAR (compact Star Citizen glass strip directly above hotbar) ===
+ local statsBar=Instance.new("Frame",gui)
+ statsBar.Name="LiveShipStatsBar"
+ statsBar.AnchorPoint=Vector2.new(.5,1)
+ statsBar.Position=UDim2.new(.5,0,.952,-102)
+ statsBar.Size=UDim2.fromOffset(788,28)
+ statsBar.Visible=false
+ styleGlass(statsBar,ice,.16,6)
+ local statsBarStroke=statsBar:FindFirstChildOfClass("UIStroke")
+ if statsBarStroke then statsBarStroke.Transparency=.48 end
+ local function makeStatCell(x,w,txt,col)
+  local l=Instance.new("TextLabel",statsBar)
+  l.BackgroundTransparency=1 l.Position=UDim2.fromOffset(x,0) l.Size=UDim2.fromOffset(w,28)
+  l.Font=Enum.Font.GothamBold l.TextSize=11 l.TextColor3=C(col or ice) l.Text=txt
+  l.TextTruncate=Enum.TextTruncate.AtEnd
+  return l
+ end
+ local function statSep(x)
+  local f=Instance.new("Frame",statsBar)
+  f.BorderSizePixel=0 f.Position=UDim2.fromOffset(x,6) f.Size=UDim2.fromOffset(1,16)
+  f.BackgroundColor3=C(ice) f.BackgroundTransparency=.72
+ end
+ local statMassLbl=makeStatCell(10,120,"MASS: 0.0 t",white)
+ statSep(134)
+ local statSpdLbl=makeStatCell(140,148,"MAX SPD: 65 SU/s",gold)
+ statSep(292)
+ local statAccLbl=makeStatCell(298,136,"ACCEL: 0 SU/s²",ice)
+ statSep(438)
+ local statPipeLbl=makeStatCell(446,332,"PIPES: OK",green)
+ statPipeLbl.TextXAlignment=Enum.TextXAlignment.Left
+
+ local AirframeMod
+ local function getAirframe()
+  if AirframeMod then return AirframeMod end
+  local inst=rep:FindFirstChild("Airframe")
+  if inst then
+   local ok,mod=pcall(require,inst)
+   if ok and type(mod)=="table" and type(mod.analyze)=="function" then AirframeMod=mod end
+  end
+  return AirframeMod
+ end
+
+ local function updateLiveShipStats(frame,center)
+  if not edit or invOpen then statsBar.Visible=false return end
+  statsBar.Visible=true
+  if not frame then
+   if lastStatsSig~="EMPTY" then
+    lastStatsSig="EMPTY"
+    statMassLbl.Text="MASS: 0.0 t"
+    statSpdLbl.Text="MAX SPD: 65 SU/s"
+    statAccLbl.Text="ACCEL: 0 SU/s²"
+    statPipeLbl.Text="PIPES: OK"
+    statPipeLbl.TextColor3=C(green)
+   end
+   return
+  end
+  local parts=frame:GetChildren()
+  local cWarn=tostring(frame:GetAttribute("ConveyorWarn") or "")
+  local sig=tostring(#parts).."|"..cWarn.."|"..tostring(frame:GetAttribute("ConveyorOk"))
+  if sig==lastStatsSig then return end
+  lastStatsSig=sig
+  local byMod={}
+  for _,p in parts do
+   if p:IsA("BasePart") then
+    local idx=p:GetAttribute("Module")
+    local kind=p:GetAttribute("ModuleKind")
+    if idx and kind and not byMod[idx] then
+     local cellAttr=p:GetAttribute("Cell")
+     local cx,cy,cz=0,0,0
+     if typeof(cellAttr)=="Vector3" then
+      cx,cy,cz=cellAttr.X,cellAttr.Y,cellAttr.Z
+     elseif center then
+      cx=math.round((p.Position.X-center.X)/3)
+      cy=math.round((p.Position.Y-center.Y)/3)
+      cz=math.round((p.Position.Z-center.Z)/3)
+     end
+     local rot=p:GetAttribute("ModuleRot") or p:GetAttribute("Rot") or 0
+     byMod[idx]={cx,cy,cz,kind,rot}
+    end
+   end
+  end
+  local blocks={}
+  for _,b in byMod do table.insert(blocks,b) end
+  local totalMass,maxSpd,accel=0,0,0
+  local pipeWarns={}
+  local af=getAirframe()
+  if af then
+   local okA,res=pcall(af.analyze,blocks)
+   if okA and type(res)=="table" then
+    totalMass=tonumber(res.totalMass) or 0
+    maxSpd=tonumber(res.maxSpeed) or 65
+    accel=tonumber(res.accelPreview) or 0
+    if res.pipeGraph and type(res.pipeGraph.warnings)=="table" then
+     pipeWarns=res.pipeGraph.warnings
+    end
+   end
+  end
+  if totalMass<=0 and #blocks>0 then
+   local totalThrust,propCount=0,0
+   for _,b in blocks do
+    local kind=b[4]
+    local spec=getSpec(kind)
+    local m
+    if CB and type(CB.mass)=="function" then
+     m=CB.mass(kind)
+    elseif spec and type(spec.mass)=="number" and spec.mass>0 then
+     m=spec.mass
+    else
+     m=1.8
+    end
+    totalMass+=m
+    if (spec and spec.role=="engine") or kind==3 or (kind>=47 and kind<=52) or kind==148 or kind==149 then
+     propCount+=1
+     totalThrust+=(spec and type(spec.thrust)=="number") and spec.thrust or 47
+     local spd=(CB and type(CB.maxSpeed)=="function") and CB.maxSpeed(kind) or (spec and spec.maxSpeed)
+     if not spd then
+      spd=(kind==149 and 520) or (kind==52 and 500) or (kind==148 and 450)
+       or ((kind==50 or kind==51) and 400) or ((kind==48 or kind==49) and 340) or 300
+     end
+     if spd>maxSpd then maxSpd=spd end
+    end
+   end
+   if propCount==0 then maxSpd=65 end
+   local massMult=math.clamp(26.5/(totalMass+14),0.15,1.15)
+   local engineThrustRatio=math.min(24,totalThrust/47)
+   accel=47*engineThrustRatio*massMult
+  end
+  if #pipeWarns==0 and CB and type(CB.computeConveyorGraph)=="function" and #blocks>0 then
+   local okG,g=pcall(CB.computeConveyorGraph,blocks)
+   if okG and type(g)=="table" and type(g.warnings)=="table" then
+    pipeWarns=g.warnings
+   end
+  end
+  local warnCount=#pipeWarns
+  if warnCount==0 and cWarn~="" then warnCount=1 end
+  statMassLbl.Text=string.format("MASS: %.1f t",totalMass)
+  statSpdLbl.Text=string.format("MAX SPD: %d SU/s",math.round(maxSpd))
+  statAccLbl.Text=string.format("ACCEL: %d SU/s²",math.round(accel))
+  if warnCount>0 then
+   local brief=pipeWarns[1] or cWarn
+   if #brief>28 then brief=string.sub(brief,1,27).."…" end
+   statPipeLbl.Text=string.format("PIPES: %d WARN  •  %s",warnCount,brief)
+   statPipeLbl.TextColor3=C(amber)
+  else
+   statPipeLbl.Text="PIPES: OK"
+   statPipeLbl.TextColor3=C(green)
   end
  end
 
@@ -2014,6 +2330,7 @@ function D.init(signal,freeze,canResume)
   chBar.Visible=edit and wireMode and (not invOpen)
   elev.Visible=edit and (not walkMode) and (not invOpen)
   crosshair.Visible=edit and walkMode and (not invOpen)
+  statsBar.Visible=edit and (not invOpen)
  end
 
  local function refreshModalTabs()
@@ -2430,9 +2747,9 @@ function D.init(signal,freeze,canResume)
   clearWireVisuals()
   wireMode=false wireSrc=nil wireHit=nil lastWireHoverKey=nil deleteMode=false invOpen=false
   editMeta=nil cell=nil canPlace=false outOfStockPreview=false
-  lastConvWarn=nil lastConvOk=nil
+  lastConvWarn=nil lastConvOk=nil lastStatsSig=""
   edit=false
-  hotbarDock.Visible=false chBar.Visible=false invModal.Visible=false
+  hotbarDock.Visible=false statsBar.Visible=false chBar.Visible=false invModal.Visible=false
   elev.Visible=false crosshair.Visible=false
   hud.Visible=false conveyorBanner.Visible=false hint.Visible=false
   pl:SetAttribute("Editing",nil)
@@ -2590,11 +2907,11 @@ function D.init(signal,freeze,canResume)
      camHeight=m.titan and 38 or (m.capital and 24 or 16)
      edit=true
      wireMode=false wireSrc=nil wireHit=nil lastWireHoverKey=nil deleteMode=false invOpen=false
-     outOfStockPreview=false lastConvWarn=nil lastConvOk=nil
+     outOfStockPreview=false lastConvWarn=nil lastConvOk=nil lastStatsSig=""
      activeKind=hotbar[activeSlot]
      pl:SetAttribute("Editing",true)
      prompts.Enabled=false
-     hud.Visible=true hint.Visible=true hotbarDock.Visible=true
+     hud.Visible=true hint.Visible=true hotbarDock.Visible=true statsBar.Visible=true
      applyCameraMode()
      refreshHotbar()
      updateBanners()
@@ -2679,6 +2996,7 @@ function D.init(signal,freeze,canResume)
   local fleet=workspace:FindFirstChild("Ships")
   local frame=fleet and fleet:FindFirstChild("Ship "..tostring(m.shipOwnerId or pl.UserId))
   updateConveyorBanner(frame)
+  updateLiveShipStats(frame,m.center)
 
   local cam=workspace.CurrentCamera
   local center=m.center

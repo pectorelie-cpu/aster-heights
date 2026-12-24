@@ -1,6 +1,6 @@
 local A={}
 local CB
-local MAX_BLOCK_ID=142
+local MAX_BLOCK_ID=149
 local FALLBACK_SIZE={
  [2]={1,2,1},[59]={1,2,1},[60]={2,2,2},
  [33]={3,2,1},
@@ -12,11 +12,13 @@ local FALLBACK_SIZE={
  [111]={2,1,2},[112]={2,1,2},[113]={2,2,2},[114]={2,1,2},[115]={2,1,2},
  [118]={2,1,2},[119]={2,2,2},[120]={3,2,3},[125]={2,1,2},[127]={2,1,2},
  [131]={2,1,2},[132]={2,2,2},[134]={2,1,2},[136]={2,1,2},[140]={2,1,2},
- [141]={2,2,1},[142]={3,2,1}
+ [141]={2,2,1},[142]={3,2,1},
+ [143]={1,1,2},[144]={2,1,2},[145]={1,1,3},[146]={2,2,2},[147]={2,2,3},
+ [148]={2,2,2},[149]={3,3,3}
 }
 local HELM={[2]=true,[59]=true,[60]=true}
 local ENCLOSED_HELM={[2]=true,[60]=true}
-local PROPULSION={[3]=true,[47]=true,[48]=true,[49]=true,[50]=true,[51]=true,[52]=true}
+local PROPULSION={[3]=true,[47]=true,[48]=true,[49]=true,[50]=true,[51]=true,[52]=true,[148]=true,[149]=true}
 local GYRO={[4]=true,[55]=true,[56]=true,[57]=true}
 local RETRO={[5]=true,[53]=true,[54]=true}
 local FORWARD={{0,-1},{-1,0},{0,1},{1,0}}
@@ -114,18 +116,42 @@ function A.validate(blocks)
  return pilot
 end
 function A.analyze(blocks)
+ local cb=getCB()
  local helmCount,propCount,gyroCount,retroCount=0,0,0,0
+ local totalMass,totalThrust,maxSpeed=0,0,0
  local pilot
  for i,v in blocks do
   local kind=v[4]
+  local spec=(cb and type(cb.get)=="function") and cb.get(kind) or nil
+  local m
+  if cb and type(cb.mass)=="function" then
+   m=cb.mass(kind)
+  elseif spec and type(spec.mass)=="number" and spec.mass>0 then
+   m=spec.mass
+  else
+   local sx,sy,sz=baseSize(kind)
+   m=(sx*sy*sz)*1.8
+  end
+  totalMass+=m
   if HELM[kind] then
    helmCount+=1
    if not pilot then pilot=i end
   end
-  if PROPULSION[kind] then propCount+=1 end
+  if PROPULSION[kind] or (spec and spec.role=="engine") then
+   propCount+=1
+   local th=(spec and type(spec.thrust)=="number") and spec.thrust or 47
+   totalThrust+=th
+   local spd=(cb and type(cb.maxSpeed)=="function") and cb.maxSpeed(kind) or ((spec and type(spec.maxSpeed)=="number") and spec.maxSpeed or 300)
+   if spd>maxSpeed then maxSpeed=spd end
+  end
   if GYRO[kind] then gyroCount+=1 end
   if RETRO[kind] then retroCount+=1 end
  end
+ if propCount==0 then maxSpeed=65 end
+ local massMult=math.clamp(26.5/(totalMass+14),0.15,1.15)
+ local engineThrustRatio=math.min(24,totalThrust/47)
+ local accelPreview=47*engineThrustRatio*massMult
+ local pipeGraph=(cb and type(cb.computeConveyorGraph)=="function") and cb.computeConveyorGraph(blocks) or nil
  local unconnected={}
  local unconnectedCount=0
  if pilot then
@@ -224,6 +250,11 @@ function A.analyze(blocks)
   propCount=propCount,
   gyroCount=gyroCount,
   retroCount=retroCount,
+  totalMass=totalMass,
+  totalThrust=totalThrust,
+  maxSpeed=maxSpeed,
+  accelPreview=accelPreview,
+  pipeGraph=pipeGraph,
   unconnected=unconnected,
   unconnectedCount=unconnectedCount,
   blockedEngines=blockedEngines,

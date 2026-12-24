@@ -67,7 +67,7 @@ wall(44,9,-370,52,21,.5) wall(23,9,-416,10,21,.5) wall(55,9,-416,32,21,.5)
 end
 local bays,owned,panels,busy={},{},{},{}
 local boundPrompts={}
-local MAX_BLOCK_ID=142
+local MAX_BLOCK_ID=149
 local TITAN_FEE=2500
 do
  local ok,org=pcall(function()
@@ -418,7 +418,44 @@ return function(signal)
  local STARTER_CAP={[101]=8,[102]=4,[103]=2,[104]=2}
  local CARGO_KG_ITEMS={"Ore","RefinedAlloy","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee"}
  local CARGO_GRAM_ITEMS={"AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
- local DEPOSIT_ITEMS={"Ore","RefinedAlloy","Coffee","AlbaRaw","JavaRaw"}
+ local GRAM_ITEM_SET={}
+ for _,k in CARGO_GRAM_ITEMS do GRAM_ITEM_SET[k]=true end
+ local DEPOSIT_ITEMS={"Ore","RefinedAlloy","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
+ local function getOriginsCatalog()
+  local rs=game:GetService("ReplicatedStorage")
+  local mod=rs and rs.FindFirstChild and rs:FindFirstChild("Origins")
+  if mod then
+   local ok,m=pcall(require,mod)
+   if ok and type(m)=="table" then return m end
+  end
+  return nil
+ end
+ local function setShipCargoKg(pl,b,kg)
+  local rounded=math.floor(math.max(0,kg)*100+0.5)/100
+  pl:SetAttribute("ShipCargoKg",rounded)
+  if b and b.build and b.build.SetAttribute then
+   b.build:SetAttribute("ShipCargoKg",rounded)
+  end
+  return rounded
+ end
+ local function wholesaleLineValue(cat,key,qty,titanMult)
+  if qty<=0 then return 0 end
+  local base=0
+  if cat and cat.commodities then
+   for _,row in cat.commodities do
+    if row.key==key then base=qty*row.sell break end
+   end
+  end
+  if base==0 and cat and cat.coffeeGrades then
+   for _,row in cat.coffeeGrades do
+    if row.key==key then base=(qty/1000)*row.sellPerKg break end
+   end
+  end
+  if base<=0 then return 0 end
+  local earned=math.ceil(base)
+  if titanMult~=1 then earned=math.ceil(earned*titanMult) end
+  return earned
+ end
  local function calcCargoMaxKg(blocks)
   local cb=getCB()
   local maxKg=5
@@ -615,6 +652,7 @@ return function(signal)
    or kind==97 or kind==98 or kind==99
  end
  local function isControllable(kind)
+  if kind>=143 and kind<=149 then return true end
   local cb=getCB()
   if cb and cb.isControllable then return cb.isControllable(kind) end
   return kind==3 or kind==5 or kind==9 or kind==13 or kind==14 or kind==15 or kind==17
@@ -626,6 +664,9 @@ return function(signal)
    or kind==136 or kind==138 or kind==141 or kind==142
  end
  local function defaultChannel(kind)
+  if kind>=143 and kind<=147 then return 1
+  elseif kind==148 or kind==149 then return 4
+  end
   local cb=getCB()
   if cb and cb.defaultChannel then return cb.defaultChannel(kind) end
   if kind==9 or kind==89 or kind==90 then return 1
@@ -1515,7 +1556,7 @@ return function(signal)
   if key~="Dock" then return end
   local char=pl.Character local root=char and char.PrimaryPart
   local i=owned[pl]
-  if not root or (root.Anchored and not ((action=="TransferCargo" or action=="SeatAction") and char:GetAttribute("Piloting"))) then return end
+  if not root or (root.Anchored and not ((action=="TransferCargo" or action=="TransferToExchange" or action=="SellAtDock" or action=="SeatAction") and char:GetAttribute("Piloting"))) then return end
   local function near(j)return panels[j]~=nil and sqDist(root.Position,panels[j].Position)<121 end
   if action=="CrewExit" then exitCrewChar(pl,char,root) return end
   if action=="SeatAction" then
@@ -1568,7 +1609,7 @@ return function(signal)
    end
    return
   end
-  if char:GetAttribute("Piloting") and action~="Exit" and action~="Launch" and action~="TransferCargo" and action~="SeatAction" then return end
+  if char:GetAttribute("Piloting") and action~="Exit" and action~="Launch" and action~="TransferCargo" and action~="TransferToExchange" and action~="SellAtDock" and action~="SeatAction" then return end
   if action=="Exit" and not char:GetAttribute("Piloting") and char:GetAttribute("CrewShip") then
    exitCrewChar(pl,char,root) return
   end
@@ -1848,7 +1889,7 @@ return function(signal)
     for _,k in DEPOSIT_ITEMS do
      local avail=pl:GetAttribute(k) or 0
      if avail>0 then
-      local isGram=(k=="AlbaRaw" or k=="JavaRaw")
+      local isGram=GRAM_ITEM_SET[k]==true
       local unitKg=isGram and 0.001 or 1
       local freeUnits=isGram and math.floor((maxKg-used)*1000+1e-6) or math.floor((maxKg-used)+1e-9)
       local move=math.min(avail,math.max(0,freeUnits))
@@ -1859,7 +1900,7 @@ return function(signal)
       end
      end
     end
-    pl:SetAttribute("ShipCargoKg",math.floor(used*100)/100)
+    setShipCargoKg(pl,b,used)
     say(pl,"Deposited cargo to ship holds ("..string.format("%.1f",used).." / "..maxKg.." kg).")
    elseif v=="WithdrawAll" then
     for k,amt in b.shipCargo do
@@ -1868,12 +1909,102 @@ return function(signal)
      end
     end
     b.shipCargo={}
-    pl:SetAttribute("ShipCargoKg",0)
+    setShipCargoKg(pl,b,0)
     say(pl,"Withdrew all ship cargo to personal inventory.")
    end
    return
   end
-  if b.assembled and action~="Launch" and action~="Clear" and action~="Save" and action~="Unassemble" and action~="TransferCargo" then
+  if action=="TransferToExchange" then
+   local isPiloting=(b.pilot==char or char:GetAttribute("Piloting")==true)
+   local atBay=near(i) or nearDeckBay(root,i)
+   if not isPiloting and not atBay then return end
+   b.shipCargo=b.shipCargo or {}
+   local moved={}
+   local hasShip=false
+   for _,k in DEPOSIT_ITEMS do
+    local amt=b.shipCargo[k]
+    if type(amt)=="number" and amt>0 then
+     moved[k]=(moved[k] or 0)+amt
+     b.shipCargo[k]=0
+     hasShip=true
+    end
+   end
+   if v=="All" or not hasShip then
+    for _,k in DEPOSIT_ITEMS do
+     local avail=pl:GetAttribute(k) or 0
+     if type(avail)=="number" and avail>0 then
+      moved[k]=(moved[k] or 0)+avail
+      pl:SetAttribute(k,0)
+     end
+    end
+   end
+   b.shipCargo={}
+   setShipCargoKg(pl,b,0)
+   if next(moved)==nil then
+    say(pl,"No coffee or ore cargo to transfer to Aster Coffee Exchange.")
+    return
+   end
+   if profiles.depositToVault then
+    local coffeeKg,oreQty=profiles.depositToVault(pl,moved)
+    say(pl,string.format("Transferred %.2f kg coffee (%d ore) to Aster Coffee Exchange! Ride Line T2 East (+25%% bonus).",coffeeKg,oreQty))
+   else
+    say(pl,"Aster Coffee Exchange vault offline.")
+   end
+   return
+  end
+  if action=="SellAtDock" then
+   local isPiloting=(b.pilot==char or char:GetAttribute("Piloting")==true)
+   local atBay=near(i) or nearDeckBay(root,i)
+   if not isPiloting and not atBay then return end
+   b.shipCargo=b.shipCargo or {}
+   local cat=getOriginsCatalog()
+   local titanActive=(pl:GetAttribute("TitanLeased")==true or pl:GetAttribute("Bay")==17)
+   local titanMult=titanActive and ((cat and cat.titanYard and cat.titanYard.marketBonus) or 1.50) or 1
+   local sold={}
+   for _,k in DEPOSIT_ITEMS do
+    local amt=b.shipCargo[k]
+    if type(amt)=="number" and amt>0 then
+     sold[k]=(sold[k] or 0)+amt
+    end
+   end
+   b.shipCargo={}
+   if v=="All" then
+    for _,k in DEPOSIT_ITEMS do
+     local avail=pl:GetAttribute(k) or 0
+     if type(avail)=="number" and avail>0 then
+      sold[k]=(sold[k] or 0)+avail
+      pl:SetAttribute(k,0)
+     end
+    end
+   end
+   setShipCargoKg(pl,b,0)
+   local earnedSC=0
+   local coffeeKg=0
+   local oreQty=0
+   for _,k in DEPOSIT_ITEMS do
+    local qty=sold[k]
+    if qty and qty>0 then
+     earnedSC+=wholesaleLineValue(cat,k,qty,titanMult)
+     if k=="Ore" or k=="RefinedAlloy" then
+      oreQty+=qty
+     elseif GRAM_ITEM_SET[k] then
+      coffeeKg+=qty/1000
+     else
+      coffeeKg+=qty
+     end
+    end
+   end
+   if earnedSC<=0 then
+    say(pl,"No cargo to sell at dock.")
+    return
+   end
+   local credits=pl:GetAttribute("Credits") or 0
+   pl:SetAttribute("Credits",math.min(1000000000,credits+earnedSC))
+   local note=titanActive and " (TITAN)" or ""
+   say(pl,string.format("Sold %.2f kg coffee & %d ore at Dock wholesale%s   /   +%d SC",coffeeKg,oreQty,note,earnedSC))
+   return
+  end
+  if b.assembled and action~="Launch" and action~="Clear" and action~="Save" and action~="Unassemble" and action~="TransferCargo" and action~="TransferToExchange" and action~="SellAtDock" then
    say(pl,"Assembly locked. Clear deck to recover your modules.") return
   end
   if action=="Launch" then

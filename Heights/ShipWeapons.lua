@@ -438,13 +438,20 @@ local function filterAliveBlocks(blocks, doorStates, hp)
  return aliveBlocks, aliveDoors
 end
 
+local function isDrillKind(kind)
+ if CB and CB.isDrill then return CB.isDrill(kind) end
+ return kind == 9 or kind == 89 or kind == 90 or (kind >= 143 and kind <= 147)
+end
+
 local function updateConveyorTelemetry(sess)
  local cv = sess and sess.conveyor
  if cv and type(cv.warnings) == "table" and #cv.warnings > 0 then
   sess.pipeOk = false
-  sess.pipeWarn = cv.warnings[1]
+  sess.pipeWarnings = cv.warnings
+  sess.pipeWarn = (#cv.warnings == 1) and cv.warnings[1] or table.concat(cv.warnings, " | ")
  else
   sess.pipeOk = true
+  sess.pipeWarnings = {}
   sess.pipeWarn = nil
  end
 end
@@ -498,6 +505,10 @@ local function recomputeConveyorAlive(blocks, hp)
  return {
   compOf = remappedComp,
   networkCount = raw.networkCount,
+  drillFed = remapFed(raw.drillFed),
+  engineFuelFed = remapFed(raw.engineFuelFed),
+  fuelTankFed = remapFed(raw.fuelTankFed),
+  o2TankFed = remapFed(raw.o2TankFed),
   roasterFed = remapFed(raw.roasterFed),
   infuserFed = remapFed(raw.infuserFed),
   weaponFed = remapFed(raw.weaponFed),
@@ -639,6 +650,7 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
   gravGens = {},
   sensors = {},
   refineries = {},
+  drills = {},
   o2Gens = {},
   roasters = {},
   infusers = {},
@@ -658,6 +670,7 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
   conveyor = nil,
   pipeOk = true,
   pipeWarn = nil,
+  pipeWarnings = {},
   pipeWarnAt = {},
   pressInfo = nil,
   pressurized = false,
@@ -914,6 +927,9 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
 
   elseif kind == 91 then
    sess.refineries[i] = {kind = kind, localPos = localPos}
+
+  elseif isDrillKind(kind) then
+   sess.drills[i] = {kind = kind, localPos = localPos}
 
   elseif kind == 13 then
    sess.roasters[i] = {kind = kind, localPos = localPos}
@@ -1227,21 +1243,27 @@ function SW.stepOxygen(sess, b, shipCF, hp, bins, adjust, dt, players, inSafeAtm
    local lp = cfToObjectPoint(shipCF, root.Position)
    local px, py, pz = vx(lp), vy(lp), vz(lp)
    local insideBBox = (px >= x0 and px <= x1 and py >= y0 and py <= y1 and pz >= z0 and pz <= z1)
-   local seatedCrew = (ownerId ~= nil and getAttr(char, "CrewShip") == ownerId)
-    or (getAttr(char, "Piloting") == true and (p == sess.owner or (ownerId ~= nil and p.UserId == ownerId)))
+   local isPilotSeated = (getAttr(char, "Piloting") == true and (p == sess.owner or (ownerId ~= nil and p.UserId == ownerId)))
+   local isCrewSeated = (ownerId ~= nil and (getAttr(char, "CrewShip") == ownerId or getAttr(char, "CoPiloting") == ownerId))
+   local seatedCrew = isPilotSeated or isCrewSeated
    if insideBBox or seatedCrew then
     local suitO2 = getAttr(char, "SuitO2")
     if type(suitO2) ~= "number" then suitO2 = 100 end
-    local pressurizedHere = (inSafeAtmo == true)
-     or ((sess.cabinPressure or 0) >= 50 and SW.isPointPressurized(sess, root.Position, shipCF))
-    if pressurizedHere then
-     suitO2 = math.min(100, suitO2 + 18 * dt)
-     writeAttr(char, "CabinO2State", "PRESSURIZED")
+    if seatedCrew and (o2Avail or inSafeAtmo == true) then
+     suitO2 = math.min(100, suitO2 + 25 * dt)
+     writeAttr(char, "CabinO2State", "SHIP O2")
     else
-     suitO2 = math.max(0, suitO2 - 3.5 * dt)
-     writeAttr(char, "CabinO2State", "VACUUM")
-     if suitO2 <= 0 and hum and hum.Health ~= nil and hum.Health > 10 then
-      hum.Health = math.max(10, hum.Health - 4 * dt)
+     local pressurizedHere = (inSafeAtmo == true)
+      or (o2Avail and (sess.cabinPressure or 0) >= 50 and SW.isPointPressurized(sess, root.Position, shipCF))
+     if pressurizedHere then
+      suitO2 = math.min(100, suitO2 + 18 * dt)
+      writeAttr(char, "CabinO2State", "PRESSURIZED")
+     else
+      suitO2 = math.max(0, suitO2 - 3.5 * dt)
+      writeAttr(char, "CabinO2State", "VACUUM")
+      if suitO2 <= 0 and hum and hum.Health ~= nil and hum.Health > 10 then
+       hum.Health = math.max(10, hum.Health - 4 * dt)
+      end
      end
     end
     writeAttr(char, "SuitO2", suitO2)

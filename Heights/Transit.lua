@@ -303,6 +303,7 @@ local function collect(id,platform)
 end
 local last={}
 local nextPose=0
+local stepT2=nil
 game:GetService("RunService").Heartbeat:Connect(function()
  local t=workspace:GetServerTimeNow()-epoch
  -- Low-rate server proxy updates for late joiners/checks; clients animate locally.
@@ -331,6 +332,245 @@ game:GetService("RunService").Heartbeat:Connect(function()
    local _,s=T.travel(t,r.id,legacy)
    if not r.seat and s<closing then release(pl)
    elseif r.seat and not r.h.Sit then r.h.Sit=true end
+  end
+ end
+ if stepT2 then pcall(stepT2,workspace:GetServerTimeNow()) end
+end)
+-- === Line T2: Aster Hotel East <-> Aster Coffee Exchange ===
+pcall(function()
+ local T2=T and T.t2
+ if not T2 or type(T2.schedule)~="function" then return end
+ local isRealStudio=(type(typeof)=="function" and typeof(CFrame.new())=="CFrame")
+ local t2Map=workspace:FindFirstChild("Map")
+ local line2=t2Map and t2Map:FindFirstChild("Aster T2")
+ if not line2 and not isRealStudio then return end
+ if not line2 and isRealStudio then
+  local deadline=os.clock()+3
+  while not line2 and os.clock()<deadline do
+   task.wait(0.25)
+   t2Map=workspace:FindFirstChild("Map")
+   line2=t2Map and t2Map:FindFirstChild("Aster T2")
+  end
+  if not line2 then
+   line2=Instance.new("Folder")
+   line2.Name="Aster T2"
+   local parent=t2Map or workspace
+   line2.Parent=parent
+   -- Minimal elevated sky-rail fallback so T2 runs even without prebuilt map geometry.
+   for seg=0,23 do
+    local u0,u1=seg/24,(seg+1)/24
+    local a0,a1=T2.point(u0),T2.point(u1)
+    local mid=(a0+a1)*0.5
+    local len=(a1-a0).Magnitude+0.25
+    local beam=Instance.new("Part")
+    beam.Name="T2Rail_"..seg
+    beam.Anchored=true beam.CanCollide=false beam.CanTouch=false beam.CanQuery=false
+    beam.Size=V(8,1.2,len) beam.Color=C("394954") beam.Material=mat.Metal
+    beam.CFrame=F(mid,a1)*F(0,-1.8,0)
+    beam.Parent=line2
+    for _,side in {-1,1} do
+     local strip=Instance.new("Part")
+     strip.Anchored=true strip.CanCollide=false strip.CanTouch=false strip.CanQuery=false
+     strip.Size=V(0.28,0.16,len) strip.Color=C(gold) strip.Material=mat.Neon strip.CastShadow=false
+     strip.CFrame=F(mid,a1)*F(side*3.2,-1.15,0)
+     strip.Parent=line2
+    end
+   end
+   for idx=1,2 do
+    local board=Instance.new("Part")
+    board.Name="RouteT2_"..idx
+    board.Anchored=true board.CanCollide=false board.CanTouch=false board.CanQuery=false
+    board.Size=V(0.4,2.4,10) board.Color=C(navy) board.Material=mat.Metal
+    local stCF=T2.frame(idx-1)
+    board.CFrame=stCF*F(0,7.5,idx==1 and -10 or 10)
+    board.Parent=line2
+   end
+  end
+ end
+ if not line2 then return end
+ local t2Count=T2.trains or 2
+ local function makeEspressoCar(name,u0)
+  local m=Instance.new("Model")
+  m.Name=name
+  local cf0=T2.frame(u0)
+  local floor=Instance.new("Part")
+  floor.Name="Floor" floor.Anchored=true floor.CanCollide=false floor.CanTouch=false floor.CanQuery=true
+  floor.Size=V(9,0.8,22) floor.Color=C("2c1e16") floor.Material=mat.Metal
+  floor.CFrame=cf0*F(0,-0.4,0) floor.Parent=m
+  m.PrimaryPart=floor
+  local function addSub(dx,dy,dz,sx,sy,sz,hex,mType)
+   local pt=Instance.new("Part")
+   pt.Anchored=true pt.CanCollide=false pt.CanTouch=false pt.CanQuery=false
+   pt.Size=V(sx,sy,sz) pt.Color=C(hex) pt.Material=mType or mat.Metal
+   if mType==mat.Glass then pt.Transparency=0.55 pt.CastShadow=false end
+   if mType==mat.Neon then pt.CastShadow=false end
+   pt.CFrame=cf0*F(dx,dy,dz) pt.Parent=m
+   return pt
+  end
+  addSub(0,6.6,0,9.2,0.6,22.2,"a26943",mat.Metal)
+  addSub(0,7.0,0,7.0,0.3,18.0,"394954",mat.Metal)
+  addSub(0,6.2,0,0.4,0.12,18.0,gold,mat.Neon)
+  for _,s in {-1,1} do
+   addSub(s*4.35,0.8,0,0.35,1.6,22.0,"523526",mat.Metal)
+   addSub(s*4.35,3.7,0,0.2,4.2,21.0,glass,mat.Glass)
+   addSub(s*4.56,1.2,0,0.08,0.18,21.6,gold,mat.Neon)
+   addSub(0,0.9,s*10.7,9.0,2.2,0.6,"2c1e16",mat.Metal)
+   addSub(0,3.8,s*10.7,8.8,3.8,0.25,glass,mat.Glass)
+   addSub(0,1.4,s*11.05,6.4,0.2,0.12,gold,mat.Neon)
+  end
+  m.Parent=line2
+  return m
+ end
+ local t2Cars={}
+ for id=1,t2Count do
+  local name="Espresso "..id
+  local body=line2:FindFirstChild(name)
+  if not body and id==1 then body=line2:FindFirstChild("Espresso") end
+  if not body and isRealStudio then
+   body=makeEspressoCar(name,id-1)
+  end
+  if body then
+   if not body.PrimaryPart then
+    local anyPart=body:FindFirstChildWhichIsA("BasePart")
+    if anyPart then body.PrimaryPart=anyPart end
+   end
+   body.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
+   local sc=T2.schedule(0,id,t2Count)
+   local cf0=T2.frame(sc.u)
+   if body.PrimaryPart then
+    body:PivotTo(cf0*F(0,-0.47,0))
+    body:SetAttribute("RestPivot",body.PrimaryPart.CFrame)
+   end
+   t2Cars[id]=body
+  end
+ end
+ if not t2Cars[1] then return end
+ local t2Event=line2:FindFirstChild("CabinSeat")
+ if not t2Event then
+  t2Event=Instance.new("RemoteEvent")
+  t2Event.Name="CabinSeat"
+  t2Event.Parent=line2
+ end
+ local t2Epoch=workspace:GetServerTimeNow()
+ line2:SetAttribute("Trains",t2Count)
+ line2:SetAttribute("Epoch",t2Epoch)
+ local t2Riders,t2Occupied,t2Frames={},{},{}
+ for id=1,t2Count do t2Occupied[id]={} end
+ local function t2Release(pl)
+  local r=t2Riders[pl] if not r then return end
+  if r.seat then t2Occupied[r.id][r.seat]=nil end
+  t2Riders[pl]=nil
+  if r.char then
+   r.char:SetAttribute("T2Offset",nil)
+   r.char:SetAttribute("T2Seat",nil)
+   r.char:SetAttribute("T2Train",nil)
+  end
+  if r.root and r.root.Parent then
+   if r.h then r.h.Sit=false r.h.AutoRotate=r.rotate end
+   r.root.Anchored=false
+   r.root.AssemblyLinearVelocity=V(0,0,0)
+  end
+ end
+ game.Players.PlayerRemoving:Connect(t2Release)
+ local function t2Board(pl,root,h,id,seatIdx)
+  local r={root=root,char=pl.Character,h=h,rotate=h.AutoRotate,id=id,seat=seatIdx}
+  local off=T2.seat(seatIdx)
+  r.offset=off
+  root.Anchored=true h.AutoRotate=false h.Sit=true
+  t2Occupied[id][seatIdx]=pl
+  t2Riders[pl]=r
+  r.char:SetAttribute("T2Train",id)
+  r.char:SetAttribute("T2Seat",seatIdx)
+  r.char:SetAttribute("T2Offset",off)
+  local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,id,t2Count)
+  root.CFrame=T2.frame(sc.u)*off
+ end
+ t2Event.OnServerEvent:Connect(function(pl,n,id)
+  if type(id)~="number" or id%1~=0 or not t2Occupied[id] then return end
+  local char=pl.Character
+  local root=char and char:FindFirstChild("HumanoidRootPart")
+  local h=char and char:FindFirstChildOfClass("Humanoid")
+  if not root or not h or h.Health<=0 then return end
+  local r=t2Riders[pl]
+  if r and (r.id~=id or r.char~=char) then return end
+  local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,id,t2Count)
+  if r then
+   if sc.state=="IN_TRANSIT" then
+    -- Allow toggling off seat cleanly once arrived
+    return
+   end
+   t2Release(pl)
+   return
+  end
+  if type(n)~="number" or n%1~=0 or n<1 or n>8 or t2Occupied[id][n] then return end
+  if root.Anchored or h.Sit or sc.state=="IN_TRANSIT" then return end
+  local cf=T2.frame(sc.u)
+  local seat=T2.seat(n)
+  local lp=cf:PointToObjectSpace(root.Position)
+  local diff=lp-seat.Position
+  if math.sqrt(diff.X*diff.X+diff.Y*diff.Y+diff.Z*diff.Z)>10 then return end
+  t2Board(pl,root,h,id,n)
+ end)
+ for id,body in t2Cars do
+  if body.PrimaryPart and not body.PrimaryPart:FindFirstChildOfClass("ProximityPrompt") then
+   local prompt=Instance.new("ProximityPrompt")
+   prompt.Name="BoardEspressoPrompt"
+   prompt.ActionText="Board Espresso "..id
+   prompt.ObjectText="Aster T2 Express"
+   prompt.KeyboardKeyCode=Enum.KeyCode.F
+   prompt.MaxActivationDistance=11
+   prompt.RequiresLineOfSight=false
+   prompt.HoldDuration=0.1
+   prompt.Parent=body.PrimaryPart
+   prompt.Triggered:Connect(function(pl)
+    local r=t2Riders[pl]
+    if r then
+     if r.id==id then
+      local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,id,t2Count)
+      if sc.state~="IN_TRANSIT" then t2Release(pl) end
+     end
+     return
+    end
+    local char=pl.Character
+    local root=char and char:FindFirstChild("HumanoidRootPart")
+    local h=char and char:FindFirstChildOfClass("Humanoid")
+    if not root or not h or h.Health<=0 or root.Anchored or h.Sit then return end
+    local sc=T2.schedule(workspace:GetServerTimeNow()-t2Epoch,id,t2Count)
+    if sc.state=="IN_TRANSIT" then return end
+    for s=1,8 do
+     if not t2Occupied[id][s] then
+      t2Board(pl,root,h,id,s)
+      return
+     end
+    end
+   end)
+  end
+ end
+ local t2NextProxy=0
+ stepT2=function(now)
+  local t=now-t2Epoch
+  if t>=t2NextProxy then
+   t2NextProxy=t+0.25
+   for id,body in t2Cars do
+    if body and body.PrimaryPart then
+     local sc=T2.schedule(t,id,t2Count)
+     local cf=T2.frame(sc.u)
+     body.PrimaryPart.CFrame=cf*F(0,-0.47,0)
+    end
+   end
+  end
+  table.clear(t2Frames)
+  for pl,r in t2Riders do
+   if r.char~=pl.Character or not r.h or r.h.Health<=0 or not r.root or not r.root.Parent then
+    t2Release(pl)
+   else
+    if not t2Frames[r.id] then
+     local sc=T2.schedule(t,r.id,t2Count)
+     t2Frames[r.id]=T2.frame(sc.u)
+    end
+    r.root.CFrame=t2Frames[r.id]*r.offset
+    if r.seat and not r.h.Sit then r.h.Sit=true end
+   end
   end
  end
 end)

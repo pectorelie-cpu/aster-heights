@@ -8,6 +8,7 @@ local function require(_)return catalog end
 local handler
 local Enum={CreatorType={User="User"}}
 local now=0 local os={clock=function()now+=.25 return now end}
+local Vector3={new=vector.create}
 local close
 local location=vector.create(0,0,0)
 local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} end return self end}
@@ -121,7 +122,36 @@ handler(back,"Sell","JavaRoasted",100)
 assert(back.JavaRoasted==0 and back.Credits==jb+math.ceil(0.1*440*1.15),"JavaRoasted 100g orbital sell failed")
 atOrbital=false
 handler(back,"DevTool","AllBlocks9999")
-assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.Stock141==9999 and back.Stock142==9999 and back.ToolTier==4,"AllBlocks9999 failed")
+assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.Stock141==9999 and back.Stock142==9999 and back.Stock143==9999 and back.Stock149==9999 and back.ToolTier==4,"AllBlocks9999 failed")
+-- Test ExchangeVault deposit, persistence, industrial roast/grind/infuse & +25% bonus sale
+do
+ local vp=guest(123) register(vp)
+ handler(vp,1,1,1)
+ vp.Character.PrimaryPart.Position=vector.create(400,1700,-60)
+ local cKg,oQty=register.depositToVault(vp,{Coffee=2,AlbaRaw=1000,JavaRaw=500,Ore=4})
+ assert(math.abs(cKg-3.5)<0.01 and oQty==4,"depositToVault counts mismatch")
+ assert(math.abs((vp.VaultCoffeeKg or 0)-3.5)<0.01 and vp.VaultOreQty==4,"vault attrs mismatch")
+ assert((vp.VaultEstValue or 0)>0,"VaultEstValue must be positive")
+ -- Verify persistence across reconnect
+ close(vp)
+ local vp2=guest(123) register(vp2)
+ assert(vp2.Vault_Coffee==2 and vp2.Vault_AlbaRaw==1000 and vp2.Vault_JavaRaw==500 and vp2.Vault_Ore==4,"vault persistence failed")
+ vp2.Character.PrimaryPart.Position=vector.create(400,1700,-60)
+ -- Roast in Exchange Roastery (1:1 industrial batch conversion)
+ handler(vp2,"RoastExchangeVault","Roast")
+ assert(vp2.Vault_Coffee==0 and vp2.Vault_RoastedCoffee==2 and vp2.Vault_AlbaRoasted==1000 and vp2.Vault_JavaRoasted==500,"RoastExchangeVault Roast failed")
+ -- Sell all vault items at +25% Direct Roastery Bonus
+ local preCred=vp2.Credits or 0
+ handler(vp2,"SellExchangeVault","Vault")
+ assert((vp2.VaultCoffeeKg or 0)==0 and (vp2.VaultOreQty or 0)==0,"vault should be empty after SellExchangeVault")
+ assert((vp2.Credits or 0)>preCred,"SellExchangeVault must credit +25% bonus SC")
+ -- Verify proximity gate blocks distant vault sale
+ vp2.Character.PrimaryPart.Position=vector.create(0,1600,0)
+ register.depositToVault(vp2,{Coffee=1})
+ local lockedCred=vp2.Credits
+ handler(vp2,"SellExchangeVault","Vault")
+ assert(vp2.Credits==lockedCred and vp2.Vault_Coffee==1,"distant SellExchangeVault must be blocked")
+end
 assert((back.CyberEspresso or 0)>=10 and (back.CoffeePizza or 0)>=10 and (back.CoffeeBurger or 0)>=10,"AllBlocks9999 consumables failed")
 -- Test BuyItem, atomic BuyCart (decor + new storage/bath/plant 120/122/123/128), and Titan +50% sell bonus
 local buyer=guest(88) register(buyer)

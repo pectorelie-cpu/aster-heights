@@ -150,6 +150,70 @@ local info,keys=readout(.03),readout(.91)
 local pipeBanner=readout(.082)
 pipeBanner.TextColor3=Color3.fromHex("f5b864")
 pipeBanner.Visible=false
+local function holoBadge(x,y,w,h,strokeHex)
+ local a=Instance.new("TextLabel",gui)
+ a.BackgroundColor3=Color3.fromHex("060d14") a.BackgroundTransparency=.34 a.BorderSizePixel=0
+ a.TextColor3=Color3.fromHex("84f5ed") a.Font=Enum.Font.Code a.TextScaled=true
+ a.Position=UDim2.fromScale(x,y) a.Size=UDim2.fromScale(w,h)
+ local corner=Instance.new("UICorner",a) corner.CornerRadius=UDim.new(0,3)
+ local stroke=Instance.new("UIStroke",a) stroke.Thickness=1 stroke.Color=Color3.fromHex(strokeHex or "84f5ed") stroke.Transparency=.58 stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+ Instance.new("UITextSizeConstraint",a).MaxTextSize=12
+ return a,stroke
+end
+local perfBadge,perfStroke=holoBadge(.018,.03,.152,.044,"ffb971")
+perfBadge.Text="MAX 65 SU/s\nMASS 0.0t • ACC 0"
+perfBadge.TextColor3=Color3.fromHex("eef1e8")
+local o2Badge,o2Stroke=holoBadge(.830,.03,.152,.044,"84f5ed")
+o2Badge.Text="SHIP O2 PROTECTED"
+local pipeWarnPill,pipeWarnStroke=holoBadge(.018,.080,.152,.032,"ffb971")
+pipeWarnPill.TextColor3=Color3.fromHex("ffb971")
+pipeWarnPill.Visible=false
+local function updateHoloBadges(s18)
+ if not s18 then return end
+ local s15=s18[15]
+ local s14=s18[14]
+ if type(s15)=="table" then
+  local mass=tonumber(s15[1]) or 0
+  local maxS=math.round(tonumber(s15[2]) or 65)
+  local acc=math.round(tonumber(s15[3]) or 0)
+  perfBadge.Text=string.format("MAX %d SU/s\nMASS %.1ft • ACC %d",maxS,mass,acc)
+  perfStroke.Color=Color3.fromHex(maxS>=450 and "66e896" or "ffb971")
+  local code=tostring(s15[4] or "PROTECTED")
+  if code=="JAVA-7" or code=="BREATHABLE" then
+   o2Badge.Text="JAVA-7 O2 SCOOP"
+   o2Badge.TextColor3=Color3.fromHex("66e896")
+   o2Stroke.Color=Color3.fromHex("66e896")
+  elseif code=="NO_O2" or code=="NOVA-9" or code=="TOXIC_NO_O2" then
+   o2Badge.Text="NOVA-9 NO O2"
+   o2Badge.TextColor3=Color3.fromHex("ffb971")
+   o2Stroke.Color=Color3.fromHex("ffb971")
+  elseif code=="VACUUM" then
+   o2Badge.Text="VACUUM"
+   o2Badge.TextColor3=Color3.fromHex("ff6758")
+   o2Stroke.Color=Color3.fromHex("ff6758")
+  else
+   o2Badge.Text="SHIP O2 PROTECTED"
+   o2Badge.TextColor3=Color3.fromHex("84f5ed")
+   o2Stroke.Color=Color3.fromHex("84f5ed")
+  end
+  local bad={}
+  if s15[5]==false then table.insert(bad,"DRILL") end
+  if s15[6]==false then table.insert(bad,"FUEL") end
+  if s15[7]==false then table.insert(bad,"O2") end
+  if #bad==0 and type(s14)=="table" and s14[7]==false then table.insert(bad,"CHECK") end
+  if #bad>0 then
+   pipeWarnPill.Text="PIPE: "..table.concat(bad,"/")
+   pipeWarnPill.TextColor3=Color3.fromHex("ffb971")
+   pipeWarnStroke.Color=Color3.fromHex("ffb971")
+   pipeWarnPill.Visible=not turretCamOn
+  else
+   pipeWarnPill.Visible=false
+  end
+ else
+  pipeWarnPill.Visible=type(s14)=="table" and s14[7]==false and not turretCamOn
+  if pipeWarnPill.Visible then pipeWarnPill.Text="PIPE: CHECK" end
+ end
+end
 local cockpit=false
 local canopy=Instance.new("Model")
 local deck=require(script.Parent:WaitForChild("FlightDeck"))
@@ -343,6 +407,9 @@ local function stopTurretCam()
  if gui.Enabled then
   info.Visible=not cockpit
   keys.Visible=not cockpit
+  perfBadge.Visible=true
+  o2Badge.Visible=true
+  if craft and craft[18] then updateHoloBadges(craft[18]) end
   if pilotActionBar then pilotActionBar.Visible=not manifest.Visible end
   if manifest.Visible then
    input.MouseBehavior=Enum.MouseBehavior.Default
@@ -422,6 +489,9 @@ local function startTurretCam(shipModel,list)
   hide()
   info.Visible=false
   keys.Visible=false
+  perfBadge.Visible=false
+  o2Badge.Visible=false
+  pipeWarnPill.Visible=false
   if pilotActionBar then pilotActionBar.Visible=false end
  elseif crewGui and crewGui.Enabled and turretReticle then
   turretReticle.Visible=false
@@ -838,7 +908,7 @@ local function finish()
  rPressStart=nil
  gui.Enabled=false prompts.Enabled=true
  manifest.Visible=false bins=nil
- pipeBanner.Visible=false pipeWarnText="" pipeWarnUntil=0 lastPipeWarn=""
+ pipeBanner.Visible=false pipeWarnPill.Visible=false pipeWarnText="" pipeWarnUntil=0 lastPipeWarn=""
  pl:SetAttribute("ExternalPilot",nil)
  local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=oldFov or 70
  run:UnbindFromRenderStep("Pilot")
@@ -1113,6 +1183,8 @@ local function start(c)
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
  craft[18]=deck.parked(parts,pl:GetAttribute("Coffee") or 0)
  bins=craft[18][8]
+ perfBadge.Visible=true o2Badge.Visible=true
+ updateHoloBadges(craft[18])
  refreshPilotPills()
  pilotActionBar.Visible=true
  info.Text="PILOT ONLINE  /  FLIGHT READY"
@@ -1161,6 +1233,7 @@ signal.OnClientEvent:Connect(function(_,key,data)
   bins=data[18][8]
   refresh(data[18],bins)
  end
+ if data[18] then updateHoloBadges(data[18]) end
  local drills=(data[20] or 0)>0 and string.format("  DRL %d",data[20]) or ""
  local pwrTxt=""
  local s18=data[18]

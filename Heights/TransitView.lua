@@ -364,6 +364,154 @@ run:BindToRenderStep("Meridian",Enum.RenderPriority.Camera.Value-3,function()
  wasSeat=nil seatTurn=nil lastNearest=nil lastNearestId=nil
 end)
 
+-- === Line T2: Espresso Express 60fps Local Clones & Live ETA Boards ===
+task.spawn(function()
+ pcall(function()
+  local T2=T and T.t2
+  if not T2 or type(T2.schedule)~="function" then return end
+  local isRealStudio=(type(typeof)=="function" and typeof(CFrame.new())=="CFrame")
+  local mapObj=workspace:FindFirstChild("Map")
+  local line2=mapObj and mapObj:FindFirstChild("Aster T2")
+  if not line2 and not isRealStudio then return end
+  local deadline=os.clock()+30
+  while not line2 and os.clock()<deadline do
+   task.wait(0.5)
+   mapObj=workspace:FindFirstChild("Map")
+   line2=mapObj and mapObj:FindFirstChild("Aster T2")
+  end
+  if not line2 then return end
+  local epoch2=line2:GetAttribute("Epoch")
+  local epDeadline=os.clock()+15
+  while not epoch2 and os.clock()<epDeadline do
+   task.wait(0.25)
+   epoch2=line2:GetAttribute("Epoch")
+  end
+  if not epoch2 then return end
+  local t2Count=line2:GetAttribute("Trains") or T2.trains or 2
+  local localFolder=workspace:FindFirstChild("T2 local trains")
+  if not localFolder then
+   localFolder=Instance.new("Folder")
+   localFolder.Name="T2 local trains"
+   localFolder.Parent=workspace
+  end
+  local t2Visuals={}
+  for id=1,t2Count do
+   local name="Espresso "..id
+   local body=line2:FindFirstChild(name)
+   if not body and id==1 then body=line2:FindFirstChild("Espresso") end
+   if body then
+    local primary=body.PrimaryPart or body:WaitForChild("Floor",3) or body:FindFirstChildWhichIsA("BasePart")
+    if primary then
+     body.PrimaryPart=primary
+     local copy=body:Clone()
+     copy.Name=name
+     local root=copy.PrimaryPart or copy:FindFirstChildWhichIsA("BasePart")
+     if root then
+      copy.PrimaryPart=root
+      local rest=body:GetAttribute("RestPivot")
+      root.CFrame=rest or primary.CFrame
+      for _,part in copy:GetDescendants() do
+       if part:IsA("BasePart") then
+        part.CanCollide=false part.CanTouch=false part.CanQuery=false
+        if part~=root then
+         part.Anchored=false part.Massless=true
+         local wc=Instance.new("WeldConstraint")
+         wc.Part0=root wc.Part1=part wc.Parent=part
+        else
+         part.Anchored=true
+        end
+       elseif part:IsA("ProximityPrompt") then
+        part:Destroy()
+       end
+      end
+      copy.Parent=localFolder
+      for _,part in body:GetDescendants() do
+       if part:IsA("BasePart") then
+        part.LocalTransparencyModifier=1
+       elseif part:IsA("Light") or part:IsA("SurfaceGui") or part:IsA("BillboardGui") then
+        part.Enabled=false
+       end
+      end
+      t2Visuals[id]={model=copy,root=root}
+     end
+    end
+   end
+  end
+  local t2Boards={}
+  for idx=1,2 do
+   local board=line2:FindFirstChild("RouteT2_"..idx,true)
+   if board and board:IsA("BasePart") then
+    local gui=board:FindFirstChild("T2EtaGui")
+    if not gui then
+     gui=Instance.new("SurfaceGui")
+     gui.Name="T2EtaGui"
+     gui.Face=idx==1 and Enum.NormalId.Back or Enum.NormalId.Front
+     gui.LightInfluence=0.1
+     gui.CanvasSize=Vector2.new(860,210)
+     gui.MaxDistance=180
+     gui.Parent=board
+    else
+     gui:ClearAllChildren()
+    end
+    local bg=rect(gui,0,0,860,210,glass,14) bg.BackgroundTransparency=0.16
+    stroke(bg,amber,2,0.55)
+    rect(gui,16,22,126,166,amber,18)
+    text(gui,16,22,126,166,64,ink).Text="T2"
+    local destName=T2.stations[(idx%2)+1]
+    local titleLbl=text(gui,162,22,430,66,38,white)
+    titleLbl.TextXAlignment=Enum.TextXAlignment.Left
+    titleLbl.Text="TO "..destName
+    local stateLbl=text(gui,162,98,420,48,26,ice)
+    stateLbl.TextXAlignment=Enum.TextXAlignment.Left
+    stateLbl.Text="ESPRESSO EXPRESS"
+    local etaLbl=text(gui,590,26,250,158,48,amber)
+    etaLbl.Text="NEXT: --s"
+    t2Boards[idx]={eta=etaLbl,state=stateLbl,lastText="",lastState=""}
+   end
+  end
+  local stepEvent=run.RenderStepped or run.Heartbeat
+  if not stepEvent then return end
+  local t2Frames={}
+  stepEvent:Connect(function()
+   local t=workspace:GetServerTimeNow()-epoch2
+   table.clear(t2Frames)
+   for id,vis in t2Visuals do
+    local sc=T2.schedule(t,id,t2Count)
+    local cf=T2.frame(sc.u)
+    t2Frames[id]=cf
+    if vis.root and vis.root.Parent then
+     vis.root.CFrame=cf*F(0,-0.47,0)
+    end
+   end
+   for idx,b in t2Boards do
+    local eta,isBoarding,state=T2.arrival(t,idx,t2Count)
+    local etaSec=math.ceil(eta)
+    local nextStr=isBoarding and string.format("BOARD • %ds",etaSec) or string.format("NEXT: %ds",etaSec)
+    if b.lastText~=nextStr then
+     b.lastText=nextStr
+     b.eta.Text=nextStr
+     b.eta.TextColor3=C(isBoarding and "66e896" or (etaSec<=5 and amber or ice))
+    end
+    local stStr=(state=="BOARDING" and "BOARD NOW") or (state=="OPENING" and "DOORS OPENING") or (state=="CLOSING" and "DOORS CLOSING") or (state=="APPROACHING" and "APPROACHING") or "IN TRANSIT"
+    if b.lastState~=stStr then
+     b.lastState=stStr
+     b.state.Text=stStr
+    end
+   end
+   for _,pl in players:GetPlayers() do
+    local ch=pl.Character
+    local off=ch and ch:GetAttribute("T2Offset")
+    local tid=ch and ch:GetAttribute("T2Train")
+    local root=off and tid and ch:FindFirstChild("HumanoidRootPart")
+    local cf=tid and t2Frames[tid]
+    if root and root.Anchored and cf then
+     root.CFrame=cf*off
+    end
+   end
+  end)
+ end)
+end)
+
 if workspace:GetAttribute("AsterMap") then return true end
 -- Cubic quarter-ellipses let the field read against the stars from inside.
 -- No enclosing opaque sphere, collision surface or full-screen tint.

@@ -33,6 +33,14 @@ ${load('Origins')}
 end)()
 game.ReplicatedStorage.CapitalBlocks=CB
 game.ReplicatedStorage.Origins=origins
+do
+ local _origGS=game.GetService
+ game.GetService=function(self,name)
+  if name=="ReplicatedStorage" then return game.ReplicatedStorage end
+  return _origGS and _origGS(self,name)
+ end
+end
+game.ReplicatedStorage.FindFirstChild=function(self,name) return rawget(self,name) end
 local script={Parent={CapitalBlocks=CB}}
 local function require(m) if m==CB then return CB elseif m==origins then return origins end return m end
 local Airframe=(function()
@@ -45,15 +53,37 @@ local OS=(function()
 ${load('OrbitalStation')}
 end)()
 
--- 1. Verify exact 142 unique blocks across 8 categories (incl. Pipes 101..105, Decor 106..115, Storage 116..121, Interior/Bath/Plants 122..140, Drop-Down Ramps 141..142)
+-- 1. Verify exact 149 unique blocks across 8 categories (incl. Pipes 101..105, Decor 106..115, Storage 116..121, Interior/Bath/Plants 122..140, Drop-Down Ramps 141..142, Drills 143..147, High-Speed Thrusters 148..149)
 assert(#CB.categories==8,"expected 8 categories")
-assert(#CB.blocks==142,"expected EXACTLY 142 blocks, got "..#CB.blocks)
+assert(#CB.blocks==149,"expected EXACTLY 149 blocks, got "..#CB.blocks)
 local seenCats={}
-for i=1,142 do
+for i=1,149 do
  local sp=CB.get(i)
  assert(sp and sp.id==i and type(sp.name)=="string" and sp.price>0,"invalid block "..i)
+ assert(type(CB.mass(i))=="number" and CB.mass(i)>0,"block "..i.." must have strictly positive CB.mass")
  seenCats[sp.cat]=true
 end
+-- Verify engine maxSpeed progression (300 -> 340 -> 400 -> 450 -> 500 -> 520 SU/s)
+assert(CB.maxSpeed(3)==300 and CB.maxSpeed(47)==300 and CB.maxSpeed(48)==340,"starter/ion maxSpeed mismatch")
+assert(CB.maxSpeed(49)==400 and CB.maxSpeed(50)==400,"upgraded thruster 400 SU/s mismatch")
+assert(CB.maxSpeed(51)==450 and CB.maxSpeed(52)==500 and CB.maxSpeed(148)==450 and CB.maxSpeed(149)==520,"capital thruster maxSpeed mismatch")
+assert(CB.isEngine(148) and CB.isEngine(149) and CB.get(148).conveyor and CB.get(149).conveyor,"new engines 148..149 flags mismatch")
+-- Verify new drills 143..147 + starter-friendly 143 (no requiresTool gate) + sculpt geometry
+for i=143,149 do
+ local count=0
+ CB.sculpt(i,0,0,0,0,function() count+=1 return Instance.new("Part") end)
+ assert(count>=3,"new block "..i.." did not sculpt cleanly")
+end
+for i=143,147 do
+ local sp=CB.get(i)
+ assert(CB.isDrill(i) and sp.conveyor==true and sp.role=="drill","new drill "..i.." missing flags")
+ assert(CB.defaultChannel(i)==1,"new drill "..i.." should default to CH 1")
+end
+assert(CB.get(143).requiresTool==nil,"Rotary Auger Drill 143 must have NO requiresTool gate")
+assert((CB.get(144).beanBonus or 1)>1.3 and (CB.get(147).beanBonus or 1)>1.5,"bonus bean drills mismatch")
+-- Verify Origins O2 atmosphere & Coffee Exchange metadata
+assert(origins.planet.hasOxygen==false and origins.java7.hasOxygen==true,"planet hasOxygen flags mismatch")
+assert(origins.coffeeExchange and origins.coffeeExchange.bonus==1.25,"coffeeExchange bonus metadata missing")
 for i=101,105 do
  local sp=CB.get(i)
  assert(sp.isPipe and sp.conveyor and sp.role=="pipe","pipe block "..i.." missing flags")
@@ -109,14 +139,22 @@ assert(CB.isControllable(123) and CB.isControllable(141) and CB.isControllable(1
 assert(CB.actionLabel(123)=="FLUSH TOILET" and CB.actionLabel(141)=="DROP RAMP","actionLabel mismatch")
 assert(CB.weaponMagSize(74)==24 and CB.weaponMagSize(75)==10,"weaponMagSize mismatch")
 for _,cat in CB.categories do assert(seenCats[cat.id],"empty category "..cat.id) end
--- 1b. Verify pure-Luau Conveyor Graph BFS
+-- 1b. Verify pure-Luau Conveyor Graph BFS (incl. drill, fuel, O2, engine, airVent, cargo chains)
 do
- local unpiped={{0,0,0,2},{0,0,1,3},{0,0,2,4},{5,0,0,13},{8,0,0,74}}
+ local unpiped={{0,0,0,2},{0,0,1,3},{0,0,2,4},{5,0,0,13},{8,0,0,74},{12,0,0,143},{16,0,0,7},{20,0,0,6}}
  local g0=CB.computeConveyorGraph(unpiped)
- assert(not g0.roasterFed[4] and not g0.weaponFed[5] and #g0.warnings>=2,"unpiped roaster & turret should warn")
- local piped={{0,0,0,2},{1,0,0,101},{2,0,0,13},{3,0,0,101},{4,0,0,14},{5,0,0,101},{6,0,0,74},{7,0,0,78}}
+ assert(not g0.roasterFed[4] and not g0.weaponFed[5] and not g0.drillFed[6] and not g0.fuelTankFed[7] and not g0.o2TankFed[8] and #g0.warnings>=5,"unpiped modules should warn")
+ local piped={{0,0,0,2},{1,0,0,101},{2,0,0,13},{3,0,0,101},{4,0,0,14},{5,0,0,101},{6,0,0,74},{7,0,0,78},{8,0,0,101},{9,0,0,143},{10,0,0,8},{11,0,0,7},{12,0,0,3},{13,0,0,6},{14,0,0,82}}
  local g1=CB.computeConveyorGraph(piped)
- assert(g1.roasterFed[3] and g1.infuserFed[5] and g1.weaponFed[7] and #g1.warnings==0,"piped network should feed roaster, grinder & turret cleanly")
+ assert(g1.roasterFed[3] and g1.infuserFed[5] and g1.weaponFed[7] and g1.drillFed[10] and g1.drillTarget[10]=="CARGO" and g1.fuelTankFed[12] and g1.engineFuelFed[13] and g1.o2TankFed[14] and g1.airVentFed[15] and #g1.warnings==0,"piped network should feed all modules cleanly")
+ local cockpitOnly={{0,0,0,2},{1,0,0,101},{2,0,0,143}}
+ local g2=CB.computeConveyorGraph(cockpitOnly)
+ assert(g2.drillFed[3] and g2.drillTarget[3]=="COCKPIT","drill piped only to cockpit should report COCKPIT target")
+ local anLight=Airframe.analyze({{0,0,0,2},{0,0,1,3},{0,0,2,4}})
+ local anHeavy=Airframe.analyze({{0,0,0,2},{0,0,1,3},{0,0,2,4},{1,0,0,21},{2,0,0,21},{3,0,0,21},{4,0,0,21}})
+ assert(anLight.totalMass>0 and anHeavy.totalMass>anLight.totalMass and anHeavy.accelPreview<anLight.accelPreview,"heavier ship must have lower accelPreview")
+ local anFast=Airframe.analyze({{0,0,0,2},{0,0,1,149},{0,0,2,4}})
+ assert(anLight.maxSpeed==300 and anFast.maxSpeed==520,"Airframe.analyze maxSpeed mismatch")
 end
 
 -- 2. Verify unrestricted Airframe rules + penalties via analyze() + multi-cell + rotations + Bridge Chair
@@ -261,6 +299,6 @@ do
  assert((o2Char:GetAttribute("SuitO2") or 0)>drained and o2Char:GetAttribute("CabinO2State")=="PRESSURIZED","SuitO2 should recharge in safe atmo")
 end
 
-print("Capital: 142 blocks (incl. Drop-Down Ramps 141-142), Dual-Helm, Pooled Ammo (10/1920), Wired Toilet/Ramp Actions, Cabin O2, Titan Bay 17 & Alba/Java coffee OK")
+print("Capital: 149 blocks (incl. Drills 143-147, Drives 148-149), Mass/Speed tiers, Full Pipe Graph, Dual-Helm, Pooled Ammo (10/1920), Wired Toilet/Ramp Actions, Cabin O2, Titan Bay 17 & Alba/Java coffee OK")
 `)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}

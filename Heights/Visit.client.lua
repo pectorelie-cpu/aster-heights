@@ -1007,7 +1007,7 @@ local function profileMenu(dev)
      local b=ui(body,q[1],q[2],32,q[3],28,q[6])
      b.Font=Enum.Font.GothamBold b.TextSize=10 corner(b,2) glassBtn(b,q[5],q[4],q[5] and "fff1d6" or nil)
     end
-    local all9999Btn=ui(body,"ALL 142 BLOCKS → 9999 + CONSUMABLES",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
+    local all9999Btn=ui(body,"ALL 149 BLOCKS → 9999 + CONSUMABLES",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
     all9999Btn.Font=Enum.Font.GothamBold all9999Btn.TextSize=10 corner(all9999Btn,2)
     glassBtn(all9999Btn,true,"ffd46a","fff4d4")
     all9999Btn.BackgroundColor3=C("2c220a") all9999Btn.BackgroundTransparency=.12
@@ -1156,10 +1156,11 @@ local function profileMenu(dev)
      {"JAVA-7 PLANET (NORTH)",V(-6500,2915,-6800),false,"66e896"},{"AETHERIA ORBITAL YARD",V(2200,2655,-3150),false,accentHex},
      {"LINE S1 SHUTTLE PAD",V(-22,1605,-382),false,accentHex},
      {"TITAN MEGA-YARD (BAY 17)",V(2200,2655,-3455),false,"ffd46a"},
+     {"ASTER COFFEE EXCHANGE",V(375,1705,-60),false,"ffb971"},
     }
     for i,sp in ipairs(spots) do
      local col=(i-1)%2 local row=math.floor((i-1)/2)
-     local b=ui(body,sp[1],col*302,row*46,290,40,function() closeMenu() devTeleport(sp[2],sp[3]) say("Teleported  •  "..sp[1]) end)
+     local b=ui(body,sp[1],col*302,row*40,290,34,function() closeMenu() devTeleport(sp[2],sp[3]) say("Teleported  •  "..sp[1]) end)
      b.Font=Enum.Font.GothamMedium b.TextSize=11 corner(b,2) glassBtn(b,false,sp[4] or (sp[3] and accentHex) or "84f5ed")
     end
    end
@@ -2411,7 +2412,7 @@ do
   end
   refreshConsumables()
 
-  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital, Storage, Pipe, Decor & Ramp Blocks 18..142 + Companion Bots)
+  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital, Storage, Pipe, Decor, Ramp, Drill & Drive Blocks 18..149 + Companion Bots)
   local modHead=secHead("SHIPYARD MODULES (17 CORE)",24,448,436)
   modHead.TextTruncate=Enum.TextTruncate.AtEnd
   local botReadout=secHead("COMPANION BOTS   0 / 3",464,448,172,Enum.TextXAlignment.Right)
@@ -2481,7 +2482,7 @@ do
   local modTiles={}
   local function updateModHeader()
    local capOwned,storageOwned,pipeOwned,decorOwned=0,0,0,0
-   for k=18,142 do
+   for k=18,149 do
     if (tonumber(pl:GetAttribute("Stock"..k)) or 0)>0 then
      local spec=getBlockSpec(k)
      if (spec and spec.isDecor==true) or (k>=106 and k<=115) or (k>=122 and k<=140) then
@@ -2565,7 +2566,7 @@ do
    entry.count.TextColor3=C(n>0 and entry.acc or "5c7282")
    entry.st.Transparency=n>0 and .60 or .84
   end
-  for k=1,142 do
+  for k=1,149 do
    ensureModTile(k)
    table.insert(hooks,pl:GetAttributeChangedSignal("Stock"..k):Connect(function()
     ensureModTile(k)
@@ -3378,6 +3379,53 @@ do
   end
  end)
 end
+local atmoPill=Instance.new("Frame",gui)
+atmoPill.Name="AtmoO2Pill"
+atmoPill.AnchorPoint=Vector2.new(.5,0)
+atmoPill.Position=UDim2.new(.5,0,0,18)
+atmoPill.Size=UDim2.fromOffset(330,30)
+atmoPill.BackgroundColor3=C("060d14")
+atmoPill.BackgroundTransparency=.22
+atmoPill.BorderSizePixel=0
+atmoPill.Visible=false
+corner(atmoPill,15)
+local atmoStroke=hairline(atmoPill,"66e896",.32)
+local atmoDot=Instance.new("Frame",atmoPill)
+atmoDot.AnchorPoint=Vector2.new(0,.5) atmoDot.Position=UDim2.new(0,12,.5,0)
+atmoDot.Size=UDim2.fromOffset(8,8) atmoDot.BorderSizePixel=0
+atmoDot.BackgroundColor3=C("66e896")
+corner(atmoDot,4)
+local atmoTxt=Instance.new("TextLabel",atmoPill)
+atmoTxt.BackgroundTransparency=1 atmoTxt.Position=UDim2.fromOffset(26,0)
+atmoTxt.Size=UDim2.new(1,-36,1,0) atmoTxt.Font=Enum.Font.GothamBold atmoTxt.TextSize=11
+atmoTxt.TextColor3=C("66e896") atmoTxt.Text=""
+atmoTxt.TextXAlignment=Enum.TextXAlignment.Center
+
+run:BindToRenderStep("AtmoO2Pill",Enum.RenderPriority.Camera.Value+12,function()
+ local char=pl.Character
+ local onFoot=char~=nil and not waking and not scope and not invOpen and not tablet.active()
+  and not char:GetAttribute("Piloting") and not char:GetAttribute("Flying")
+ if not onFoot then atmoPill.Visible=false return end
+ local st=char:GetAttribute("AtmoO2State")
+ if st=="BREATHABLE" then
+  atmoPill.Visible=true
+  atmoPill.BackgroundColor3=C("081e15")
+  atmoStroke.Color=C("66e896")
+  atmoDot.BackgroundColor3=C("66e896")
+  atmoTxt.TextColor3=C("66e896")
+  atmoTxt.Text="JAVA-7 • BREATHABLE O2 — REFILLING"
+ elseif st=="TOXIC_NO_O2" then
+  atmoPill.Visible=true
+  atmoPill.BackgroundColor3=C("24150d")
+  atmoStroke.Color=C("ff6758")
+  atmoDot.BackgroundColor3=C("ffb971")
+  atmoTxt.TextColor3=C("ffb971")
+  atmoTxt.Text="NOVA-9 • TOXIC ATMO — NO O2"
+ else
+  atmoPill.Visible=false
+ end
+end)
+
 run:BindToRenderStep("Observatory",Enum.RenderPriority.Camera.Value+10,function()
  if scope then
   local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Scriptable cam.FieldOfView=26
