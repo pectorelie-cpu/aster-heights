@@ -42,6 +42,8 @@ do
  assert(#origins.handTools==4 and origins.handTools[1].name=="Survey Pickaxe" and origins.handTools[4].unlocksShipDrill,"Origins.handTools must have 4 tiers")
  assert(#origins.commodities==6 and origins.commodities[5].sell==125 and origins.commodities[6].key=="RefinedAlloy" and origins.commodities[6].sell==45,"Origins.commodities must have 6 grades including RefinedAlloy")
  assert(type(origins.station)=="table" and origins.station.name=="AETHERIA" and origins.station.bonus==1.15,"Origins.station AETHERIA missing")
+ assert(type(origins.planets)=="table" and #origins.planets==2 and origins.planets[2].name=="JAVA-7","Origins.planets must include NOVA-9 and JAVA-7")
+ assert(type(origins.coffeeGrades)=="table" and #origins.coffeeGrades==8 and origins.coffeeGrades[2].sellPerKg==240 and origins.coffeeGrades[6].sellPerKg==440,"Origins.coffeeGrades must have 8 Alba/Java grades (20x roast value)")
  assert(#origins.channels==4,"Origins.channels must have 4 wiring channels")
 end
 game.ReplicatedStorage.Origins=origins
@@ -59,6 +61,9 @@ ${atmoFn}
  assert(atmosphere(V(2200,2650,-3200))=="AETHERIA","AETHERIA center check broken")
  assert(atmosphere(V(2200+130,2650,-3200))=="AETHERIA","AETHERIA 130 boundary check broken")
  assert(atmosphere(V(2200+131,2650,-3200))=="VACUUM","AETHERIA 131 should be VACUUM")
+ assert(atmosphere(V(-6500,2400,-6800))=="JAVA-7","JAVA-7 center check broken")
+ assert(atmosphere(V(-6500+680,2400,-6800))=="JAVA-7","JAVA-7 680 boundary check broken")
+ assert(atmosphere(V(-6500+681,2400,-6800))=="VACUUM","JAVA-7 681 should be VACUUM")
 end
 local deck=(function()
 local C=Color3.fromHex local D={}

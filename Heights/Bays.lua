@@ -71,7 +71,7 @@ local function makeBayState()
  return {
   blocks={},leaves={},links={},crewSeats={},
   doors={},doorStates={},landingGears={},turrets={},
-  buttons={},buttonStates={},placedCache={},lastWrittenStock={},
+  buttons={},buttonStates={},placedCache={},lastWrittenStock={},shipCargo={},
  }
 end
 local function panel(x,y,z,n,title)
@@ -388,8 +388,46 @@ return function(signal)
  end
  task.spawn(function()require(script.Parent.LocalLift)(yard,p,lit,sign)end)
  task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
+ local STARTER_CAP={[101]=8,[102]=4,[103]=2,[104]=2}
+ local CARGO_KG_ITEMS={"Ore","RefinedAlloy","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee"}
+ local CARGO_GRAM_ITEMS={"AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
+ local DEPOSIT_ITEMS={"Ore","RefinedAlloy","Coffee","AlbaRaw","JavaRaw"}
+ local function calcCargoMaxKg(blocks)
+  local cb=getCB()
+  local maxKg=5
+  if not blocks then return maxKg end
+  for _,blk in blocks do
+   local kind=blk[4]
+   local spec=cb and cb.get and cb.get(kind)
+   if spec and type(spec.cargo)=="number" then
+    maxKg+=spec.cargo
+   elseif kind==8 then
+    maxKg+=25
+   elseif kind==92 then
+    maxKg+=12
+   elseif kind==93 then
+    maxKg+=180
+   end
+  end
+  return maxKg
+ end
+ local function calcCargoUsedKg(cargo)
+  if not cargo then return 0 end
+  local kg=0
+  for _,k in CARGO_KG_ITEMS do
+   local n=cargo[k]
+   if type(n)=="number" and n>0 then kg+=n end
+  end
+  local grams=0
+  for _,k in CARGO_GRAM_ITEMS do
+   local n=cargo[k]
+   if type(n)=="number" and n>0 then grams+=n end
+  end
+  return kg+(grams/1000)
+ end
  local function capTotalOwned(pl,b,k)
-  local cur=pl:GetAttribute("Stock"..k) or 0
+  local cur=pl:GetAttribute("Stock"..k)
+  if cur==nil then cur=STARTER_CAP[k] or 0 end
   local last=b and b.lastWrittenStock and b.lastWrittenStock[k]
   local old=b and b.placedCache and b.placedCache[k] or 0
   if last~=nil and cur==last then return cur+old end
@@ -427,11 +465,11 @@ return function(signal)
   for k=1,17 do
    if used[k] then left[k]-=used[k] end
   end
-  -- Check any capital blocks (18..100) referenced in blocks or placedCache
-  local seenCap={}
-  for k in used do if k>=18 and k<=100 then seenCap[k]=true end end
+  -- Check any capital blocks (18..105) referenced in blocks or placedCache, plus starter pipes (101..104)
+  local seenCap={[101]=true,[102]=true,[103]=true,[104]=true}
+  for k in used do if k>=18 and k<=105 then seenCap[k]=true end end
   if b and b.placedCache then
-   for k in b.placedCache do if k>=18 and k<=100 then seenCap[k]=true end end
+   for k in b.placedCache do if k>=18 and k<=105 then seenCap[k]=true end end
   end
   for k in seenCap do
    left[k]=capTotalOwned(pl,b,k)-(used[k] or 0)
@@ -625,10 +663,10 @@ return function(signal)
    for k=1,17 do
     if left[k]~=nil then b.owner:SetAttribute("Stock"..k,left[k]) end
    end
-   -- Delta-tracked Stock18..100 without double-subtraction
+   -- Delta-tracked Stock18..105 without double-subtraction
    local newCache={}
    local newLast={}
-   for k=18,100 do
+   for k=18,105 do
     if left[k]~=nil then
      local rem=math.max(0,left[k])
      b.owner:SetAttribute("Stock"..k,rem)
@@ -656,6 +694,12 @@ return function(signal)
   b.build:ClearAllChildren()
   b.build:SetAttribute("Wiring",encodeLinks(b.links))
   local cb=getCB()
+  if cb and cb.computeConveyorGraph then
+   local cg=cb.computeConveyorGraph(b.blocks)
+   b.build:SetAttribute("ConveyorNetworks",cg.networkCount or 0)
+   b.build:SetAttribute("ConveyorWarn",(cg.warnings and #cg.warnings>0) and table.concat(cg.warnings,"  •  ") or "")
+   b.build:SetAttribute("ConveyorOk",(not cg.warnings or #cg.warnings==0))
+  end
   local baseCenter=bayCenterPos(i)
   for index,v in b.blocks do
    local kind=v[4]
@@ -1043,7 +1087,7 @@ return function(signal)
   bays[i].doors={} bays[i].doorStates={} bays[i].landingGears={} bays[i].turrets={}
   bays[i].buttons={} bays[i].buttonStates={}
   draw(i)
-  bays[i].placedCache={} bays[i].lastWrittenStock={}
+  bays[i].placedCache={} bays[i].lastWrittenStock={} bays[i].shipCargo={}
   bays[i].owner=nil
   setBayLabel(i,"VACANT") setRegistryBayAttr(i,nil) pl:SetAttribute("Bay",nil)
  end
@@ -1063,10 +1107,10 @@ return function(signal)
   if key~="Dock" then return end
   local char=pl.Character local root=char and char.PrimaryPart
   local i=owned[pl]
-  if not root or root.Anchored then return end
+  if not root or (root.Anchored and not (action=="TransferCargo" and char:GetAttribute("Piloting"))) then return end
   local function near(j)return panels[j]~=nil and sqDist(root.Position,panels[j].Position)<121 end
   if action=="CrewExit" then exitCrewChar(pl,char,root) return end
-  if char:GetAttribute("Piloting") and action~="Exit" and action~="Launch" then return end
+  if char:GetAttribute("Piloting") and action~="Exit" and action~="Launch" and action~="TransferCargo" then return end
   if action=="Exit" and not char:GetAttribute("Piloting") and char:GetAttribute("CrewShip") then
    exitCrewChar(pl,char,root) return
   end
@@ -1139,7 +1183,52 @@ return function(signal)
    say(pl,"Assembly complete. Press F at the helm to board.")
    return
   end
-  if b.assembled and action~="Launch" and action~="Clear" and action~="Save" then
+  if action=="Unassemble" then
+   if not b.assembled or not near(i) then return end
+   if b.pilot then say(pl,"Pilot must exit before unlocking assembly.") return end
+   b.assembled=false draw(i)
+   say(pl,"Assembly unlocked. Press B to modify your ship.")
+   return
+  end
+  if action=="TransferCargo" then
+   local isPiloting=(b.pilot==char or char:GetAttribute("Piloting")==true)
+   local rx,ry,rz=(i>=13 and 44 or 24),(i>=13 and 46 or 28),(i>=13 and 58 or 38)
+   local d=root.Position-bCenter
+   local atBay=near(i) or (math.abs(d.X)<=rx and math.abs(d.Z)<=rz and math.abs(d.Y)<=ry)
+   if not isPiloting and not atBay then return end
+   b.shipCargo=b.shipCargo or {}
+   local maxKg=calcCargoMaxKg(b.blocks)
+   if v=="DepositAll" then
+    local used=calcCargoUsedKg(b.shipCargo)
+    for _,k in DEPOSIT_ITEMS do
+     local avail=pl:GetAttribute(k) or 0
+     if avail>0 then
+      local isGram=(k=="AlbaRaw" or k=="JavaRaw")
+      local unitKg=isGram and 0.001 or 1
+      local freeUnits=isGram and math.floor((maxKg-used)*1000+1e-6) or math.floor((maxKg-used)+1e-9)
+      local move=math.min(avail,math.max(0,freeUnits))
+      if move>0 then
+       pl:SetAttribute(k,avail-move)
+       b.shipCargo[k]=(b.shipCargo[k] or 0)+move
+       used+=move*unitKg
+      end
+     end
+    end
+    pl:SetAttribute("ShipCargoKg",math.floor(used*100)/100)
+    say(pl,"Deposited cargo to ship holds ("..string.format("%.1f",used).." / "..maxKg.." kg).")
+   elseif v=="WithdrawAll" then
+    for k,amt in b.shipCargo do
+     if type(amt)=="number" and amt>0 then
+      pl:SetAttribute(k,(pl:GetAttribute(k) or 0)+amt)
+     end
+    end
+    b.shipCargo={}
+    pl:SetAttribute("ShipCargoKg",0)
+    say(pl,"Withdrew all ship cargo to personal inventory.")
+   end
+   return
+  end
+  if b.assembled and action~="Launch" and action~="Clear" and action~="Save" and action~="Unassemble" and action~="TransferCargo" then
    say(pl,"Assembly locked. Clear deck to recover your modules.") return
   end
   if action=="Launch" then
@@ -1166,7 +1255,7 @@ return function(signal)
   if action=="Edit" then
    if not nearDeck() or type(v)~="table" then return end
    local lim=gridLimits(i)
-   for j,k in {lim[1],lim[2],lim[3],100} do
+   for j,k in {lim[1],lim[2],lim[3],105} do
     local a=v[j]
     if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end
    end
@@ -1245,17 +1334,18 @@ return function(signal)
   elseif action=="Save" or action=="Load" then
    busy[pl]=true
    local save=action=="Save"
-   local result,links=profiles.blueprint(pl,save and b.blocks or nil,save and b.links or nil)
+   local slot=(type(v)=="number" and v%1==0 and v>=1 and v<=4) and v or 1
+   local result,links=profiles.blueprint(pl,save and b.blocks or nil,save and b.links or nil,slot)
    busy[pl]=nil
    if not pl.Parent or not owned[pl] then return end
-   if save then say(pl,result and "Blueprint saved." or "Blueprint saved for this session.") return end
+   if save then say(pl,result and ("Blueprint saved to Slot "..slot..".") or ("Blueprint saved to Slot "..slot.." (session).")) return end
    local plan=result
-   if not plan then say(pl,"No blueprint available.") return end
+   if not plan then say(pl,"Slot "..slot.." is empty.") return end
    local lim=gridLimits(i)
    local cleanPlan={}
    for _,block in plan do
     if type(block)~="table" or (#block~=4 and #block~=5) then return end
-    for j,max in {lim[1],lim[2],lim[3],100} do
+    for j,max in {lim[1],lim[2],lim[3],105} do
      local a=block[j]
      if type(a)~="number" or a%1~=0 or math.abs(a)>max or (j==2 and a<0) or (j==4 and a<=0) then return end
     end
@@ -1273,6 +1363,7 @@ return function(signal)
    for j,a in cleanPlan do for k=1,j-1 do if frame.distance(a,cleanPlan[k])==0 then say(pl,"Blueprint overlaps existing modules.") return end end end
    b.blocks=cleanPlan
    b.links=sanitizeLinks(b.blocks,links)
+   draw(i) say(pl,"Slot "..slot.." loaded. Press B to edit.") return
   else return end
   draw(i) say(pl,"Build deck ready. Press B beside the grid to edit.")
  end)

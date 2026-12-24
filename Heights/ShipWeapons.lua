@@ -356,6 +356,134 @@ local function filterAliveBlocks(blocks, doorStates, hp)
  return aliveBlocks, aliveDoors
 end
 
+local function updateConveyorTelemetry(sess)
+ local cv = sess and sess.conveyor
+ if cv and type(cv.warnings) == "table" and #cv.warnings > 0 then
+  sess.pipeOk = false
+  sess.pipeWarn = cv.warnings[1]
+ else
+  sess.pipeOk = true
+  sess.pipeWarn = nil
+ end
+end
+
+local function pipeWarn(sess, notify, key, msg, now)
+ if not sess then return end
+ local tNow = (type(now) == "number") and now or ((os and os.clock and os.clock()) or 0)
+ sess.pipeWarnAt = sess.pipeWarnAt or {}
+ local last = sess.pipeWarnAt[key]
+ if last ~= nil and (tNow - last) < 4.0 then return end
+ sess.pipeWarnAt[key] = tNow
+ sess.pipeWarn = msg
+ local fn = notify or sess.notify
+ if type(fn) == "function" then
+  pcall(fn, msg)
+ end
+end
+
+local function recomputeConveyorAlive(blocks, hp)
+ if not (CB and CB.computeConveyorGraph) then return nil end
+ local aliveBlocks = {}
+ local origToNew = {}
+ local newToOrig = {}
+ for i, blk in ipairs(blocks or {}) do
+  if isAlive(hp, i) then
+   local newIdx = #aliveBlocks + 1
+   aliveBlocks[newIdx] = blk
+   origToNew[i] = newIdx
+   newToOrig[newIdx] = i
+  end
+ end
+ local raw = CB.computeConveyorGraph(aliveBlocks)
+ if not raw then return nil end
+ local function remapFed(src)
+  local out = {}
+  if type(src) == "table" then
+   for newIdx, fed in pairs(src) do
+    local origIdx = newToOrig[newIdx]
+    if origIdx ~= nil then out[origIdx] = fed end
+   end
+  end
+  return out
+ end
+ local remappedComp = {}
+ if type(raw.compOf) == "table" then
+  for newIdx, cid in pairs(raw.compOf) do
+   local origIdx = newToOrig[newIdx]
+   if origIdx ~= nil then remappedComp[origIdx] = cid end
+  end
+ end
+ return {
+  compOf = remappedComp,
+  networkCount = raw.networkCount,
+  roasterFed = remapFed(raw.roasterFed),
+  infuserFed = remapFed(raw.infuserFed),
+  weaponFed = remapFed(raw.weaponFed),
+  refineryFed = remapFed(raw.refineryFed),
+  o2GenFed = remapFed(raw.o2GenFed),
+  warnings = raw.warnings or {},
+  isConnected = function(a, b)
+   local na, nb = origToNew[a], origToNew[b]
+   if not (na and nb) then return false end
+   return raw.isConnected(na, nb)
+  end,
+  hasSource = function(origIdx, roleSet)
+   local ni = origToNew[origIdx]
+   if not ni then return false end
+   return raw.hasSource(ni, roleSet)
+  end,
+ }
+end
+
+local function updateCargoKgAttr(b)
+ if not (b and type(b.shipCargo) == "table") then return end
+ local totalG = 0
+ for k, v in pairs(b.shipCargo) do
+  if type(v) == "number" and v > 0 then
+   if k == "AlbaRaw" or k == "AlbaRoasted" or k == "AlbaGround" or k == "AlbaInfused"
+    or k == "JavaRaw" or k == "JavaRoasted" or k == "JavaGround" or k == "JavaInfused" then
+    totalG += v
+   else
+    totalG += v * 1000
+   end
+  end
+ end
+ local kg = math.floor(totalG / 10 + 0.5) / 100
+ writeAttr(b.build, "ShipCargoKg", kg)
+end
+
+local function getStock(b, pl, key)
+ local shipAmt = (b and type(b.shipCargo) == "table" and type(b.shipCargo[key]) == "number") and b.shipCargo[key] or 0
+ local plAmt = readAttrNum(pl, key)
+ return shipAmt + plAmt, shipAmt, plAmt
+end
+
+local function takeStock(b, pl, key, amt)
+ if amt <= 0 then return true, 0 end
+ local total, shipAmt, plAmt = getStock(b, pl, key)
+ if total < amt then return false, 0 end
+ local fromShip = math.min(shipAmt, amt)
+ local fromPl = amt - fromShip
+ if fromShip > 0 and b and type(b.shipCargo) == "table" then
+  b.shipCargo[key] = shipAmt - fromShip
+  updateCargoKgAttr(b)
+ end
+ if fromPl > 0 then
+  writeAttr(pl, key, plAmt - fromPl)
+ end
+ return true, fromShip
+end
+
+local function giveStock(b, pl, key, amt, useShip)
+ if amt <= 0 then return end
+ if useShip and b and type(b.shipCargo) == "table" then
+  b.shipCargo[key] = (b.shipCargo[key] or 0) + amt
+  updateCargoKgAttr(b)
+ else
+  writeAttr(pl, key, readAttrNum(pl, key) + amt)
+ end
+end
+
 local function runPressurization(sess, b, hp)
  local blocks = (b and b.blocks) or {}
  local doorStates = (b and b.doorStates) or {}
@@ -423,11 +551,17 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
   sensors = {},
   refineries = {},
   o2Gens = {},
+  roasters = {},
+  infusers = {},
   xlRoasters = {},
   xlInfusers = {},
   dockConnectors = {},
   ammoMax = 120,
   ammo = 120,
+  conveyor = nil,
+  pipeOk = true,
+  pipeWarn = nil,
+  pipeWarnAt = {},
   pressInfo = nil,
   pressurized = false,
   breachAlert = false,
@@ -620,6 +754,12 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
   elseif kind == 91 then
    sess.refineries[i] = {kind = kind, localPos = localPos}
 
+  elseif kind == 13 then
+   sess.roasters[i] = {kind = kind, localPos = localPos}
+
+  elseif kind == 14 then
+   sess.infusers[i] = {kind = kind, localPos = localPos}
+
   elseif kind == 94 then
    sess.xlRoasters[i] = {kind = kind, localPos = localPos}
 
@@ -647,6 +787,9 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
 
  sess.ammoMax = 120 + ammoBays * 250
  sess.ammo = sess.ammoMax
+
+ sess.conveyor = (CB and CB.computeConveyorGraph) and CB.computeConveyorGraph(b.blocks) or nil
+ updateConveyorTelemetry(sess)
 
  runPressurization(sess, b, nil)
  return sess
@@ -720,11 +863,14 @@ end
 function SW.recomputePressure(sess, b, hp)
  if not sess then return nil end
  sess.lastHp = hp
+ local blocks = (b and b.blocks) or {}
  if hp then
-  local maxAmmo = computeAmmoMax(b and b.blocks or {}, hp)
+  local maxAmmo = computeAmmoMax(blocks, hp)
   sess.ammoMax = maxAmmo
   if sess.ammo > maxAmmo then sess.ammo = maxAmmo end
  end
+ sess.conveyor = recomputeConveyorAlive(blocks, hp)
+ updateConveyorTelemetry(sess)
  return runPressurization(sess, b, hp)
 end
 
@@ -1107,11 +1253,15 @@ function SW.stepWeapons(sess, b, shipCF, t, dt, hp, energy, fireInput, aimDir, m
    end
 
    if firing then
-    local cp = math.cos(tur.pitch)
-    local localDir = V(-math.sin(tur.yaw) * cp, math.sin(tur.pitch), -math.cos(tur.yaw) * cp)
-    local worldDir = unit(cfToWorldVec(shipCF, localDir))
-    local muzzlePos = cfToWorldPoint(shipCF, vadd(tur.localPos, vscale(localDir, 2.6)))
-    fireSingle(modIdx, tur, true, muzzlePos, worldDir)
+    if tur.kind ~= 77 and sess.conveyor and sess.conveyor.weaponFed and sess.conveyor.weaponFed[modIdx] == false then
+     pipeWarn(sess, sess.notify, "wpn" .. tostring(modIdx), "PIPE WEAPON TO MUNITIONS BAY / COCKPIT!", t)
+    else
+     local cp = math.cos(tur.pitch)
+     local localDir = V(-math.sin(tur.yaw) * cp, math.sin(tur.pitch), -math.cos(tur.yaw) * cp)
+     local worldDir = unit(cfToWorldVec(shipCF, localDir))
+     local muzzlePos = cfToWorldPoint(shipCF, vadd(tur.localPos, vscale(localDir, 2.6)))
+     fireSingle(modIdx, tur, true, muzzlePos, worldDir)
+    end
    end
   end
  end
@@ -1121,11 +1271,15 @@ function SW.stepWeapons(sess, b, shipCF, t, dt, hp, energy, fireInput, aimDir, m
   if isAlive(hp, modIdx) then
    local firing = resolveControl(modIdx, wpn.kind, false)
    if firing then
-    local fdx, fdz = rotXZ(0, -1, wpn.rot)
-    local localDir = V(fdx, 0, fdz)
-    local worldDir = unit(cfToWorldVec(shipCF, localDir))
-    local muzzlePos = cfToWorldPoint(shipCF, vadd(wpn.localPos, vscale(localDir, 2.5)))
-    fireSingle(modIdx, wpn, false, muzzlePos, worldDir)
+    if wpn.kind ~= 77 and sess.conveyor and sess.conveyor.weaponFed and sess.conveyor.weaponFed[modIdx] == false then
+     pipeWarn(sess, sess.notify, "wpn" .. tostring(modIdx), "PIPE WEAPON TO MUNITIONS BAY / COCKPIT!", t)
+    else
+     local fdx, fdz = rotXZ(0, -1, wpn.rot)
+     local localDir = V(fdx, 0, fdz)
+     local worldDir = unit(cfToWorldVec(shipCF, localDir))
+     local muzzlePos = cfToWorldPoint(shipCF, vadd(wpn.localPos, vscale(localDir, 2.5)))
+     fireSingle(modIdx, wpn, false, muzzlePos, worldDir)
+    end
    end
   end
  end
@@ -1164,12 +1318,18 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
   sess.nextRefinery = t + 3.0
   for idx in pairs(sess.refineries or {}) do
    if isAlive(hp, idx) and isActive(idx, 91) then
-    local ore = readAttrNum(pl, "Ore")
-    if ore >= 2 and curEnergy >= 18 then
-     spendEnergy(18)
-     writeAttr(pl, "Ore", ore - 2)
-     writeAttr(pl, "RefinedAlloy", readAttrNum(pl, "RefinedAlloy") + 1)
-     say("REFINED +1 kg ALLOY (45 SC/kg)")
+    if sess.conveyor and sess.conveyor.refineryFed and sess.conveyor.refineryFed[idx] == false then
+     pipeWarn(sess, notify, "ref" .. tostring(idx), "PIPE REFINERY TO CARGO / COCKPIT!", t)
+    else
+     local ore = getStock(b, pl, "Ore")
+     if ore >= 2 and curEnergy >= 18 then
+      spendEnergy(18)
+      local okT, fs = takeStock(b, pl, "Ore", 2)
+      if okT then
+       giveStock(b, pl, "RefinedAlloy", 1, fs > 0)
+       say("REFINED +1 kg ALLOY (45 SC/kg)")
+      end
+     end
     end
    end
   end
@@ -1180,69 +1340,174 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
   sess.nextO2Gen = t + 2.0
   for idx in pairs(sess.o2Gens or {}) do
    if isAlive(hp, idx) and isActive(idx, 83) then
-    local ore = readAttrNum(pl, "Ore")
-    if ore >= 1 and curEnergy >= 10 then
-     spendEnergy(10)
-     writeAttr(pl, "Ore", ore - 1)
-     if type(adjust) == "function" and bins then
-      if bins[1] then pcall(adjust, bins[1], 30) end
-      if bins[2] then pcall(adjust, bins[2], 20) end
+    if sess.conveyor and sess.conveyor.o2GenFed and sess.conveyor.o2GenFed[idx] == false then
+     pipeWarn(sess, notify, "o2g" .. tostring(idx), "PIPE O2/H2 GEN TO CARGO / COCKPIT!", t)
+    else
+     local ore = getStock(b, pl, "Ore")
+     if ore >= 1 and curEnergy >= 10 then
+      spendEnergy(10)
+      local okT = takeStock(b, pl, "Ore", 1)
+      if okT then
+       if type(adjust) == "function" and bins then
+        if bins[1] then pcall(adjust, bins[1], 30) end
+        if bins[2] then pcall(adjust, bins[2], 20) end
+       end
+       say("ICE GEN +30s O2 / +20u FUEL")
+      end
      end
-     say("ICE GEN +30s O2 / +20u FUEL")
     end
    end
   end
  end
 
- -- Industrial Coffee Roaster L (94): every 2.2s, up to 5 kg Coffee -> RoastedCoffee (10 kWh/kg)
+ -- Multi-Origin Coffee Roasters (13: 1 batch, 94: up to 5 batches):
+ -- Priority: JavaRaw (1000g -> 100g JavaRoasted, 12 kWh) -> AlbaRaw (1000g -> 100g AlbaRoasted, 12 kWh) -> legacy Coffee (1 kg -> 1 kg RoastedCoffee, 10 kWh)
  if t >= (sess.nextXLRoast or 0) then
   sess.nextXLRoast = t + 2.2
-  for idx in pairs(sess.xlRoasters or {}) do
-   if isAlive(hp, idx) and isActive(idx, 94) then
-    local beans = readAttrNum(pl, "Coffee")
-    local maxByEnergy = math.floor(curEnergy / 10)
-    local batch = math.min(5, beans, maxByEnergy)
-    if batch >= 1 then
-     spendEnergy(batch * 10)
-     if type(adjust) == "function" and bins and bins[3] then
-      pcall(adjust, bins[3], -batch)
-     end
-     writeAttr(pl, "Coffee", beans - batch)
-     writeAttr(pl, "RoastedCoffee", readAttrNum(pl, "RoastedCoffee") + batch)
+  local function processRoaster(idx, kind, maxBatch)
+   if not (isAlive(hp, idx) and isActive(idx, kind)) then return end
+   if sess.conveyor and sess.conveyor.roasterFed and sess.conveyor.roasterFed[idx] == false then
+    pipeWarn(sess, notify, "rst" .. tostring(idx), "PIPE ROASTER TO CARGO / COCKPIT!", t)
+    return
+   end
+   local javaRaw = getStock(b, pl, "JavaRaw")
+   local jBatch = math.min(maxBatch, math.floor(javaRaw / 1000), math.floor(curEnergy / 12))
+   if jBatch >= 1 then
+    spendEnergy(jBatch * 12)
+    local okT, fs = takeStock(b, pl, "JavaRaw", jBatch * 1000)
+    if okT then
+     giveStock(b, pl, "JavaRoasted", jBatch * 100, fs > 0)
+     say("ROASTED +" .. (jBatch * 100) .. "g JAVA (440 SC/kg)")
+    end
+    return
+   end
+   local albaRaw = getStock(b, pl, "AlbaRaw")
+   local aBatch = math.min(maxBatch, math.floor(albaRaw / 1000), math.floor(curEnergy / 12))
+   if aBatch >= 1 then
+    spendEnergy(aBatch * 12)
+    local okT, fs = takeStock(b, pl, "AlbaRaw", aBatch * 1000)
+    if okT then
+     giveStock(b, pl, "AlbaRoasted", aBatch * 100, fs > 0)
+     say("ROASTED +" .. (aBatch * 100) .. "g ALBA (240 SC/kg)")
+    end
+    return
+   end
+   local beans = getStock(b, pl, "Coffee")
+   local batch = math.min(maxBatch, beans, math.floor(curEnergy / 10))
+   if batch >= 1 then
+    spendEnergy(batch * 10)
+    if type(adjust) == "function" and bins and bins[3] then
+     pcall(adjust, bins[3], -batch)
+    end
+    local okT, fs = takeStock(b, pl, "Coffee", batch)
+    if okT then
+     giveStock(b, pl, "RoastedCoffee", batch, fs > 0)
      say("ROASTED +" .. batch .. " kg COFFEE (32 SC/kg)")
     end
    end
   end
+  for idx in pairs(sess.roasters or {}) do
+   processRoaster(idx, 13, 1)
+  end
+  for idx in pairs(sess.xlRoasters or {}) do
+   processRoaster(idx, 94, 5)
+  end
  end
 
- -- Capital Grinder & Infuser XL (95): every 2.6s, up to 5 kg RoastedCoffee -> Infused (20 kWh) or Ground (14 kWh)
+ -- Multi-Origin Grinders & Infusers (14: 1 batch, 95: up to 5 batches):
+ -- Priority: JavaRoasted (100g -> 100g JavaInfused w/ 1 Ore & 24 kWh, else JavaGround @ 16 kWh)
+ --        -> AlbaRoasted (100g -> 100g AlbaInfused w/ 1 Ore & 24 kWh, else AlbaGround @ 16 kWh)
+ --        -> legacy RoastedCoffee (1 kg -> InfusedCoffee w/ 1 Ore & 20 kWh, else GroundCoffee @ 14 kWh)
  if t >= (sess.nextXLInfuse or 0) then
   sess.nextXLInfuse = t + 2.6
-  for idx in pairs(sess.xlInfusers or {}) do
-   if isAlive(hp, idx) and isActive(idx, 95) then
-    local roasted = readAttrNum(pl, "RoastedCoffee")
-    if roasted >= 1 then
-     local ore = readAttrNum(pl, "Ore")
-     if ore >= 1 and curEnergy >= 20 then
-      local batch = math.min(5, roasted, ore, math.floor(curEnergy / 20))
-      if batch >= 1 then
-       spendEnergy(batch * 20)
-       writeAttr(pl, "RoastedCoffee", roasted - batch)
-       writeAttr(pl, "Ore", ore - batch)
-       writeAttr(pl, "InfusedCoffee", readAttrNum(pl, "InfusedCoffee") + batch)
+  local function processInfuser(idx, kind, maxBatch)
+   if not (isAlive(hp, idx) and isActive(idx, kind)) then return end
+   if sess.conveyor and sess.conveyor.infuserFed and sess.conveyor.infuserFed[idx] == false then
+    pipeWarn(sess, notify, "inf" .. tostring(idx), "PIPE GRINDER TO ROASTER / CARGO!", t)
+    return
+   end
+   local javaRoasted = getStock(b, pl, "JavaRoasted")
+   if javaRoasted >= 100 then
+    local ore = getStock(b, pl, "Ore")
+    local iBatch = math.min(maxBatch, math.floor(javaRoasted / 100), ore, math.floor(curEnergy / 24))
+    if iBatch >= 1 then
+     spendEnergy(iBatch * 24)
+     local okT, fs = takeStock(b, pl, "JavaRoasted", iBatch * 100)
+     if okT then
+      takeStock(b, pl, "Ore", iBatch)
+      giveStock(b, pl, "JavaInfused", iBatch * 100, fs > 0)
+      say("INFUSED +" .. (iBatch * 100) .. "g JAVA RESERVE (1760 SC/kg)")
+     end
+     return
+    end
+    local gBatch = math.min(maxBatch, math.floor(javaRoasted / 100), math.floor(curEnergy / 16))
+    if gBatch >= 1 then
+     spendEnergy(gBatch * 16)
+     local okT, fs = takeStock(b, pl, "JavaRoasted", gBatch * 100)
+     if okT then
+      giveStock(b, pl, "JavaGround", gBatch * 100, fs > 0)
+      say("GROUND +" .. (gBatch * 100) .. "g JAVA ESPRESSO (880 SC/kg)")
+     end
+     return
+    end
+   end
+   local albaRoasted = getStock(b, pl, "AlbaRoasted")
+   if albaRoasted >= 100 then
+    local ore = getStock(b, pl, "Ore")
+    local iBatch = math.min(maxBatch, math.floor(albaRoasted / 100), ore, math.floor(curEnergy / 24))
+    if iBatch >= 1 then
+     spendEnergy(iBatch * 24)
+     local okT, fs = takeStock(b, pl, "AlbaRoasted", iBatch * 100)
+     if okT then
+      takeStock(b, pl, "Ore", iBatch)
+      giveStock(b, pl, "AlbaInfused", iBatch * 100, fs > 0)
+      say("INFUSED +" .. (iBatch * 100) .. "g ALBA RESERVE (960 SC/kg)")
+     end
+     return
+    end
+    local gBatch = math.min(maxBatch, math.floor(albaRoasted / 100), math.floor(curEnergy / 16))
+    if gBatch >= 1 then
+     spendEnergy(gBatch * 16)
+     local okT, fs = takeStock(b, pl, "AlbaRoasted", gBatch * 100)
+     if okT then
+      giveStock(b, pl, "AlbaGround", gBatch * 100, fs > 0)
+      say("GROUND +" .. (gBatch * 100) .. "g ALBA ESPRESSO (480 SC/kg)")
+     end
+     return
+    end
+   end
+   local roasted = getStock(b, pl, "RoastedCoffee")
+   if roasted >= 1 then
+    local ore = getStock(b, pl, "Ore")
+    if ore >= 1 and curEnergy >= 20 then
+     local batch = math.min(maxBatch, roasted, ore, math.floor(curEnergy / 20))
+     if batch >= 1 then
+      spendEnergy(batch * 20)
+      local okT, fs = takeStock(b, pl, "RoastedCoffee", batch)
+      if okT then
+       takeStock(b, pl, "Ore", batch)
+       giveStock(b, pl, "InfusedCoffee", batch, fs > 0)
        say("INFUSED +" .. batch .. " kg RESERVE (125 SC/kg)")
       end
-     elseif curEnergy >= 14 then
-      local batch = math.min(5, roasted, math.floor(curEnergy / 14))
-      if batch >= 1 then
-       spendEnergy(batch * 14)
-       writeAttr(pl, "RoastedCoffee", roasted - batch)
-       writeAttr(pl, "GroundCoffee", readAttrNum(pl, "GroundCoffee") + batch)
+     end
+    elseif curEnergy >= 14 then
+     local batch = math.min(maxBatch, roasted, math.floor(curEnergy / 14))
+     if batch >= 1 then
+      spendEnergy(batch * 14)
+      local okT, fs = takeStock(b, pl, "RoastedCoffee", batch)
+      if okT then
+       giveStock(b, pl, "GroundCoffee", batch, fs > 0)
        say("GROUND +" .. batch .. " kg ESPRESSO (58 SC/kg)")
       end
      end
     end
    end
+  end
+  for idx in pairs(sess.infusers or {}) do
+   processInfuser(idx, 14, 1)
+  end
+  for idx in pairs(sess.xlInfusers or {}) do
+   processInfuser(idx, 95, 5)
   end
  end
 

@@ -7,6 +7,7 @@ local function mag(v) return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
 local function unit(v) local m=mag(v) return m>1e-5 and v/m or V(0,1,0) end
 local function vdot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
 local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME=V(0,2200,-10000),560,1500,720,"NOVA-9"
+local J_CENTER,J_RAD,J_SOI,J_ATMO,J_NAME=V(-6500,2400,-6800),500,1400,680,"JAVA-7"
 local A_CENTER,A_NAME,A_PAD_RAD=V(2200,2650,-3200),"AETHERIA",240
 do
  local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)
@@ -16,6 +17,19 @@ do
    P_CENTER=V(p.center[1],p.center[2],p.center[3])
    P_RAD=p.radius P_SOI=p.soi P_ATMO=p.atmo P_NAME=p.name
   end
+  if type(cat.planets)=="table" then
+   for _,p in cat.planets do
+    if type(p)=="table" and type(p.center)=="table" then
+     if p.name=="NOVA-9" then
+      P_CENTER=V(p.center[1],p.center[2],p.center[3])
+      P_RAD=p.radius or P_RAD P_SOI=p.soi or P_SOI P_ATMO=p.atmo or P_ATMO P_NAME=p.name
+     elseif p.name=="JAVA-7" then
+      J_CENTER=V(p.center[1],p.center[2],p.center[3])
+      J_RAD=p.radius or J_RAD J_SOI=p.soi or J_SOI J_ATMO=p.atmo or J_ATMO J_NAME=p.name
+     end
+    end
+   end
+  end
   if type(cat.station)=="table" then
    local s=cat.station
    A_CENTER=V(s.center[1],s.center[2],s.center[3])
@@ -23,6 +37,14 @@ do
    A_PAD_RAD=s.padRadius or A_PAD_RAD
   end
  end
+end
+local function nearestPlanet(pos)
+ local d1=mag(pos-P_CENTER)
+ local d2=mag(pos-J_CENTER)
+ if d2-J_RAD<d1-P_RAD then
+  return J_CENTER,J_RAD,J_SOI,J_ATMO,J_NAME,d2
+ end
+ return P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME,d1
 end
 local CB
 do
@@ -285,6 +307,7 @@ return function(pl,b,x,signal,say)
   if p.Y>=1588 and (p.X*p.X+p.Z*p.Z)/540^2+((p.Y-1588)/379)^2<=1 then return "DOME" end
   if gate==0 and not cleared and math.abs(p.X-x)<=22 and math.abs(p.Y-1551)<=19 and math.abs(p.Z+521)<=48 then return "BAY" end
   if mag(p-P_CENTER)<=P_ATMO then return P_NAME end
+  if mag(p-J_CENTER)<=J_ATMO then return J_NAME end
   if mag(p-A_CENTER)<=130 then return A_NAME end
   return "VACUUM"
  end
@@ -422,7 +445,9 @@ return function(pl,b,x,signal,say)
   summary[11]=genRate
   summary[12]=st.chMask or 0
   summary[13]={roasters,infusers,lights,shields,crewCount}
-  summary[14]={swSess and swSess.pressurized or false,gravOn or false,gearDown or false,swSess and swSess.ammo or 0,wCount,tCount}
+  local pipeOk=not (swSess and swSess.pipeOk==false)
+  local pipeWarn=(swSess and type(swSess.pipeWarn)=="string" and swSess.pipeWarn) or ""
+  summary[14]={swSess and swSess.pressurized or false,gravOn or false,gearDown or false,swSess and swSess.ammo or 0,wCount,tCount,pipeOk,pipeWarn}
   return summary
  end
  local depleted=false
@@ -498,8 +523,8 @@ return function(pl,b,x,signal,say)
    local fuel=totals(bins[2])
    local live=os.clock()-st.updated<.5 and hp[cockpit]>0
    local distance=(cf.Position-entry).Magnitude
-   local pVec=cf.Position-P_CENTER
-   local pDist=mag(pVec)
+   local nCenter,nRad,nSOI,nAtmo,nName,pDist=nearestPlanet(cf.Position)
+   local pVec=cf.Position-nCenter
    local aDist=mag(cf.Position-A_CENTER)
    local localUp=unit(pVec)
    local prevCF=cf
@@ -518,7 +543,7 @@ return function(pl,b,x,signal,say)
      b.planetParked=true
      if cockpitMod and cockpitMod.exit then cockpitMod.exit(b,char) end
      char:SetAttribute("Flying",nil)
-     if planetLanded or pDist<P_SOI or aDist<350 then
+     if planetLanded or pDist<nSOI or aDist<350 then
       char:SetAttribute("PlanetLanded",true)
      else
       char:SetAttribute("ZeroGEVA",true)
@@ -548,12 +573,45 @@ return function(pl,b,x,signal,say)
      end
      if hit then
       local hp0=hit.Position
-      local inNova=mag(hp0-P_CENTER)<=720
+      local inNova=mag(hp0-P_CENTER)<=P_ATMO
+      local inJava=mag(hp0-J_CENTER)<=J_ATMO
       local inOuterAster=hp0.X*hp0.X+hp0.Z*hp0.Z>460*460 or hp0.Y<1515
-      if inNova or inOuterAster then
+      if inNova or inJava or inOuterAster then
        pcall(function() workspace.Terrain:FillBall(hp0,9,Enum.Material.Air) end)
-       local yield=3*math.min(12,activeDrillYield>0 and activeDrillYield or drillYieldSum)
+       local dy=math.min(12,activeDrillYield>0 and activeDrillYield or drillYieldSum)
+       local yield=3*dy
        pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
+       if inNova or inJava then
+        local beanKey=inNova and "AlbaRaw" or "JavaRaw"
+        local beans=math.floor(math.random(350,700)*dy)
+        local _,cargoMax=totals(bins[3])
+        local usedG=0
+        b.shipCargo=b.shipCargo or {}
+        for ck,cv in pairs(b.shipCargo) do
+         if type(cv)=="number" and cv>0 then
+          if ck=="AlbaRaw" or ck=="AlbaRoasted" or ck=="AlbaGround" or ck=="AlbaInfused"
+           or ck=="JavaRaw" or ck=="JavaRoasted" or ck=="JavaGround" or ck=="JavaInfused" then
+           usedG+=cv
+          else
+           usedG+=cv*1000
+          end
+         end
+        end
+        local roomG=math.max(0,math.floor(cargoMax*1000-usedG))
+        local toShip=math.min(beans,roomG)
+        if toShip>0 then
+         b.shipCargo[beanKey]=(b.shipCargo[beanKey] or 0)+toShip
+         local newKg=math.floor((usedG+toShip)/10+0.5)/100
+         if b.build and b.build.SetAttribute then
+          pcall(function() b.build:SetAttribute("ShipCargoKg",newKg) end)
+         end
+        end
+        local overflow=beans-toShip
+        if overflow>0 then
+         pl:SetAttribute(beanKey,(pl:GetAttribute(beanKey) or 0)+overflow)
+        end
+        notify(string.format("+%d Ore  +%dg %s",yield,beans,beanKey))
+       end
        drillHit=hp0
        drillActiveUntil=t+.36
       end
@@ -620,10 +678,10 @@ return function(pl,b,x,signal,say)
       notify(autoLanding and "AETHERIA AUTO-LAND ENGAGED" or "AUTO-LAND CANCELLED")
      elseif pDist<2200 and live and hp[gyro]>0 then
       autoLanding=not autoLanding
-      autoLandTarget="NOVA9"
-      notify(autoLanding and "AUTO-LAND ENGAGED" or "AUTO-LAND CANCELLED")
+      autoLandTarget=nName
+      notify(autoLanding and (nName.." AUTO-LAND ENGAGED") or "AUTO-LAND CANCELLED")
      elseif pDist>=2200 then
-      notify("APPROACH NOVA-9 OR AETHERIA")
+      notify("APPROACH NOVA-9, JAVA-7 OR AETHERIA")
      end
     end
     local inDoor=math.abs(cf.Position.Z+569)<radius+1 and math.abs(cf.Position.X-x)<22+radius and math.abs(cf.Position.Y-1551)<19+radius
@@ -690,9 +748,9 @@ return function(pl,b,x,signal,say)
      if hit and hit.Distance<=5.6 then
       local park=hit.Position+localUp*4.2
       cf=CFrame.lookAt(park,park+unit(fwd),localUp)
-      vel=V() planetLanded=true aetheriaLanded=false autoLanding=false departed=true notify("PLANET LANDED")
+      vel=V() planetLanded=true aetheriaLanded=false autoLanding=false departed=true notify(nName.." LANDED")
      else
-      local alt=hit and hit.Distance or math.max(0,pDist-P_RAD)
+      local alt=hit and hit.Distance or math.max(0,pDist-nRad)
       local targetDown=math.clamp((alt-4.2)*.65,6,65)
       local nextRad=radSpeed+math.clamp(-targetDown-radSpeed,-42*dt,42*dt)
       vel=lateral+localUp*nextRad
@@ -724,10 +782,10 @@ return function(pl,b,x,signal,say)
       vel+=cf.LookVector*47*active*dt
       if vel.Magnitude>210 then vel=vel.Unit*210 end
      end
-     if pDist<P_SOI then
-      local gPull=14*math.clamp(1-(pDist-P_RAD)/(P_SOI-P_RAD),0,1)^1.5
+     if pDist<nSOI then
+      local gPull=14*math.clamp(1-(pDist-nRad)/(nSOI-nRad),0,1)^1.5
       vel-=localUp*gPull*dt
-      if pDist<760 and hp[gyro]>0 and live then
+      if pDist<(nRad+200) and hp[gyro]>0 and live then
        vel+=localUp*(st.vertical*18*dt)
       end
      end
@@ -764,7 +822,7 @@ return function(pl,b,x,signal,say)
        cf=CFrame.lookAt(park,park+unit(fwd),V(0,1,0))
        vel=V() planetLanded=true aetheriaLanded=true departed=true notify("AETHERIA PAD LANDED")
       else notify("SLOW < 45 / PAD < 42") end
-     elseif pDist<760 then
+     elseif pDist<(nRad+200) then
       local hit
       if workspace.Raycast then
        local okR,pr=pcall(function()
@@ -783,7 +841,7 @@ return function(pl,b,x,signal,say)
        end
        local park=hit.Position+localUp*4.2
        cf=CFrame.lookAt(park,park+unit(fwd),localUp)
-       vel=V() planetLanded=true aetheriaLanded=false departed=true notify("PLANET LANDED")
+       vel=V() planetLanded=true aetheriaLanded=false departed=true notify(nName.." LANDED")
       else notify("SLOW < 45 / ALT < 42") end
      elseif not inside or not live then notify("ENTER YOUR BAY")
      else
@@ -938,7 +996,7 @@ return function(pl,b,x,signal,say)
      gravOn=gActive==true
      if eDrain and eDrain>0 then adjust(bins[4],-eDrain) end
      SW.stepSensors(swSess,b,cf,t,activePlayers)
-     gearDown=planetLanded or releasing or distance<120 or pDist<(P_RAD+90) or aDist<200
+     gearDown=planetLanded or releasing or distance<120 or pDist<(nRad+90) or aDist<200
      SW.stepLandingGear(swSess,b,gearDown,dt)
      if live then
       local gunnerInputs={}

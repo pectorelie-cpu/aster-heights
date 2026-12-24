@@ -16,6 +16,9 @@ local function readout(y)
  return a
 end
 local info,keys=readout(.03),readout(.91)
+local pipeBanner=readout(.082)
+pipeBanner.TextColor3=Color3.fromHex("f5b864")
+pipeBanner.Visible=false
 local cockpit=false
 local canopy=Instance.new("Model")
 local deck=require(script.Parent:WaitForChild("FlightDeck"))
@@ -39,15 +42,36 @@ local crewChar=nil
 local crewRole="Crew"
 local crewNextSend=0
 local A_CENTER=Vector3.new(2200,2650,-3200)
+local P_LIST={
+ {name="NOVA-9",center=Vector3.new(0,2200,-10000),rad=560},
+ {name="JAVA-7",center=Vector3.new(-6500,2400,-6800),rad=500},
+}
 do
  local okO,orig=pcall(function()return require(game.ReplicatedStorage.Origins)end)
- if okO and type(orig)=="table" and type(orig.station)=="table" and type(orig.station.center)=="table" then
-  local c=orig.station.center
-  A_CENTER=Vector3.new(c[1],c[2],c[3])
+ if okO and type(orig)=="table" then
+  if type(orig.station)=="table" and type(orig.station.center)=="table" then
+   local c=orig.station.center
+   A_CENTER=Vector3.new(c[1],c[2],c[3])
+  end
+  if type(orig.planets)=="table" and #orig.planets>0 then
+   local list={}
+   for _,p in orig.planets do
+    if type(p)=="table" and type(p.center)=="table" then
+     table.insert(list,{name=p.name or "PLANET",center=Vector3.new(p.center[1],p.center[2],p.center[3]),rad=p.radius or 500})
+    end
+   end
+   if #list>0 then P_LIST=list end
+  elseif type(orig.planet)=="table" and type(orig.planet.center)=="table" then
+   local p=orig.planet
+   P_LIST[1]={name=p.name or "NOVA-9",center=Vector3.new(p.center[1],p.center[2],p.center[3]),rad=p.radius or 560}
+  end
  end
 end
 local gearHintText=""
 local gearHintUntil=0
+local pipeWarnText=""
+local pipeWarnUntil=0
+local lastPipeWarn=""
 local crewGui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
 crewGui.Name="CrewStationGui" crewGui.ResetOnSpawn=false crewGui.Enabled=false
 local turretReticle=Instance.new("Frame",crewGui)
@@ -199,6 +223,7 @@ local function finish()
  visibleHull(true) hide() canopy.Parent=nil
  gui.Enabled=false prompts.Enabled=true
  manifest.Visible=false bins=nil
+ pipeBanner.Visible=false pipeWarnText="" pipeWarnUntil=0 lastPipeWarn=""
  pl:SetAttribute("ExternalPilot",nil)
  local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=oldFov or 70
  run:UnbindFromRenderStep("Pilot")
@@ -229,6 +254,13 @@ local function control(_,state,k)
   if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
   if code==Enum.KeyCode.I then
    manifest.Visible=not manifest.Visible
+   if manifest.Visible then
+    input.MouseBehavior=Enum.MouseBehavior.Default
+    input.MouseIconEnabled=true
+   else
+    input.MouseBehavior=Enum.MouseBehavior.LockCenter
+    input.MouseIconEnabled=false
+   end
    refresh(craft[18],bins)
   elseif code==Enum.KeyCode.Left or code==Enum.KeyCode.Right then
    if not manifest.Visible then return Enum.ContextActionResult.Pass end
@@ -259,11 +291,22 @@ end
 local function step(dt)
  if not char or char~=pl.Character or not char:GetAttribute("Piloting") then finish() return end
  local cam=workspace.CurrentCamera
- cam.CameraType=Enum.CameraType.Scriptable input.MouseBehavior=Enum.MouseBehavior.LockCenter input.MouseIconEnabled=false
+ cam.CameraType=Enum.CameraType.Scriptable
+ if manifest.Visible then
+  input.MouseBehavior=Enum.MouseBehavior.Default
+  input.MouseIconEnabled=true
+ else
+  input.MouseBehavior=Enum.MouseBehavior.LockCenter
+  input.MouseIconEnabled=false
+ end
  local ready=not char:GetAttribute("Flying")
- local delta=input:GetMouseDelta()
+ local delta=manifest.Visible and Vector2.zero or input:GetMouseDelta()
  local gas=not ready and (input:IsKeyDown(Enum.KeyCode.Z) or input:IsKeyDown(Enum.KeyCode.W))
  local now=os.clock()
+ pipeBanner.Visible=pipeWarnUntil>now and pipeWarnText~=""
+ if pipeBanner.Visible then
+  pipeBanner.Text="PIPES: "..pipeWarnText
+ end
  if ready and starting>0 and now>retryAt then
   if now-starting>2 then starting=0 else signal:FireServer("Dock","Launch") retryAt=now+.4 end
  end
@@ -380,7 +423,7 @@ local function start(c)
    copy.Parent=visuals mirrors[p]={part=copy,offset=view:ToObjectSpace(p.CFrame)}
   end
  end
- hold=0 rescue.Visible=false
+ hold=0 rescue.Visible=false pipeBanner.Visible=false pipeWarnText="" pipeWarnUntil=0 lastPipeWarn=""
  lastPower=0 land=false disembark=false autoLand=false chMask=0 fromPose=view interval=.05
  stamp=os.clock() craft={view,Vector3.zero,100,100,100,"READY",100}
  craft[18]=deck.parked(parts,pl:GetAttribute("Coffee") or 0)
@@ -436,15 +479,32 @@ signal.OnClientEvent:Connect(function(_,key,data)
   local grv=s14[2] and "GRAV" or ""
   local amm=(s14[5] or 0)+(s14[6] or 0)>0 and string.format("AMMO %d",s14[4] or 0) or ""
   sysTxt="  "..cab..(grv~="" and ("/"..grv) or "")..(amm~="" and ("  "..amm) or "")
+  local pw=s14[8]
+  if s14[7]==false and type(pw)=="string" and pw~="" then
+   if pw~=lastPipeWarn or now>=pipeWarnUntil+6 then
+    pipeWarnText=pw
+    pipeWarnUntil=now+3.0
+    lastPipeWarn=pw
+   end
+  elseif s14[7]==true then
+   lastPipeWarn=""
+  end
  end
  local aDist=(data[1].Position-A_CENTER).Magnitude
  local aTxt=aDist<=1500 and string.format("  AETHERIA %d SU",math.round(aDist)) or ""
+ local nearP,nearDist,nearAlt=nil,math.huge,0
+ for _,p in P_LIST do
+  local d=(data[1].Position-p.center).Magnitude
+  if d<nearDist then nearDist=d nearP=p nearAlt=math.max(0,math.round(d-p.rad)) end
+ end
+ local pTxt=(nearP and nearDist<=1600) and string.format("  %s %d SU (ALT %d)",nearP.name,math.round(nearDist),nearAlt) or ""
  local gHint=now<gearHintUntil and ("  ["..gearHintText.."]") or ""
- info.Text=string.format("%s  %03d SU/s  CAB %d  ENG %d  GYRO %d%s%s%s%s%s",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5],drills,pwrTxt,sysTxt,aTxt,gHint)
+ info.Text=string.format("%s  %03d SU/s  CAB %d  ENG %d  GYRO %d%s%s%s%s%s%s",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5],drills,pwrTxt,sysTxt,pTxt,aTxt,gHint)
  local near=data[16] and data[16]<=750
  if data[6]=="PLANET LANDED" then
   keys.Text="O Liftoff  /  X Exit Ship  /  V Cockpit  /  [1-4] Systems  /  LMB Drill  /  Hold R Return"
  else
-  keys.Text=(data[17] and "O Land  /  " or "")..(near and string.format("BAY %02d %s L Gate  /  ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z/W Thrust  S Brake  A/Q/E Roll  [1-4] Systems  G Auto-Land  X Exit  LMB Drill  Hold R Return"
+  local pKey=(nearP and nearDist<=1600) and string.format("G Auto-Land %s",nearP.name) or "G Auto-Land"
+  keys.Text=(data[17] and "O Land  /  " or "")..(near and string.format("BAY %02d %s L Gate  /  ",pl:GetAttribute("Bay") or 0,data[11] or "") or "").."Z/W Thrust  S Brake  A/Q/E Roll  [1-4] Systems  "..pKey.."  X Exit  LMB Drill  Hold R Return"
  end
 end)

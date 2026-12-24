@@ -25,7 +25,9 @@ return function(yard,p,lit,sign,signal)
     local doorway={x=x+28,ratio=0,panels={}}
     for j=1,4 do
      local a=yard:FindFirstChild("Passage "..i.."/"..j,true)
-     table.insert(doorway.panels,{a,a.Position.Z,a:GetAttribute("Slide")})
+     local isPlate=(j==1 or j==3)
+     a.CanCollide=isPlate
+     table.insert(doorway.panels,{a,a.Position.Z,a:GetAttribute("Slide"),isPlate})
     end
     table.insert(doors,doorway)
    end
@@ -40,8 +42,8 @@ return function(yard,p,lit,sign,signal)
     local z=-485+s*2.5
     local plate=p(h,-62,z,.55,12,5,slate,true)
     local line=lit(h,-62,z-s*2.34,.62,9,.13,ice)
-    table.insert(doorway.panels,{plate,z,s})
-    table.insert(doorway.panels,{line,z-s*2.34,s})
+    table.insert(doorway.panels,{plate,z,s,true})
+    table.insert(doorway.panels,{line,z-s*2.34,s,false})
     lit(h+s*2.1,-56,-485,.28,.18,10,amber)
    end
    for j,row in doorway.panels do
@@ -49,30 +51,87 @@ return function(yard,p,lit,sign,signal)
    end
   else p(x+27,-62,-485,2,12,10,navy,true) end
   if i==1 then p(x-27,-62,-485,2,12,10,navy,true) end
-  -- Hovering maintenance guide.
+  -- Articulated hovering PIP tutorial droid (stationary anchor + animated PipRig_i).
   local a=x-12
   local z=-493
-  body=p(a,-64.7,z,2.1,2.4,1.6,bone,true)
-  p(a,-65.94,z,1.5,.4,1.25,slate)
-  lit(a,-66.2,z,1.05,.13,1,ice)
-  p(a,-63.28,z,2.55,1.42,1.89,navy)
-  lit(a,-63.3,z+.96,1.85,.21,.08,ice)
-  p(a,-62.48,z,2.4,.24,1.67,bone)
-  for _,s in {-1,1} do
-   p(a+s*1.35,-64.8,z,.55,1.67,.81,slate)
-   lit(a+s*1.36,-65.4,z+.44,.43,.14,.08,amber)
+  local rig=Instance.new("Model",yard)
+  rig.Name="PipRig_"..i
+  body=p(a,-64.7,z,2.1,2.4,1.6,bone,true,nil,rig)
+  body.Transparency=1
+  body.Name="Guide "..i
+  local function weldDeco(parentPart,dx,dy,dz,w,h,d,col,mat,shape,trans)
+   local dp=Instance.new("Part")
+   dp.Anchored=false dp.Massless=true dp.CanCollide=false dp.CanTouch=false dp.CanQuery=false
+   dp.CastShadow=mat~=Enum.Material.Neon
+   dp.Size=V(w,h,d) dp.Color=Color3.fromHex(col)
+   dp.Material=mat or Enum.Material.Metal
+   if shape then dp.Shape=shape end
+   if trans then dp.Transparency=trans end
+   dp.CFrame=parentPart.CFrame*CFrame.new(dx,dy,dz)
+   dp.Parent=rig
+   local wc=Instance.new("WeldConstraint")
+   wc.Part0=parentPart wc.Part1=dp wc.Parent=dp
+   return dp
   end
-  sign(a,-61,z,7,1.42,"PIP    /    FLIGHT CREW")
+  local torso=p(a,-64.7,z,2.1,2.35,1.58,bone,false,Enum.Material.SmoothPlastic,rig)
+  torso.Name="PipTorso" torso.CanQuery=false
+  weldDeco(torso,0,-1.22,0,1.5,.42,1.25,slate,Enum.Material.Metal)
+  weldDeco(torso,0,-.02,.81,1.3,.92,.14,navy,Enum.Material.Metal)
+  weldDeco(torso,0,.02,.89,.86,.16,.06,ice,Enum.Material.Neon)
+  weldDeco(torso,0,1.08,0,1.15,.22,1.05,slate,Enum.Material.Metal)
+  weldDeco(torso,0,.1,-.86,1.26,1.25,.38,slate,Enum.Material.Metal)
+  local ring=lit(a,-66.22,z,.14,2.15,2.15,ice)
+  ring.Name="PipRing" ring.Shape=Enum.PartType.Cylinder
+  ring.CFrame=CFrame.new(a,1533.78,z)*CFrame.Angles(0,0,math.pi/2)
+  ring.Transparency=.24 ring.Parent=rig
+  local head=p(a,-63.16,z,2.46,1.36,1.82,navy,false,Enum.Material.SmoothPlastic,rig)
+  head.Name="PipHead" head.CanQuery=false
+  weldDeco(head,0,-.02,.94,1.88,.24,.1,ice,Enum.Material.Neon)
+  weldDeco(head,0,.76,0,2.32,.22,1.64,bone,Enum.Material.SmoothPlastic)
+  weldDeco(head,-.52,.08,.93,.22,.14,.08,"ffffff",Enum.Material.Neon)
+  weldDeco(head,.52,.08,.93,.22,.14,.08,"ffffff",Enum.Material.Neon)
+  local ant1=p(a-.68,-61.95,z-.08,.11,.92,.11,amber,false,Enum.Material.Metal,rig)
+  ant1.Name="PipAnt1" ant1.CanQuery=false
+  weldDeco(ant1,0,.49,0,.22,.22,.22,ice,Enum.Material.Neon,Enum.PartType.Ball)
+  local ant2=p(a+.68,-62.06,z-.08,.11,.74,.11,bone,false,Enum.Material.Metal,rig)
+  ant2.Name="PipAnt2" ant2.CanQuery=false
+  weldDeco(ant2,0,.4,0,.2,.2,.2,amber,Enum.Material.Neon,Enum.PartType.Ball)
+  local armL=p(a+1.38,-64.62,z,.54,1.68,.8,slate,false,Enum.Material.Metal,rig)
+  armL.Name="PipArmL" armL.CanQuery=false
+  weldDeco(armL,0,-.62,.43,.4,.15,.1,amber,Enum.Material.Neon)
+  weldDeco(armL,0,.64,0,.62,.48,.86,bone,Enum.Material.SmoothPlastic)
+  local armR=p(a-1.38,-64.62,z,.54,1.68,.8,slate,false,Enum.Material.Metal,rig)
+  armR.Name="PipArmR" armR.CanQuery=false
+  weldDeco(armR,0,-.62,.43,.4,.15,.1,amber,Enum.Material.Neon)
+  weldDeco(armR,0,.64,0,.62,.48,.86,bone,Enum.Material.SmoothPlastic)
+  local holo=lit(a,-61.72,z+1.22,1.65,.92,.08,ice)
+  holo.Name="PipHolo" holo.Transparency=.86 holo.Parent=rig
+  rig.PrimaryPart=body
+  sign(a,-60.4,z,7,1.42,"PIP    /    FLIGHT CREW")
   box=p(x-17,-66.5,-504,4,3,3,slate,true)
   for _,s in {-1,1} do p(x-17+s*1.46,-66.47,-504,.29,3.2,3.17,amber) end
   lit(x-17,-66.3,-502.45,2.4,.24,.14,ice)
   sign(x-17,-65.5,-502.39,2.61,.64,"SALVAGE")
-  body.Name="Guide "..i box.Name="Salvage "..i
+  box.Name="Salvage "..i
   end
-  local instructions={"Walk to the deck. Press B, select a module and click the grid.","Fit one cockpit, gyro and reactor. Click a face to attach another part.","Exit build mode. Select Assemble at the shipyard, then press F at the cockpit.","O releases the ship. Rise with E, open the gate with L, then thrust with Z.","L operates the gate within 300 SU. Fly fully inside and press O to land.","A manual landing earns 25 SC. Buy hull plates at your terminal."}
+  body:SetAttribute("Emote","Idle")
+  body:SetAttribute("ChatLine","")
+  body:SetAttribute("ChatUntil",0)
+  local instructions={
+   "Press B on deck: keys 1-9 hotbar, E full block grid, X delete, V walk/orbit, R rotate!",
+   "Connect 1x1 Conveyor Pipes from Cockpit/Cargo to your Roaster, Grinder & Turrets!",
+   "Mine Alba beans on NOVA-9 and rare Java beans on JAVA-7! 1 kg roasts to 100 g at 20x value!",
+   "Use Slots 1-4 at the terminal to save 4 ships, and Unlock to edit anytime!",
+   "Press C in Build Mode to wire Cockpit/Crew/Gunner seats & Sensors to Doors and Turrets!",
+   "Take Line S1 Shuttle or fly to Aetheria Orbital Yard for 15x11x21 Mega-Bays & +15% sales!",
+  }
+  local emotes={"Wave","Point","Explain"}
   local step=setmetatable({},{__mode="k"})
   interact(body,"PIP    /    Flight crew","Ask for next tip",function(pl)
    local n=(step[pl] or 0)%#instructions+1 step[pl]=n
+   body:SetAttribute("Emote",emotes[(n-1)%3+1])
+   body:SetAttribute("ChatLine",instructions[n])
+   body:SetAttribute("ChatUntil",workspace:GetServerTimeNow()+6.5)
    signal:FireClient(pl,"PIP   "..n.."/"..#instructions.."    "..instructions[n],"Chime")
   end)
   interact(box,"Supply cache","Open",function(pl)
@@ -103,7 +162,10 @@ return function(yard,p,lit,sign,signal)
    local nextRatio=math.clamp(door.ratio+(open and 1 or -1)*dt*2,0,1)
    if nextRatio~=door.ratio then
     door.ratio=nextRatio
-    for _,v in door.panels do v[1].Position=V(door.x,1538,v[2]+5.1*v[3]*nextRatio) end
+    for _,v in door.panels do
+     v[1].Position=V(door.x,1538,v[2]+5.1*v[3]*nextRatio)
+     if v[4] then v[1].CanCollide=(nextRatio<0.35) end
+    end
    end
   end
  end)

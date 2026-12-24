@@ -511,11 +511,16 @@ signal.OnClientEvent:Connect(function(txt,key,data)
  end
  if key=="DigHit" then
   local gain=(type(data)=="number" and data) or (type(data)=="table" and (data[2] or data.gain or data.delta or data.amount))
-  if gain and gain>0 then
-   oreFlashText="+"..fmtVal(gain).." kg ORE"
-  else
-   oreFlashText=nil
+  local beanName=type(data)=="table" and (data[4] or data.beanName) or nil
+  local beanGrams=type(data)=="table" and tonumber(data[5] or data.beanGrams) or nil
+  local parts={}
+  if gain and gain>0 then table.insert(parts,"+"..fmtVal(gain).." kg ORE") end
+  if beanName and beanGrams and beanGrams>0 then
+   local bLabel=string.upper(tostring(beanName))
+   if not string.find(bLabel,"BEAN") then bLabel=bLabel.." BEANS" end
+   table.insert(parts,"+"..fmtVal(beanGrams).."g "..bLabel)
   end
+  oreFlashText=#parts>0 and table.concat(parts,"  •  ") or nil
   oreFlashUntil=os.clock()+.9
   if updateHotbar then updateHotbar() end
   return
@@ -562,12 +567,34 @@ local function getBlockSpec(id)
  if capitalBlocks and capitalBlocks.get then return capitalBlocks.get(id) end
  return nil
 end
--- 360-degree spherical gravity on-foot controller for NOVA-9
-local pSpec=catalog.planet or {center={0,2200,-10000},radius=560,soi=1500,gravity=128}
-local pc=pSpec.center or {0,2200,-10000}
-local P_CENTER=V(pc[1],pc[2],pc[3])
-local P_SOI=pSpec.soi or 1500
-local P_GRAV=pSpec.gravity or 128
+-- 360-degree spherical gravity on-foot controller for multi-planet SOIs (NOVA-9, JAVA-7)
+local PLANETS={}
+local rawPlanets=catalog.planets or (catalog.planet and {catalog.planet}) or {
+ {name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,gravity=128,accent="ffb971"},
+ {name="JAVA-7",center={-6500,2400,-6800},radius=500,soi=1400,gravity=118,accent="66e896"},
+}
+for _,p in ipairs(rawPlanets) do
+ local c=p.center or {0,2200,-10000}
+ table.insert(PLANETS,{
+  name=p.name or "PLANET",
+  center=V(c[1],c[2],c[3]),
+  radius=p.radius or 500,
+  soi=p.soi or 1500,
+  gravity=p.gravity or 128,
+  accent=p.accent or "ffb971",
+ })
+end
+local function findPlanet(pos)
+ if not pos then return nil,math.huge end
+ local best,bestDist=nil,math.huge
+ for _,p in ipairs(PLANETS) do
+  local d=(pos-p.center).Magnitude
+  if d<=p.soi and d<bestDist then
+   best=p bestDist=d
+  end
+ end
+ return best,bestDist
+end
 local function tangentRight(fwd,up)
  local r=fwd:Cross(up)
  return r.Magnitude>1e-4 and r.Unit or V(1,0,0)
@@ -580,7 +607,7 @@ local function projectTangent(vec,up)
  end
  return t.Unit
 end
-local planetActive,planetUp,planetFwd,planetPitch=false,V(0,1,0),V(0,0,-1),0
+local planetActive,activePlanet,planetUp,planetFwd,planetPitch=false,nil,V(0,1,0),V(0,0,-1),0
 local planetAtt,planetForce,planetAlign,planetJumpCd=nil,nil,nil,0
 local planetChar,planetHum,lastPlanetUpAttr=nil,nil,nil
 local planetRayParams=RaycastParams.new()
@@ -591,6 +618,7 @@ end
 local function exitPlanet(keepCam)
  if not planetActive then return end
  planetActive=false
+ activePlanet=nil
  if planetForce then planetForce:Destroy() planetForce=nil end
  if planetAlign then planetAlign:Destroy() planetAlign=nil end
  if planetAtt then planetAtt:Destroy() planetAtt=nil end
@@ -750,7 +778,7 @@ local function profileMenu(dev)
     local scrollHooks={}
     local function clearScrollHooks() for _,h in scrollHooks do h:Disconnect() end table.clear(scrollHooks) end
     for i,n in {100,1000,10000} do
-     local b=ui(body,"+ "..n.." SC",0+(i-1)*200,0,192,30,function()account:FireServer("Credit",n)end)
+     local b=ui(body,"+ "..n.." SC",0+(i-1)*200,0,192,28,function()account:FireServer("Credit",n)end)
      b.Font=Enum.Font.GothamBold b.TextSize=11 corner(b,2) glassBtn(b,false,accentHex)
     end
     local devQuick={
@@ -761,9 +789,16 @@ local function profileMenu(dev)
      {"CAPITAL STARTER KIT",430,162,"ffb971",true,function()account:FireServer("DevTool","CapitalKit")end},
     }
     for _,q in devQuick do
-     local b=ui(body,q[1],q[2],35,q[3],30,q[6])
+     local b=ui(body,q[1],q[2],32,q[3],28,q[6])
      b.Font=Enum.Font.GothamBold b.TextSize=10 corner(b,2) glassBtn(b,q[5],q[4],q[5] and "fff1d6" or nil)
     end
+    local all9999Btn=ui(body,"GIVE 9999 ALL BLOCKS (105)",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
+    all9999Btn.Font=Enum.Font.GothamBold all9999Btn.TextSize=11 corner(all9999Btn,2)
+    glassBtn(all9999Btn,true,"ffd46a","fff4d4")
+    all9999Btn.BackgroundColor3=C("2c220a") all9999Btn.BackgroundTransparency=.12
+    local coffeePackBtn=ui(body,"+2kg ALBA & JAVA COFFEE",356,64,236,28,function()account:FireServer("DevTool","CoffeePack")end)
+    coffeePackBtn.Font=Enum.Font.GothamBold coffeePackBtn.TextSize=10 corner(coffeePackBtn,2)
+    glassBtn(coffeePackBtn,false,"66e896","a8f5c4")
     local CAT_PILLS={
      {"ALL",nil,"84f5ed"},
      {"HULL","Structure","84f5ed"},
@@ -773,12 +808,13 @@ local function profileMenu(dev)
      {"WPN","Weapons","ff6758"},
      {"LIFE","Life","7ec8e3"},
      {"IND","Industry","d2a97e"},
+     {"PIPES","Pipes","ffb967"},
      {"LOG","Logic","c6a4ff"},
     }
     local pillBtns={}
     local scroll=Instance.new("ScrollingFrame",body)
-    scroll.Position=UDim2.fromOffset(0,99)
-    scroll.Size=UDim2.fromOffset(592,223)
+    scroll.Position=UDim2.fromOffset(0,124)
+    scroll.Size=UDim2.fromOffset(592,202)
     scroll.CanvasSize=UDim2.new(0,0,0,0)
     scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
     scroll.ScrollBarThickness=4
@@ -806,7 +842,8 @@ local function profileMenu(dev)
      local list={}
      if capitalBlocks and capitalBlocks.blocks then
       for _,spec in ipairs(capitalBlocks.blocks) do
-       if not catId or spec.cat==catId then
+       local isPipeSpec=(spec.isPipe==true) or (spec.id>=101 and spec.id<=105)
+       if not catId or (catId=="Pipes" and isPipeSpec) or (catId~="Pipes" and spec.cat==catId) then
         table.insert(list,{id=spec.id,name=spec.name,accent=spec.accent or "84f5ed"})
        end
       end
@@ -836,13 +873,15 @@ local function profileMenu(dev)
       table.insert(scrollHooks,pl:GetAttributeChangedSignal(attr):Connect(stock))
      end
     end
+    local pillGap=3
+    local pillW=math.floor((592-pillGap*(#CAT_PILLS-1))/#CAT_PILLS)
     for i,p in CAT_PILLS do
-     local pb=ui(body,p[1],(i-1)*66,70,62,24,function()populateBlocks(p[2])end)
-     pb.Font=Enum.Font.GothamBold pb.TextSize=10 corner(pb,2)
+     local pb=ui(body,p[1],(i-1)*(pillW+pillGap),97,pillW,22,function()populateBlocks(p[2])end)
+     pb.Font=Enum.Font.GothamBold pb.TextSize=9 corner(pb,2)
      pillBtns[i]=pb
     end
     populateBlocks(devCatFilter)
-    local reset=ui(body,"RESET MY DATA   /   double confirmation",0,328,592,38,function()account:FireServer("Reset")end)
+    local reset=ui(body,"RESET MY DATA   /   double confirmation",0,330,592,36,function()account:FireServer("Reset")end)
     reset.BackgroundColor3=C("2a1114") reset.BackgroundTransparency=.24
     reset.Font=Enum.Font.GothamBold reset.TextSize=12 reset.TextColor3=C("f5b8bc")
     corner(reset,2) hairline(reset,"e05c64",.55)
@@ -893,13 +932,14 @@ local function profileMenu(dev)
      {"DRY DOCKS (BAY 07)",V(0,1536,-505),false},{"ORBIT BANK",V(-396,1705,-256),false},
      {"VECTOR PARTS",V(-396,1705,136),false},{"OBSERVATORY DECK",V(-63,1604,-103),false},
      {"CHESS PLAZA",V(66,1604,-104),false},{"NORTH SKYLINE (AIR)",V(-18,1735,220),true},
-     {"NOVA-9 PLANET (NORTH)",V(0,2772,-10000),false},{"NOVA-9 PLANET (SOUTH)",V(0,1628,-10000),false},
-     {"AETHERIA ORBITAL YARD",V(2200,2655,-3150),false},{"LINE S1 SHUTTLE PAD",V(-22,1605,-382),false},
+     {"NOVA-9 PLANET (NORTH)",V(0,2772,-10000),false,"ffb971"},{"NOVA-9 PLANET (SOUTH)",V(0,1628,-10000),false,"ffb971"},
+     {"JAVA-7 PLANET (NORTH)",V(-6500,2915,-6800),false,"66e896"},{"AETHERIA ORBITAL YARD",V(2200,2655,-3150),false,accentHex},
+     {"LINE S1 SHUTTLE PAD",V(-22,1605,-382),false,accentHex},
     }
     for i,sp in ipairs(spots) do
      local col=(i-1)%2 local row=math.floor((i-1)/2)
-     local b=ui(body,sp[1],col*302,row*51,290,44,function() closeMenu() devTeleport(sp[2],sp[3]) say("Teleported  •  "..sp[1]) end)
-     b.Font=Enum.Font.GothamMedium b.TextSize=12 corner(b,2) glassBtn(b,false,(i>=13 or sp[3]) and accentHex or "84f5ed")
+     local b=ui(body,sp[1],col*302,row*46,290,40,function() closeMenu() devTeleport(sp[2],sp[3]) say("Teleported  •  "..sp[1]) end)
+     b.Font=Enum.Font.GothamMedium b.TextSize=11 corner(b,2) glassBtn(b,false,sp[4] or (sp[3] and accentHex) or "84f5ed")
     end
    end
   end
@@ -1052,8 +1092,8 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
  local root=char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
  local hum=char and char:FindFirstChildOfClass("Humanoid")
  if planetActive and char~=planetChar then exitPlanet(true) end
- local dist=root and (root.Position-P_CENTER).Magnitude or math.huge
- local want=char~=nil and root~=nil and hum~=nil and hum.Health>0 and dist<P_SOI
+ local pDef,dist=findPlanet(root and root.Position)
+ local want=char~=nil and root~=nil and hum~=nil and hum.Health>0 and pDef~=nil
   and not char:GetAttribute("Flying") and not char:GetAttribute("Piloting")
   and not noclip and not waking and not scope
  if not want then
@@ -1062,6 +1102,7 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
  end
  if not planetActive then
   planetActive=true
+  activePlanet=pDef
   planetChar=char
   planetHum=hum
   hum.PlatformStand=true
@@ -1086,13 +1127,16 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
   planetAlign.Responsiveness=45
   planetAlign.RigidityEnabled=false
   planetAlign.Parent=root
-  planetUp=dist>1e-3 and (root.Position-P_CENTER).Unit or V(0,1,0)
+  planetUp=dist>1e-3 and (root.Position-pDef.center).Unit or V(0,1,0)
   planetFwd=projectTangent(workspace.CurrentCamera.CFrame.LookVector,planetUp)
   planetPitch=0
   planetJumpCd=0
   lastPlanetUpAttr=nil
+ elseif activePlanet~=pDef then
+  activePlanet=pDef
+  lastPlanetUpAttr=nil
  end
- local rel=root.Position-P_CENTER
+ local rel=root.Position-pDef.center
  local localUp=rel.Magnitude>1e-3 and rel.Unit or planetUp
  planetUp=localUp
  planetFwd=projectTangent(planetFwd,localUp)
@@ -1108,7 +1152,7 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
   planetPitch=math.clamp(planetPitch-delta.Y*.003,-1.42,1.42)
  end
  local mass=math.max(1,root.AssemblyMass)
- planetForce.Force=V(0,mass*workspace.Gravity,0)-localUp*(mass*P_GRAV)
+ planetForce.Force=V(0,mass*workspace.Gravity,0)-localUp*(mass*pDef.gravity)
  planetAlign.CFrame=CFrame.lookAt(V(),planetFwd,localUp)
  local right=tangentRight(planetFwd,localUp)
  local cam=workspace.CurrentCamera
@@ -1803,7 +1847,7 @@ do
   local hooks={}
   local frame=Instance.new("Frame",gui)
   frame.Name="InventoryDrawer"
-  frame.Size=UDim2.fromOffset(660,540)
+  frame.Size=UDim2.fromOffset(660,604)
   frame.AnchorPoint=Vector2.new(.5,.5)
   frame.Position=UDim2.fromScale(.5,.5)
   frame.BackgroundColor3=C("060d14")
@@ -1814,7 +1858,7 @@ do
   accentBar(frame,"84f5ed",.1,"top")
   local sc=Instance.new("UIScale",frame)
   local vp=workspace.CurrentCamera.ViewportSize
-  sc.Scale=math.min(1.16,vp.X/700,vp.Y/580)
+  sc.Scale=math.min(1.14,vp.X/700,vp.Y/644)
   invFrame=frame
   frame.Destroying:Connect(function()
    for _,h in hooks do h:Disconnect() end
@@ -1840,30 +1884,30 @@ do
   end
 
   -- Section 1: MINING TOOL TIER
-  secHead("MINING TOOL TIER",24,62,240)
+  secHead("MINING TOOL TIER",24,58,240)
   local toolCard=Instance.new("Frame",frame)
-  toolCard.Position=UDim2.fromOffset(24,80) toolCard.Size=UDim2.fromOffset(612,62)
+  toolCard.Position=UDim2.fromOffset(24,76) toolCard.Size=UDim2.fromOffset(612,58)
   toolCard.BackgroundColor3=C("0a1520") toolCard.BackgroundTransparency=.28 toolCard.BorderSizePixel=0
   corner(toolCard,2)
   local tcStroke=hairline(toolCard,"84f5ed",.72)
   local tcBar=accentBar(toolCard,"84f5ed",.15,"left")
-  local tName=ui(toolCard,"T1 Survey Pickaxe",18,10,330,22)
+  local tName=ui(toolCard,"T1 Survey Pickaxe",18,8,330,22)
   tName.BackgroundTransparency=1 tName.Font=Enum.Font.GothamBold tName.TextSize=14
   tName.TextColor3=C("f2f6fa") tName.TextXAlignment=Enum.TextXAlignment.Left
-  local unlockBadge=ui(toolCard,"SHIP DRILL UNLOCKED",316,12,152,18)
+  local unlockBadge=ui(toolCard,"SHIP DRILL UNLOCKED",316,10,152,18)
   unlockBadge.BackgroundColor3=C("241a38") unlockBadge.BackgroundTransparency=.15
   unlockBadge.Font=Enum.Font.GothamBold unlockBadge.TextSize=9 unlockBadge.TextColor3=C("c6a4ff")
   unlockBadge.Visible=false
   corner(unlockBadge,2) hairline(unlockBadge,"c6a4ff",.45)
-  local tDesc=ui(toolCard,"",18,34,450,18)
+  local tDesc=ui(toolCard,"",18,32,450,18)
   tDesc.BackgroundTransparency=1 tDesc.Font=Enum.Font.GothamMedium tDesc.TextSize=11
   tDesc.TextColor3=C("8fa8b8") tDesc.TextXAlignment=Enum.TextXAlignment.Left
-  local eqBtn=ui(toolCard,"EQUIP",486,13,110,36,function()
+  local eqBtn=ui(toolCard,"EQUIP",486,11,110,36,function()
    setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill")
   end)
   eqBtn.Modal=true eqBtn.Font=Enum.Font.GothamBold eqBtn.TextSize=12
   corner(eqBtn,2)
-  local footer=ui(frame,"",24,512,612,18)
+  local footer=ui(frame,"",24,578,612,16)
   footer.BackgroundTransparency=1 footer.Font=Enum.Font.GothamMedium footer.TextSize=10
   footer.TextColor3=C("6a8394")
   invRefreshTools=function()
@@ -1886,8 +1930,8 @@ do
   invRefreshTools()
 
   -- Section 2: ORE & COFFEE GRADES (with Credits & Bank summary in header)
-  secHead("CARGO & COMMODITIES",24,154,240)
-  local bankReadout=secHead("CREDITS 0 SC   •   BANK 0 SC",276,154,360,Enum.TextXAlignment.Right)
+  secHead("CARGO & COMMODITIES",24,142,240)
+  local bankReadout=secHead("CREDITS 0 SC   •   BANK 0 SC",276,142,360,Enum.TextXAlignment.Right)
   bankReadout.TextColor3=C("8ef0b8")
   local function syncFunds()
    bankReadout.Text=string.format("CREDITS %s SC   •   BANK %s SC",fmtVal(pl:GetAttribute("Credits") or 0),fmtVal(pl:GetAttribute("Bank") or 0))
@@ -1904,18 +1948,18 @@ do
   for i,comm in ipairs(commList) do
    local acc=comm.color or "84f5ed"
    local tile=Instance.new("Frame",frame)
-   tile.Position=UDim2.fromOffset(24+(i-1)*commStep,174)
-   tile.Size=UDim2.fromOffset(commW,66)
+   tile.Position=UDim2.fromOffset(24+(i-1)*commStep,160)
+   tile.Size=UDim2.fromOffset(commW,62)
    tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.30 tile.BorderSizePixel=0
    corner(tile,2) hairline(tile,acc,.72) accentBar(tile,acc,.14,"top")
-   local lbl=ui(tile,COMM_LABELS[comm.key] or string.upper(comm.key),7,9,commW-12,14)
+   local lbl=ui(tile,COMM_LABELS[comm.key] or string.upper(comm.key),7,8,commW-12,13)
    lbl.BackgroundTransparency=1 lbl.Font=Enum.Font.GothamBold lbl.TextSize=nComm>5 and 8 or 9
    lbl.TextTruncate=Enum.TextTruncate.AtEnd
    lbl.TextColor3=C("8fa8b8") lbl.TextXAlignment=Enum.TextXAlignment.Left
-   local val=ui(tile,"0",7,23,commW-12,24)
-   val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=nComm>5 and 16 or 19
+   local val=ui(tile,"0",7,22,commW-12,22)
+   val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=nComm>5 and 15 or 18
    val.TextColor3=C("f2f6fa") val.TextXAlignment=Enum.TextXAlignment.Left
-   local priceLbl=ui(tile,tostring(comm.sell).." SC/"..(comm.unit or "kg"),7,48,commW-12,13)
+   local priceLbl=ui(tile,tostring(comm.sell).." SC/"..(comm.unit or "kg"),7,45,commW-12,12)
    priceLbl.BackgroundTransparency=1 priceLbl.Font=Enum.Font.GothamMedium priceLbl.TextSize=9
    priceLbl.TextColor3=C(acc) priceLbl.TextXAlignment=Enum.TextXAlignment.Left
    local function sync() val.Text=fmtVal(pl:GetAttribute(comm.key) or 0).." "..(comm.unit or "kg") end
@@ -1923,9 +1967,73 @@ do
    table.insert(hooks,pl:GetAttributeChangedSignal(comm.key):Connect(sync))
   end
 
-  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital Blocks 18..100 + Companion Bots)
-  local modHead=secHead("SHIPYARD MODULES (17 CORE)",24,252,360)
-  local botReadout=secHead("COMPANION BOTS   0 / 3",396,252,240,Enum.TextXAlignment.Right)
+  -- Section 2B: ALBA & JAVA COFFEE GRADES + SHIP CARGO TRANSFER
+  local function fmtGrams(g)
+   g=tonumber(g) or 0
+   if g>=1000 then return string.format("%.2f kg",g/1000) end
+   return string.format("%d g",math.floor(g+.5))
+  end
+  secHead("ALBA & JAVA COFFEE GRADES",24,232,240)
+  local cargoReadout=secHead("SHIP CARGO   0.00 kg",276,232,360,Enum.TextXAlignment.Right)
+  cargoReadout.TextColor3=C("68ede7")
+  local function syncShipCargo()
+   local kg=tonumber(pl:GetAttribute("ShipCargoKg")) or 0
+   cargoReadout.Text=string.format("SHIP CARGO   %.2f kg",kg)
+   cargoReadout.TextColor3=C(kg>0 and "68ede7" or "7f9aad")
+  end
+  syncShipCargo()
+  table.insert(hooks,pl:GetAttributeChangedSignal("ShipCargoKg"):Connect(syncShipCargo))
+
+  local GRADE_SHORT={
+   AlbaRaw="ALBA RAW",AlbaRoasted="ALBA RST",AlbaGround="ALBA GRD",AlbaInfused="ALBA INF",
+   JavaRaw="JAVA RAW",JavaRoasted="JAVA RST",JavaGround="JAVA GRD",JavaInfused="JAVA INF",
+  }
+  local gradeList=catalog.coffeeGrades or {
+   {key="AlbaRaw",color="d2a97e"},{key="AlbaRoasted",color="ffb971"},
+   {key="AlbaGround",color="68ede7"},{key="AlbaInfused",color="ff8a5b"},
+   {key="JavaRaw",color="a4d4a2"},{key="JavaRoasted",color="66e896"},
+   {key="JavaGround",color="66f5d5"},{key="JavaInfused",color="c6a4ff"},
+  }
+  local nGrades=math.max(1,#gradeList)
+  local gradeGap=5
+  local gradeW=math.floor((612-gradeGap*(nGrades-1))/nGrades)
+  for i,gr in ipairs(gradeList) do
+   local acc=gr.color or "d2a97e"
+   local tile=Instance.new("Frame",frame)
+   tile.Position=UDim2.fromOffset(24+(i-1)*(gradeW+gradeGap),250)
+   tile.Size=UDim2.fromOffset(gradeW,42)
+   tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.30 tile.BorderSizePixel=0
+   corner(tile,2) hairline(tile,acc,.74) accentBar(tile,acc,.16,"top")
+   local lbl=ui(tile,GRADE_SHORT[gr.key] or string.upper(gr.key),4,5,gradeW-8,12)
+   lbl.BackgroundTransparency=1 lbl.Font=Enum.Font.GothamBold lbl.TextSize=8
+   lbl.TextTruncate=Enum.TextTruncate.AtEnd lbl.TextColor3=C("8fa8b8")
+   lbl.TextXAlignment=Enum.TextXAlignment.Left
+   local val=ui(tile,"0 g",4,19,gradeW-8,18)
+   val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=11
+   val.TextColor3=C("f2f6fa") val.TextXAlignment=Enum.TextXAlignment.Left
+   local function sync()
+    local g=tonumber(pl:GetAttribute(gr.key)) or 0
+    val.Text=fmtGrams(g)
+    val.TextColor3=C(g>0 and acc or "6a8394"):Lerp(C("f2f6fa"),g>0 and .45 or 0)
+   end
+   sync()
+   table.insert(hooks,pl:GetAttributeChangedSignal(gr.key):Connect(sync))
+  end
+
+  local depBtn=ui(frame,"DEPOSIT ALL TO SHIP",24,297,301,26,function()
+   signal:FireServer("Dock","TransferCargo",0,"DepositAll")
+  end)
+  depBtn.Modal=true depBtn.Font=Enum.Font.GothamBold depBtn.TextSize=10 corner(depBtn,2)
+  glassBtn(depBtn,false,"66e896","a8f5c4")
+  local wdBtn=ui(frame,"WITHDRAW ALL",335,297,301,26,function()
+   signal:FireServer("Dock","TransferCargo",0,"WithdrawAll")
+  end)
+  wdBtn.Modal=true wdBtn.Font=Enum.Font.GothamBold wdBtn.TextSize=10 corner(wdBtn,2)
+  glassBtn(wdBtn,false,"ffb971","ffe0b2")
+
+  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital & Pipe Blocks 18..105 + Companion Bots)
+  local modHead=secHead("SHIPYARD MODULES (17 CORE)",24,332,368)
+  local botReadout=secHead("COMPANION BOTS   0 / 3",396,332,240,Enum.TextXAlignment.Right)
   botReadout.TextColor3=C("9ab8c9")
   local function syncBots()
    local n=tonumber(pl:GetAttribute("CompanionBots")) or 0
@@ -1936,8 +2044,8 @@ do
   table.insert(hooks,pl:GetAttributeChangedSignal("CompanionBots"):Connect(syncBots))
 
   local modScroll=Instance.new("ScrollingFrame",frame)
-  modScroll.Position=UDim2.fromOffset(24,272)
-  modScroll.Size=UDim2.fromOffset(612,230)
+  modScroll.Position=UDim2.fromOffset(24,350)
+  modScroll.Size=UDim2.fromOffset(612,222)
   modScroll.CanvasSize=UDim2.new(0,0,0,0)
   modScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
   modScroll.ScrollBarThickness=4
@@ -1954,11 +2062,19 @@ do
 
   local modTiles={}
   local function updateModHeader()
-   local capOwned=0
-   for k=18,100 do
-    if (tonumber(pl:GetAttribute("Stock"..k)) or 0)>0 then capOwned+=1 end
+   local capOwned,pipeOwned=0,0
+   for k=18,105 do
+    if (tonumber(pl:GetAttribute("Stock"..k)) or 0)>0 then
+     if k>=101 then pipeOwned+=1 else capOwned+=1 end
+    end
    end
-   modHead.Text=capOwned>0 and string.format("SHIPYARD MODULES  •  17 CORE + %d CAPITAL",capOwned) or "SHIPYARD MODULES (17 CORE)"
+   if pipeOwned>0 then
+    modHead.Text=string.format("SHIPYARD MODULES  •  17 CORE + %d CAP + %d PIPES",capOwned,pipeOwned)
+   elseif capOwned>0 then
+    modHead.Text=string.format("SHIPYARD MODULES  •  17 CORE + %d CAPITAL",capOwned)
+   else
+    modHead.Text="SHIPYARD MODULES (17 CORE)"
+   end
   end
   local function ensureModTile(k)
    local entry=modTiles[k]
@@ -1995,7 +2111,7 @@ do
    entry.count.TextColor3=C(n>0 and entry.acc or "5c7282")
    entry.st.Transparency=n>0 and .60 or .84
   end
-  for k=1,100 do
+  for k=1,105 do
    ensureModTile(k)
    table.insert(hooks,pl:GetAttributeChangedSignal("Stock"..k):Connect(function()
     ensureModTile(k)
@@ -2219,7 +2335,8 @@ do
    local char=p.Character
    local root=char and (char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart)
    local isFlying=char~=nil and (char:GetAttribute("Piloting")==true or char:GetAttribute("Flying")==true)
-   local onPlanet=root~=nil and (root.Position-P_CENTER).Magnitude<P_SOI
+   local hitPlanet=root and findPlanet(root.Position) or nil
+   local onPlanet=hitPlanet~=nil
    local row=Instance.new("Frame",lbRows)
    row.LayoutOrder=i
    row.Size=UDim2.new(1,0,0,36)
@@ -2309,8 +2426,8 @@ do
 
    local sectorTxt="CHECK-IN"
    if root then
-    if onPlanet then
-     sectorTxt="NOVA-9"
+    if hitPlanet then
+     sectorTxt=hitPlanet.name
     elseif (root.Position-V(0,1600,0)).Magnitude>950 then
      sectorTxt="DEEP SPACE"
     else
@@ -2323,7 +2440,7 @@ do
    secLbl.Size=UDim2.fromOffset(175,36)
    secLbl.Font=Enum.Font.GothamMedium
    secLbl.TextSize=11
-   secLbl.TextColor3=C(isFlying and "84f5ed" or onPlanet and "ffb971" or "9fb6c7")
+   secLbl.TextColor3=C(isFlying and "84f5ed" or (hitPlanet and hitPlanet.accent) or "9fb6c7")
    secLbl.TextXAlignment=Enum.TextXAlignment.Left
    secLbl.TextTruncate=Enum.TextTruncate.AtEnd
    secLbl.Text=sectorTxt
@@ -2439,7 +2556,7 @@ do
   local hum=char and char:FindFirstChildOfClass("Humanoid")
   if evaActive and char~=evaChar then exitEVA() end
   local outAster=root~=nil and (root.Position-V(0,1600,0)).Magnitude>950
-  local outPlanet=root~=nil and (root.Position-P_CENTER).Magnitude>=P_SOI
+  local outPlanet=root~=nil and findPlanet(root.Position)==nil
   local want=char~=nil and root~=nil and hum~=nil and hum.Health>0
    and not char:GetAttribute("Flying") and not char:GetAttribute("Piloting")
    and not noclip and not waking and not scope

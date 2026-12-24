@@ -88,7 +88,31 @@ function D.manifest(gui)
  local sysStrip=box(panel,.02,.836,.96,.042,"08131d")
  sysStrip.BackgroundTransparency=.42
  stroke(sysStrip,"7ef2eb",.7)
- local sysLabel=box(sysStrip,.02,.08,.96,.84,"7ef2eb","CABIN: VAC   •   GRAV: OFF   •   GEAR: DOWN   •   AMMO: 0")
+ local sysLabel=box(sysStrip,.012,.08,.445,.84,"7ef2eb","CABIN: VAC   •   GRAV: OFF   •   GEAR: DOWN   •   AMMO: 0")
+ local pipeLabel=box(sysStrip,.465,.08,.25,.84,"66e896","PIPES: OK")
+ local function cargoBtn(x,bg,accent,label,cargoAction)
+  local okB,btn=pcall(Instance.new,"TextButton")
+  if not okB or not btn then return nil end
+  btn.Position=UDim2.fromScale(x,.13) btn.Size=UDim2.fromScale(.13,.74)
+  btn.BorderSizePixel=0 btn.BackgroundColor3=C(bg) btn.BackgroundTransparency=.2
+  btn.Font=Enum.Font.Code btn.TextScaled=true btn.Text=label
+  btn.TextColor3=C(accent) btn.AutoButtonColor=true
+  pcall(function() Instance.new("UITextSizeConstraint",btn).MaxTextSize=12 end)
+  pcall(stroke,btn,accent,.55)
+  btn.Parent=sysStrip
+  if btn.Activated and btn.Activated.Connect then
+   btn.Activated:Connect(function()
+    local rs=game and game.ReplicatedStorage
+    local sig=rs and rs.FindFirstChild and rs:FindFirstChild("AsterSignal")
+    if sig and sig.FireServer then
+     sig:FireServer("Dock","TransferCargo",0,cargoAction)
+    end
+   end)
+  end
+  return btn
+ end
+ cargoBtn(.722,"0e2220","66e896","DEPOSIT ALL","DepositAll")
+ cargoBtn(.858,"241a0d","f5b864","WITHDRAW ALL","WithdrawAll")
  local pwrStrip=box(panel,.02,.885,.96,.05,"0a1622")
  pwrStrip.BackgroundTransparency=.42
  stroke(pwrStrip,"68ede7",.68)
@@ -156,9 +180,21 @@ function D.manifest(gui)
    local ammo=math.floor(s14[4] or 0)
    sysLabel.Text=string.format("CABIN: %s   •   GRAV: %s   •   GEAR: %s   •   AMMO: %d",sealed and "SEALED" or "VAC",grav and "ON" or "OFF",gear and "DOWN" or "UP",ammo)
    sysLabel.TextColor3=C(sealed and "66e896" or "f5b864")
+   local pipeOk=s14[7]~=false
+   local pipeWarn=(type(s14[8])=="string" and s14[8]~="") and s14[8] or ""
+   if pipeOk then
+    pipeLabel.Text="PIPES: OK"
+    pipeLabel.TextColor3=C("66e896")
+   else
+    local brief=pipeWarn~="" and (" • "..string.sub(pipeWarn,1,24)) or ""
+    pipeLabel.Text="PIPES: CHECK"..brief
+    pipeLabel.TextColor3=C("f5b864")
+   end
   else
    sysLabel.Text="CABIN: VAC   •   GRAV: OFF   •   GEAR: DOWN   •   AMMO: 0"
    sysLabel.TextColor3=C("6f8d9c")
+   pipeLabel.Text="PIPES: OK"
+   pipeLabel.TextColor3=C("6f8d9c")
   end
   for k,cp in chPills do
    local on=math.floor(chMask/(2^(k-1)))%2==1

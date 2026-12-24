@@ -12,7 +12,11 @@ local FALLBACK_HAND_TOOLS={
  {name="Mk-II Plasma Bore",price=850,radius=6.2,cooldown=0.24,minYield=4,maxYield=7,range=20},
  {name="Mk-III Quantum Extractor",price=2200,radius=8.0,cooldown=0.18,minYield=7,maxYield=11,range=22,unlocksShipDrill=true},
 }
-local catalog={handTools=FALLBACK_HAND_TOOLS}
+local FALLBACK_PLANETS={
+ {name="NOVA-9",center={0,2200,-10000},atmo=720,coffee="Alba"},
+ {name="JAVA-7",center={-6500,2400,-6800},atmo=680,coffee="Java"},
+}
+local catalog={handTools=FALLBACK_HAND_TOOLS,planets=FALLBACK_PLANETS}
 task.spawn(function()
  local ok,mod=pcall(function()
   return require(game.ReplicatedStorage:WaitForChild("Origins",15))
@@ -616,18 +620,41 @@ signal.OnServerEvent:Connect(function(pl,key,on)
    local yield=math.random(tool.minYield,tool.maxYield)+1
    local total=(pl:GetAttribute("Ore") or 0)+yield
    pl:SetAttribute("Ore",total)
-   signal:FireClient(pl,"","DigHit",{on,yield,total})
+   local albaGain=math.random(120,200)*tier
+   pl:SetAttribute("AlbaRaw",(pl:GetAttribute("AlbaRaw") or 0)+albaGain)
+   signal:FireClient(pl,"","DigHit",{on,yield,total,"Alba",albaGain})
    return
   end
-  local onNova=(on-Vector3.new(0,2200,-10000)).Magnitude<=720
+  local planets=(type(catalog.planets)=="table" and #catalog.planets>0) and catalog.planets or FALLBACK_PLANETS
+  local hitPlanet
+  for _,p in ipairs(planets) do
+   local pc=p.center
+   local cpos=typeof(pc)=="Vector3" and pc or (type(pc)=="table" and Vector3.new(pc[1] or 0,pc[2] or 0,pc[3] or 0))
+   if cpos and (on-cpos).Magnitude<=(p.atmo or 700) then
+    hitPlanet=p
+    break
+   end
+  end
   local onOuterAster=on.X*on.X+on.Z*on.Z>460*460 or on.Y<1515
-  if not onNova and not onOuterAster then return end
+  if not hitPlanet and not onOuterAster then return end
   lastDig[pl]=now
   workspace.Terrain:FillBall(on,tool.radius,Enum.Material.Air)
   local yield=math.random(tool.minYield,tool.maxYield)
   local total=(pl:GetAttribute("Ore") or 0)+yield
   pl:SetAttribute("Ore",total)
-  signal:FireClient(pl,"","DigHit",{on,yield,total})
+  local beanName,beanGrams
+  if hitPlanet then
+   if hitPlanet.name=="NOVA-9" or hitPlanet.coffee=="Alba" then
+    beanGrams=math.random(250,450)*tier
+    beanName="Alba"
+    pl:SetAttribute("AlbaRaw",(pl:GetAttribute("AlbaRaw") or 0)+beanGrams)
+   elseif hitPlanet.name=="JAVA-7" or hitPlanet.coffee=="Java" then
+    beanGrams=math.random(250,450)*tier
+    beanName="Java"
+    pl:SetAttribute("JavaRaw",(pl:GetAttribute("JavaRaw") or 0)+beanGrams)
+   end
+  end
+  signal:FireClient(pl,"","DigHit",{on,yield,total,beanName,beanGrams})
   return
  end
  if key~="Cuff" or type(on)~="boolean" then return end
@@ -666,6 +693,18 @@ local function join(pl)
  pl:SetAttribute("RoastedCoffee",0)
  pl:SetAttribute("GroundCoffee",0)
  pl:SetAttribute("InfusedCoffee",0)
+ pl:SetAttribute("AlbaRaw",0)
+ pl:SetAttribute("AlbaRoasted",0)
+ pl:SetAttribute("AlbaGround",0)
+ pl:SetAttribute("AlbaInfused",0)
+ pl:SetAttribute("JavaRaw",0)
+ pl:SetAttribute("JavaRoasted",0)
+ pl:SetAttribute("JavaGround",0)
+ pl:SetAttribute("JavaInfused",0)
+ pl:SetAttribute("Stock101",8)
+ pl:SetAttribute("Stock102",4)
+ pl:SetAttribute("Stock103",2)
+ pl:SetAttribute("Stock104",2)
  Hotel.assign(pl)
  task.spawn(function()register(pl)end)
  pl.CharacterAdded:Connect(function(char)

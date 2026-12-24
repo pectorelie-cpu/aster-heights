@@ -46,5 +46,19 @@ channels={
  },
  colors={{"Graphite","303d48"},{"Porcelain","dfd8c8"},{"Saffron","ce8538"},{"Oxide","ae4940"},{"Lagoon","257c82"},{"Iris","78699a"}},
  planet={name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128},
+ planets={
+  {name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",coffeeLabel="Alba Volcanic Beans",accent="ffb971"},
+  {name="JAVA-7",center={-6500,2400,-6800},radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",coffeeLabel="Java Bio-Crystal Beans",accent="66e896"}
+ },
+ coffeeGrades={
+  {key="AlbaRaw",name="Alba Raw Beans",origin="NOVA-9",sellPerKg=12,unit="g",color="d2a97e"},
+  {key="AlbaRoasted",name="Alba Roasted",origin="NOVA-9",sellPerKg=240,unit="g",color="ffb971"},
+  {key="AlbaGround",name="Alba Ground Espresso",origin="NOVA-9",sellPerKg=480,unit="g",color="68ede7"},
+  {key="AlbaInfused",name="Alba Volcanic Reserve",origin="NOVA-9",sellPerKg=960,unit="g",color="ff8a5b"},
+  {key="JavaRaw",name="Java Raw Beans",origin="JAVA-7",sellPerKg=22,unit="g",color="a4d4a2"},
+  {key="JavaRoasted",name="Java Roasted",origin="JAVA-7",sellPerKg=440,unit="g",color="66e896"},
+  {key="JavaGround",name="Java Ground Espresso",origin="JAVA-7",sellPerKg=880,unit="g",color="66f5d5"},
+  {key="JavaInfused",name="Java Bio-Crystal Reserve",origin="JAVA-7",sellPerKg=1760,unit="g",color="c6a4ff"}
+ },
  station={name="AETHERIA",center={2200,2650,-3200},padRadius=240,bonus=1.15}
 }

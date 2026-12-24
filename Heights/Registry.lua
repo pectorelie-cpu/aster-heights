@@ -25,8 +25,17 @@ if game.GameId>0 then
 end
 local profiles={}
 local api={}
-local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy"}
-local STARTER_CAP={[18]=2,[32]=1,[34]=2}
+local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
+local STARTER_CAP={[18]=2,[32]=1,[34]=2,[101]=8,[102]=4,[103]=2,[104]=2}
+local LEGACY_STARTER={
+ Plates=2,Cockpits=1,Reactors=1,Gyros=1,Retro=2,
+ OxygenTanks=0,FuelTanks=0,CargoPods=0,MiningDrills=0,
+ Batteries=1,Generators=0,CrewSeats=0,Roasters=0,
+ Infusers=0,Spotlights=0,Wings=0,ShieldCaps=0
+}
+local MAX_BLOCK_ID=105
+local MAX_CAP_STOCK=9999
+local MAX_SLOTS=4
 local CAPITAL_KIT={
  {18,20},{32,4},{33,2},{34,4},{35,2},{81,2},{82,4},{74,2},{61,2},{43,2},{38,2},
  {59,1},{60,1},{91,1},{94,1},{95,1},{26,10},{24,10},{27,10},{98,2},{97,2},{100,2}
@@ -55,13 +64,47 @@ end
 local function number(n)
  return valid(n,1000000000) and n or 0
 end
+local function normalizeSlot(slot)
+ if type(slot)=="number" and slot%1==0 then
+  return math.clamp(slot,1,MAX_SLOTS)
+ end
+ return 1
+end
+local function clonePlan(plan)
+ if type(plan)~="table" then return nil end
+ return table.clone(plan)
+end
+local function cleanSlots(raw,legacyPlan,legacyLinks)
+ local out={}
+ local hasAny=false
+ if type(raw)=="table" then
+  for s=1,MAX_SLOTS do
+   local entry=raw[s] or raw[tostring(s)]
+   if type(entry)=="table" and type(entry.plan)=="table" then
+    out[s]={plan=clonePlan(entry.plan),links=cloneLinks(entry.links)}
+    hasAny=true
+   end
+  end
+ end
+ if not hasAny and type(legacyPlan)=="table" then
+  out[1]={plan=clonePlan(legacyPlan),links=cloneLinks(legacyLinks)}
+ end
+ return out
+end
+local function syncSlotCounts(p,r)
+ local slots=r.slots
+ for s=1,MAX_SLOTS do
+  local entry=slots and slots[s]
+  p:SetAttribute("Slot"..s.."Count",(entry and entry.plan and #entry.plan) or 0)
+ end
+end
 local function cleanCapInv(raw)
  local out={}
  if type(raw)~="table" then return out end
  for k,v in raw do
   local id=tonumber(k)
-  if id and id%1==0 and id>=18 and id<=100 and type(v)=="number" and v%1==0 and v>0 then
-   out[tostring(id)]=math.min(200,v)
+  if id and id%1==0 and id>=18 and id<=MAX_BLOCK_ID and type(v)=="number" and v%1==0 and v>0 then
+   out[tostring(id)]=math.min(MAX_CAP_STOCK,v)
   end
  end
  return out
@@ -79,7 +122,7 @@ local function blockInfo(kind)
    name=spec.name or (leg and leg[1]) or ("Block #"..kind),
    price=(type(spec.price)=="number" and spec.price) or (leg and leg[2]) or 0,
    requiresTool=spec.requiresTool or (leg and leg[6]),
-   max=spec.max or (leg and leg[4]) or 200,
+   max=spec.max or (leg and leg[4]) or MAX_CAP_STOCK,
    devOnly=(spec.devOnly==true) or (devByKind[kind] and (type(spec.price)~="number" or spec.price<=0)),
    leg=leg
   }
@@ -89,7 +132,7 @@ local function blockInfo(kind)
    name=leg[1],
    price=leg[2] or 0,
    requiresTool=leg[6],
-   max=leg[4] or 200,
+   max=leg[4] or MAX_CAP_STOCK,
    devOnly=devByKind[kind]==true,
    leg=leg
   }
@@ -108,25 +151,31 @@ local function restore(p,r,v)
  if toolTier<1 then toolTier=1 elseif toolTier>#catalog.handTools then toolTier=#catalog.handTools end
  p:SetAttribute("ToolTier",toolTier)
  local oldInv=r.capInv
- r.f=nil r.g=nil r.s=nil r.plan=v.plan r.links=cloneLinks(v.links) r.capInv=cleanCapInv(v.capInv)
+ r.f=nil r.g=nil r.s=nil
+ r.slots=cleanSlots(v.slots,v.plan,v.links)
+ local s1=r.slots[1]
+ r.plan=s1 and s1.plan or nil
+ r.links=s1 and s1.links or nil
+ r.capInv=cleanCapInv(v.capInv)
  if valid(v.f,3) and valid(v.g,#catalog.colors) then
   r.f=v.f r.g=v.g r.s=valid(v.s,#catalog.suits) and v.s or 1
  end
  apply(p,r)
+ syncSlotCounts(p,r)
  for i,count in {2+p:GetAttribute("Plates"),1+p:GetAttribute("Cockpits"),1+p:GetAttribute("Reactors"),1+p:GetAttribute("Gyros"),2+p:GetAttribute("Retro"),p:GetAttribute("OxygenTanks"),p:GetAttribute("FuelTanks"),p:GetAttribute("CargoPods"),p:GetAttribute("MiningDrills"),1+p:GetAttribute("Batteries"),p:GetAttribute("Generators"),p:GetAttribute("CrewSeats"),p:GetAttribute("Roasters"),p:GetAttribute("Infusers"),p:GetAttribute("Spotlights"),p:GetAttribute("Wings"),p:GetAttribute("ShieldCaps")} do
   p:SetAttribute("Stock"..i,count)
  end
  if oldInv then
   for k in oldInv do
    local id=tonumber(k)
-   if id and id>=18 and id<=100 and not STARTER_CAP[id] then
+   if id and id>=18 and id<=MAX_BLOCK_ID and not STARTER_CAP[id] then
     p:SetAttribute("Stock"..id,0)
    end
   end
  end
  for k,count in r.capInv do
   local id=tonumber(k)
-  if id and id>=18 and id<=100 then
+  if id and id>=18 and id<=MAX_BLOCK_ID then
    p:SetAttribute("Stock"..id,count)
   end
  end
@@ -142,7 +191,18 @@ local function save(p,reset)
  r.writing=true
  local row={schema=2,revision=r.rev+1,token=game:GetService("HttpService"):GenerateGUID(false)}
  if not reset then
-  row.f=r.f row.g=r.g row.s=r.s row.plan=r.plan row.links=r.links
+  row.f=r.f row.g=r.g row.s=r.s
+  local s1=r.slots and r.slots[1]
+  row.plan=(s1 and s1.plan) or r.plan
+  row.links=(s1 and s1.links) or r.links
+  local slotsOut={}
+  for s=1,MAX_SLOTS do
+   local entry=r.slots and r.slots[s]
+   if entry and entry.plan then
+    slotsOut[tostring(s)]={plan=entry.plan,links=entry.links}
+   end
+  end
+  if next(slotsOut) then row.slots=slotsOut end
   local inv={}
   for k,v in r.capInv or {} do if type(v)=="number" and v>0 then inv[k]=v end end
   row.capInv=inv
@@ -168,15 +228,28 @@ local function save(p,reset)
  p:SetAttribute("SaveFailed",not success)
  return success==true
 end
-function api.blueprint(p,plan,links)
+function api.blueprint(p,plan,links,slot)
  local r=profiles[p]
  if not r or r.reset then return end
+ local idx=normalizeSlot(slot)
+ r.slots=r.slots or {}
  if plan then
-  r.plan=table.clone(plan)
-  if links~=nil then r.links=cloneLinks(links) end
+  local clonedPlan=table.clone(plan)
+  local clonedLinks=links~=nil and cloneLinks(links) or (r.slots[idx] and r.slots[idx].links) or nil
+  r.slots[idx]={plan=clonedPlan,links=clonedLinks}
+  if idx==1 then
+   r.plan=clonedPlan
+   r.links=clonedLinks
+  end
+  syncSlotCounts(p,r)
   return save(p)
  end
- return r.plan,r.links
+ local entry=r.slots[idx]
+ if not entry and idx==1 and r.plan then
+  return r.plan,r.links
+ end
+ if entry then return entry.plan,entry.links end
+ return nil,nil
 end
 local function access(p)
  if game.CreatorType==Enum.CreatorType.User then return game.CreatorId==p.UserId end
@@ -191,7 +264,7 @@ local function access(p)
  return false
 end
 local function load(p)
- local r={key="pilot_"..p.UserId,rev=0,capInv={}}
+ local r={key="pilot_"..p.UserId,rev=0,capInv={},slots={}}
  profiles[p]=r
  local ok,v=false,nil
  if store and p.UserId>0 then
@@ -276,7 +349,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   end
   tell(p,item[1].." added")
  elseif action=="BuyBlock" or action=="GrantBlock" then
-  if not valid(n,100) then return end
+  if not valid(n,MAX_BLOCK_ID) then return end
   local isGrant=action=="GrantBlock"
   if isGrant then
    if not r.dev then return end
@@ -284,7 +357,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   local info=blockInfo(n)
   if not info then
    if not isGrant or n<18 then tell(p,"Block unavailable") return end
-   info={name="Block #"..n,price=0,max=200}
+   info={name="Block #"..n,price=0,max=MAX_CAP_STOCK}
   end
   if not isGrant then
    if info.devOnly and not r.dev then return end
@@ -307,7 +380,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   else
    local key=tostring(n)
    local cur=r.capInv[key] or 0
-   local add=math.min(qty,math.min(200,info.max)-cur)
+   local add=math.min(qty,math.min(MAX_CAP_STOCK,info.max)-cur)
    if add<=0 then tell(p,"Capacity reached") return end
    p:SetAttribute("Credits",cash-price)
    r.capInv[key]=cur+add
@@ -339,15 +412,31 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   for _,row in catalog.commodities do
    if row.key==n then comm=row break end
   end
-  if not comm then return end
-  local have=number(p:GetAttribute(comm.key))
-  local qty=s=="All" and have or s
-  if not valid(qty,have) then tell(p,"Nothing to sell") return end
   local bonus=catalog.station and catalog.station.bonus or 1.15
-  local earned=atOrbital and math.ceil(qty*comm.sell*bonus) or (qty*comm.sell)
-  p:SetAttribute(comm.key,have-qty)
-  p:SetAttribute("Credits",math.min(1000000000,cash+earned))
-  tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." SC"..(atOrbital and " (+15% ORBITAL BONUS)" or ""))
+  if comm then
+   local have=number(p:GetAttribute(comm.key))
+   local qty=s=="All" and have or s
+   if not valid(qty,have) then tell(p,"Nothing to sell") return end
+   local earned=atOrbital and math.ceil(qty*comm.sell*bonus) or (qty*comm.sell)
+   p:SetAttribute(comm.key,have-qty)
+   p:SetAttribute("Credits",math.min(1000000000,cash+earned))
+   tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." SC"..(atOrbital and " (+15% ORBITAL BONUS)" or ""))
+  else
+   local grade
+   if catalog.coffeeGrades then
+    for _,row in catalog.coffeeGrades do
+     if row.key==n then grade=row break end
+    end
+   end
+   if not grade then return end
+   local have=number(p:GetAttribute(grade.key))
+   local qty=s=="All" and have or s
+   if not valid(qty,have) then tell(p,"Nothing to sell") return end
+   local earned=math.ceil((qty/1000)*grade.sellPerKg*(atOrbital and bonus or 1))
+   p:SetAttribute(grade.key,have-qty)
+   p:SetAttribute("Credits",math.min(1000000000,cash+earned))
+   tell(p,"Sold "..qty.." g "..grade.name.."   /   +"..earned.." SC"..(atOrbital and " (+15% ORBITAL BONUS)" or ""))
+  end
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
@@ -367,10 +456,36 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    for _,entry in CAPITAL_KIT do
     local id,amt=entry[1],entry[2]
     local key=tostring(id)
-    r.capInv[key]=math.min(200,(r.capInv[key] or 0)+amt)
+    r.capInv[key]=math.min(MAX_CAP_STOCK,(r.capInv[key] or 0)+amt)
     syncCapStock(p,r,id)
    end
    tell(p,"Capital Kit granted! (22 block types added)")
+  elseif n=="AllBlocks9999" then
+   p:SetAttribute("ToolTier",#catalog.handTools)
+   for _,item in catalog.products do
+    if item[5] then
+     local attr=item[3]
+     p:SetAttribute(attr,MAX_CAP_STOCK-(LEGACY_STARTER[attr] or 0))
+     p:SetAttribute("Stock"..item[5],MAX_CAP_STOCK)
+    end
+   end
+   for _,item in catalog.devParts do
+    if item[5] then
+     local attr=item[3]
+     p:SetAttribute(attr,MAX_CAP_STOCK-(LEGACY_STARTER[attr] or 0))
+     p:SetAttribute("Stock"..item[5],MAX_CAP_STOCK)
+    end
+   end
+   for k=18,MAX_BLOCK_ID do
+    r.capInv[tostring(k)]=MAX_CAP_STOCK-(STARTER_CAP[k] or 0)
+    syncCapStock(p,r,k)
+   end
+   tell(p,"All 105 blocks set to 9999! Tool Tier 4 unlocked.")
+  elseif n=="CoffeePack" then
+   p:SetAttribute("AlbaRaw",math.min(1000000000,(p:GetAttribute("AlbaRaw") or 0)+2000))
+   p:SetAttribute("JavaRaw",math.min(1000000000,(p:GetAttribute("JavaRaw") or 0)+2000))
+   p:SetAttribute("Ore",math.min(1000000000,(p:GetAttribute("Ore") or 0)+50))
+   tell(p,"Added +2kg Alba & Java Raw Beans + 50 kg Ore.")
   else return end
  elseif r.dev and action=="Credit" and valid(n,100000) then
   p:SetAttribute("Credits",math.min(1000000000,cash+n)) tell(p,"Added "..n.." SC")

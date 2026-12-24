@@ -7,6 +7,7 @@ local cas=game:GetService("ContextActionService")
 local rep=game:GetService("ReplicatedStorage")
 local V,F,C=Vector3.new,CFrame.new,Color3.fromHex
 local ice,white,gold,red="84f5ed","eef1e8","ffb967","ff6758"
+local amber,green,ghostRed,brass="ffb971","66e896","ff5a52","d99242"
 local edit,travel=false,false
 local editMeta=nil
 
@@ -25,7 +26,7 @@ end
 local FALLBACK_CATS={
  {id="Structure",label="HULL & DOORS",short="HULL",color="84f5ed"},
  {id="Power",label="POWER & REACTORS",short="PWR",color="66e896"},
- {id="Propulsion",label="PROPULSION & WARP",short="ENG",color="ffb967"},
+ {id="Propulsion",label="PROPULSION & WARP",short="PROP",color="ffb967"},
  {id="Command",label="BRIDGE & CREW",short="CMD",color="84f5ed"},
  {id="Weapons",label="WEAPONS & SHIELDS",short="WPN",color="ff6758"},
  {id="Life",label="LIFE & PRESSURIZATION",short="LIFE",color="7ec8e3"},
@@ -34,28 +35,120 @@ local FALLBACK_CATS={
 }
 
 local FALLBACK_BLOCKS={
- {id=1,name="Hull plate",cat="Structure",sx=1,sy=1,sz=1,accent="a8d5e5"},
- {id=2,name="Cockpit",cat="Command",sx=1,sy=2,sz=1,role="helm",accent="84f5ed"},
+ {id=1,name="Hull plate",cat="Structure",sx=1,sy=1,sz=1,airtight=true,accent="a8d5e5"},
+ {id=2,name="Cockpit",cat="Command",sx=1,sy=2,sz=1,role="helm",conveyor=true,accent="84f5ed"},
  {id=3,name="Reactor",cat="Propulsion",sx=1,sy=1,sz=1,role="engine",accent="84f5ed"},
  {id=4,name="Gyroscope",cat="Propulsion",sx=1,sy=1,sz=1,role="gyro",accent="84f5ed"},
  {id=5,name="Retro thruster",cat="Propulsion",sx=1,sy=1,sz=1,role="retro",accent="ffb967"},
  {id=6,name="O2 tank",cat="Life",sx=1,sy=1,sz=1,role="o2",accent="7ec8e3"},
  {id=7,name="Fuel tank",cat="Life",sx=1,sy=1,sz=1,role="fuel",accent="ffb967"},
- {id=8,name="Cargo pod",cat="Industry",sx=1,sy=1,sz=1,role="cargo",accent="c0743f"},
- {id=9,name="Mining drill",cat="Industry",sx=1,sy=1,sz=1,role="drill",requiresTool=4,accent="68ede7"},
+ {id=8,name="Cargo pod",cat="Industry",sx=1,sy=1,sz=1,role="cargo",conveyor=true,accent="c0743f"},
+ {id=9,name="Mining drill",cat="Industry",sx=1,sy=1,sz=1,role="drill",requiresTool=4,conveyor=true,accent="68ede7"},
  {id=10,name="Battery pack",cat="Power",sx=1,sy=1,sz=1,role="battery",accent="66e896"},
  {id=11,name="Solar generator",cat="Power",sx=1,sy=1,sz=1,role="generator",accent="66e896"},
  {id=12,name="Crew seat",cat="Command",sx=1,sy=1,sz=1,role="crewSeat",accent="84f5ed"},
- {id=13,name="Coffee roaster",cat="Industry",sx=1,sy=1,sz=1,role="roaster",accent="ffb971"},
- {id=14,name="Grinder & infuser",cat="Industry",sx=1,sy=1,sz=1,role="infuser",accent="c6a4ff"},
+ {id=13,name="Coffee roaster",cat="Industry",sx=1,sy=1,sz=1,role="roaster",conveyor=true,accent="ffb971"},
+ {id=14,name="Grinder & infuser",cat="Industry",sx=1,sy=1,sz=1,role="infuser",conveyor=true,accent="c6a4ff"},
  {id=15,name="Spotlight array",cat="Logic",sx=1,sy=1,sz=1,role="spotlight",accent="66e896"},
  {id=16,name="Armor wing",cat="Structure",sx=1,sy=1,sz=1,accent="a8d5e5"},
  {id=17,name="Shield capacitor",cat="Weapons",sx=1,sy=1,sz=1,role="shield",accent="c6a4ff"},
+ {id=18,name="Micro Hull Tile",cat="Structure",sx=1,sy=1,sz=1,scale="micro",airtight=true,accent="84f5ed"},
+ {id=32,name="Pressurized Airlock Door",cat="Structure",sx=1,sy=2,sz=1,role="door",airtight=true,accent="84f5ed"},
+ {id=34,name="Small Landing Gear",cat="Structure",sx=1,sy=1,sz=1,scale="micro",role="landingGear",accent="ffb967"},
+ {id=101,name="Conveyor Pipe Straight",cat="Industry",sx=1,sy=1,sz=1,scale="micro",role="pipe",conveyor=true,isPipe=true,accent="ffb967"},
+ {id=102,name="Conveyor Pipe Elbow 90°",cat="Industry",sx=1,sy=1,sz=1,scale="micro",role="pipe",conveyor=true,isPipe=true,accent="ffb967"},
+ {id=103,name="Conveyor Pipe T-Junction",cat="Industry",sx=1,sy=1,sz=1,scale="micro",role="pipe",conveyor=true,isPipe=true,accent="ffb967"},
+ {id=104,name="Conveyor 6-Way Hub",cat="Industry",sx=1,sy=1,sz=1,scale="micro",role="pipe",conveyor=true,isPipe=true,accent="ffb967"},
+ {id=105,name="Conveyor Sorter / Valve",cat="Industry",sx=1,sy=1,sz=1,scale="micro",role="pipe",conveyor=true,isPipe=true,accent="84f5ed"},
 }
 
-local function catShort(cat)
- if cat.id=="Propulsion" then return "ENG" end
- return cat.short or string.upper(string.sub(cat.id,1,4))
+-- 9-tab filter list for the E inventory modal (all 105 blocks)
+local INV_TABS={
+ {id="Structure",label="HULL",color="84f5ed"},
+ {id="PIPES",label="PIPES",color="ffb967"},
+ {id="Power",label="PWR",color="66e896"},
+ {id="Propulsion",label="PROP",color="ffb967"},
+ {id="Command",label="CMD",color="84f5ed"},
+ {id="Weapons",label="WPN",color="ff6758"},
+ {id="Life",label="LIFE",color="7ec8e3"},
+ {id="Industry",label="IND",color="d2a97e"},
+ {id="Logic",label="LOG",color="c6a4ff"},
+}
+
+local DEFAULT_HOTBAR={18,2,3,4,32,101,10,13,34}
+
+local SHORT_NAMES={
+ [1]="Hull Plate",
+ [2]="Cockpit",
+ [3]="Reactor",
+ [4]="Gyro",
+ [5]="Retro",
+ [6]="O2 Tank",
+ [7]="Fuel Tank",
+ [8]="Cargo Pod",
+ [9]="Drill",
+ [10]="Battery",
+ [11]="Solar Gen",
+ [12]="Crew Seat",
+ [13]="Roaster",
+ [14]="Infuser",
+ [15]="Spotlight",
+ [16]="Armor Wing",
+ [17]="Shield Cap",
+ [18]="Micro Hull",
+ [19]="Micro Slope",
+ [20]="Micro Crnr",
+ [21]="Heavy Hull",
+ [24]="Glass Win.",
+ [25]="Canopy",
+ [26]="Floor Deck",
+ [27]="Corridor",
+ [28]="Staircase",
+ [29]="Ladder",
+ [30]="Catwalk",
+ [31]="Bulkhead",
+ [32]="Airlock",
+ [33]="Hangar Gate",
+ [34]="Lnd. Gear",
+ [35]="Heavy Gear",
+ [36]="Truss Beam",
+ [59]="Bridge Chr",
+ [60]="Bridge Ckpt",
+ [67]="Espresso",
+ [68]="EVA Locker",
+ [81]="Grav Gen",
+ [82]="Air Vent",
+ [83]="O2/H2 Gen",
+ [91]="Refinery",
+ [96]="Connector",
+ [97]="Button",
+ [98]="Sensor",
+ [99]="Timer",
+ [100]="Siren",
+ [101]="Pipe Str.",
+ [102]="Pipe Elbow",
+ [103]="Pipe T",
+ [104]="Pipe Hub",
+ [105]="Pipe Valve",
+}
+
+local function shortName(spec)
+ if not spec then return "—" end
+ local mapped=SHORT_NAMES[spec.id]
+ if mapped then return mapped end
+ local n=spec.name or ("#"..spec.id)
+ n=string.gsub(n,"^Conveyor ","")
+ n=string.gsub(n,"^Pressurized ","")
+ n=string.gsub(n,"^Reinforced ","Reinf. ")
+ n=string.gsub(n,"^Industrial ","Ind. ")
+ n=string.gsub(n,"^Capital ","Cap. ")
+ n=string.gsub(n,"^Standard ","Std. ")
+ n=string.gsub(n,"^Compact ","Sm. ")
+ n=string.gsub(n,"^Medium ","Med. ")
+ n=string.gsub(n,"^Large ","Lg. ")
+ n=string.gsub(n,"^Heavy ","Hvy. ")
+ if #n>11 then n=string.sub(n,1,10).."…" end
+ return n
 end
 
 local function getSpec(kind)
@@ -149,20 +242,8 @@ end
 local FLOOR_THIN={[18]=true,[26]=true,[30]=true}
 local WALL_THIN={[24]=true,[31]=true}
 local GATED_DRILLS={[9]=true,[89]=true,[90]=true}
-local HOTKEYS={
- One=1,
- Two=2,
- Three=3,
- Four=4,
- Five=0,
- Six=5,
- Seven=6,
- Eight=7,
- Nine=8,
- Zero=9,
-}
-local HOTKEY_TAG={
- [1]="1",[2]="2",[3]="3",[4]="4",[5]="6",[6]="7",[7]="8",[8]="9",[9]="0",
+local SLOT_KEY_INDEX={
+ One=1,Two=2,Three=3,Four=4,Five=5,Six=6,Seven=7,Eight=8,Nine=9,
 }
 
 function D.panel(s,part,tile,tablet,signal)
@@ -264,74 +345,275 @@ function D.panel(s,part,tile,tablet,signal)
    btn(310,retText,function()depart("Return")end)
    return
   end
-  local status=tile(s,16,102,568,56,"",isCap and 22 or 26,ice)
-  local armed
-  local assemble
+
+  -- === CLEAN STAR-CITIZEN OWNER SHIPYARD TERMINAL (fits inside 600×800 above y=695) ===
+  local conns={}
+  local function setStroke(obj,col,alpha,thick)
+   local st=obj:FindFirstChildOfClass("UIStroke")
+   if not st then st=Instance.new("UIStroke",obj) st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border end
+   st.Color=C(col) st.Transparency=alpha or .5 st.Thickness=thick or 1
+   return st
+  end
+  local function addGlassCard(x,y,w,h,bg,strokeCol,alpha)
+   local f=Instance.new("Frame",s)
+   f.Position=UDim2.fromOffset(x,y) f.Size=UDim2.fromOffset(w,h)
+   f.BackgroundColor3=C(bg or "0a1622") f.BackgroundTransparency=alpha or .26 f.BorderSizePixel=0
+   Instance.new("UICorner",f).CornerRadius=UDim.new(0,4)
+   setStroke(f,strokeCol or ice,.72,1)
+   return f
+  end
+
+  -- 1. Header + live status pill (y = 102..156)
+  local bayTitle=tile(s,32,102,286,54,string.format(isCap and "CAPITAL BAY %02d" or "SHIPYARD BAY %02d",index),24,ice,nil,nil,nil,Enum.Font.GothamBold)
+  bayTitle.TextXAlignment=Enum.TextXAlignment.Left
+
+  local statusPill=tile(s,324,110,244,38,"DRAFT • B TO BUILD",14,gold,"261d0f",nil,.18,Enum.Font.GothamBold,19)
+  local statusStroke=setStroke(statusPill,gold,.32,1.2)
+
+  -- 2. Primary Action Row (y = 168..234)
+  local assembleBtn=tile(s,32,168,536,66,"ASSEMBLE",26,gold,"152c38",function()
+   send("Assemble")
+  end,.16,Enum.Font.GothamBold,4)
+  setStroke(assembleBtn,gold,.22,1.5)
+
+  local unlockBtn=tile(s,32,168,262,66,"UNLOCK TO EDIT",18,amber,"241a0d",function()
+   send("Unassemble")
+  end,.18,Enum.Font.GothamBold,4)
+  setStroke(unlockBtn,amber,.28,1.2)
+
+  local boardBtn=tile(s,306,168,262,66,"CLOSE TO BOARD",18,ice,"112b36",function()
+   tablet.close(false)
+  end,.18,Enum.Font.GothamBold,4)
+  setStroke(boardBtn,ice,.28,1.2)
+
   local function refreshLock()
-   local locked=pl:GetAttribute("Assembled")
-   local prefix=isCap and string.format("CAPITAL BAY %02d  •  ",index) or ""
-   status.Text=prefix..(locked and "LOCKED    /    F  BOARD    +    O  LAUNCH" or "DRAFT    /    B  BUILD")
-   assemble.Text=locked and "Assembled    /    Close to board" or "Assemble"
-   assemble.TextColor3=C(locked and ice or gold)
+   local locked=pl:GetAttribute("Assembled")==true
+   if locked then
+    statusPill.Text="LOCKED • F TO BOARD"
+    statusPill.TextColor3=C(green)
+    statusPill.BackgroundColor3=C("0d261c")
+    statusStroke.Color=C(green)
+    assembleBtn.Visible=false
+    unlockBtn.Visible=true
+    boardBtn.Visible=true
+   else
+    statusPill.Text="DRAFT • B TO BUILD"
+    statusPill.TextColor3=C(gold)
+    statusPill.BackgroundColor3=C("261d0f")
+    statusStroke.Color=C(gold)
+    assembleBtn.Visible=true
+    unlockBtn.Visible=false
+    boardBtn.Visible=false
+   end
   end
-  assemble=btn(162,"Assemble",function()
-   if pl:GetAttribute("Assembled") then tablet.close(false) else send("Assemble") end
-  end)
   refreshLock()
-  local link=pl:GetAttributeChangedSignal("Assembled"):Connect(refreshLock)
-  s.Destroying:Connect(function()link:Disconnect()end)
-  for i,row in {{"Save","Save blueprint"},{"Load","Load blueprint"},{"Example","Install sample skiff"},{"Clear","Clear deck + recover all"},{"Purchase","Find parts   /   T1 Exchange"},{"Return",retText}} do
-   local b
-   b=btn(241+(i-1)*74,row[2],function()
-    if row[1]=="Return" then depart("Return") return end
-    if armed==i then armed=nil send(row[1]) b.Text=row[2] return end
-    armed=i b.Text="Confirm   /   "..row[2]
-    task.delay(3,function()if armed==i then armed=nil end if b.Parent then b.Text=row[2] end end)
-   end)
-   b.Size=UDim2.fromOffset(536,65)
+  table.insert(conns,pl:GetAttributeChangedSignal("Assembled"):Connect(refreshLock))
+
+  -- 3. 4-Slot Blueprint Panel (y = 250..522)
+  local bpHeader=tile(s,32,248,536,22,"BLUEPRINT SLOTS",12,"7da3b0",nil,nil,nil,Enum.Font.GothamBold)
+  bpHeader.TextXAlignment=Enum.TextXAlignment.Left
+
+  local slotConfirmArmed={}
+  for n=1,4 do
+   local rowY=274+(n-1)*63
+   local card=addGlassCard(32,rowY,536,55,"0a1622",ice,.24)
+
+   local bar=Instance.new("Frame",card)
+   bar.BorderSizePixel=0 bar.Position=UDim2.fromOffset(0,8) bar.Size=UDim2.fromOffset(3,39)
+   bar.BackgroundColor3=C(ice)
+
+   local nameLbl=tile(card,16,0,104,55,"SLOT "..n,18,white,nil,nil,nil,Enum.Font.GothamBold)
+   nameLbl.TextXAlignment=Enum.TextXAlignment.Left
+
+   local countLbl=tile(card,120,0,204,55,"0 blks",16,"738694",nil,nil,nil,Enum.Font.GothamMedium)
+   countLbl.TextXAlignment=Enum.TextXAlignment.Left
+
+   local saveBtn
+   local saveToken=0
+   saveBtn=tile(card,334,9,94,37,"SAVE",14,gold,"1f2419",function()
+    local curCount=pl:GetAttribute("Slot"..n.."Count") or 0
+    if curCount>0 and not slotConfirmArmed[n] then
+     slotConfirmArmed[n]=true
+     saveToken+=1
+     local tok=saveToken
+     saveBtn.Text="OVERWRITE?"
+     saveBtn.TextSize=11
+     saveBtn.TextColor3=C(ghostRed)
+     setStroke(saveBtn,ghostRed,.2,1.2)
+     task.delay(3.5,function()
+      if saveToken==tok and slotConfirmArmed[n] then
+       slotConfirmArmed[n]=false
+       if saveBtn.Parent then
+        saveBtn.Text="SAVE"
+        saveBtn.TextSize=14
+        saveBtn.TextColor3=C(gold)
+        setStroke(saveBtn,gold,.48,1)
+       end
+      end
+     end)
+     return
+    end
+    slotConfirmArmed[n]=false
+    saveToken+=1
+    saveBtn.Text="SAVE"
+    saveBtn.TextSize=14
+    saveBtn.TextColor3=C(gold)
+    setStroke(saveBtn,gold,.48,1)
+    send("Save",n)
+   end,.24,Enum.Font.GothamBold,3)
+   setStroke(saveBtn,gold,.48,1)
+
+   local loadBtn=tile(card,436,9,88,37,"LOAD",14,ice,"112633",function()
+    send("Load",n)
+   end,.24,Enum.Font.GothamBold,3)
+   setStroke(loadBtn,ice,.48,1)
+
+   local function refreshSlot()
+    local c=pl:GetAttribute("Slot"..n.."Count") or 0
+    countLbl.Text=tostring(c).." blks"
+    countLbl.TextColor3=C(c>0 and ice or "6e818d")
+    bar.BackgroundColor3=C(c>0 and ice or "263b47")
+    loadBtn.TextColor3=C(c>0 and ice or "6e818d")
+   end
+   refreshSlot()
+   table.insert(conns,pl:GetAttributeChangedSignal("Slot"..n.."Count"):Connect(refreshSlot))
   end
+
+  -- 4. Ship Cargo Row (y = 536..610)
+  local cargoHeader=tile(s,32,535,536,22,"SHIP CARGO TRANSFER",12,"7da3b0",nil,nil,nil,Enum.Font.GothamBold)
+  cargoHeader.TextXAlignment=Enum.TextXAlignment.Left
+
+  local depBtn=tile(s,32,560,262,50,"DEPOSIT ALL TO SHIP",14,green,"0d241b",function()
+   signal:FireServer("Dock","TransferCargo",0,"DepositAll")
+  end,.22,Enum.Font.GothamBold,4)
+  setStroke(depBtn,green,.38,1)
+
+  local wdrBtn=tile(s,306,560,262,50,"WITHDRAW ALL",14,ice,"0f2532",function()
+   signal:FireServer("Dock","TransferCargo",0,"WithdrawAll")
+  end,.22,Enum.Font.GothamBold,4)
+  setStroke(wdrBtn,ice,.38,1)
+
+  -- 5. Bottom Utility Row (y = 626..678, 17px above Close / X at y = 695)
+  local skiffBtn=tile(s,32,626,172,52,"SAMPLE SKIFF",14,ice,"122633",function()
+   send("Example")
+  end,.26,Enum.Font.GothamBold,4)
+  setStroke(skiffBtn,ice,.52,1)
+
+  local clearArmed=false
+  local clearTok=0
+  local clearBtn
+  clearBtn=tile(s,214,626,172,52,"CLEAR DECK",14,ghostRed,"2a1214",function()
+   if clearArmed then
+    clearArmed=false
+    clearTok+=1
+    clearBtn.Text="CLEAR DECK"
+    send("Clear")
+   else
+    clearArmed=true
+    clearTok+=1
+    local tok=clearTok
+    clearBtn.Text="CONFIRM?"
+    setStroke(clearBtn,ghostRed,.1,1.4)
+    task.delay(3.5,function()
+     if clearTok==tok and clearArmed then
+      clearArmed=false
+      if clearBtn.Parent then
+       clearBtn.Text="CLEAR DECK"
+       setStroke(clearBtn,ghostRed,.45,1)
+      end
+     end
+    end)
+   end
+  end,.24,Enum.Font.GothamBold,4)
+  setStroke(clearBtn,ghostRed,.45,1)
+
+  local regBtn=tile(s,396,626,172,52,"REGISTRY",14,white,"172834",function()
+   depart("Return")
+  end,.26,Enum.Font.GothamBold,4)
+  setStroke(regBtn,ice,.55,1)
+
+  s.Destroying:Connect(function()
+   for _,cn in conns do cn:Disconnect() end
+  end)
  end
 end
 
 function D.init(signal,freeze,canResume)
  loadCapitalBlocks()
- local cats=(CB and CB.categories) or FALLBACK_CATS
  local allBlocks=(CB and CB.blocks) or FALLBACK_BLOCKS
- local byCat={}
- for _,cat in cats do byCat[cat.id]={} end
+ local byTab={}
+ for _,tab in INV_TABS do byTab[tab.id]={} end
  for _,spec in allBlocks do
-  if not byCat[spec.cat] then byCat[spec.cat]={} end
-  table.insert(byCat[spec.cat],spec)
+  if spec.isPipe==true then
+   table.insert(byTab.PIPES,spec)
+  end
+  if byTab[spec.cat] then
+   table.insert(byTab[spec.cat],spec)
+  end
  end
 
  local gui=Instance.new("ScreenGui",pl:WaitForChild("PlayerGui"))
  gui.ResetOnSpawn=false gui.IgnoreGuiInset=true gui.DisplayOrder=14
 
- local function styleGlass(a,strokeColor,alpha)
+ local function styleGlass(a,strokeColor,alpha,radius)
   a.BackgroundColor3=C("060d14") a.BackgroundTransparency=alpha or .18 a.BorderSizePixel=0
-  local corner=Instance.new("UICorner",a) corner.CornerRadius=UDim.new(0,3)
-  local stroke=Instance.new("UIStroke",a) stroke.Thickness=1 stroke.Color=C(strokeColor or ice) stroke.Transparency=.68
+  local corner=Instance.new("UICorner",a) corner.CornerRadius=UDim.new(0,radius or 4)
+  local stroke=Instance.new("UIStroke",a) stroke.Thickness=1 stroke.Color=C(strokeColor or ice) stroke.Transparency=.62
+  stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
   return stroke
  end
+
  local function label(y,w,h,plain)
   local a=Instance.new("TextLabel",gui)
   a.AnchorPoint=Vector2.new(.5,.5) a.Position=UDim2.fromScale(.5,y)
   a.Size=UDim2.fromScale(w,h) a.TextColor3=C(ice) a.BackgroundColor3=C("060d14")
   a.Font=Enum.Font.GothamMedium a.TextScaled=true a.BorderSizePixel=0 a.Visible=false
-  if not plain then styleGlass(a,ice,.2) end
-  local limit=Instance.new("UITextSizeConstraint",a) limit.MaxTextSize=17
+  if not plain then styleGlass(a,ice,.2,4) end
+  local limit=Instance.new("UITextSizeConstraint",a) limit.MaxTextSize=16
   return a
  end
 
- local hud=label(.062,.82,.048)
- local hint=label(.925,.88,.048)
- local fade=label(.5,1,1,true) fade.Text="" fade.ZIndex=4
+ local hud=label(.052,.78,.042)
+ local conveyorBanner=label(.098,.64,.034)
+ local conveyorStroke=conveyorBanner:FindFirstChildOfClass("UIStroke")
+ local conveyorLim=conveyorBanner:FindFirstChildOfClass("UITextSizeConstraint")
+ if conveyorLim then conveyorLim.MaxTextSize=13 end
+ conveyorBanner.Font=Enum.Font.GothamBold
 
+ local hint=label(.972,.82,.028)
+ local hintLim=hint:FindFirstChildOfClass("UITextSizeConstraint")
+ if hintLim then hintLim.MaxTextSize=12 end
+ hint.BackgroundTransparency=.45
+
+ local fade=label(.5,1,1,true) fade.Text="" fade.ZIndex=12
+
+ -- Center crosshair dot for Walk-and-Build Mode
+ local crosshair=Instance.new("Frame",gui)
+ crosshair.AnchorPoint=Vector2.new(.5,.5)
+ crosshair.Position=UDim2.fromScale(.5,.5)
+ crosshair.Size=UDim2.fromOffset(8,8)
+ crosshair.BackgroundColor3=C(ice)
+ crosshair.BackgroundTransparency=.1
+ crosshair.BorderSizePixel=0
+ crosshair.Visible=false
+ Instance.new("UICorner",crosshair).CornerRadius=UDim.new(1,0)
+ local chStroke=Instance.new("UIStroke",crosshair)
+ chStroke.Color=C("060d14") chStroke.Thickness=1.5 chStroke.Transparency=.25
+
+ -- Build Ghost + crisp SelectionBox outline
  local ghost=Instance.new("Part")
  ghost.Name="BuildGhost"
  ghost.Anchored=true ghost.CanCollide=false ghost.CanTouch=false ghost.CanQuery=false
  ghost.CastShadow=false
- ghost.Size=V(2.94,2.94,2.94) ghost.Transparency=.52 ghost.Material=Enum.Material.ForceField
+ ghost.Size=V(2.94,2.94,2.94) ghost.Transparency=.58 ghost.Material=Enum.Material.ForceField
+
+ local ghostOutline=Instance.new("SelectionBox",ghost)
+ ghostOutline.Name="GhostOutline"
+ ghostOutline.Adornee=ghost
+ ghostOutline.Color3=C(ice)
+ ghostOutline.LineThickness=0.055
+ ghostOutline.SurfaceTransparency=1
+ ghostOutline.Transparency=.08
 
  -- Bright cyan 3D Forward Direction Arrow (shaft + dual angled chevron fins + tiny FWD tag)
  local ghostArrow=Instance.new("Model")
@@ -359,13 +641,25 @@ function D.init(signal,freeze,canResume)
  srcGhost.CastShadow=false
  srcGhost.Size=V(3.16,3.16,3.16) srcGhost.Transparency=.45 srcGhost.Material=Enum.Material.ForceField srcGhost.Color=C(gold)
 
- local activeKind,buildRot,cell,angle,camHeight,camDist=2,0,nil,0,16,20
- local activeCat=cats[1] and cats[1].id or "Structure"
+ -- State
+ local hotbar=table.clone(DEFAULT_HOTBAR)
+ local activeSlot=1
+ local activeKind=hotbar[activeSlot]
+ local deleteMode=false
+ local walkMode=false
+ local invOpen=false
+ local activeTab="Structure"
+ local buildRot,cell,angle,camHeight,camDist=0,nil,0,16,20
+ local canPlace=false
+ local outOfStockPreview=false
  local moveUp,moveDown=false,false
  local wireMode,wireChannel,wireSrc=false,1,nil
  local wireFolder=nil
  local wireSig=""
  local wireHit=nil
+ local lastConvWarn,lastConvOk=nil,nil
+ local oldFov,oldIcon
+
  local chInfo={
   {label="CH 1",name="MINING",color="68ede7"},
   {label="CH 2",name="COFFEE LAB",color="ffb971"},
@@ -395,333 +689,254 @@ function D.init(signal,freeze,canResume)
   srcGhost.Parent=nil
  end
 
+ local function updateConveyorBanner(frame)
+  if not edit then conveyorBanner.Visible=false lastConvWarn=nil lastConvOk=nil return end
+  local w=frame and frame:GetAttribute("ConveyorWarn")
+  local ok=frame and frame:GetAttribute("ConveyorOk")
+  if w==lastConvWarn and ok==lastConvOk then return end
+  lastConvWarn=w lastConvOk=ok
+  if type(w)=="string" and w~="" then
+   conveyorBanner.Visible=true
+   conveyorBanner.Text="PIPES: "..w
+   conveyorBanner.TextColor3=C(amber)
+   conveyorBanner.BackgroundColor3=C("26180a")
+   conveyorBanner.BackgroundTransparency=.14
+   if conveyorStroke then conveyorStroke.Color=C(amber) conveyorStroke.Transparency=.28 end
+  elseif ok==true then
+   conveyorBanner.Visible=true
+   conveyorBanner.Text="PIPES: CONNECTED"
+   conveyorBanner.TextColor3=C(green)
+   conveyorBanner.BackgroundColor3=C("0b2217")
+   conveyorBanner.BackgroundTransparency=.22
+   if conveyorStroke then conveyorStroke.Color=C(green) conveyorStroke.Transparency=.45 end
+  else
+   conveyorBanner.Visible=false
+  end
+ end
+
  local function updateBanners()
   if not edit then return end
   local m=editMeta or bayMeta(pl:GetAttribute("Bay"))
   local bayTag=(m and m.capital) and string.format("CAPITAL BAY %02d  •  15×11×21",m.index) or (m and string.format("BAY %02d",m.index) or "BUILD DECK")
+  local camTag=walkMode and "WALK" or "ORBIT"
   if wireMode then
    local info=chInfo[wireChannel]
-   local srcText=wireSrc and ("Source #"..wireSrc) or "Source: None (click helm/seat/button/sensor/timer)"
+   local srcText=wireSrc and ("Source #"..wireSrc) or "Click Controller → Target"
    hud.Text=bayTag.."  •  WIRE "..info.label.." "..info.name.."  •  "..srcText
    hud.TextColor3=C(info.color)
-   hint.Text="Click Controller → Target to wire/toggle  •  1-4 Channel  •  RMB Clear  •  C Build Mode  •  B Exit"
+   hint.Text="LMB Wire  •  1-4 Channel  •  RMB Clear Src  •  V "..camTag.."  •  C Exit Wire  •  B Exit Build"
+  elseif deleteMode then
+   hud.Text=bayTag.."  •  DELETE MODE  •  "..camTag.."  •  Click any block to remove"
+   hud.TextColor3=C(ghostRed)
+   hint.Text="LMB Remove Block  •  1-9 Hotbar  •  X Exit Delete  •  E Inventory  •  V "..camTag.."  •  B Exit"
+  elseif outOfStockPreview then
+   local spec=getSpec(activeKind)
+   local selName=spec and spec.name or ("Block #"..activeKind)
+   hud.Text=bayTag.."  •  "..selName.."  •  OUT OF STOCK — BUY AT FOUNDRY OR USE P CHEAT"
+   hud.TextColor3=C(amber)
+   hint.Text="1-9 Hotbar  •  E All 105 Blocks  •  R Rotate "..((buildRot%4)*90).."°  •  X Delete  •  V "..camTag.."  •  C Wire  •  B Exit"
   else
-   local spec=activeKind>0 and getSpec(activeKind) or nil
-   local selName=activeKind==0 and "REMOVE" or (spec and spec.name or ("Block #"..activeKind))
+   local spec=getSpec(activeKind)
+   local selName=spec and spec.name or ("Block #"..activeKind)
    local deg=(buildRot%4)*90
-   hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  C Wire channels"
-   hud.TextColor3=C(activeKind==0 and red or ice)
-   hint.Text="Click deck/face  •  R Rotate 90°  •  A/D Orbit  •  W/S or Space/Ctrl Up/Down  •  Scroll Zoom  •  1-9,0 Quick  •  C Wire  •  B Exit"
+   hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  "..camTag
+   hud.TextColor3=C(ice)
+   if walkMode then
+    hint.Text="LMB Place  •  1-9 Hotbar  •  E All 105 Blocks  •  R Rotate  •  X Delete  •  V Orbit Drone  •  C Wire  •  B Exit"
+   else
+    hint.Text="LMB Place  •  A/D Orbit  •  W/S Up/Down  •  Scroll Zoom  •  1-9 Hotbar  •  E Blocks  •  R Rot  •  X Del  •  V Walk  •  B Exit"
+   end
   end
  end
 
- local oldFov,oldIcon
-
- -- === LEFT-HAND SPACE ENGINEERS-GRADE MEGA-EDITOR PANEL (Width ~21%) ===
- local PANEL_X,PANEL_W=.015,.21
-
- -- Action row: WIRE [C]  |  REMOVE [5]  |  ROT [R]: 0°
- local actionBar=Instance.new("Frame",gui)
- actionBar.BackgroundTransparency=1 actionBar.BorderSizePixel=0
- actionBar.Position=UDim2.fromScale(PANEL_X,.104) actionBar.Size=UDim2.fromScale(PANEL_W,.042)
- actionBar.Visible=false
-
- local function makeActionBtn(x,w,txt,col)
-  local b=Instance.new("TextButton",actionBar)
-  b.Text=txt b.TextScaled=true b.Font=Enum.Font.GothamBold b.Modal=true b.AutoButtonColor=false
-  b.Position=UDim2.fromScale(x,0) b.Size=UDim2.fromScale(w,1)
-  local st=styleGlass(b,col,.18)
-  local lim=Instance.new("UITextSizeConstraint",b) lim.MaxTextSize=13
-  return b,st
- end
-
- local wireToggle,wireToggleStroke=makeActionBtn(0,.35,"WIRE [C]",ice)
- local removeBtn,removeBtnStroke=makeActionBtn(.365,.335,"REMOVE [5]",red)
- local rotBtn,rotBtnStroke=makeActionBtn(.715,.285,"ROT [R]: 0°",gold)
-
- -- Channel pills row (visible only in Wire Mode)
+ -- === WIRE CHANNEL BAR (centered below conveyor banner when Wire Mode is active) ===
  local chBar=Instance.new("Frame",gui)
+ chBar.AnchorPoint=Vector2.new(.5,0)
+ chBar.Position=UDim2.fromScale(.5,.124)
+ chBar.Size=UDim2.fromOffset(380,32)
  chBar.BackgroundTransparency=1 chBar.BorderSizePixel=0
- chBar.Position=UDim2.fromScale(PANEL_X,.152) chBar.Size=UDim2.fromScale(PANEL_W,.036)
  chBar.Visible=false
  local chButtons,chStrokes={},{}
  for ch=1,4 do
   local b=Instance.new("TextButton",chBar)
-  b.Text=chInfo[ch].label b.TextScaled=true b.Font=Enum.Font.GothamBold b.Modal=true b.AutoButtonColor=false
-  b.Size=UDim2.fromScale(.238,1) b.Position=UDim2.fromScale((ch-1)*.254,0)
-  chStrokes[ch]=styleGlass(b,chInfo[ch].color,.2)
-  local lim=Instance.new("UITextSizeConstraint",b) lim.MaxTextSize=12
+  b.Text=chInfo[ch].label.." "..chInfo[ch].name
+  b.TextScaled=true b.Font=Enum.Font.GothamBold b.Modal=true b.AutoButtonColor=false
+  b.Size=UDim2.fromOffset(90,30) b.Position=UDim2.fromOffset((ch-1)*96,1)
+  chStrokes[ch]=styleGlass(b,chInfo[ch].color,.18,4)
+  Instance.new("UITextSizeConstraint",b).MaxTextSize=11
   chButtons[ch]=b
  end
 
- -- 4×2 Category Tab Grid
- local catBar=Instance.new("Frame",gui)
- catBar.BackgroundTransparency=1 catBar.BorderSizePixel=0
- catBar.Position=UDim2.fromScale(PANEL_X,.152) catBar.Size=UDim2.fromScale(PANEL_W,.070)
- catBar.Visible=false
- local catButtons,catStrokes={},{}
+ -- === BOTTOM MINECRAFT-STYLE 9-SLOT HOTBAR + [X] DELETE PILL ===
+ local hotbarDock=Instance.new("Frame",gui)
+ hotbarDock.AnchorPoint=Vector2.new(.5,1)
+ hotbarDock.Position=UDim2.fromScale(.5,.952)
+ hotbarDock.Size=UDim2.fromOffset(788,92)
+ hotbarDock.BackgroundTransparency=1 hotbarDock.BorderSizePixel=0
+ hotbarDock.Visible=false
 
- -- Scrollable dark-glass block list
- local tools=Instance.new("ScrollingFrame",gui)
- tools.Position=UDim2.fromScale(PANEL_X,.228) tools.Size=UDim2.fromScale(PANEL_W,.645)
- tools.Visible=false
- tools.ScrollBarThickness=4 tools.ScrollBarImageColor3=C(ice) tools.ScrollBarImageTransparency=.4
- tools.BorderSizePixel=0 tools.CanvasSize=UDim2.fromOffset(0,0)
- tools.ScrollingDirection=Enum.ScrollingDirection.Y
- styleGlass(tools,"9fd0de",.24)
+ -- Thin utility strip directly above hotbar
+ local utilStrip=Instance.new("Frame",hotbarDock)
+ utilStrip.Position=UDim2.fromOffset(0,0) utilStrip.Size=UDim2.fromOffset(664,22)
+ utilStrip.BackgroundTransparency=1 utilStrip.BorderSizePixel=0
 
- local rowWidgets={}
- local displayedIds={}
-
- local function layoutPanel()
-  if wireMode then
-   chBar.Visible=edit
-   catBar.Position=UDim2.fromScale(PANEL_X,.194)
-   tools.Position=UDim2.fromScale(PANEL_X,.270)
-   tools.Size=UDim2.fromScale(PANEL_W,.603)
-  else
-   chBar.Visible=false
-   catBar.Position=UDim2.fromScale(PANEL_X,.152)
-   tools.Position=UDim2.fromScale(PANEL_X,.228)
-   tools.Size=UDim2.fromScale(PANEL_W,.645)
-  end
+ local function makeUtilPill(x,w,txt,col)
+  local b=Instance.new("TextButton",utilStrip)
+  b.Position=UDim2.fromOffset(x,0) b.Size=UDim2.fromOffset(w,21)
+  b.Text=txt b.Font=Enum.Font.GothamBold b.TextSize=10
+  b.TextColor3=C(col) b.Modal=true b.AutoButtonColor=false
+  local st=styleGlass(b,col,.22,4)
+  return b,st
  end
 
- local function refreshHeader()
-  local removing=(not wireMode) and activeKind==0
-  wireToggle.Text=wireMode and "WIRE ON" or "WIRE [C]"
-  wireToggle.BackgroundColor3=C(wireMode and "173642" or "060d14")
-  wireToggle.BackgroundTransparency=wireMode and .06 or .18
-  wireToggle.TextColor3=C(wireMode and chInfo[wireChannel].color or ice)
-  wireToggleStroke.Color=C(wireMode and chInfo[wireChannel].color or ice)
-  wireToggleStroke.Transparency=wireMode and .08 or .68
+ local invPill,invPillStroke=makeUtilPill(0,136,"[E] BLOCKS (105)",ice)
+ local rotPill,rotPillStroke=makeUtilPill(142,102,"[R] ROT: 0°",gold)
+ local viewPill,viewPillStroke=makeUtilPill(250,148,"[V] ORBIT DRONE",ice)
+ local wirePill,wirePillStroke=makeUtilPill(404,126,"[C] WIRE MODE",ice)
 
-  removeBtn.Text="REMOVE [5]"
-  removeBtn.BackgroundColor3=C(removing and "4d1919" or "060d14")
-  removeBtn.BackgroundTransparency=removing and .06 or .18
-  removeBtn.TextColor3=C(removing and "fff0ee" or "ff8a7e")
-  removeBtnStroke.Color=C(red)
-  removeBtnStroke.Transparency=removing and .08 or .58
+ -- 9-slot bar frame
+ local hotbarBg=Instance.new("Frame",hotbarDock)
+ hotbarBg.Position=UDim2.fromOffset(0,25) hotbarBg.Size=UDim2.fromOffset(664,67)
+ styleGlass(hotbarBg,"9fd0de",.2,6)
 
-  local deg=(buildRot%4)*90
-  rotBtn.Text="ROT [R]: "..deg.."°"
-  rotBtn.BackgroundColor3=C("060d14")
-  rotBtn.TextColor3=C(gold)
-  rotBtnStroke.Color=C(gold)
-  rotBtnStroke.Transparency=.45
+ local slotWidgets={}
+ for s=1,9 do
+  local btn=Instance.new("TextButton",hotbarBg)
+  btn.Position=UDim2.fromOffset(5+(s-1)*73,5) btn.Size=UDim2.fromOffset(69,57)
+  btn.Text="" btn.Modal=true btn.AutoButtonColor=false
+  local st=styleGlass(btn,"4e6c7a",.28,4)
 
-  for ch,b in chButtons do
-   local active=wireChannel==ch
-   local col=chInfo[ch].color
-   b.BackgroundColor3=C(active and col or "060d14")
-   b.BackgroundTransparency=active and .08 or .22
-   b.TextColor3=C(active and "08131a" or col)
-   chStrokes[ch].Color=C(col)
-   chStrokes[ch].Transparency=active and .08 or .58
-  end
+  local accentBar=Instance.new("Frame",btn)
+  accentBar.BorderSizePixel=0 accentBar.Size=UDim2.new(1,-6,0,2)
+  accentBar.Position=UDim2.fromOffset(3,0)
 
-  for _,cat in cats do
-   local b=catButtons[cat.id]
-   local st=catStrokes[cat.id]
-   if b and st then
-    local active=(not wireMode) and activeCat==cat.id
-    local col=cat.color or ice
-    b.BackgroundColor3=C(active and col or "09131d")
-    b.BackgroundTransparency=active and .10 or .24
-    b.TextColor3=C(active and "08131a" or col)
-    st.Color=C(col)
-    st.Transparency=active and .08 or .58
-   end
-  end
+  local numLbl=Instance.new("TextLabel",btn)
+  numLbl.BackgroundTransparency=1 numLbl.Position=UDim2.fromOffset(4,3)
+  numLbl.Size=UDim2.fromOffset(14,12) numLbl.Font=Enum.Font.GothamBold
+  numLbl.TextSize=10 numLbl.Text=tostring(s) numLbl.TextColor3=C("8aa3b0")
+  numLbl.TextXAlignment=Enum.TextXAlignment.Left
+
+  local badgeLbl=Instance.new("TextLabel",btn)
+  badgeLbl.BackgroundTransparency=1 badgeLbl.AnchorPoint=Vector2.new(1,0)
+  badgeLbl.Position=UDim2.new(1,-3,0,3) badgeLbl.Size=UDim2.fromOffset(34,11)
+  badgeLbl.Font=Enum.Font.GothamBold badgeLbl.TextSize=8
+  badgeLbl.TextXAlignment=Enum.TextXAlignment.Right badgeLbl.Text=""
+
+  local nameLbl=Instance.new("TextLabel",btn)
+  nameLbl.BackgroundTransparency=1 nameLbl.Position=UDim2.fromOffset(3,16)
+  nameLbl.Size=UDim2.new(1,-6,0,22) nameLbl.Font=Enum.Font.GothamBold
+  nameLbl.TextSize=10 nameLbl.TextWrapped=true nameLbl.TextColor3=C(white)
+  nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
+
+  local fpLbl=Instance.new("TextLabel",btn)
+  fpLbl.BackgroundTransparency=1 fpLbl.Position=UDim2.fromOffset(3,41)
+  fpLbl.Size=UDim2.fromOffset(32,12) fpLbl.Font=Enum.Font.GothamMedium
+  fpLbl.TextSize=8 fpLbl.TextColor3=C("839aa8")
+  fpLbl.TextXAlignment=Enum.TextXAlignment.Left
+
+  local stockLbl=Instance.new("TextLabel",btn)
+  stockLbl.BackgroundTransparency=1 stockLbl.AnchorPoint=Vector2.new(1,0)
+  stockLbl.Position=UDim2.new(1,-3,0,41) stockLbl.Size=UDim2.fromOffset(32,12)
+  stockLbl.Font=Enum.Font.GothamBold stockLbl.TextSize=9
+  stockLbl.TextXAlignment=Enum.TextXAlignment.Right
+
+  slotWidgets[s]={
+   btn=btn,stroke=st,bar=accentBar,num=numLbl,badge=badgeLbl,name=nameLbl,fp=fpLbl,stock=stockLbl,
+  }
  end
 
- local function refreshRows()
-  for _,w in rowWidgets do
-   local spec=w.spec
-   local id=spec.id
-   local count=pl:GetAttribute("Stock"..id) or 0
-   local locked=isDrillLocked(id)
-   local active=(not wireMode) and activeKind==id
-   local accent=spec.accent or ice
+ -- Highlighted Red [X] DELETE Pill directly beside the 9-slot hotbar
+ local deletePill=Instance.new("TextButton",hotbarDock)
+ deletePill.Position=UDim2.fromOffset(674,25) deletePill.Size=UDim2.fromOffset(114,67)
+ deletePill.Text="[X]\nDELETE" deletePill.Font=Enum.Font.GothamBold deletePill.TextSize=14
+ deletePill.TextColor3=C("ff8d85") deletePill.Modal=true deletePill.AutoButtonColor=false
+ local deletePillStroke=styleGlass(deletePill,ghostRed,.22,6)
 
-   w.btn.BackgroundColor3=C(active and "7ee5d5" or "0a1520")
-   w.btn.BackgroundTransparency=active and .08 or .28
-   w.stroke.Color=C(active and ice or locked and red or accent)
-   w.stroke.Transparency=active and .08 or (locked and .25 or .72)
-   w.bar.BackgroundColor3=C(locked and red or accent)
+ -- === FULL 105-BLOCK INVENTORY MODAL ([E]) ===
+ local invModal=Instance.new("Frame",gui)
+ invModal.AnchorPoint=Vector2.new(.5,.5)
+ invModal.Position=UDim2.fromScale(.5,.465)
+ invModal.Size=UDim2.fromScale(.74,.70)
+ invModal.ZIndex=8
+ invModal.Visible=false
+ styleGlass(invModal,ice,.08,8)
+ local invModalStroke=invModal:FindFirstChildOfClass("UIStroke")
+ if invModalStroke then invModalStroke.Transparency=.32 invModalStroke.Thickness=1.5 end
 
-   local hTag=HOTKEY_TAG[id]
-   w.name.Text=(hTag and ("["..hTag.."] ") or "")..spec.name
-   w.name.TextColor3=C(active and "08131a" or locked and "ffaa88" or count==0 and "738694" or white)
+ -- Modal Header
+ local invTitle=Instance.new("TextLabel",invModal)
+ invTitle.BackgroundTransparency=1 invTitle.Position=UDim2.fromOffset(18,10)
+ invTitle.Size=UDim2.new(1,-160,0,28) invTitle.Font=Enum.Font.GothamBold
+ invTitle.TextSize=16 invTitle.TextColor3=C(ice) invTitle.TextXAlignment=Enum.TextXAlignment.Left
+ invTitle.Text="BLOCK CATALOG  •  105 BLOCKS" invTitle.ZIndex=9
 
-   w.fp.Text=footprintLabel(spec)
-   w.fp.TextColor3=C(active and "0d2a2f" or "8fa8b5")
-   w.fp.BackgroundColor3=C(active and "9ff2e4" or "122230")
+ local invSlotLbl=Instance.new("TextLabel",invModal)
+ invSlotLbl.BackgroundTransparency=1 invSlotLbl.AnchorPoint=Vector2.new(1,0)
+ invSlotLbl.Position=UDim2.new(1,-118,0,10) invSlotLbl.Size=UDim2.fromOffset(180,28)
+ invSlotLbl.Font=Enum.Font.GothamMedium invSlotLbl.TextSize=12
+ invSlotLbl.TextColor3=C(gold) invSlotLbl.TextXAlignment=Enum.TextXAlignment.Right
+ invSlotLbl.Text="ASSIGNING → SLOT 1" invSlotLbl.ZIndex=9
 
-   if locked then
-    w.stock.Text="T4"
-    w.stock.TextColor3=C(active and "08131a" or "ff9b54")
-    w.stock.BackgroundColor3=C(active and "ff9b54" or "3d1e14")
-    w.stock.BackgroundTransparency=active and .05 or .18
-   else
-    w.stock.Text="x"..count
-    w.stock.TextColor3=C(active and "08131a" or count==0 and "6e818d" or ice)
-    w.stock.BackgroundColor3=C("060d14")
-    w.stock.BackgroundTransparency=1
-   end
-  end
+ local invCloseBtn=Instance.new("TextButton",invModal)
+ invCloseBtn.AnchorPoint=Vector2.new(1,0)
+ invCloseBtn.Position=UDim2.new(1,-14,0,10) invCloseBtn.Size=UDim2.fromOffset(92,28)
+ invCloseBtn.Text="CLOSE [E]" invCloseBtn.Font=Enum.Font.GothamBold invCloseBtn.TextSize=11
+ invCloseBtn.TextColor3=C(white) invCloseBtn.Modal=true invCloseBtn.AutoButtonColor=false
+ invCloseBtn.ZIndex=9
+ styleGlass(invCloseBtn,ice,.24,4)
+
+ -- 9 Filter Tabs Row
+ local tabBar=Instance.new("Frame",invModal)
+ tabBar.BackgroundTransparency=1 tabBar.BorderSizePixel=0
+ tabBar.Position=UDim2.fromOffset(16,44) tabBar.Size=UDim2.new(1,-32,0,32)
+ tabBar.ZIndex=9
+ local tabLayout=Instance.new("UIListLayout",tabBar)
+ tabLayout.FillDirection=Enum.FillDirection.Horizontal
+ tabLayout.Padding=UDim.new(0,6)
+ tabLayout.SortOrder=Enum.SortOrder.LayoutOrder
+
+ local tabButtons,tabStrokes={},{}
+ for idx,tab in INV_TABS do
+  local b=Instance.new("TextButton",tabBar)
+  b.LayoutOrder=idx
+  b.Size=UDim2.new(1/9,-6,1,0)
+  b.Text=tab.label b.Font=Enum.Font.GothamBold b.TextSize=12
+  b.Modal=true b.AutoButtonColor=false b.ZIndex=9
+  tabStrokes[tab.id]=styleGlass(b,tab.color,.22,4)
+  tabButtons[tab.id]=b
  end
 
- local function refreshAll()
-  layoutPanel()
-  refreshHeader()
-  refreshRows()
- end
+ -- Scrolling Grid of Block Cards
+ local invGrid=Instance.new("ScrollingFrame",invModal)
+ invGrid.Position=UDim2.fromOffset(16,84) invGrid.Size=UDim2.new(1,-32,1,-100)
+ invGrid.ScrollBarThickness=5 invGrid.ScrollBarImageColor3=C(ice) invGrid.ScrollBarImageTransparency=.35
+ invGrid.BorderSizePixel=0 invGrid.CanvasSize=UDim2.fromOffset(0,0)
+ invGrid.AutomaticCanvasSize=Enum.AutomaticSize.Y
+ invGrid.ScrollingDirection=Enum.ScrollingDirection.Y
+ invGrid.BackgroundColor3=C("04090f") invGrid.BackgroundTransparency=.35
+ invGrid.ZIndex=9
+ Instance.new("UICorner",invGrid).CornerRadius=UDim.new(0,5)
 
- local function rebuildCategory()
-  for _,w in rowWidgets do
-   if w.btn then w.btn:Destroy() end
-  end
-  table.clear(rowWidgets)
-  table.clear(displayedIds)
+ local gridPad=Instance.new("UIPadding",invGrid)
+ gridPad.PaddingTop=UDim.new(0,10) gridPad.PaddingBottom=UDim.new(0,10)
+ gridPad.PaddingLeft=UDim.new(0,10) gridPad.PaddingRight=UDim.new(0,10)
 
-  local list=byCat[activeCat] or {}
-  local rowH,stride=36,40
-  tools.CanvasSize=UDim2.fromOffset(0,#list*stride+8)
-  tools.CanvasPosition=Vector2.new(0,0)
+ local gridLayout=Instance.new("UIGridLayout",invGrid)
+ gridLayout.CellSize=UDim2.fromOffset(166,74)
+ gridLayout.CellPadding=UDim2.fromOffset(8,8)
+ gridLayout.SortOrder=Enum.SortOrder.LayoutOrder
 
-  for i,spec in list do
-   displayedIds[spec.id]=true
-   local accent=spec.accent or ice
-   local row=Instance.new("TextButton",tools)
-   row.Text="" row.Modal=true row.AutoButtonColor=false
-   row.Size=UDim2.new(1,-10,0,rowH) row.Position=UDim2.fromOffset(4,(i-1)*stride+4)
-   local st=styleGlass(row,accent,.28)
+ local cardWidgets={}
 
-   local bar=Instance.new("Frame",row)
-   bar.BorderSizePixel=0 bar.BackgroundColor3=C(accent) bar.Size=UDim2.new(0,4,1,0)
-
-   local nameLbl=Instance.new("TextLabel",row)
-   nameLbl.BackgroundTransparency=1
-   nameLbl.Position=UDim2.fromOffset(10,0)
-   nameLbl.Size=UDim2.new(1,-104,1,0)
-   nameLbl.Font=Enum.Font.GothamMedium nameLbl.TextSize=12
-   nameLbl.TextXAlignment=Enum.TextXAlignment.Left
-   nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   nameLbl.TextColor3=C(white)
-
-   local fpLbl=Instance.new("TextLabel",row)
-   fpLbl.BorderSizePixel=0
-   fpLbl.AnchorPoint=Vector2.new(1,.5)
-   fpLbl.Position=UDim2.new(1,-42,.5,0)
-   fpLbl.Size=UDim2.fromOffset(48,18)
-   fpLbl.Font=Enum.Font.GothamBold fpLbl.TextSize=9
-   fpLbl.TextColor3=C("8fa8b5") fpLbl.BackgroundColor3=C("122230")
-   Instance.new("UICorner",fpLbl).CornerRadius=UDim.new(0,3)
-
-   local stockLbl=Instance.new("TextLabel",row)
-   stockLbl.BorderSizePixel=0
-   stockLbl.AnchorPoint=Vector2.new(1,.5)
-   stockLbl.Position=UDim2.new(1,-5,.5,0)
-   stockLbl.Size=UDim2.fromOffset(33,18)
-   stockLbl.Font=Enum.Font.GothamBold stockLbl.TextSize=10
-   stockLbl.TextXAlignment=Enum.TextXAlignment.Center
-   stockLbl.TextColor3=C(ice) stockLbl.BackgroundTransparency=1
-   Instance.new("UICorner",stockLbl).CornerRadius=UDim.new(0,3)
-
-   row.Activated:Connect(function()
-    activeKind=spec.id
-    if wireMode then
-     wireMode=false wireSrc=nil wireHit=nil clearWireVisuals()
-    end
-    refreshAll()
-    updateBanners()
-   end)
-
-   table.insert(rowWidgets,{
-    spec=spec,btn=row,stroke=st,bar=bar,name=nameLbl,fp=fpLbl,stock=stockLbl,
-   })
-  end
-  refreshRows()
- end
-
- local function setWireMode(on)
-  if wireMode==on then return end
-  wireMode=on
-  wireSrc=nil
-  wireHit=nil
-  if not on then clearWireVisuals() end
-  ghostArrow.Parent=nil
-  refreshAll()
-  updateBanners()
- end
-
- local function rotateBuild()
-  buildRot=(buildRot+1)%4
-  refreshHeader()
-  updateBanners()
- end
-
- wireToggle.Activated:Connect(function()
-  if edit then setWireMode(not wireMode) end
- end)
- removeBtn.Activated:Connect(function()
-  if not edit then return end
-  activeKind=0
-  if wireMode then setWireMode(false) else refreshAll() updateBanners() end
- end)
- rotBtn.Activated:Connect(function()
-  if edit then rotateBuild() end
- end)
- for ch=1,4 do
-  chButtons[ch].Activated:Connect(function()
-   wireChannel=ch refreshHeader() updateBanners()
-  end)
- end
-
- -- Build 4×2 category tabs
- for idx,cat in cats do
-  local col=(idx-1)%4
-  local row=math.floor((idx-1)/4)
-  local b=Instance.new("TextButton",catBar)
-  b.Text=catShort(cat) b.TextScaled=true b.Font=Enum.Font.GothamBold b.Modal=true b.AutoButtonColor=false
-  b.Size=UDim2.fromScale(.241,.465)
-  b.Position=UDim2.fromScale(col*.253,row*.535)
-  catStrokes[cat.id]=styleGlass(b,cat.color or ice,.24)
-  local lim=Instance.new("UITextSizeConstraint",b) lim.MaxTextSize=12
-  b.Activated:Connect(function()
-   activeCat=cat.id
-   if wireMode then
-    wireMode=false wireSrc=nil wireHit=nil clearWireVisuals()
-   end
-   rebuildCategory()
-   refreshAll()
-   updateBanners()
-  end)
-  catButtons[cat.id]=b
- end
-
- -- Live stock & ToolTier listeners (refresh visible category rows without leaking)
- for _,spec in allBlocks do
-  local id=spec.id
-  pl:GetAttributeChangedSignal("Stock"..id):Connect(function()
-   if edit and displayedIds[id] then refreshRows() end
-  end)
- end
- pl:GetAttributeChangedSignal("ToolTier"):Connect(function()
-  if edit then refreshRows() end
- end)
-
- rebuildCategory()
-
+ -- Orbit Drone Elevation Buttons (hidden in Walk-and-Build Mode)
  local elev=Instance.new("Frame",gui)
  elev.BackgroundTransparency=1 elev.Size=UDim2.fromScale(.075,.145) elev.Position=UDim2.fromScale(.905,.425) elev.Visible=false
  local function elevBtn(y,txt,setFn)
   local b=Instance.new("TextButton",elev)
   b.Text=txt b.TextScaled=true b.Font=Enum.Font.GothamBold b.TextColor3=C(ice) b.Modal=true b.AutoButtonColor=false
   b.Size=UDim2.fromScale(1,.44) b.Position=UDim2.fromScale(0,y)
-  local st=styleGlass(b,ice,.2)
-  Instance.new("UITextSizeConstraint",b).MaxTextSize=15
+  local st=styleGlass(b,ice,.2,4)
+  Instance.new("UITextSizeConstraint",b).MaxTextSize=14
   local function set(on)
    setFn(on)
    b.BackgroundColor3=C(on and "173642" or "060d14")
@@ -735,19 +950,370 @@ function D.init(signal,freeze,canResume)
  local setUp=elevBtn(0,"▲ UP",function(on)moveUp=on end)
  local setDown=elevBtn(.56,"▼ DOWN",function(on)moveDown=on end)
 
+ -- === UI REFRESH FUNCTIONS ===
+ local function refreshHotbar()
+  for s=1,9 do
+   local w=slotWidgets[s]
+   local id=hotbar[s]
+   local spec=getSpec(id)
+   local count=pl:GetAttribute("Stock"..id) or 0
+   local locked=isDrillLocked(id)
+   local sel=(not deleteMode) and (not wireMode) and (activeSlot==s)
+   local accent=(spec and spec.accent) or ice
+
+   w.btn.BackgroundColor3=C(sel and "13313d" or "0a1520")
+   w.btn.BackgroundTransparency=sel and .06 or .28
+   w.stroke.Color=C(sel and ice or locked and amber or count==0 and "475a66" or accent)
+   w.stroke.Thickness=sel and 2 or 1
+   w.stroke.Transparency=sel and .05 or .62
+   w.bar.BackgroundColor3=C(locked and amber or accent)
+   w.num.TextColor3=C(sel and ice or "8aa3b0")
+   w.name.Text=shortName(spec)
+   w.name.TextColor3=C(sel and white or locked and "ffbe85" or count==0 and "738694" or "dce8ec")
+   w.fp.Text=footprintLabel(spec)
+
+   if locked then
+    w.badge.Text="T4"
+    w.badge.TextColor3=C(amber)
+   elseif spec and spec.conveyor==true then
+    w.badge.Text="● PIPE"
+    w.badge.TextColor3=C(brass)
+   else
+    w.badge.Text=""
+   end
+
+   w.stock.Text="x"..tostring(count)
+   w.stock.TextColor3=C(count==0 and amber or sel and ice or "a6c4cf")
+  end
+
+  deletePill.BackgroundColor3=C(deleteMode and "5c1518" or "170d10")
+  deletePill.BackgroundTransparency=deleteMode and .05 or .24
+  deletePill.TextColor3=C(deleteMode and "ffffff" or "ff8d85")
+  deletePillStroke.Color=C(ghostRed)
+  deletePillStroke.Thickness=deleteMode and 2 or 1
+  deletePillStroke.Transparency=deleteMode and .02 or .52
+
+  rotPill.Text="[R] ROT: "..tostring((buildRot%4)*90).."°"
+  viewPill.Text=walkMode and "[V] WALK BUILD" or "[V] ORBIT DRONE"
+  viewPill.TextColor3=C(walkMode and green or ice)
+  viewPillStroke.Color=C(walkMode and green or ice)
+  viewPillStroke.Transparency=walkMode and .25 or .62
+
+  wirePill.Text=wireMode and "[C] WIRE ON" or "[C] WIRE MODE"
+  wirePill.BackgroundColor3=C(wireMode and "163540" or "060d14")
+  wirePill.TextColor3=C(wireMode and chInfo[wireChannel].color or ice)
+  wirePillStroke.Color=C(wireMode and chInfo[wireChannel].color or ice)
+  wirePillStroke.Transparency=wireMode and .1 or .62
+
+  invPill.BackgroundColor3=C(invOpen and "173642" or "060d14")
+  invPill.TextColor3=C(invOpen and gold or ice)
+  invPillStroke.Color=C(invOpen and gold or ice)
+  invPillStroke.Transparency=invOpen and .15 or .62
+
+  for ch,b in chButtons do
+   local active=wireChannel==ch
+   local col=chInfo[ch].color
+   b.BackgroundColor3=C(active and col or "060d14")
+   b.BackgroundTransparency=active and .08 or .22
+   b.TextColor3=C(active and "08131a" or col)
+   chStrokes[ch].Color=C(col)
+   chStrokes[ch].Transparency=active and .08 or .55
+  end
+  chBar.Visible=edit and wireMode and (not invOpen)
+  elev.Visible=edit and (not walkMode) and (not invOpen)
+  crosshair.Visible=edit and walkMode and (not invOpen)
+ end
+
+ local function refreshModalTabs()
+  invSlotLbl.Text="ASSIGNING → SLOT "..tostring(activeSlot)
+  for _,tab in INV_TABS do
+   local b=tabButtons[tab.id]
+   local st=tabStrokes[tab.id]
+   if b and st then
+    local act=activeTab==tab.id
+    b.BackgroundColor3=C(act and tab.color or "0a1520")
+    b.BackgroundTransparency=act and .08 or .26
+    b.TextColor3=C(act and "08131a" or tab.color)
+    st.Color=C(tab.color)
+    st.Transparency=act and .05 or .55
+   end
+  end
+ end
+
+ local function refreshModalCards()
+  for _,cw in cardWidgets do
+   local spec=cw.spec
+   local id=spec.id
+   local count=pl:GetAttribute("Stock"..id) or 0
+   local locked=isDrillLocked(id)
+   local cur=hotbar[activeSlot]==id
+   cw.btn.BackgroundColor3=C(cur and "143440" or "0b1621")
+   cw.stroke.Color=C(cur and ice or locked and amber or (spec.accent or ice))
+   cw.stroke.Thickness=cur and 1.8 or 1
+   cw.stroke.Transparency=cur and .08 or (locked and .25 or .62)
+   cw.stock.Text="x"..tostring(count)
+   cw.stock.TextColor3=C(locked and amber or count==0 and "768a96" or ice)
+   if locked then
+    cw.lock.Visible=true
+   else
+    cw.lock.Visible=false
+   end
+  end
+ end
+
+ local function applyCameraMode()
+  if not edit then return end
+  local cam=workspace.CurrentCamera
+  if walkMode then
+   cas:UnbindAction("BayEdit")
+   cam.CameraType=Enum.CameraType.Custom
+   if invOpen then
+    pl.CameraMode=Enum.CameraMode.Classic
+    input.MouseBehavior=Enum.MouseBehavior.Default
+    input.MouseIconEnabled=true
+    crosshair.Visible=false
+   else
+    pl.CameraMode=Enum.CameraMode.LockFirstPerson
+    input.MouseIconEnabled=false
+    crosshair.Visible=true
+   end
+  else
+   freeze("BayEdit")
+   pl.CameraMode=Enum.CameraMode.Classic
+   cam.CameraType=Enum.CameraType.Scriptable
+   cam.FieldOfView=72
+   input.MouseBehavior=Enum.MouseBehavior.Default
+   input.MouseIconEnabled=true
+   crosshair.Visible=false
+  end
+ end
+
+ local rebuildInvTab
+ local function setInvOpen(on)
+  if not edit then on=false end
+  invOpen=on
+  invModal.Visible=on
+  if on then
+   cell=nil wireHit=nil canPlace=false
+   ghost.Parent=nil ghostArrow.Parent=nil
+   refreshModalTabs()
+   refreshModalCards()
+  end
+  applyCameraMode()
+  refreshHotbar()
+  updateBanners()
+ end
+
+ rebuildInvTab=function()
+  for _,cw in cardWidgets do
+   if cw.btn then cw.btn:Destroy() end
+  end
+  table.clear(cardWidgets)
+  invGrid.CanvasPosition=Vector2.new(0,0)
+
+  local list=byTab[activeTab] or {}
+  for idx,spec in list do
+   local accent=spec.accent or ice
+   local card=Instance.new("TextButton",invGrid)
+   card.LayoutOrder=idx
+   card.Text="" card.Modal=true card.AutoButtonColor=false
+   card.ZIndex=10
+   local st=styleGlass(card,accent,.24,5)
+
+   local bar=Instance.new("Frame",card)
+   bar.BorderSizePixel=0 bar.BackgroundColor3=C(accent)
+   bar.Size=UDim2.new(0,4,1,0) bar.ZIndex=10
+
+   local nameLbl=Instance.new("TextLabel",card)
+   nameLbl.BackgroundTransparency=1 nameLbl.Position=UDim2.fromOffset(10,6)
+   nameLbl.Size=UDim2.new(1,-16,0,34) nameLbl.Font=Enum.Font.GothamBold
+   nameLbl.TextSize=12 nameLbl.TextWrapped=true nameLbl.TextXAlignment=Enum.TextXAlignment.Left
+   nameLbl.TextYAlignment=Enum.TextYAlignment.Top
+   nameLbl.TextColor3=C(white) nameLbl.Text=spec.name nameLbl.ZIndex=10
+
+   -- Footprint badge
+   local fpLbl=Instance.new("TextLabel",card)
+   fpLbl.BorderSizePixel=0 fpLbl.Position=UDim2.fromOffset(10,48)
+   fpLbl.Size=UDim2.fromOffset(44,18) fpLbl.Font=Enum.Font.GothamBold
+   fpLbl.TextSize=9 fpLbl.Text=footprintLabel(spec)
+   fpLbl.TextColor3=C("a7c2ce") fpLbl.BackgroundColor3=C("122230")
+   fpLbl.ZIndex=10
+   Instance.new("UICorner",fpLbl).CornerRadius=UDim.new(0,3)
+
+   -- Brass PIPE dot if spec.conveyor == true
+   if spec.conveyor==true then
+    local pipeDot=Instance.new("Frame",card)
+    pipeDot.Position=UDim2.fromOffset(59,53) pipeDot.Size=UDim2.fromOffset(8,8)
+    pipeDot.BackgroundColor3=C(brass) pipeDot.BorderSizePixel=0 pipeDot.ZIndex=10
+    Instance.new("UICorner",pipeDot).CornerRadius=UDim.new(1,0)
+
+    local pipeTxt=Instance.new("TextLabel",card)
+    pipeTxt.BackgroundTransparency=1 pipeTxt.Position=UDim2.fromOffset(69,48)
+    pipeTxt.Size=UDim2.fromOffset(30,18) pipeTxt.Font=Enum.Font.GothamBold
+    pipeTxt.TextSize=8 pipeTxt.Text="PIPE" pipeTxt.TextColor3=C(brass)
+    pipeTxt.TextXAlignment=Enum.TextXAlignment.Left pipeTxt.ZIndex=10
+   end
+
+   -- Amber T4 lock badge for gated drills (9, 89, 90)
+   local lockLbl=Instance.new("TextLabel",card)
+   lockLbl.BorderSizePixel=0 lockLbl.AnchorPoint=Vector2.new(1,0)
+   lockLbl.Position=UDim2.new(1,-46,0,48) lockLbl.Size=UDim2.fromOffset(22,18)
+   lockLbl.Font=Enum.Font.GothamBold lockLbl.TextSize=9 lockLbl.Text="T4"
+   lockLbl.TextColor3=C("08131a") lockLbl.BackgroundColor3=C(amber)
+   lockLbl.Visible=false lockLbl.ZIndex=10
+   Instance.new("UICorner",lockLbl).CornerRadius=UDim.new(0,3)
+
+   -- Live Stock<id> count
+   local stockLbl=Instance.new("TextLabel",card)
+   stockLbl.BackgroundTransparency=1 stockLbl.AnchorPoint=Vector2.new(1,0)
+   stockLbl.Position=UDim2.new(1,-8,0,48) stockLbl.Size=UDim2.fromOffset(36,18)
+   stockLbl.Font=Enum.Font.GothamBold stockLbl.TextSize=11
+   stockLbl.TextXAlignment=Enum.TextXAlignment.Right stockLbl.TextColor3=C(ice)
+   stockLbl.ZIndex=10
+
+   card.Activated:Connect(function()
+    hotbar[activeSlot]=spec.id
+    activeKind=spec.id
+    deleteMode=false
+    if wireMode then wireMode=false wireSrc=nil wireHit=nil clearWireVisuals() end
+    setInvOpen(false)
+    refreshHotbar()
+    updateBanners()
+   end)
+
+   table.insert(cardWidgets,{
+    spec=spec,btn=card,stroke=st,stock=stockLbl,lock=lockLbl,
+   })
+  end
+  refreshModalCards()
+ end
+
+ local function selectSlot(slot)
+  activeSlot=math.clamp(slot,1,9)
+  activeKind=hotbar[activeSlot]
+  deleteMode=false
+  if wireMode then wireMode=false wireSrc=nil wireHit=nil clearWireVisuals() end
+  outOfStockPreview=false
+  refreshHotbar()
+  updateBanners()
+ end
+
+ local function setWireMode(on)
+  if wireMode==on then return end
+  wireMode=on
+  wireSrc=nil
+  wireHit=nil
+  outOfStockPreview=false
+  if on then
+   deleteMode=false
+   if invOpen then setInvOpen(false) end
+  else
+   clearWireVisuals()
+  end
+  ghostArrow.Parent=nil
+  refreshHotbar()
+  updateBanners()
+ end
+
+ local function setDeleteMode(on)
+  deleteMode=on
+  outOfStockPreview=false
+  if on then
+   if wireMode then wireMode=false wireSrc=nil wireHit=nil clearWireVisuals() end
+   ghostArrow.Parent=nil
+  end
+  refreshHotbar()
+  updateBanners()
+ end
+
+ local function rotateBuild()
+  buildRot=(buildRot+1)%4
+  refreshHotbar()
+  updateBanners()
+ end
+
+ local function toggleWalkMode()
+  walkMode=not walkMode
+  setUp(false) setDown(false)
+  applyCameraMode()
+  refreshHotbar()
+  updateBanners()
+ end
+
+ -- Wire up hotbar & modal button events
+ for s=1,9 do
+  slotWidgets[s].btn.Activated:Connect(function()
+   if edit then selectSlot(s) end
+  end)
+ end
+ deletePill.Activated:Connect(function()
+  if edit then setDeleteMode(not deleteMode) end
+ end)
+ invPill.Activated:Connect(function()
+  if edit then setInvOpen(not invOpen) end
+ end)
+ invCloseBtn.Activated:Connect(function()
+  setInvOpen(false)
+ end)
+ rotPill.Activated:Connect(function()
+  if edit then rotateBuild() end
+ end)
+ viewPill.Activated:Connect(function()
+  if edit then toggleWalkMode() end
+ end)
+ wirePill.Activated:Connect(function()
+  if edit then setWireMode(not wireMode) end
+ end)
+ for ch=1,4 do
+  chButtons[ch].Activated:Connect(function()
+   wireChannel=ch refreshHotbar() updateBanners()
+  end)
+ end
+ for _,tab in INV_TABS do
+  tabButtons[tab.id].Activated:Connect(function()
+   activeTab=tab.id
+   refreshModalTabs()
+   rebuildInvTab()
+  end)
+ end
+
+ -- Live stock & ToolTier listeners
+ for _,spec in allBlocks do
+  local id=spec.id
+  pl:GetAttributeChangedSignal("Stock"..id):Connect(function()
+   if not edit then return end
+   refreshHotbar()
+   if invOpen then refreshModalCards() end
+  end)
+ end
+ pl:GetAttributeChangedSignal("ToolTier"):Connect(function()
+  if not edit then return end
+  refreshHotbar()
+  if invOpen then refreshModalCards() end
+ end)
+
+ rebuildInvTab()
+
  local function stop()
   if edit then
    local cam=workspace.CurrentCamera
-   cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=oldFov
-   pl.CameraMode=Enum.CameraMode.LockFirstPerson input.MouseIconEnabled=oldIcon
+   cam.CameraType=Enum.CameraType.Custom
+   if oldFov then cam.FieldOfView=oldFov end
+   pl.CameraMode=Enum.CameraMode.LockFirstPerson
+   if oldIcon~=nil then input.MouseIconEnabled=oldIcon end
    cas:UnbindAction("BayEdit")
   end
   setUp(false) setDown(false)
   clearWireVisuals()
-  wireMode=false wireSrc=nil wireHit=nil editMeta=nil
-  edit=false actionBar.Visible=false chBar.Visible=false catBar.Visible=false tools.Visible=false elev.Visible=false
+  wireMode=false wireSrc=nil wireHit=nil deleteMode=false invOpen=false
+  editMeta=nil cell=nil canPlace=false outOfStockPreview=false
+  lastConvWarn=nil lastConvOk=nil
+  edit=false
+  hotbarDock.Visible=false chBar.Visible=false invModal.Visible=false
+  elev.Visible=false crosshair.Visible=false
+  hud.Visible=false conveyorBanner.Visible=false hint.Visible=false
   pl:SetAttribute("Editing",nil)
-  ghost.Parent=nil ghostArrow.Parent=nil hud.Visible=false hint.Visible=false
+  ghost.Parent=nil ghostArrow.Parent=nil srcGhost.Parent=nil
   prompts.Enabled=canResume()
  end
 
@@ -792,7 +1358,24 @@ function D.init(signal,freeze,canResume)
    centers[idx]=(mn+mx)*.5
    sizes[idx]=mx-mn
   end
-  return centers,sizes,kinds
+  return centers,sizes,kinds,mins,maxs
+ end
+
+ local function hasOverlap(center,c,sx,sy,sz,mins,maxs)
+  local pad=.25
+  local gMinX=center.X+(c.X-.5)*3+pad
+  local gMaxX=center.X+(c.X+sx-.5)*3-pad
+  local gMinY=center.Y+(c.Y-.5)*3+pad
+  local gMaxY=center.Y+(c.Y+sy-.5)*3-pad
+  local gMinZ=center.Z+(c.Z-.5)*3+pad
+  local gMaxZ=center.Z+(c.Z+sz-.5)*3-pad
+  for idx,mn in mins do
+   local mx=maxs[idx]
+   if gMinX<mx.X and gMaxX>mn.X and gMinY<mx.Y and gMaxY>mn.Y and gMinZ<mx.Z and gMaxZ>mn.Z then
+    return true
+   end
+  end
+  return false
  end
 
  local function renderWireVisuals(frame,centers)
@@ -835,30 +1418,59 @@ function D.init(signal,freeze,canResume)
  end
 
  input.InputBegan:Connect(function(k,used)
-  if used or travel or not canResume() then return end
+  if travel or not canResume() then return end
+  if input:GetFocusedTextBox() then return end
+
+  -- Always let E or Escape close the open E inventory modal cleanly
+  if edit and invOpen then
+   if k.KeyCode==Enum.KeyCode.Escape or k.KeyCode==Enum.KeyCode.E then
+    setInvOpen(false)
+    return
+   elseif k.KeyCode==Enum.KeyCode.B then
+    stop()
+    return
+   end
+   return
+  end
+
+  if used then return end
+
   if k.KeyCode==Enum.KeyCode.B then
    if edit then stop() elseif prompts.Enabled then
     local m=nearby()
     if m then
      local cam=workspace.CurrentCamera
      oldFov=cam.FieldOfView oldIcon=input.MouseIconEnabled
-     freeze("BayEdit") pl.CameraMode=Enum.CameraMode.Classic
-     cam.CameraType=Enum.CameraType.Scriptable cam.FieldOfView=72
-     input.MouseIconEnabled=true
      editMeta=m
      camDist=m.capital and 42 or 20
      camHeight=m.capital and 24 or 16
-     edit=true pl:SetAttribute("Editing",true) prompts.Enabled=false hud.Visible=true hint.Visible=true
-     wireMode=false wireSrc=nil wireHit=nil
-     actionBar.Visible=true catBar.Visible=true tools.Visible=true elev.Visible=true
-     rebuildCategory()
-     refreshAll()
+     edit=true
+     wireMode=false wireSrc=nil wireHit=nil deleteMode=false invOpen=false
+     outOfStockPreview=false lastConvWarn=nil lastConvOk=nil
+     activeKind=hotbar[activeSlot]
+     pl:SetAttribute("Editing",true)
+     prompts.Enabled=false
+     hud.Visible=true hint.Visible=true hotbarDock.Visible=true
+     applyCameraMode()
+     refreshHotbar()
      updateBanners()
     end
    end
   elseif edit then
+   if k.KeyCode==Enum.KeyCode.E then
+    setInvOpen(true)
+    return
+   end
+   if k.KeyCode==Enum.KeyCode.V then
+    toggleWalkMode()
+    return
+   end
    if k.KeyCode==Enum.KeyCode.C then
     setWireMode(not wireMode)
+    return
+   end
+   if k.KeyCode==Enum.KeyCode.X then
+    setDeleteMode(not deleteMode)
     return
    end
    if k.KeyCode==Enum.KeyCode.R and not wireMode then
@@ -866,10 +1478,10 @@ function D.init(signal,freeze,canResume)
     return
    end
    if wireMode then
-    if k.KeyCode==Enum.KeyCode.One then wireChannel=1 refreshHeader() updateBanners() return
-    elseif k.KeyCode==Enum.KeyCode.Two then wireChannel=2 refreshHeader() updateBanners() return
-    elseif k.KeyCode==Enum.KeyCode.Three then wireChannel=3 refreshHeader() updateBanners() return
-    elseif k.KeyCode==Enum.KeyCode.Four then wireChannel=4 refreshHeader() updateBanners() return
+    if k.KeyCode==Enum.KeyCode.One then wireChannel=1 refreshHotbar() updateBanners() return
+    elseif k.KeyCode==Enum.KeyCode.Two then wireChannel=2 refreshHotbar() updateBanners() return
+    elseif k.KeyCode==Enum.KeyCode.Three then wireChannel=3 refreshHotbar() updateBanners() return
+    elseif k.KeyCode==Enum.KeyCode.Four then wireChannel=4 refreshHotbar() updateBanners() return
     end
     if k.UserInputType==Enum.UserInputType.MouseButton2 then
      wireSrc=nil wireSig="" updateBanners() return
@@ -885,33 +1497,29 @@ function D.init(signal,freeze,canResume)
      end
     end
    else
-    local hk=HOTKEYS[k.KeyCode.Name]
-    if hk~=nil then
-     activeKind=hk
-     if hk>0 then
-      local spec=getSpec(hk)
-      if spec and spec.cat and spec.cat~=activeCat and byCat[spec.cat] then
-       activeCat=spec.cat
-       rebuildCategory()
-      end
-     end
-     refreshAll()
-     updateBanners()
+    local slotIdx=SLOT_KEY_INDEX[k.KeyCode.Name]
+    if slotIdx then
+     selectSlot(slotIdx)
+     return
     end
-    if cell and k.UserInputType==Enum.UserInputType.MouseButton1 then
-     signal:FireServer("Dock","Edit",0,{cell.X,cell.Y,cell.Z,activeKind,buildRot})
+    if k.UserInputType==Enum.UserInputType.MouseButton1 and cell then
+     if deleteMode then
+      signal:FireServer("Dock","Edit",0,{cell.X,cell.Y,cell.Z,0,buildRot})
+     elseif canPlace then
+      signal:FireServer("Dock","Edit",0,{cell.X,cell.Y,cell.Z,activeKind,buildRot})
+     end
     end
    end
   end
  end)
 
  input.InputChanged:Connect(function(k,used)
-  if not edit or used then return end
+  if not edit or used or invOpen or walkMode then return end
   if k.UserInputType==Enum.UserInputType.MouseWheel then
    local m=editMeta or bayMeta(pl:GetAttribute("Bay"))
    local step=(m and m.capital) and 4.0 or 2.2
    local mn=(m and m.minDist) or 13
-   local mx=(m and m.maxDist) or 34
+   local mx=(m and m.maxDist) or 78
    camDist=math.clamp(camDist-k.Position.Z*step,mn,mx)
   end
  end)
@@ -921,27 +1529,54 @@ function D.init(signal,freeze,canResume)
   local m=nearby()
   if not m or not canResume() then stop() return end
   editMeta=m
-  local hDir=((input:IsKeyDown(Enum.KeyCode.Q) or input:IsKeyDown(Enum.KeyCode.A)) and 1 or 0)-((input:IsKeyDown(Enum.KeyCode.E) or input:IsKeyDown(Enum.KeyCode.D)) and 1 or 0)
-  local vDir=((moveUp or input:IsKeyDown(Enum.KeyCode.Space) or input:IsKeyDown(Enum.KeyCode.W)) and 1 or 0)-((moveDown or input:IsKeyDown(Enum.KeyCode.LeftControl) or input:IsKeyDown(Enum.KeyCode.F) or input:IsKeyDown(Enum.KeyCode.S)) and 1 or 0)
-  angle+=dt*1.7*hDir
-  camHeight=math.clamp(camHeight+dt*(m.capital and 28 or 18)*vDir,3,m.maxH)
-  local cam=workspace.CurrentCamera
-  local center=m.center
-  cam.CFrame=F(center+V(camDist*math.sin(angle),camHeight,camDist*math.cos(angle)),center+V(0,math.clamp(camHeight*.48,2,m.capital and 22 or 16),0))
-  cam.Focus=F(center)
-  input.MouseBehavior=Enum.MouseBehavior.Default
-  local mouse=input:GetMouseLocation()
-  local pointer=cam:ViewportPointToRay(mouse.X,mouse.Y)
-  cell=nil wireHit=nil ghost.Parent=nil ghostArrow.Parent=nil
+
   local fleet=workspace:FindFirstChild("Ships")
   local frame=fleet and fleet:FindFirstChild("Ship "..pl.UserId)
+  updateConveyorBanner(frame)
+
+  local cam=workspace.CurrentCamera
+  local center=m.center
+
+  if not walkMode then
+   local hDir=0
+   local vDir=0
+   if not invOpen then
+    hDir=((input:IsKeyDown(Enum.KeyCode.Q) or input:IsKeyDown(Enum.KeyCode.A) or input:IsKeyDown(Enum.KeyCode.Left)) and 1 or 0)
+     -((input:IsKeyDown(Enum.KeyCode.D) or input:IsKeyDown(Enum.KeyCode.Right)) and 1 or 0)
+    vDir=((moveUp or input:IsKeyDown(Enum.KeyCode.Space) or input:IsKeyDown(Enum.KeyCode.W)) and 1 or 0)
+     -((moveDown or input:IsKeyDown(Enum.KeyCode.LeftControl) or input:IsKeyDown(Enum.KeyCode.S)) and 1 or 0)
+   end
+   angle+=dt*1.7*hDir
+   camHeight=math.clamp(camHeight+dt*(m.capital and 28 or 18)*vDir,3,m.maxH)
+   cam.CFrame=F(center+V(camDist*math.sin(angle),camHeight,camDist*math.cos(angle)),center+V(0,math.clamp(camHeight*.48,2,m.capital and 22 or 16),0))
+   cam.Focus=F(center)
+   input.MouseBehavior=Enum.MouseBehavior.Default
+  end
+
+  if invOpen then
+   cell=nil wireHit=nil canPlace=false
+   ghost.Parent=nil ghostArrow.Parent=nil
+   return
+  end
+
+  local pointer
+  if walkMode then
+   local vp=cam.ViewportSize
+   pointer=cam:ViewportPointToRay(vp.X*.5,vp.Y*.5)
+  else
+   local mouse=input:GetMouseLocation()
+   pointer=cam:ViewportPointToRay(mouse.X,mouse.Y)
+  end
+
+  cell=nil wireHit=nil canPlace=false ghost.Parent=nil ghostArrow.Parent=nil
   local hit
   if frame then
    local params=RaycastParams.new() params.FilterType=Enum.RaycastFilterType.Include params.FilterDescendantsInstances={frame}
-   hit=workspace:Raycast(pointer.Origin,pointer.Direction*(m.capital and 220 or 90),params)
+   hit=workspace:Raycast(pointer.Origin,pointer.Direction*(m.capital and 220 or 110),params)
   end
+
   if wireMode then
-   local centers,sizes,kinds=getModuleBounds(frame)
+   local centers,sizes=getModuleBounds(frame)
    if wireSrc and not centers[wireSrc] then wireSrc=nil updateBanners() end
    renderWireVisuals(frame,centers)
    if wireSrc and centers[wireSrc] then
@@ -961,7 +1596,9 @@ function D.init(signal,freeze,canResume)
       local hs=sizes[mIdx] or V(3,3,3)
       ghost.Position=centers[mIdx]
       ghost.Size=hs+V(.12,.12,.12)
-      ghost.Color=C(isController(mKind) and gold or chInfo[wireChannel].color)
+      local wCol=C(isController(mKind) and gold or chInfo[wireChannel].color)
+      ghost.Color=wCol
+      ghostOutline.Color3=wCol
       ghost.Parent=workspace
      end
     end
@@ -969,36 +1606,52 @@ function D.init(signal,freeze,canResume)
    return
   end
 
-  local removing=activeKind==0
-  local sx,sy,sz=blockSize(activeKind,buildRot)
+  local removing=deleteMode
+  local sx,sy,sz=blockSize(removing and 1 or activeKind,buildRot)
   if hit then
    local at=hit.Instance:GetAttribute("Cell")
    if not at then return end
    local n=hit.Normal
-   local side=math.abs(n.X)>math.max(math.abs(n.Y),math.abs(n.Z)) and V(math.sign(n.X),0,0) or math.abs(n.Y)>math.abs(n.Z) and V(0,math.sign(n.Y),0) or V(0,0,math.sign(n.Z))
-   cell=removing and at or at+side
+   local side=math.abs(n.X)>math.max(math.abs(n.Y),math.abs(n.Z)) and V(math.sign(n.X),0,0)
+    or math.abs(n.Y)>math.abs(n.Z) and V(0,math.sign(n.Y),0)
+    or V(0,0,math.sign(n.Z))
+   cell=removing and at or (at+side)
    if not removing then
     if side.X<0 and sx>1 then cell-=V(sx-1,0,0) end
     if side.Y<0 and sy>1 then cell-=V(0,sy-1,0) end
     if side.Z<0 and sz>1 then cell-=V(0,0,sz-1) end
+    cell=V(cell.X,math.max(0,cell.Y),cell.Z)
    end
   elseif not removing and pointer.Direction.Y<-.01 then
    local t=(m.floorY-pointer.Origin.Y)/pointer.Direction.Y
-   local pos=(pointer.Origin+pointer.Direction*t-center)/3
-   cell=V(math.round(pos.X),0,math.round(pos.Z))
+   if t>0 and t<(m.capital and 220 or 110) then
+    local pos=(pointer.Origin+pointer.Direction*t-center)/3
+    cell=V(math.round(pos.X),0,math.round(pos.Z))
+   end
   end
-  if not cell then return end
+
+  if not cell then
+   if outOfStockPreview then outOfStockPreview=false updateBanners() end
+   return
+  end
+
   local lx,ly,lz=m.lim[1],m.lim[2],m.lim[3]
   if removing then
    if math.abs(cell.X)>lx or math.abs(cell.Z)>lz or cell.Y<0 or cell.Y>ly then cell=nil return end
    ghost.Position=center+cell*3
    ghost.Size=V(3.08,3.08,3.08)
-   ghost.Color=C(red)
+   ghost.Color=C(ghostRed)
+   ghostOutline.Color3=C(ghostRed)
    ghost.Parent=workspace
    return
   end
-  if cell.X<-lx or cell.X+sx-1>lx or cell.Y<0 or cell.Y+sy-1>ly or cell.Z<-lz or cell.Z+sz-1>lz then
-   cell=nil return
+
+  -- Clamp visual out-of-bounds check (show RED when out of bounds or overlapping)
+  local inBounds=not (cell.X<-lx or cell.X+sx-1>lx or cell.Y<0 or cell.Y+sy-1>ly or cell.Z<-lz or cell.Z+sz-1>lz)
+  local overlap=false
+  if inBounds and frame then
+   local _,_,_,mins,maxs=getModuleBounds(frame)
+   overlap=hasOverlap(center,cell,sx,sy,sz,mins,maxs)
   end
 
   local gw=sx*3-.06
@@ -1013,8 +1666,25 @@ function D.init(signal,freeze,canResume)
   local gPos=center+V((cell.X+(sx-1)*.5)*3,(cell.Y+(sy-1)*.5)*3+yOff,(cell.Z+(sz-1)*.5)*3)
   ghost.Position=gPos
   ghost.Size=V(gw,gh,gd)
+
   local unavailable=(pl:GetAttribute("Stock"..activeKind) or 0)==0 or isDrillLocked(activeKind)
-  ghost.Color=C(unavailable and red or ice)
+  local gColor
+  if not inBounds or overlap then
+   gColor=C(ghostRed)
+   canPlace=false
+   if outOfStockPreview then outOfStockPreview=false updateBanners() end
+  elseif unavailable then
+   gColor=C(amber)
+   canPlace=false
+   if not outOfStockPreview then outOfStockPreview=true updateBanners() end
+  else
+   gColor=C(ice)
+   canPlace=true
+   if outOfStockPreview then outOfStockPreview=false updateBanners() end
+  end
+
+  ghost.Color=gColor
+  ghostOutline.Color3=gColor
   ghost.Parent=workspace
 
   -- Position bright cyan Forward Direction Arrow pointing in CB.forwardDir(buildRot)

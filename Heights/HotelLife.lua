@@ -530,6 +530,318 @@ end
 
 -- A slow character stream must never block the wake sequence.
 task.spawn(bindStaff)
+
+-- Stationary client-side emote animator for Dry docks PIP tutorial bots (Guide 1..12 / PipRig_1..12).
+local pipBots={}
+if not server then
+ local function makePipBubble(body)
+  local ok,gui=pcall(function()
+   local bb=Instance.new("BillboardGui")
+   bb.Name="PipBubble"
+   bb.Adornee=body
+   bb.Size=UDim2.new(0,320,0,76)
+   bb.StudsOffset=V(0,4.6,0)
+   bb.AlwaysOnTop=false
+   bb.LightInfluence=0
+   bb.MaxDistance=48
+   bb.Enabled=false
+   local frame=Instance.new("Frame",bb)
+   frame.Size=UDim2.fromScale(1,1)
+   frame.BackgroundColor3=C("0d1924")
+   frame.BackgroundTransparency=.14
+   frame.BorderSizePixel=0
+   local corner=Instance.new("UICorner",frame)
+   corner.CornerRadius=UDim.new(0,10)
+   local stroke=Instance.new("UIStroke",frame)
+   stroke.Color=C("85efe5")
+   stroke.Thickness=1.4
+   stroke.Transparency=.32
+   local hdr=Instance.new("TextLabel",frame)
+   hdr.Name="Header"
+   hdr.BackgroundTransparency=1
+   hdr.Position=UDim2.new(0,12,0,6)
+   hdr.Size=UDim2.new(1,-24,0,15)
+   hdr.Font=Enum.Font.GothamBold
+   hdr.TextSize=11
+   hdr.TextXAlignment=Enum.TextXAlignment.Left
+   hdr.TextColor3=C("85efe5")
+   hdr.Text="PIP  •  FLIGHT CREW"
+   local txt=Instance.new("TextLabel",frame)
+   txt.Name="Line"
+   txt.BackgroundTransparency=1
+   txt.Position=UDim2.new(0,12,0,22)
+   txt.Size=UDim2.new(1,-24,1,-28)
+   txt.Font=Enum.Font.GothamMedium
+   txt.TextSize=13
+   txt.TextWrapped=true
+   txt.TextXAlignment=Enum.TextXAlignment.Left
+   txt.TextYAlignment=Enum.TextYAlignment.Top
+   txt.TextColor3=C("e9f0ea")
+   txt.Text=""
+   bb.Parent=body
+   return {bb=bb,label=txt,lastText=""}
+  end)
+  return ok and gui or nil
+ end
+
+ local function recordPart(rig,name,initBase)
+  local inst=rig:FindFirstChild(name,true)
+  if not inst then return nil end
+  local okCF,cf=pcall(function() return inst.IsA and inst:IsA("BasePart") and inst.CFrame or nil end)
+  if not okCF or not cf then return nil end
+  local rel=initBase:ToObjectSpace(cf)
+  local sz=inst.Size or V(1,1,1)
+  local okT,tr=pcall(function() return inst.Transparency end)
+  return {
+   part=inst,
+   rel=rel,
+   size=sz,
+   baseTrans=(okT and type(tr)=="number") and tr or 0,
+  }
+ end
+
+ local function discoverPipBots()
+  for _=1,20 do
+   local ok,found=pcall(function()
+    local map=workspace:FindFirstChild("Map")
+    local yard=(map and map:FindFirstChild("Dry docks")) or workspace:FindFirstChild("Dry docks")
+    if not yard then return 0 end
+    local count=0
+    for i=1,12 do
+     if not pipBots[i] then
+      local rig=yard:FindFirstChild("PipRig_"..i,true)
+      local body=yard:FindFirstChild("Guide "..i,true)
+      if body and rig then
+       local okPos,origin=pcall(function() return body.Position end)
+       if okPos and origin then
+        local initBase=F(origin)
+        local torso=recordPart(rig,"PipTorso",initBase)
+        local head=recordPart(rig,"PipHead",initBase)
+        local armL=recordPart(rig,"PipArmL",initBase)
+        local armR=recordPart(rig,"PipArmR",initBase)
+        local ant1=recordPart(rig,"PipAnt1",initBase)
+        local ant2=recordPart(rig,"PipAnt2",initBase)
+        local ring=recordPart(rig,"PipRing",initBase)
+        local holo=recordPart(rig,"PipHolo",initBase)
+        local shoulderL,shoulderR,headPivot,ant1Pivot,ant2Pivot
+        if armL then
+         local sp=armL.rel.Position+V(0,armL.size.Y*.42,0)
+         shoulderL={pivot=F(sp),offset=F(sp):ToObjectSpace(armL.rel)}
+        end
+        if armR then
+         local sp=armR.rel.Position+V(0,armR.size.Y*.42,0)
+         shoulderR={pivot=F(sp),offset=F(sp):ToObjectSpace(armR.rel)}
+        end
+        if head then
+         local hp=head.rel.Position+V(0,-head.size.Y*.35,0)
+         headPivot={pivot=F(hp),offset=F(hp):ToObjectSpace(head.rel)}
+         if ant1 then
+          local ap=ant1.rel.Position+V(0,-ant1.size.Y*.45,0)
+          ant1Pivot={pivotFromHead=F(hp):ToObjectSpace(F(ap)),offset=F(ap):ToObjectSpace(ant1.rel)}
+         end
+         if ant2 then
+          local ap=ant2.rel.Position+V(0,-ant2.size.Y*.45,0)
+          ant2Pivot={pivotFromHead=F(hp):ToObjectSpace(F(ap)),offset=F(ap):ToObjectSpace(ant2.rel)}
+         end
+        end
+        local bubble=makePipBubble(body)
+        pipBots[i]={
+         body=body,
+         rig=rig,
+         origin=origin,
+         seed=i*1.37,
+         torso=torso,
+         head=head,
+         headPivot=headPivot,
+         armL=armL,
+         armR=armR,
+         shoulderL=shoulderL,
+         shoulderR=shoulderR,
+         ant1=ant1,
+         ant2=ant2,
+         ant1Pivot=ant1Pivot,
+         ant2Pivot=ant2Pivot,
+         ring=ring,
+         holo=holo,
+         bubble=bubble,
+         curYaw=0,
+        }
+       end
+      end
+     end
+     if pipBots[i] then count+=1 end
+    end
+    return count
+   end)
+   if ok and (found or 0)>=12 then return end
+   task.wait(.75)
+  end
+ end
+
+ local function stepPipBots(localRoot,dt)
+  if not next(pipBots) then return end
+  dt=math.min(dt or (1/60),.1)
+  local now=os.clock()
+  local okTime,serverNow=pcall(function() return workspace:GetServerTimeNow() end)
+  if not okTime or type(serverNow)~="number" then serverNow=now end
+  local myPos=localRoot.Position
+  local allPlayers
+  local okP,list=pcall(function() return game.Players:GetPlayers() end)
+  allPlayers=(okP and type(list)=="table") and list or {pl}
+  local lerpA=1-math.exp(-dt*6.5)
+
+  for _,bot in pipBots do
+   if bot and bot.body and bot.body.Parent then
+    local origin=bot.origin
+    local dxM,dyM,dzM=myPos.X-origin.X,myPos.Y-origin.Y,myPos.Z-origin.Z
+    local distSq=dxM*dxM+dyM*dyM+dzM*dzM
+    if distSq>=160*160 then
+     if bot.bubble and bot.bubble.bb and bot.bubble.bb.Enabled then
+      bot.bubble.bb.Enabled=false
+     end
+    else
+     local dist=math.sqrt(distSq)
+     local seed=bot.seed
+     -- Nearest player within 24 studs for head tracking & wave proximity.
+     local nearDist=24.001
+     local nearPos=nil
+     for _,p in allPlayers do
+      local c=p and p.Character
+      local r=c and c.PrimaryPart
+      if r then
+       local rp=r.Position
+       local px,py,pz=rp.X-origin.X,rp.Y-origin.Y,rp.Z-origin.Z
+       local pd=math.sqrt(px*px+py*py+pz*pz)
+       if pd<nearDist then nearDist=pd nearPos=rp end
+      end
+     end
+
+     local okCU,chatUntil=pcall(function() return bot.body:GetAttribute("ChatUntil") end)
+     local okCL,chatLine=pcall(function() return bot.body:GetAttribute("ChatLine") end)
+     local okEM,rawEmote=pcall(function() return bot.body:GetAttribute("Emote") end)
+     local chatActive=okCU and type(chatUntil)=="number" and chatUntil>serverNow
+     local emote="Idle"
+     if chatActive and okEM and type(rawEmote)=="string" and rawEmote~="" then
+      emote=rawEmote
+     elseif nearDist<18 then
+      emote="Wave"
+     end
+
+     -- Strictly stationary at post: only local hover bob ±0.24 studs.
+     local bob=math.sin(now*2.3+seed)*.24
+     local baseCF=F(origin.X,origin.Y+bob,origin.Z)
+     if bot.torso and bot.torso.part.Parent then
+      pcall(function() bot.torso.part.CFrame=baseCF*bot.torso.rel end)
+     end
+
+     -- Smooth head tracking toward nearest player within 24 studs.
+     local targetYaw=0
+     if nearPos then
+      targetYaw=math.clamp(math.atan2(nearPos.X-origin.X,nearPos.Z-origin.Z),-1.15,1.15)
+     else
+      targetYaw=.14*math.sin(now*.7+seed)
+     end
+     bot.curYaw+=(targetYaw-bot.curYaw)*lerpA
+     local headPitch=.05*math.sin(now*(chatActive and 4.2 or 1.4)+seed)
+     local headRot=A(headPitch,bot.curYaw,0)
+     if bot.head and bot.headPivot and bot.head.part.Parent then
+      local headCF=baseCF*bot.headPivot.pivot*headRot
+      pcall(function() bot.head.part.CFrame=headCF*bot.headPivot.offset end)
+      -- Antennas wiggle atop the tracked head.
+      local wAmp=chatActive and .26 or .11
+      if bot.ant1 and bot.ant1Pivot and bot.ant1.part.Parent then
+       local a1=A(math.sin(now*4.5+seed)*wAmp,0,math.cos(now*3.9+seed)*wAmp)
+       pcall(function() bot.ant1.part.CFrame=headCF*bot.ant1Pivot.pivotFromHead*a1*bot.ant1Pivot.offset end)
+      end
+      if bot.ant2 and bot.ant2Pivot and bot.ant2.part.Parent then
+       local a2=A(-math.sin(now*5.1+seed+.8)*wAmp,0,-math.cos(now*4.3+seed)*wAmp)
+       pcall(function() bot.ant2.part.CFrame=headCF*bot.ant2Pivot.pivotFromHead*a2*bot.ant2Pivot.offset end)
+      end
+     end
+
+     -- Articulated arms: Idle sway / Wave / Point / Explain.
+     local rxL,ryL,rzL=0,0,0
+     local rxR,ryR,rzR=0,0,0
+     if emote=="Wave" then
+      rxL=-.16*math.sin(now*2.1+seed)
+      rzL=.06+.04*math.sin(now*1.8+seed)
+      rxR=-2.32+.08*math.sin(now*3.2+seed)
+      rzR=-.34+.38*math.sin(now*7.2+seed)
+     elseif emote=="Point" then
+      rxL=-.32+.08*math.sin(now*2.4+seed)
+      rzL=.12
+      rxR=-1.52+.07*math.sin(now*2.8+seed)
+      ryR=bot.curYaw*.6
+      rzR=-.08
+     elseif emote=="Explain" then
+      rxL=-.95+.28*math.sin(now*4.2+seed)
+      rzL=.28+.18*math.cos(now*3.6+seed)
+      rxR=-1.05+.28*math.sin(now*4.6+seed+1.4)
+      rzR=-.28-.18*math.cos(now*3.9+seed+1.1)
+     else
+      rxL=.11*math.sin(now*1.7+seed)
+      rzL=.05*math.cos(now*1.3+seed)
+      rxR=-.11*math.sin(now*1.7+seed)
+      rzR=-.05*math.cos(now*1.3+seed)
+     end
+     if bot.armL and bot.shoulderL and bot.armL.part.Parent then
+      pcall(function()
+       bot.armL.part.CFrame=baseCF*bot.shoulderL.pivot*A(rxL,ryL,rzL)*bot.shoulderL.offset
+      end)
+     end
+     if bot.armR and bot.shoulderR and bot.armR.part.Parent then
+      pcall(function()
+       bot.armR.part.CFrame=baseCF*bot.shoulderR.pivot*A(rxR,ryR,rzR)*bot.shoulderR.offset
+      end)
+     end
+
+     -- Glow ring pulse beneath droid.
+     if bot.ring and bot.ring.part.Parent then
+      pcall(function()
+       bot.ring.part.CFrame=baseCF*bot.ring.rel
+       if chatActive then
+        bot.ring.part.Transparency=math.clamp(.06+.12*math.sin(now*8.2+seed),0,1)
+       else
+        bot.ring.part.Transparency=math.clamp(.24+.16*math.sin(now*3.0+seed),0,1)
+       end
+      end)
+     end
+
+     -- Hologram panel pulse bright when chatting, subtle when idle.
+     if bot.holo and bot.holo.part.Parent then
+      pcall(function()
+       local hBob=math.sin(now*3.1+seed)*.09
+       bot.holo.part.CFrame=baseCF*F(0,hBob,0)*bot.holo.rel*A(0,math.sin(now*1.6+seed)*.22,0)
+       if chatActive then
+        bot.holo.part.Transparency=math.clamp(.18+.14*math.sin(now*6.8+seed),0,1)
+       else
+        bot.holo.part.Transparency=math.clamp(.86+.06*math.sin(now*2.0+seed),0,1)
+       end
+      end)
+     end
+
+     -- Dark-glass BillboardGui speech bubble while ChatUntil active and player < 45 studs.
+     local bubble=bot.bubble
+     if bubble and bubble.bb then
+      local show=chatActive and okCL and type(chatLine)=="string" and #chatLine>0 and dist<45
+      if show then
+       if bubble.lastText~=chatLine then
+        bubble.lastText=chatLine
+        bubble.label.Text=chatLine
+       end
+       if not bubble.bb.Enabled then bubble.bb.Enabled=true end
+      else
+       if bubble.bb.Enabled then bubble.bb.Enabled=false end
+      end
+     end
+    end
+   end
+  end
+ end
+
+ task.spawn(discoverPipBots)
+ table.insert(residents,stepPipBots)
+end
 function life.active(on)
  if on==hotel then return end
  hotel=on

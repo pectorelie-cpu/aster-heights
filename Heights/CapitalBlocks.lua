@@ -1,5 +1,5 @@
 -- CapitalBlocks.lua
--- Shared 100-block catalog, pure-Luau spatial & 3D flood-fill pressurization helpers,
+-- Shared 105-block catalog, pure-Luau spatial, 3D flood-fill pressurization & conveyor network helpers,
 -- and parametric Star-Citizen-grade multi-part 3D sculptor for Aster Heights.
 -- Compatible with both Roblox Studio and standalone Luau (tools/luau.exe).
 -- Zero HttpService dependency. Zero raw .Magnitude / .Unit / :Dot() / :Lerp() calls.
@@ -38,7 +38,7 @@ CB.palette = {
 
 local P = CB.palette
 
--- 8 ordered categories covering all 100 blocks
+-- 8 ordered categories covering all 105 blocks (Pipes 101..105 live in Industry with isPipe=true)
 CB.categories = {
  {id = "Structure", label = "HULL & DOORS", short = "HULL", color = "84f5ed"},
  {id = "Power", label = "POWER & REACTORS", short = "PWR", color = "66e896"},
@@ -50,24 +50,24 @@ CB.categories = {
  {id = "Logic", label = "LOGIC & ALARMS", short = "LOG", color = "c6a4ff"},
 }
 
--- Complete 100-block catalog (IDs 1..100, unique, no gaps).
+-- Complete 105-block catalog (IDs 1..105, unique, no gaps).
 -- IDs 1..17 preserve 100% backward compatibility with original Bays/Origins/Dock IDs.
 CB.blocks = {
  -- === 1..17 ORIGINAL CORE BLOCKS ===
  {id=1,  name="Hull plate",             cat="Structure",  sx=1,sy=1,sz=1, hp=110, price=150,   airtight=true, scale="standard", starter=2, accent=P.cyan},
- {id=2,  name="Cockpit",                cat="Command",    sx=1,sy=2,sz=1, hp=100, price=1200,  role="helm", airtight=true, enclosed=true, starter=1, accent=P.cyan},
+ {id=2,  name="Cockpit",                cat="Command",    sx=1,sy=2,sz=1, hp=100, price=1200,  role="helm", airtight=true, enclosed=true, conveyor=true, starter=1, accent=P.cyan},
  {id=3,  name="Reactor",                cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=900,   role="engine", thrust=47, starter=1, accent=P.cyan},
  {id=4,  name="Gyroscope",              cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=700,   role="gyro", torque=1, starter=1, accent=P.cyan},
  {id=5,  name="Retro thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=450,   role="retro", brake=1, starter=2, accent=P.amber},
  {id=6,  name="O2 tank",                cat="Life",       sx=1,sy=1,sz=1, hp=100, price=680,   role="o2", o2=120, accent=P.o2},
  {id=7,  name="Fuel tank",              cat="Life",       sx=1,sy=1,sz=1, hp=100, price=850,   role="fuel", fuel=80, accent=P.amber},
- {id=8,  name="Cargo pod",              cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1100,  role="cargo", cargo=25, airtight=true, accent=P.cargo},
- {id=9,  name="Mining drill",           cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=750,   role="drill", drillYield=1, requiresTool=4, accent=P.cyan},
+ {id=8,  name="Cargo pod",              cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1100,  role="cargo", cargo=25, airtight=true, conveyor=true, accent=P.cargo},
+ {id=9,  name="Mining drill",           cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=750,   role="drill", drillYield=1, requiresTool=4, conveyor=true, accent=P.cyan},
  {id=10, name="Battery pack",           cat="Power",      sx=1,sy=1,sz=1, hp=100, price=520,   role="battery", energy=150, starter=1, accent=P.green},
  {id=11, name="Solar generator",        cat="Power",      sx=1,sy=1,sz=1, hp=100, price=1350,  role="generator", genRate=18, accent=P.green},
  {id=12, name="Crew seat",              cat="Command",    sx=1,sy=1,sz=1, hp=100, price=600,   role="crewSeat", accent=P.cyan},
- {id=13, name="Coffee roaster",         cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1250,  role="roaster", batch=1, accent=P.amber},
- {id=14, name="Grinder & infuser",      cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1650,  role="infuser", batch=1, accent=P.violet},
+ {id=13, name="Coffee roaster",         cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1250,  role="roaster", batch=1, conveyor=true, accent=P.amber},
+ {id=14, name="Grinder & infuser",      cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=1650,  role="infuser", batch=1, conveyor=true, accent=P.violet},
  {id=15, name="Spotlight array",        cat="Logic",      sx=1,sy=1,sz=1, hp=100, price=380,   role="spotlight", accent=P.white},
  {id=16, name="Armor wing",             cat="Structure",  sx=1,sy=1,sz=1, hp=220, price=320,   airtight=true, accent=P.cyan},
  {id=17, name="Shield capacitor",       cat="Weapons",    sx=1,sy=1,sz=1, hp=120, price=1800,  role="shield", shield=0.25, accent=P.violet},
@@ -120,8 +120,8 @@ CB.blocks = {
  {id=58, name="Warp Jump Capacitor",        cat="Propulsion", sx=2,sy=2,sz=1, hp=260, price=7200,  role="warp", energy=150, accent=P.violet},
 
  -- === 59..68 COMMAND (10 new -> 12 total) ===
- {id=59, name="Captain's Bridge Chair",     cat="Command", sx=1,sy=2,sz=1, hp=160, price=1850, role="helm", enclosed=false, accent=P.amber},
- {id=60, name="Armored Bridge Cockpit",     cat="Command", sx=2,sy=2,sz=2, hp=320, price=4200, role="helm", enclosed=true, airtight=true, accent=P.cyan},
+ {id=59, name="Captain's Bridge Chair",     cat="Command", sx=1,sy=2,sz=1, hp=160, price=1850, role="helm", enclosed=false, conveyor=true, accent=P.amber},
+ {id=60, name="Armored Bridge Cockpit",     cat="Command", sx=2,sy=2,sz=2, hp=320, price=4200, role="helm", enclosed=true, airtight=true, conveyor=true, accent=P.cyan},
  {id=61, name="Gunner Control Seat",        cat="Command", sx=1,sy=1,sz=1, hp=120, price=950,  role="gunnerSeat", accent=P.red},
  {id=62, name="Engineer Station Seat",      cat="Command", sx=1,sy=1,sz=1, hp=120, price=980,  role="engineerSeat", accent=P.green},
  {id=63, name="Passenger Bench",            cat="Command", sx=2,sy=1,sz=1, hp=140, price=720,  role="crewSeat", accent=P.ivory},
@@ -132,23 +132,23 @@ CB.blocks = {
  {id=68, name="EVA Locker & Cabin Light",   cat="Command", sx=1,sy=1,sz=1, hp=110, price=460,  role="cabinLight", accent=P.white},
 
  -- === 69..80 WEAPONS (12 new -> 13 total) ===
- {id=69, name="Fixed Gatling Cannon",       cat="Weapons", sx=1,sy=1,sz=1, hp=120, price=1100,  role="weapon", wpnType="gatling", damage=14, cooldown=0.14, range=450, energyCost=1.2, accent=P.amber},
- {id=70, name="Fixed Autocannon",           cat="Weapons", sx=1,sy=1,sz=1, hp=160, price=1850,  role="weapon", wpnType="autocannon", damage=38, cooldown=0.45, range=650, energyCost=4, accent=P.red},
- {id=71, name="Heavy Railgun",              cat="Weapons", sx=1,sy=1,sz=3, hp=240, price=5600,  role="weapon", wpnType="railgun", damage=145, cooldown=1.6, range=1200, energyCost=22, accent=P.cyan},
- {id=72, name="Plasma Cannon",              cat="Weapons", sx=1,sy=1,sz=2, hp=200, price=4100,  role="weapon", wpnType="plasma", damage=85, cooldown=0.9, range=750, energyCost=14, accent=P.violet},
- {id=73, name="Guided Missile Pod",         cat="Weapons", sx=1,sy=1,sz=2, hp=180, price=4800,  role="weapon", wpnType="missile", damage=110, cooldown=1.8, range=950, energyCost=10, accent=P.red},
- {id=74, name="Gatling Ball Turret",        cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=2100,  role="turret", wpnType="gatling", damage=16, cooldown=0.15, range=500, energyCost=1.8, accent=P.amber},
- {id=75, name="Twin Autocannon Turret",     cat="Weapons", sx=2,sy=1,sz=2, hp=260, price=4900,  role="turret", wpnType="autocannon", damage=46, cooldown=0.42, range=720, energyCost=5.5, accent=P.red},
- {id=76, name="Capital Railgun Turret",     cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=11200, role="turret", wpnType="railgun", damage=190, cooldown=1.85, range=1400, energyCost=30, accent=P.cyan},
+ {id=69, name="Fixed Gatling Cannon",       cat="Weapons", sx=1,sy=1,sz=1, hp=120, price=1100,  role="weapon", wpnType="gatling", damage=14, cooldown=0.14, range=450, energyCost=1.2, conveyor=true, accent=P.amber},
+ {id=70, name="Fixed Autocannon",           cat="Weapons", sx=1,sy=1,sz=1, hp=160, price=1850,  role="weapon", wpnType="autocannon", damage=38, cooldown=0.45, range=650, energyCost=4, conveyor=true, accent=P.red},
+ {id=71, name="Heavy Railgun",              cat="Weapons", sx=1,sy=1,sz=3, hp=240, price=5600,  role="weapon", wpnType="railgun", damage=145, cooldown=1.6, range=1200, energyCost=22, conveyor=true, accent=P.cyan},
+ {id=72, name="Plasma Cannon",              cat="Weapons", sx=1,sy=1,sz=2, hp=200, price=4100,  role="weapon", wpnType="plasma", damage=85, cooldown=0.9, range=750, energyCost=14, conveyor=true, accent=P.violet},
+ {id=73, name="Guided Missile Pod",         cat="Weapons", sx=1,sy=1,sz=2, hp=180, price=4800,  role="weapon", wpnType="missile", damage=110, cooldown=1.8, range=950, energyCost=10, conveyor=true, accent=P.red},
+ {id=74, name="Gatling Ball Turret",        cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=2100,  role="turret", wpnType="gatling", damage=16, cooldown=0.15, range=500, energyCost=1.8, conveyor=true, accent=P.amber},
+ {id=75, name="Twin Autocannon Turret",     cat="Weapons", sx=2,sy=1,sz=2, hp=260, price=4900,  role="turret", wpnType="autocannon", damage=46, cooldown=0.42, range=720, energyCost=5.5, conveyor=true, accent=P.red},
+ {id=76, name="Capital Railgun Turret",     cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=11200, role="turret", wpnType="railgun", damage=190, cooldown=1.85, range=1400, energyCost=30, conveyor=true, accent=P.cyan},
  {id=77, name="Point-Defense Laser",        cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=2600,  role="turret", wpnType="laser", damage=24, cooldown=0.28, range=620, energyCost=4.5, accent=P.red},
- {id=78, name="Munitions Bay",              cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=1400,  role="ammo", ammo=250, airtight=true, accent=P.amber},
+ {id=78, name="Munitions Bay",              cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=1400,  role="ammo", ammo=250, airtight=true, conveyor=true, accent=P.amber},
  {id=79, name="Targeting Radar & Flares",   cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=1750,  role="radar", accent=P.green},
  {id=80, name="Capital Shield Dome Gen",    cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=12500, role="shield", shield=0.45, airtight=true, accent=P.violet},
 
  -- === 81..88 LIFE (8 new -> 10 total) ===
  {id=81, name="Artificial Gravity Gen",     cat="Life", sx=1,sy=1,sz=1, hp=180, price=3200, role="gravity", airtight=false, accent=P.cyan},
  {id=82, name="Pressurization Air Vent",    cat="Life", sx=1,sy=1,sz=1, hp=120, price=1100, scale="micro", role="airVent", accent=P.o2},
- {id=83, name="O2/H2 Ice Generator",        cat="Life", sx=1,sy=1,sz=1, hp=170, price=2400, role="o2Gen", airtight=true, accent=P.o2},
+ {id=83, name="O2/H2 Ice Generator",        cat="Life", sx=1,sy=1,sz=1, hp=170, price=2400, role="o2Gen", airtight=true, conveyor=true, accent=P.o2},
  {id=84, name="Compact O2 Canister",        cat="Life", sx=1,sy=1,sz=1, hp=80,  price=360,  scale="micro", role="o2", o2=60, accent=P.o2},
  {id=85, name="Large O2 Tank",              cat="Life", sx=2,sy=2,sz=1, hp=240, price=2150, role="o2", o2=450, airtight=true, accent=P.o2},
  {id=86, name="Compact Fuel Cell",          cat="Life", sx=1,sy=1,sz=1, hp=80,  price=420,  scale="micro", role="fuel", fuel=45, accent=P.amber},
@@ -156,20 +156,27 @@ CB.blocks = {
  {id=88, name="Breach Alarm Sensor",        cat="Life", sx=1,sy=1,sz=1, hp=90,  price=650,  scale="micro", role="breachSensor", accent=P.red},
 
  -- === 89..96 INDUSTRY (8 new -> 12 total) ===
- {id=89, name="Heavy Mining Drill",         cat="Industry", sx=2,sy=1,sz=2, hp=260, price=3400, role="drill", drillYield=3, requiresTool=4, accent=P.cyan},
- {id=90, name="Orbital Extraction Laser",   cat="Industry", sx=2,sy=2,sz=2, hp=300, price=7800, role="drill", drillYield=5, range=160, requiresTool=4, accent=P.violet},
- {id=91, name="Ore Refinery",               cat="Industry", sx=2,sy=2,sz=1, hp=280, price=4600, role="refinery", airtight=true, accent=P.ore},
- {id=92, name="Compact Cargo Box",          cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=480,  scale="micro", role="cargo", cargo=12, airtight=true, accent=P.cargo},
- {id=93, name="Capital Cargo Container XL", cat="Industry", sx=2,sy=2,sz=2, hp=320, price=4900, role="cargo", cargo=180, airtight=true, accent=P.cargo},
- {id=94, name="Industrial Coffee Roaster L",cat="Industry", sx=2,sy=2,sz=1, hp=220, price=4200, role="roaster", batch=5, accent=P.amber},
- {id=95, name="Capital Grinder & Infuser XL",cat="Industry",sx=2,sy=2,sz=1, hp=220, price=5800, role="infuser", batch=5, accent=P.violet},
- {id=96, name="Ship Docking Connector",     cat="Industry", sx=1,sy=1,sz=1, hp=200, price=2100, role="dockConnector", airtight=true, accent=P.amber},
+ {id=89, name="Heavy Mining Drill",         cat="Industry", sx=2,sy=1,sz=2, hp=260, price=3400, role="drill", drillYield=3, requiresTool=4, conveyor=true, accent=P.cyan},
+ {id=90, name="Orbital Extraction Laser",   cat="Industry", sx=2,sy=2,sz=2, hp=300, price=7800, role="drill", drillYield=5, range=160, requiresTool=4, conveyor=true, accent=P.violet},
+ {id=91, name="Ore Refinery",               cat="Industry", sx=2,sy=2,sz=1, hp=280, price=4600, role="refinery", airtight=true, conveyor=true, accent=P.ore},
+ {id=92, name="Compact Cargo Box",          cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=480,  scale="micro", role="cargo", cargo=12, airtight=true, conveyor=true, accent=P.cargo},
+ {id=93, name="Capital Cargo Container XL", cat="Industry", sx=2,sy=2,sz=2, hp=320, price=4900, role="cargo", cargo=180, airtight=true, conveyor=true, accent=P.cargo},
+ {id=94, name="Industrial Coffee Roaster L",cat="Industry", sx=2,sy=2,sz=1, hp=220, price=4200, role="roaster", batch=5, conveyor=true, accent=P.amber},
+ {id=95, name="Capital Grinder & Infuser XL",cat="Industry",sx=2,sy=2,sz=1, hp=220, price=5800, role="infuser", batch=5, conveyor=true, accent=P.violet},
+ {id=96, name="Ship Docking Connector",     cat="Industry", sx=1,sy=1,sz=1, hp=200, price=2100, role="dockConnector", airtight=true, conveyor=true, accent=P.amber},
 
  -- === 97..100 LOGIC (4 new -> 5 total) ===
  {id=97,  name="Wall Push Button",          cat="Logic", sx=1,sy=1,sz=1, hp=80, price=220, scale="micro", role="button", accent=P.green},
  {id=98,  name="Proximity Motion Sensor",   cat="Logic", sx=1,sy=1,sz=1, hp=80, price=390, scale="micro", role="sensor", accent=P.cyan},
  {id=99,  name="Logic Timer / Gate",        cat="Logic", sx=1,sy=1,sz=1, hp=80, price=440, scale="micro", role="timer", accent=P.violet},
  {id=100, name="Red Alert Siren & Beacon",  cat="Logic", sx=1,sy=1,sz=1, hp=90, price=320, scale="micro", role="siren", accent=P.red},
+
+ -- === 101..105 CONVEYOR PIPES & JUNCTIONS (Industry + isPipe=true) ===
+ {id=101, name="Conveyor Pipe Straight",    cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=85,  scale="micro", role="pipe", conveyor=true, isPipe=true, starter=8, accent=P.amber},
+ {id=102, name="Conveyor Pipe Elbow 90°",   cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=95,  scale="micro", role="pipe", conveyor=true, isPipe=true, starter=4, accent=P.amber},
+ {id=103, name="Conveyor Pipe T-Junction",  cat="Industry", sx=1,sy=1,sz=1, hp=95,  price=120, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.amber},
+ {id=104, name="Conveyor 6-Way Hub",        cat="Industry", sx=1,sy=1,sz=1, hp=110, price=160, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.amber},
+ {id=105, name="Conveyor Sorter / Valve",   cat="Industry", sx=1,sy=1,sz=1, hp=110, price=240, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.cyan},
 }
 
 -- Fast lookup map by block ID
@@ -436,6 +443,188 @@ function CB.computePressurization(blocks, doorStates)
  }
 end
 
+-- Pure-Luau 3D conveyor pipe & port network solver (zero Roblox dependencies).
+-- Accepts both {x, y, z, kind, rot} array format and {x=, y=, z=, kind=, rot=} table format.
+-- Two conveyor blocks connect when their bounding boxes are face-to-face touching (boxGap == 1).
+local function boxGap(ax0, ax1, ay0, ay1, az0, az1, bx0, bx1, by0, by1, bz0, bz1)
+ local gx = math.max(0, bx0 - ax1, ax0 - bx1)
+ local gy = math.max(0, by0 - ay1, ay0 - by1)
+ local gz = math.max(0, bz0 - az1, az0 - bz1)
+ return gx + gy + gz
+end
+
+function CB.computeConveyorGraph(blocks)
+ local compOf = {}
+ local compRoles = {}
+ local roasterFed = {}
+ local infuserFed = {}
+ local weaponFed = {}
+ local refineryFed = {}
+ local o2GenFed = {}
+ local warnings = {}
+ local seenWarn = {}
+
+ local function addWarn(msg)
+  if not seenWarn[msg] then
+   seenWarn[msg] = true
+   warnings[#warnings + 1] = msg
+  end
+ end
+
+ local function isConnected(a, b)
+  local ca = compOf[a]
+  return ca ~= nil and ca == compOf[b]
+ end
+
+ local function hasSource(idx, roleSet)
+  local cid = compOf[idx]
+  if not cid then return false end
+  local roles = compRoles[cid]
+  if not roles then return false end
+  if type(roleSet) == "string" then
+   return roles[roleSet] == true
+  end
+  if type(roleSet) == "table" then
+   for k, v in pairs(roleSet) do
+    if type(k) == "number" then
+     if roles[v] then return true end
+    elseif v and roles[k] then
+     return true
+    end
+   end
+  end
+  return false
+ end
+
+ if not blocks or #blocks == 0 then
+  return {
+   compOf = compOf,
+   networkCount = 0,
+   roasterFed = roasterFed,
+   infuserFed = infuserFed,
+   weaponFed = weaponFed,
+   refineryFed = refineryFed,
+   o2GenFed = o2GenFed,
+   warnings = warnings,
+   isConnected = isConnected,
+   hasSource = hasSource,
+  }
+ end
+
+ local convIndices = {}
+ local convBounds = {}
+ local convRole = {}
+ local cellOwner = {}
+
+ for i, blk in ipairs(blocks) do
+  local _, _, _, kind, _ = unpackBlock(blk)
+  local spec = byId[kind]
+  if spec and spec.conveyor == true then
+   local bx0, bx1, by0, by1, bz0, bz1 = CB.bounds(blk)
+   convIndices[#convIndices + 1] = i
+   convBounds[i] = {bx0, bx1, by0, by1, bz0, bz1}
+   convRole[i] = spec.role
+   for cx = bx0, bx1 do
+    for cy = by0, by1 do
+     for cz = bz0, bz1 do
+      cellOwner[cellKey(cx, cy, cz)] = i
+     end
+    end
+   end
+  end
+ end
+
+ local dirs = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}
+ local compId = 0
+
+ for _, startIdx in ipairs(convIndices) do
+  if not compOf[startIdx] then
+   compId += 1
+   compOf[startIdx] = compId
+   local roles = {}
+   compRoles[compId] = roles
+   local queue = {startIdx}
+   local qh, qt = 1, 1
+   while qh <= qt do
+    local cur = queue[qh]
+    qh += 1
+    local r = convRole[cur]
+    if r then roles[r] = true end
+    local bb = convBounds[cur]
+    for cx = bb[1], bb[2] do
+     for cy = bb[3], bb[4] do
+      for cz = bb[5], bb[6] do
+       for d = 1, 6 do
+        local dir = dirs[d]
+        local nxt = cellOwner[cellKey(cx + dir[1], cy + dir[2], cz + dir[3])]
+        if nxt and nxt ~= cur and not compOf[nxt] then
+         local nb = convBounds[nxt]
+         if boxGap(bb[1], bb[2], bb[3], bb[4], bb[5], bb[6], nb[1], nb[2], nb[3], nb[4], nb[5], nb[6]) == 1 then
+          compOf[nxt] = compId
+          qt += 1
+          queue[qt] = nxt
+         end
+        end
+       end
+      end
+     end
+    end
+   end
+  end
+ end
+
+ for _, idx in ipairs(convIndices) do
+  local cid = compOf[idx]
+  local roles = compRoles[cid] or {}
+  local r = convRole[idx]
+  if r == "roaster" then
+   local fed = (roles.cargo == true) or (roles.helm == true)
+   roasterFed[idx] = fed
+   if not fed then
+    addWarn("Coffee Roaster #" .. tostring(idx) .. " needs Conveyor Pipe to Cargo/Cockpit")
+   end
+  elseif r == "infuser" then
+   local fed = (roles.roaster == true) or (roles.cargo == true) or (roles.helm == true)
+   infuserFed[idx] = fed
+   if not fed then
+    addWarn("Grinder #" .. tostring(idx) .. " needs Conveyor Pipe to Roaster/Cargo")
+   end
+  elseif r == "weapon" or r == "turret" then
+   local fed = (roles.ammo == true) or (roles.helm == true)
+   weaponFed[idx] = fed
+   if not fed then
+    local label = (r == "turret") and "Turret #" or "Weapon #"
+    addWarn(label .. tostring(idx) .. " needs Conveyor Pipe to Munitions Bay/Cockpit")
+   end
+  elseif r == "refinery" then
+   local fed = (roles.cargo == true) or (roles.helm == true) or (roles.drill == true)
+   refineryFed[idx] = fed
+   if not fed then
+    addWarn("Refinery #" .. tostring(idx) .. " needs Conveyor Pipe to Cargo/Cockpit")
+   end
+  elseif r == "o2Gen" then
+   local fed = (roles.cargo == true) or (roles.helm == true) or (roles.drill == true)
+   o2GenFed[idx] = fed
+   if not fed then
+    addWarn("O2/H2 Gen #" .. tostring(idx) .. " needs Conveyor Pipe to Cargo/Cockpit")
+   end
+  end
+ end
+
+ return {
+  compOf = compOf,
+  networkCount = compId,
+  roasterFed = roasterFed,
+  infuserFed = infuserFed,
+  weaponFed = weaponFed,
+  refineryFed = refineryFed,
+  o2GenFed = o2GenFed,
+  warnings = warnings,
+  isConnected = isConnected,
+  hasSource = hasSource,
+ }
+end
+
 -- === ROTATION & GEOMETRY HELPERS FOR SCULPTOR ===
 local function rotXZ(dx, dz, rot)
  if rot == 1 then return dz, -dx
@@ -542,7 +731,7 @@ local function makeCornerWedge(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, ry
  return cw
 end
 
--- Parametric multi-part 3D sculptor for all 100 blocks.
+-- Parametric multi-part 3D sculptor for all 105 blocks.
 -- (cx, cy, cz) is the world center of the block's full rotated bounding box.
 -- partFn(dx, dy, dz, w, h, d, hexColor, material, solid?) places a part at (cx+dx, cy+dy, cz+dz).
 -- CB.sculpt handles rotating local offsets (dx, dz) and dimensions (w, d) by rot * 90° around +Y.
@@ -741,17 +930,101 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
  end
 
- -- ================= BLOCK DISPATCH (1..100) =================
+ -- Helper: crisp 1x1 brass/amber conveyor port flange accent on any block face
+ local function conveyorPort(dx, dy, dz, face, scale)
+  local sc = scale or 1
+  local outer = 1.92 * sc
+  local inner = 1.44 * sc
+  local bore = 0.96 * sc
+  local thick = 0.14 * sc
+  local bolt = 0.18 * sc
+  local bo = outer * 0.39
+  if face == "+X" or face == "-X" then
+   local s = (face == "+X") and 1 or -1
+   p(dx, dy, dz, thick, outer, outer, P.brass, M.Metal, false)
+   p(dx + s * 0.04 * sc, dy, dz, thick * 0.7, inner, inner, P.ink, M.Metal, false)
+   neon(dx + s * 0.06 * sc, dy, dz, 0.06 * sc, bore + 0.14 * sc, bore + 0.14 * sc, P.amber)
+   p(dx + s * 0.08 * sc, dy, dz, 0.05 * sc, bore * 0.72, bore * 0.72, P.slate, M.Metal, false)
+   for _, sy in ipairs({-1, 1}) do
+    for _, sz in ipairs({-1, 1}) do
+     p(dx + s * 0.07 * sc, dy + sy * bo, dz + sz * bo, 0.08 * sc, bolt, bolt, P.ivory, M.Metal, false)
+    end
+   end
+  elseif face == "+Y" or face == "-Y" then
+   local s = (face == "+Y") and 1 or -1
+   p(dx, dy, dz, outer, thick, outer, P.brass, M.Metal, false)
+   p(dx, dy + s * 0.04 * sc, dz, inner, thick * 0.7, inner, P.ink, M.Metal, false)
+   neon(dx, dy + s * 0.06 * sc, dz, bore + 0.14 * sc, 0.06 * sc, bore + 0.14 * sc, P.amber)
+   p(dx, dy + s * 0.08 * sc, dz, bore * 0.72, 0.05 * sc, bore * 0.72, P.slate, M.Metal, false)
+   for _, sx in ipairs({-1, 1}) do
+    for _, sz in ipairs({-1, 1}) do
+     p(dx + sx * bo, dy + s * 0.07 * sc, dz + sz * bo, bolt, 0.08 * sc, bolt, P.ivory, M.Metal, false)
+    end
+   end
+  else
+   local s = (face == "+Z") and 1 or -1
+   p(dx, dy, dz, outer, outer, thick, P.brass, M.Metal, false)
+   p(dx, dy, dz + s * 0.04 * sc, inner, inner, thick * 0.7, P.ink, M.Metal, false)
+   neon(dx, dy, dz + s * 0.06 * sc, bore + 0.14 * sc, bore + 0.14 * sc, 0.06 * sc, P.amber)
+   p(dx, dy, dz + s * 0.08 * sc, bore * 0.72, bore * 0.72, 0.05 * sc, P.slate, M.Metal, false)
+   for _, sx in ipairs({-1, 1}) do
+    for _, sy in ipairs({-1, 1}) do
+     p(dx + sx * bo, dy + sy * bo, dz + s * 0.07 * sc, bolt, bolt, 0.08 * sc, P.ivory, M.Metal, false)
+    end
+   end
+  end
+ end
 
- -- 1: Hull plate (sleek beveled plate with porcelain top & brass mid-seam)
+ -- Helper: conveyor pipe arm extending from origin to a block face with glass window & glowing amber strip
+ local function pipeArm(face, glowHex)
+  local gHex = glowHex or P.amber
+  local tubeD = 1.24
+  local armLen = 1.38
+  local mid = 0.69
+  if face == "+X" or face == "-X" then
+   local s = (face == "+X") and 1 or -1
+   cyl(s * mid, 0, 0, armLen, tubeD, P.slate, M.Metal, "X", true)
+   glassBox(s * mid, 0.56, 0, armLen * 0.64, 0.18, 0.44, P.glass, 0.42, false)
+   neon(s * mid, 0.48, 0, armLen * 0.62, 0.08, 0.24, gHex)
+   neon(s * mid, 0, 0.58, armLen * 0.62, 0.12, 0.08, gHex)
+   neon(s * mid, 0, -0.58, armLen * 0.62, 0.12, 0.08, gHex)
+   conveyorPort(s * 1.40, 0, 0, face, 1.0)
+  elseif face == "+Y" or face == "-Y" then
+   local s = (face == "+Y") and 1 or -1
+   cyl(0, s * mid, 0, armLen, tubeD, P.slate, M.Metal, "Y", true)
+   glassBox(0, s * mid, -0.56, 0.44, armLen * 0.64, 0.18, P.glass, 0.42, false)
+   neon(0, s * mid, -0.48, 0.24, armLen * 0.62, 0.08, gHex)
+   neon(0.58, s * mid, 0, 0.08, armLen * 0.62, 0.12, gHex)
+   neon(-0.58, s * mid, 0, 0.08, armLen * 0.62, 0.12, gHex)
+   conveyorPort(0, s * 1.40, 0, face, 1.0)
+  else
+   local s = (face == "+Z") and 1 or -1
+   cyl(0, 0, s * mid, armLen, tubeD, P.slate, M.Metal, "Z", true)
+   glassBox(0, 0.56, s * mid, 0.44, 0.18, armLen * 0.64, P.glass, 0.42, false)
+   neon(0, 0.48, s * mid, 0.24, 0.08, armLen * 0.62, gHex)
+   neon(0.58, 0, s * mid, 0.08, 0.12, armLen * 0.62, gHex)
+   neon(-0.58, 0, s * mid, 0.08, 0.12, armLen * 0.62, gHex)
+   conveyorPort(0, 0, s * 1.40, face, 1.0)
+  end
+ end
+
+ -- ================= BLOCK DISPATCH (1..105) =================
+
+ -- 1: Hull plate (sleek beveled plate with porcelain top, rib frames & subtle accent pips)
  if kind == 1 then
-  p(0, 0, 0, 2.97, 2.72, 2.97, hull, M.Metal, true)
-  p(0, 1.40, 0, 2.78, 0.16, 2.78, P.ivory, M.Metal, true)
-  p(0, -1.40, 0, 2.86, 0.14, 2.86, P.slate, M.Metal, true)
-  p(0, -0.78, 0, 2.99, 0.22, 2.99, P.brass, M.Metal, false)
-  p(0, 0.86, 0, 2.99, 0.10, 2.99, P.ink, M.Metal, false)
+  p(0, 0, 0, 2.94, 2.66, 2.94, hull, M.Metal, true)
+  p(0, 1.38, 0, 2.74, 0.18, 2.74, P.ivory, M.Metal, true)
+  p(0, 1.47, 0, 2.38, 0.04, 2.38, P.slate, M.Metal, false)
+  p(0, -1.38, 0, 2.82, 0.16, 2.82, P.slate, M.Metal, true)
+  p(0, -0.78, 0, 2.99, 0.20, 2.99, P.brass, M.Metal, false)
+  p(0, 0.84, 0, 2.99, 0.10, 2.99, P.ink, M.Metal, false)
   for _, sx in ipairs({-1, 1}) do
-   p(sx * 1.49, 0, 0, 0.06, 1.48, 0.20, P.slate, M.Metal, false)
+   p(sx * 1.48, 0, 0, 0.08, 1.56, 0.22, P.slate, M.Metal, false)
+   p(0, 0, sx * 1.48, 0.22, 1.56, 0.08, P.slate, M.Metal, false)
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 1.34, 0.02, sz * 1.34, 0.30, 2.70, 0.30, P.slate, M.Metal, true)
+    neon(sx * 1.47, 0.84, sz * 1.18, 0.05, 0.08, 0.24, P.cyan)
+   end
   end
 
  -- 2: Cockpit (1x2x1 enclosed command pod with canopy & helm console)
@@ -817,6 +1090,9 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    p(0, 0, s * 1.39, 1.56, 1.31, 0.1, P.cargo, M.Metal, false)
    p(0, 0, s * 1.46, 1.08, 0.12, 0.04, P.ivory, M.Metal, false)
   end
+  conveyorPort(0, 0, 1.40, "+Z", 0.86)
+  conveyorPort(1.40, 0, 0, "+X", 0.82)
+  conveyorPort(-1.40, 0, 0, "-X", 0.82)
 
  -- 9: Mining drill
  elseif kind == 9 then
@@ -881,6 +1157,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   p(0, 1.22, -0.08, 1.68, 0.3, 1.68, P.brass, M.Metal, true)
   cyl(0, 0.42, 1.04, 1.98, 0.54, P.ink, M.Metal, "Y", true)
   neon(0, -0.14, -1.04, 1.12, 0.22, 0.36, P.amber)
+  conveyorPort(0, -0.18, 1.40, "+Z", 0.82)
+  conveyorPort(1.40, -0.18, 0, "+X", 0.72)
 
  -- 14: Grinder & infuser
  elseif kind == 14 then
@@ -892,6 +1170,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   cyl(0, -0.24, -0.12, 0.72, 0.92, P.violet, M.Neon, "Y", false)
   cyl(0, -0.52, -1.04, 0.84, 0.34, P.brass, M.Metal, "Z", false)
   cyl(0, -0.62, -1.44, 0.16, 0.44, P.cyan, M.Neon, "Z", false)
+  conveyorPort(0, -0.14, 1.36, "+Z", 0.82)
+  conveyorPort(-1.38, -0.14, 0, "-X", 0.72)
 
  -- 15: Spotlight array (with ShipSpotLight)
  elseif kind == 15 then
@@ -947,10 +1227,17 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   ball(0, 0, 0, 0.92, P.violet, M.Neon, false)
 
  -- === 18..36 STRUCTURE ===
- elseif kind == 18 then -- Micro Hull Tile (thin sleek 0.48 panel)
-  p(0, -1.24, 0, 2.98, 0.48, 2.98, hull, M.Metal, true)
-  p(0, -0.97, 0, 2.66, 0.08, 2.66, P.ivory, M.Metal, true)
-  p(0, -1.01, 0, 2.99, 0.08, 2.99, P.brass, M.Metal, false)
+ elseif kind == 18 then -- Micro Hull Tile (thin sleek beveled 0.48 panel with rib accents)
+  p(0, -1.24, 0, 2.94, 0.44, 2.94, hull, M.Metal, true)
+  p(0, -0.98, 0, 2.66, 0.08, 2.66, P.ivory, M.Metal, true)
+  p(0, -1.02, 0, 2.99, 0.08, 2.99, P.brass, M.Metal, false)
+  p(0, -0.93, 0, 2.28, 0.03, 0.16, P.slate, M.Metal, false)
+  p(0, -0.93, 0, 0.16, 0.03, 2.28, P.slate, M.Metal, false)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    neon(sx * 1.24, -0.95, sz * 1.24, 0.14, 0.04, 0.14, P.cyan)
+   end
+  end
 
  elseif kind == 19 then -- Micro Slope (45° wedge)
   wedge(0, -0.68, 0, 2.96, 1.56, 2.96, hull, M.Metal, true, 0, 0, 0)
@@ -1329,6 +1616,8 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    tp(s * 1.06, -0.45, -1.06, 0.88, 0.16, 0.62, P.ink, M.Metal, true, -24, s * 28, 0)
    tp(s * 1.06, -0.36, -1.06, 0.76, 0.05, 0.48, P.cyan, M.Neon, false, -24, s * 28, 0)
   end
+  conveyorPort(0, -1.5, 1.38, "+Z", 0.78)
+  conveyorPort(0, -2.92, 0, "-Y", 0.82)
 
  elseif kind == 60 then -- Armored Bridge Cockpit (2x2x2!)
   p(0, -2.72, 0, 5.92, 0.56, 5.92, hull, M.Metal, true)
@@ -1346,6 +1635,9 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   for _, sx in ipairs({-1.6, 1.6}) do
    buildSeat(sx, -2.42, P.slate, P.amber, false, false)
   end
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(0, -2.96, 1.5, "-Y", 0.92)
 
  elseif kind == 61 then -- Gunner Control Seat
   basePad(2.82, 2.82, -1.22, 0.32, hull)
@@ -1456,12 +1748,15 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
 
  elseif kind == 74 then -- Gatling Ball Turret
   buildTurret(1, "gatling", 1, P.amber)
+  conveyorPort(0, -1.40, 0, "-Y", 0.88)
 
  elseif kind == 75 then -- Twin Autocannon Turret (2x1x2)
   buildTurret(2, "autocannon", 2, P.red)
+  conveyorPort(0, -1.42, 0, "-Y", 1.0)
 
  elseif kind == 76 then -- Capital Railgun Turret (2x2x2)
   buildTurret(2, "railgun", 2, P.cyan)
+  conveyorPort(0, -2.92, 0, "-Y", 1.0)
 
  elseif kind == 77 then -- Point-Defense Laser
   buildTurret(1, "laser", 1, P.red)
@@ -1473,6 +1768,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    p(sx * 1.46, 0.56, 0, 0.08, 0.34, 1.84, P.brass, M.Metal, false)
   end
   neon(0, 0.88, -1.45, 1.2, 0.14, 0.06, P.red)
+  conveyorPort(0, 0, 1.42, "+Z", 0.90)
+  conveyorPort(0, 1.42, 0, "+Y", 0.88)
+  conveyorPort(1.42, 0, 0, "+X", 0.82)
+  conveyorPort(-1.42, 0, 0, "-X", 0.82)
 
  elseif kind == 79 then -- Targeting Radar & Flares
   basePad(2.44, 2.44, -1.22, 0.36, hull)
@@ -1589,11 +1888,17 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   p(0, -1.8, -1.42, 4.6, 0.68, 0.16, P.brass, M.Metal, false)
   neon(0, 2.1, -1.42, 3.8, 0.16, 0.08, P.ore)
+  conveyorPort(-1.5, -1.5, 1.40, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 1.40, "+Z", 0.92)
+  conveyorPort(2.90, -1.5, 0, "+X", 0.86)
+  conveyorPort(-2.90, -1.5, 0, "-X", 0.86)
 
  elseif kind == 92 then -- Compact Cargo Box
   p(0, -0.58, 0, 2.04, 1.72, 2.04, P.cargo, M.Metal, true)
   p(0, -0.58, 0, 2.14, 0.24, 2.14, P.brass, M.Metal, false)
   p(0, -1.32, 0, 2.18, 0.26, 2.18, hull, M.Metal, true)
+  conveyorPort(0, -0.58, 1.06, "+Z", 0.62)
+  conveyorPort(0, -0.58, -1.06, "-Z", 0.62)
 
  elseif kind == 93 then -- Capital Cargo Container XL (2x2x2)
   p(0, 0, 0, 5.76, 5.76, 5.76, hull, M.Metal, true)
@@ -1602,6 +1907,10 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
    p(0, 0, sx * 2.90, 4.6, 4.2, 0.12, P.cargo, M.Metal, false)
    p(sx * 2.0, 0, 0, 0.26, 5.88, 5.88, P.brass, M.Metal, false)
   end
+  conveyorPort(0, -1.5, 2.94, "+Z", 0.94)
+  conveyorPort(0, -1.5, -2.94, "-Z", 0.94)
+  conveyorPort(2.94, -1.5, 0, "+X", 0.94)
+  conveyorPort(-2.94, -1.5, 0, "-X", 0.94)
 
  elseif kind == 94 then -- Industrial Coffee Roaster L (2x2x1)
   p(0, -2.52, 0, 5.72, 0.72, 2.76, hull, M.Metal, true)
@@ -1611,6 +1920,9 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   p(0, 2.12, -0.06, 3.2, 1.12, 2.1, hull, M.Metal, true)
   neon(0, -1.52, -1.38, 4.2, 0.24, 0.10, P.amber)
+  conveyorPort(-1.5, -1.5, 1.40, "+Z", 0.90)
+  conveyorPort(1.5, -1.5, 1.40, "+Z", 0.90)
+  conveyorPort(2.88, -1.5, 0, "+X", 0.82)
 
  elseif kind == 95 then -- Capital Grinder & Infuser XL (2x2x1)
   p(0, -2.52, 0, 5.72, 0.72, 2.76, hull, M.Metal, true)
@@ -1621,6 +1933,9 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
   p(0, 2.28, -0.1, 5.2, 0.84, 2.4, P.brass, M.Metal, true)
   neon(0, -1.8, -1.38, 4.2, 0.18, 0.10, P.cyan)
+  conveyorPort(-1.5, -1.5, 1.34, "+Z", 0.90)
+  conveyorPort(1.5, -1.5, 1.34, "+Z", 0.90)
+  conveyorPort(-2.88, -1.5, 0, "-X", 0.82)
 
  elseif kind == 96 then -- Ship Docking Connector
   p(0, 0, 0.86, 2.86, 2.86, 1.16, hull, M.Metal, true)
@@ -1655,6 +1970,59 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   setName(dome, "SirenBeacon")
   setAttr(dome, "SirenIndex", idx)
   p(0, -0.52, 0.88, 0.96, 0.22, 0.14, P.amber, M.Metal, false)
+
+ -- === 101..105 CONVEYOR PIPES & JUNCTIONS ===
+ elseif kind == 101 then -- Conveyor Pipe Straight (1x1x1 along Z)
+  cyl(0, 0, 0, 0.34, 1.48, P.brass, M.Metal, "Z", true)
+  pipeArm("-Z", P.amber)
+  pipeArm("+Z", P.amber)
+
+ elseif kind == 102 then -- Conveyor Pipe Elbow 90° (1x1x1 connecting -Z and +X)
+  ball(0, 0, 0, 1.44, P.slate, M.Metal, true)
+  p(0, 0, 0, 1.38, 1.38, 1.38, P.ink, M.Metal, true)
+  p(0, 0.72, 0, 0.92, 0.14, 0.92, P.brass, M.Metal, false)
+  neon(0.32, 0.78, -0.32, 0.34, 0.08, 0.34, P.amber)
+  pipeArm("-Z", P.amber)
+  pipeArm("+X", P.amber)
+
+ elseif kind == 103 then -- Conveyor Pipe T-Junction (1x1x1 connecting -Z, +Z, +X)
+  p(0, 0, 0, 1.54, 1.54, 1.54, P.ink, M.Metal, true)
+  p(0, 0.80, 0, 1.18, 0.14, 1.18, P.brass, M.Metal, false)
+  p(0, -0.80, 0, 1.18, 0.14, 1.18, P.brass, M.Metal, false)
+  neon(0, 0.88, 0, 0.68, 0.08, 0.68, P.amber)
+  pipeArm("-Z", P.amber)
+  pipeArm("+Z", P.amber)
+  pipeArm("+X", P.amber)
+
+ elseif kind == 104 then -- Conveyor 6-Way Hub (1x1x1 connecting all 6 faces)
+  p(0, 0, 0, 1.68, 1.68, 1.68, P.ink, M.Metal, true)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sy in ipairs({-1, 1}) do
+    for _, sz in ipairs({-1, 1}) do
+     p(sx * 0.72, sy * 0.72, sz * 0.72, 0.34, 0.34, 0.34, P.brass, M.Metal, false)
+    end
+   end
+  end
+  ball(0, 0, 0, 1.18, P.amber, M.Neon, false)
+  pipeArm("+X", P.amber)
+  pipeArm("-X", P.amber)
+  pipeArm("+Y", P.amber)
+  pipeArm("-Y", P.amber)
+  pipeArm("+Z", P.amber)
+  pipeArm("-Z", P.amber)
+
+ elseif kind == 105 then -- Conveyor Sorter / Valve (1x1x1 along Z with cyan valve housing)
+  p(0, 0, 0, 1.98, 1.88, 1.24, P.slate, M.Metal, true)
+  p(0, 0, 0, 2.08, 0.28, 1.34, P.brass, M.Metal, false)
+  glassBox(0, 0.24, 0, 1.68, 0.62, 1.28, P.glass, 0.44, false)
+  neon(0.98, 0.24, 0, 0.10, 0.44, 0.78, P.cyan)
+  neon(-0.98, 0.24, 0, 0.10, 0.44, 0.78, P.cyan)
+  cyl(0, 1.08, 0, 0.46, 0.34, P.ink, M.Metal, "Y", true)
+  cyl(0, 1.34, 0, 0.14, 1.22, P.red, M.Metal, "Y", false)
+  p(0, 1.34, 0, 1.12, 0.12, 0.14, P.amber, M.Metal, false)
+  p(0, 1.34, 0, 0.14, 0.12, 1.12, P.amber, M.Metal, false)
+  pipeArm("-Z", P.cyan)
+  pipeArm("+Z", P.cyan)
 
  else
   -- Safe fallback for any unexpected ID

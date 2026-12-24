@@ -45,16 +45,29 @@ local OS=(function()
 ${load('OrbitalStation')}
 end)()
 
--- 1. Verify exact 100 unique blocks across 8 categories
+-- 1. Verify exact 105 unique blocks across 8 categories (incl. 5 Conveyor Pipes 101..105)
 assert(#CB.categories==8,"expected 8 categories")
-assert(#CB.blocks==100,"expected EXACTLY 100 blocks, got "..#CB.blocks)
+assert(#CB.blocks==105,"expected EXACTLY 105 blocks, got "..#CB.blocks)
 local seenCats={}
-for i=1,100 do
+for i=1,105 do
  local sp=CB.get(i)
  assert(sp and sp.id==i and type(sp.name)=="string" and sp.price>0,"invalid block "..i)
  seenCats[sp.cat]=true
 end
+for i=101,105 do
+ local sp=CB.get(i)
+ assert(sp.isPipe and sp.conveyor and sp.role=="pipe","pipe block "..i.." missing flags")
+end
 for _,cat in CB.categories do assert(seenCats[cat.id],"empty category "..cat.id) end
+-- 1b. Verify pure-Luau Conveyor Graph BFS
+do
+ local unpiped={{0,0,0,2},{0,0,1,3},{0,0,2,4},{5,0,0,13},{8,0,0,74}}
+ local g0=CB.computeConveyorGraph(unpiped)
+ assert(not g0.roasterFed[4] and not g0.weaponFed[5] and #g0.warnings>=2,"unpiped roaster & turret should warn")
+ local piped={{0,0,0,2},{1,0,0,101},{2,0,0,13},{3,0,0,101},{4,0,0,14},{5,0,0,101},{6,0,0,74},{7,0,0,78}}
+ local g1=CB.computeConveyorGraph(piped)
+ assert(g1.roasterFed[3] and g1.infuserFed[5] and g1.weaponFed[7] and #g1.warnings==0,"piped network should feed roaster, grinder & turret cleanly")
+end
 
 -- 2. Verify relaxed Airframe rules + multi-cell + rotations + Bridge Chair
 -- Retro behind cockpit passes when exhaust is clear
@@ -121,13 +134,17 @@ local seatCount=0
 for _,c in shuttle:GetDescendants() do if c.ClassName=="Seat" then seatCount+=1 end end
 assert(seatCount==8,"expected 8 seats on LineS1_Shuttle, got "..seatCount)
 
--- 5. Verify ShipWeapons session, door toggle, gravity, weapons, refinery & XL coffee
+-- 5. Verify ShipWeapons session, door toggle, gravity, weapons, piped refinery & XL Alba/Java coffee
 local shipPl=Instance.new("Player") shipPl.UserId=42
 shipPl:SetAttribute("Ore",10) shipPl:SetAttribute("Coffee",10) shipPl:SetAttribute("RoastedCoffee",0) shipPl:SetAttribute("GroundCoffee",0) shipPl:SetAttribute("InfusedCoffee",0) shipPl:SetAttribute("RefinedAlloy",0)
+shipPl:SetAttribute("AlbaRaw",1000) shipPl:SetAttribute("AlbaRoasted",0) shipPl:SetAttribute("JavaRaw",1000) shipPl:SetAttribute("JavaRoasted",0)
 local b={owner=shipPl,blocks=room,doorStates={},build=Instance.new("Model")}
-table.insert(b.blocks,{2,0,0,91}) -- Refinery
-table.insert(b.blocks,{3,0,0,94}) -- XL Roaster
-table.insert(b.blocks,{4,0,0,81}) -- Gravity Gen
+table.insert(b.blocks,{2,0,0,8}) -- Cargo pod conveyor source!
+table.insert(b.blocks,{3,0,0,101}) -- 1x1 Conveyor Pipe!
+table.insert(b.blocks,{4,0,0,91}) -- Refinery (piped!)
+table.insert(b.blocks,{6,0,0,101}) -- 1x1 Conveyor Pipe!
+table.insert(b.blocks,{7,0,0,94}) -- XL Roaster (piped!)
+table.insert(b.blocks,{9,0,0,81}) -- Gravity Gen
 local sess=SW.newSession(shipPl,b,1,signal,function()end)
 assert(sess.pressurized,"ShipWeapons session should start pressurized")
 SW.toggleDoor(sess,b,doorIdx,true)
@@ -139,9 +156,11 @@ local function adjust(bank,delta) bank[1][2]=math.clamp(bank[1][2]+delta,0,bank[
 local function totals(bank) return bank[1][2],bank[1][3] end
 local hp={} for i=1,#b.blocks do hp[i]=100 end
 SW.stepIndustry(sess,b,shipPl,10,hp,500,bins,adjust,totals,function()return true end,function()end)
+SW.stepIndustry(sess,b,shipPl,14,hp,500,bins,adjust,totals,function()return true end,function()end)
 assert((shipPl:GetAttribute("RefinedAlloy") or 0)>=1,"Refinery should produce RefinedAlloy")
-assert((shipPl:GetAttribute("RoastedCoffee") or 0)>=5,"XL Roaster should batch-roast 5 kg")
+assert((shipPl:GetAttribute("JavaRoasted") or 0)==100 and (shipPl:GetAttribute("JavaRaw") or 0)==0,"XL Roaster should roast 1000g JavaRaw -> 100g JavaRoasted")
+assert((shipPl:GetAttribute("AlbaRoasted") or 0)==100 and (shipPl:GetAttribute("AlbaRaw") or 0)==0,"XL Roaster should roast 1000g AlbaRaw -> 100g AlbaRoasted")
 
-print("Capital: 100 blocks, 8 categories, relaxed Airframe, 3D flood-fill pressurization, Aetheria (6 pads, 4 mega-bays, 3 shops, Line S1 8-seat shuttle), ShipWeapons & XL industry OK")
+print("Capital: 105 blocks (incl. 5 pipes), conveyor BFS, relaxed Airframe, 3D flood-fill pressurization, Aetheria, ShipWeapons & 1000g->100g Alba/Java coffee OK")
 `)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}

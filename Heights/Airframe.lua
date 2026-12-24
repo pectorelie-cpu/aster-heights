@@ -88,7 +88,7 @@ function A.validate(blocks)
  for i,v in blocks do
   local kind=v[4]
   local rot=v[5]
-  if type(kind)~="number" or kind%1~=0 or kind<1 or kind>100 then return nil,"Invalid module type." end
+  if type(kind)~="number" or kind%1~=0 or kind<1 or kind>105 then return nil,"Invalid module type." end
   if rot~=nil and (type(rot)~="number" or rot%1~=0 or rot<0 or rot>3) then return nil,"Invalid module rotation." end
   if HELM[kind] then helmCount+=1 pilot=i end
   if PROPULSION[kind] then propCount+=1 end
