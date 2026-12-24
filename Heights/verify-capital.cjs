@@ -61,8 +61,12 @@ for i=1,149 do
  local sp=CB.get(i)
  assert(sp and sp.id==i and type(sp.name)=="string" and sp.price>0,"invalid block "..i)
  assert(type(CB.mass(i))=="number" and CB.mass(i)>0,"block "..i.." must have strictly positive CB.mass")
+ local fd=CB.friendlyDesc(i)
+ assert(type(fd)=="string" and #fd>0,"block "..i.." must have non-empty CB.friendlyDesc")
  seenCats[sp.cat]=true
 end
+assert(type(CB.renderPreview)=="function" and type(CB.renderItemPreview)=="function" and type(CB.friendlyDesc)=="function","CB universal preview helpers missing")
+assert(origins.coffeeGrades[2].sellPerKg==120 and origins.coffeeGrades[6].sellPerKg==220,"slower coffeeGrades sellPerKg mismatch")
 -- Verify all 149 blocks conveyorPort grid-cell center alignment
 do
  local portCount,badPorts=0,0
@@ -257,7 +261,7 @@ assert(station,"Workspace.OrbitalStation missing")
 assert(#OS.landingPads==6,"expected 6 Aetheria landing pads")
 local bayCount=0 for k=13,16 do if OS.capitalBays[k] then bayCount+=1 end end
 assert(bayCount==4,"expected 4 Aetheria mega-bays 13..16")
-assert(OS.titanBay==17 and OS.titanLeaseFee==2500 and OS.capitalBays[17],"expected Titan Mega-Yard Bay 17")
+assert(OS.titanBay==17 and OS.titanLeaseFee==12000 and OS.capitalBays[17],"expected Titan Mega-Yard Bay 17")
 local tlim=OS.capitalBays[17].gridLimits
 assert(tlim[1]==12 and tlim[2]==14 and tlim[3]==17,"Titan Bay 17 gridLimits mismatch")
 local foundBay17=false

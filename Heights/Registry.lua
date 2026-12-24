@@ -388,6 +388,57 @@ function api.sellVault(p,mode)
  local summary=string.format("Sold everything for +%d Coins! (+25%% Coffee Shop Bonus!%s)",earnedSC,titanBonus and " +50% Titan!" or "")
  return earnedSC,summary
 end
+local FRIENDLY_VAULT_NAMES={
+ Ore="Space Ore",
+ RefinedAlloy="Metal Bars",
+ Coffee="Raw Coffee",
+ RoastedCoffee="Roasted Coffee",
+ GroundCoffee="Ground Espresso",
+ InfusedCoffee="Super Coffee",
+ AlbaRaw="Alba Raw Beans",
+ AlbaRoasted="Alba Roasted",
+ AlbaGround="Alba Ground",
+ AlbaInfused="Alba Super Coffee",
+ JavaRaw="Java Raw Beans",
+ JavaRoasted="Java Roasted",
+ JavaGround="Java Ground",
+ JavaInfused="Java Super Coffee",
+}
+function api.sellExchangeItem(p,key,amountOrAll)
+ local r=profiles[p]
+ if not r then return 0,"Profile unavailable" end
+ if type(key)~="string" or not FRIENDLY_VAULT_NAMES[key] then
+  return 0,"Unknown item"
+ end
+ r.vault=r.vault or {}
+ local vHave=number(r.vault[key])
+ local pHave=number(p:GetAttribute(key))
+ local totalHave=vHave+pHave
+ if totalHave<=0 then
+  return 0,"You don't have any "..FRIENDLY_VAULT_NAMES[key].." to sell!"
+ end
+ local want=totalHave
+ if amountOrAll~="All" and amountOrAll~=nil then
+  if not valid(amountOrAll,totalHave) then
+   return 0,"Invalid amount"
+  end
+  want=amountOrAll
+ end
+ local fromVault=math.min(vHave,want)
+ local fromBag=want-fromVault
+ if fromVault>0 then r.vault[key]=vHave-fromVault end
+ if fromBag>0 then p:SetAttribute(key,pHave-fromBag) end
+ local titanMult,titanBonus=titanMultFor(p)
+ local earnedSC=lineSellValue(key,want,EXCHANGE_BONUS,titanMult)
+ syncVaultAttrs(p,r)
+ if earnedSC<=0 then return 0,"Nothing to sell" end
+ local cash=number(p:GetAttribute("Credits"))
+ p:SetAttribute("Credits",math.min(1000000000,cash+earnedSC))
+ if r.online then save(p) end
+ local titanNote=titanBonus and " +25% Titan!" or ""
+ local summary=string.format("Sold %s for +%d Coins! (+25%% Bonus!%s)",FRIENDLY_VAULT_NAMES[key],earnedSC,titanNote)
+ return earnedSC,summary
+end
 function api.roastVault(p,stage)
  local r=profiles[p]
  if not r then return 0 end
@@ -422,12 +473,22 @@ function api.roastVault(p,stage)
    local qty=number(r.vault[src])
    if qty>0 then
     local cur=number(r.vault[dst])
-    local add=math.min(qty,1000000000-cur)
-    if add>0 then
-     r.vault[src]=qty-add
-     r.vault[dst]=cur+add
-     countConverted+=add
-     if st=="Infuse" then infusedAdded+=add end
+    if st=="Roast" and GRAM_KEYS[src] then
+     -- Realistic 10:1 roasting compression (1000g raw -> 100g roasted) matching ShipWeapons.lua
+     local outQty=math.min(math.floor(qty/10),1000000000-cur)
+     if outQty>0 then
+      r.vault[src]=qty-outQty*10
+      r.vault[dst]=cur+outQty
+      countConverted+=outQty
+     end
+    else
+     local add=math.min(qty,1000000000-cur)
+     if add>0 then
+      r.vault[src]=qty-add
+      r.vault[dst]=cur+add
+      countConverted+=add
+      if st=="Infuse" then infusedAdded+=add end
+     end
     end
    end
   end
@@ -792,6 +853,12 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   end
   local mode=(n=="Vault" or n=="Personal" or n=="All") and n or "Vault"
   local _,summary=api.sellVault(p,mode)
+  tell(p,summary)
+ elseif action=="SellExchangeItem" then
+  if not nearExchange(p) then
+   tell(p,"Visit Aster Coffee Exchange (Line T2 East) to sell at +25%!") return
+  end
+  local _,summary=api.sellExchangeItem(p,n,s)
   tell(p,summary)
  elseif action=="RoastExchangeVault" then
   if not nearExchange(p) then

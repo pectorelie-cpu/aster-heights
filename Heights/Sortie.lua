@@ -936,7 +936,7 @@ return function(pl,b,x,signal,say)
    end
    local braking=not planetLanded and not autoLanding and live and fuel>0 and effBrake and brakes>0
    if (effDrill or activeDrillYield>0) and live and drills>0 and not shipParked and t>=nextDrill then
-    nextDrill=t+.30
+    nextDrill=t+.55
     if totals(bins[4])<2.5 then
      notify("LOW ENERGY — ADD BATTERIES / GENERATORS")
     else
@@ -969,12 +969,12 @@ return function(pl,b,x,signal,say)
        else
         pcall(function() workspace.Terrain:FillBall(hp0,connectedBoreRadius,Enum.Material.Air) end)
         local dy=math.min(20,connectedDrillYield)
-        local yield=3*dy
+        local yield=2*dy
         if isTitan then yield=math.ceil(yield*TITAN_MINING_MULT) end
         pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
         if inNova or inJava then
          local beanKey=inNova and "AlbaRaw" or "JavaRaw"
-         local beans=math.floor(math.random(350,700)*dy*connectedBeanBonus)
+         local beans=math.floor(math.random(140,280)*dy*connectedBeanBonus)
          if isTitan then beans=math.ceil(beans*TITAN_MINING_MULT) end
          local _,cargoMax=totals(bins[3])
          local usedG=math.floor(calcShipCargoKg()*1000+0.5)

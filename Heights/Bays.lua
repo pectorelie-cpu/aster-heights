@@ -68,7 +68,7 @@ end
 local bays,owned,panels,busy={},{},{},{}
 local boundPrompts={}
 local MAX_BLOCK_ID=149
-local TITAN_FEE=2500
+local TITAN_FEE=12000
 do
  local ok,org=pcall(function()
   local rs=game:GetService("ReplicatedStorage")
@@ -1723,14 +1723,14 @@ return function(signal)
      if n==17 and pl:GetAttribute("TitanLeased")~=true then
       local cred=pl:GetAttribute("Credits") or 0
       if cred<TITAN_FEE then
-       say(pl,"Titan Mega-Yard lease requires 2,500 SC.") return
+       say(pl,"Titan Mega-Yard lease requires "..tostring(TITAN_FEE).." SC.") return
       end
       pl:SetAttribute("Credits",cred-TITAN_FEE)
       pl:SetAttribute("TitanLeased",true)
       bays[n].owner=pl owned[pl]=n bays[n].bayIndex=n bays[n].isTitan=true
       pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
       setBayLabel(n,pl.Name) setRegistryBayAttr(n,pl.Name) syncCoopAttrs(n)
-      say(pl,"TITAN MEGA-YARD 17 LEASED (-2,500 SC)! 25×15×35 grid & 3× payouts active!")
+      say(pl,"TITAN MEGA-YARD 17 LEASED (-"..tostring(TITAN_FEE).." SC)! 25×15×35 grid & bonus payouts active!")
      else
       bays[n].owner=pl owned[pl]=n bays[n].bayIndex=n bays[n].isTitan=(n==17)
       pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)

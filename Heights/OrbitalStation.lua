@@ -98,7 +98,7 @@ local BAY_X_OFFSETS = { -135, -45, 45, 135 }
 local TITAN_BAY_INDEX = 17
 local TITAN_X_OFFSET = 260
 local TITAN_Z_OFFSET = -195
-local TITAN_LEASE_FEE = 2500
+local TITAN_LEASE_FEE = 12000
 local REGISTRY_Z_OFFSET = -115
 
 -- Build initial metadata before __call so callers can inspect coordinates immediately

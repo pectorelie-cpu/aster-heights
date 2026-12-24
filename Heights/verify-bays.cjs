@@ -224,10 +224,10 @@ end
 do
  local tycoon,tr=guest(303)
  tr.Position=V(2200,2654,-3312)
- tycoon:SetAttribute("Credits",2499)
+ tycoon:SetAttribute("Credits",11999)
  send(tycoon,"Claim",17)
- assert(not tycoon.attrs.Bay and not tycoon.attrs.TitanLeased,"Bay 17 must require 2,500 SC")
- tycoon:SetAttribute("Credits",3000)
+ assert(not tycoon.attrs.Bay and not tycoon.attrs.TitanLeased,"Bay 17 must require 12,000 SC")
+ tycoon:SetAttribute("Credits",12500)
  send(tycoon,"Claim",17)
  assert(tycoon.attrs.Bay==17 and tycoon.attrs.TitanLeased and tycoon.attrs.Credits==500,"Bay 17 paid lease failed")
  tr.Position=V(2200,2654,-3505)
