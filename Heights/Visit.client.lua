@@ -792,8 +792,8 @@ local function profileMenu(dev)
      local b=ui(body,q[1],q[2],32,q[3],28,q[6])
      b.Font=Enum.Font.GothamBold b.TextSize=10 corner(b,2) glassBtn(b,q[5],q[4],q[5] and "fff1d6" or nil)
     end
-    local all9999Btn=ui(body,"GIVE 9999 ALL BLOCKS (105)",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
-    all9999Btn.Font=Enum.Font.GothamBold all9999Btn.TextSize=11 corner(all9999Btn,2)
+    local all9999Btn=ui(body,"ALL 115 BLOCKS → 9999 + CONSUMABLES",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
+    all9999Btn.Font=Enum.Font.GothamBold all9999Btn.TextSize=10 corner(all9999Btn,2)
     glassBtn(all9999Btn,true,"ffd46a","fff4d4")
     all9999Btn.BackgroundColor3=C("2c220a") all9999Btn.BackgroundTransparency=.12
     local coffeePackBtn=ui(body,"+2kg ALBA & JAVA COFFEE",356,64,236,28,function()account:FireServer("DevTool","CoffeePack")end)
@@ -809,6 +809,7 @@ local function profileMenu(dev)
      {"LIFE","Life","7ec8e3"},
      {"IND","Industry","d2a97e"},
      {"PIPES","Pipes","ffb967"},
+     {"DECOR","Decor","ff9ed2"},
      {"LOG","Logic","c6a4ff"},
     }
     local pillBtns={}
@@ -843,8 +844,9 @@ local function profileMenu(dev)
      if capitalBlocks and capitalBlocks.blocks then
       for _,spec in ipairs(capitalBlocks.blocks) do
        local isPipeSpec=(spec.isPipe==true) or (spec.id>=101 and spec.id<=105)
-       if not catId or (catId=="Pipes" and isPipeSpec) or (catId~="Pipes" and spec.cat==catId) then
-        table.insert(list,{id=spec.id,name=spec.name,accent=spec.accent or "84f5ed"})
+       local isDecorSpec=(spec.isDecor==true) or (spec.id>=106 and spec.id<=115)
+       if not catId or (catId=="Pipes" and isPipeSpec) or (catId=="Decor" and isDecorSpec) or (catId~="Pipes" and catId~="Decor" and spec.cat==catId) then
+        table.insert(list,{id=spec.id,name=spec.name,accent=isDecorSpec and "ff9ed2" or (spec.accent or "84f5ed")})
        end
       end
      else
@@ -877,7 +879,7 @@ local function profileMenu(dev)
     local pillW=math.floor((592-pillGap*(#CAT_PILLS-1))/#CAT_PILLS)
     for i,p in CAT_PILLS do
      local pb=ui(body,p[1],(i-1)*(pillW+pillGap),97,pillW,22,function()populateBlocks(p[2])end)
-     pb.Font=Enum.Font.GothamBold pb.TextSize=9 corner(pb,2)
+     pb.Font=Enum.Font.GothamBold pb.TextSize=8 corner(pb,2)
      pillBtns[i]=pb
     end
     populateBlocks(devCatFilter)
@@ -1847,7 +1849,7 @@ do
   local hooks={}
   local frame=Instance.new("Frame",gui)
   frame.Name="InventoryDrawer"
-  frame.Size=UDim2.fromOffset(660,604)
+  frame.Size=UDim2.fromOffset(660,688)
   frame.AnchorPoint=Vector2.new(.5,.5)
   frame.Position=UDim2.fromScale(.5,.5)
   frame.BackgroundColor3=C("060d14")
@@ -1858,7 +1860,7 @@ do
   accentBar(frame,"84f5ed",.1,"top")
   local sc=Instance.new("UIScale",frame)
   local vp=workspace.CurrentCamera.ViewportSize
-  sc.Scale=math.min(1.14,vp.X/700,vp.Y/644)
+  sc.Scale=math.min(1.12,vp.X/700,vp.Y/724)
   invFrame=frame
   frame.Destroying:Connect(function()
    for _,h in hooks do h:Disconnect() end
@@ -1907,7 +1909,7 @@ do
   end)
   eqBtn.Modal=true eqBtn.Font=Enum.Font.GothamBold eqBtn.TextSize=12
   corner(eqBtn,2)
-  local footer=ui(frame,"",24,578,612,16)
+  local footer=ui(frame,"",24,664,612,16)
   footer.BackgroundTransparency=1 footer.Font=Enum.Font.GothamMedium footer.TextSize=10
   footer.TextColor3=C("6a8394")
   invRefreshTools=function()
@@ -1925,7 +1927,7 @@ do
    tcStroke.Transparency=eq and .32 or .68
    tcBar.BackgroundColor3=C(eq and acc or "4a6170")
    tcBar.BackgroundTransparency=eq and .06 or .45
-   footer.Text=string.format("I / X CLOSE   •   [1] HANDS   •   [2] %s   •   LMB MINE ORE",getToolShort(spec))
+   footer.Text=string.format("I / X CLOSE   •   [1] HANDS   •   [2] %s   •   RMB / USE CONSUMABLES",getToolShort(spec))
   end
   invRefreshTools()
 
@@ -2031,9 +2033,141 @@ do
   wdBtn.Modal=true wdBtn.Font=Enum.Font.GothamBold wdBtn.TextSize=10 corner(wdBtn,2)
   glassBtn(wdBtn,false,"ffb971","ffe0b2")
 
-  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital & Pipe Blocks 18..105 + Companion Bots)
-  local modHead=secHead("SHIPYARD MODULES (17 CORE)",24,332,368)
-  local botReadout=secHead("COMPANION BOTS   0 / 3",396,332,240,Enum.TextXAlignment.Right)
+  -- Section 2C: CONSUMABLES (Right-Click or click USE to consume)
+  secHead("CONSUMABLES  •  RIGHT-CLICK TO USE",24,332,368)
+  local consReadout=secHead("0 OWNED",396,332,240,Enum.TextXAlignment.Right)
+  consReadout.TextColor3=C("ff9ed2")
+
+  local consScroll=Instance.new("ScrollingFrame",frame)
+  consScroll.Position=UDim2.fromOffset(24,350)
+  consScroll.Size=UDim2.fromOffset(612,88)
+  consScroll.CanvasSize=UDim2.new(0,0,0,0)
+  consScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+  consScroll.ScrollBarThickness=4
+  consScroll.ScrollBarImageColor3=C("ff9ed2")
+  consScroll.BackgroundColor3=C("0a1520")
+  consScroll.BackgroundTransparency=.45
+  consScroll.BorderSizePixel=0
+  corner(consScroll,2)
+  hairline(consScroll,"84f5ed",.84)
+  local consGrid=Instance.new("UIGridLayout",consScroll)
+  consGrid.CellSize=UDim2.fromOffset(296,39)
+  consGrid.CellPadding=UDim2.fromOffset(8,4)
+  consGrid.SortOrder=Enum.SortOrder.LayoutOrder
+  local consPad=Instance.new("UIPadding",consScroll)
+  consPad.PaddingLeft=UDim.new(0,4)
+  consPad.PaddingRight=UDim.new(0,8)
+  consPad.PaddingTop=UDim.new(0,3)
+  consPad.PaddingBottom=UDim.new(0,3)
+
+  local consEmpty=ui(frame,"Visit Vending or Coffee Street Food to stock up",24,350,612,88)
+  consEmpty.BackgroundTransparency=1
+  consEmpty.Font=Enum.Font.GothamMedium
+  consEmpty.TextSize=11
+  consEmpty.TextColor3=C("6a8394")
+  consEmpty.Visible=false
+  consEmpty.ZIndex=3
+
+  local consList=catalog.consumables or {}
+  local consCards={}
+  local function refreshConsumables()
+   local ownedCount=0
+   local totalUnits=0
+   for idx,item in ipairs(consList) do
+    local n=math.floor(tonumber(pl:GetAttribute(item.key)) or 0)
+    local entry=consCards[item.key]
+    if n>0 then
+     ownedCount+=1
+     totalUnits+=n
+     if not entry then
+      local acc=item.accent or "84f5ed"
+      local card=Instance.new("TextButton",consScroll)
+      card.LayoutOrder=idx
+      card.Size=UDim2.fromOffset(296,39)
+      card.Text=""
+      card.AutoButtonColor=false
+      card.Modal=true
+      card.Active=true
+      card.BackgroundColor3=C("0d1c29")
+      card.BackgroundTransparency=.18
+      card.BorderSizePixel=0
+      corner(card,2)
+      hairline(card,acc,.56)
+      accentBar(card,acc,.06,"left")
+
+      local iName=ui(card,item.name,10,4,196,15)
+      iName.BackgroundTransparency=1
+      iName.Font=Enum.Font.GothamBold
+      iName.TextSize=11
+      iName.TextColor3=C("f2f6fa")
+      iName.TextXAlignment=Enum.TextXAlignment.Left
+      iName.TextTruncate=Enum.TextTruncate.AtEnd
+
+      local iCnt=ui(card,"×"..tostring(n),208,4,34,15)
+      iCnt.BackgroundTransparency=1
+      iCnt.Font=Enum.Font.GothamBold
+      iCnt.TextSize=11
+      iCnt.TextColor3=C(acc)
+      iCnt.TextXAlignment=Enum.TextXAlignment.Right
+
+      local iDesc=ui(card,item.desc or "",10,21,232,14)
+      iDesc.BackgroundTransparency=1
+      iDesc.Font=Enum.Font.GothamMedium
+      iDesc.TextSize=9
+      iDesc.TextColor3=C(acc):Lerp(C("dce6ef"),.42)
+      iDesc.TextXAlignment=Enum.TextXAlignment.Left
+      iDesc.TextTruncate=Enum.TextTruncate.AtEnd
+
+      local function useItem()
+       if (tonumber(pl:GetAttribute(item.key)) or 0)<=0 then return end
+       signal:FireServer("UseConsumable",item.key)
+       if life and life.sound then life.sound("Cup") end
+      end
+
+      card.MouseButton2Click:Connect(useItem)
+
+      local useBtn=Instance.new("TextButton",card)
+      useBtn.Position=UDim2.fromOffset(248,8)
+      useBtn.Size=UDim2.fromOffset(42,23)
+      useBtn.Text="USE"
+      useBtn.Font=Enum.Font.GothamBold
+      useBtn.TextSize=10
+      useBtn.TextColor3=C("08131a")
+      useBtn.BackgroundColor3=C(acc)
+      useBtn.BackgroundTransparency=.12
+      useBtn.BorderSizePixel=0
+      useBtn.Modal=true
+      useBtn.AutoButtonColor=true
+      useBtn.ZIndex=2
+      corner(useBtn,2)
+      useBtn.Activated:Connect(useItem)
+
+      entry={card=card,count=iCnt}
+      consCards[item.key]=entry
+     end
+     entry.count.Text="×"..tostring(n)
+    elseif entry then
+     entry.card:Destroy()
+     consCards[item.key]=nil
+    end
+   end
+   consEmpty.Visible=(ownedCount==0)
+   if ownedCount>0 then
+    consReadout.Text=string.format("%d TYPES  •  ×%d",ownedCount,totalUnits)
+    consReadout.TextColor3=C("66e896")
+   else
+    consReadout.Text="0 OWNED"
+    consReadout.TextColor3=C("7f9aad")
+   end
+  end
+  for _,item in ipairs(consList) do
+   table.insert(hooks,pl:GetAttributeChangedSignal(item.key):Connect(refreshConsumables))
+  end
+  refreshConsumables()
+
+  -- Section 3: SHIPYARD MODULES (Core 1..17 + owned Capital, Pipe & Decor Blocks 18..115 + Companion Bots)
+  local modHead=secHead("SHIPYARD MODULES (17 CORE)",24,448,368)
+  local botReadout=secHead("COMPANION BOTS   0 / 3",396,448,240,Enum.TextXAlignment.Right)
   botReadout.TextColor3=C("9ab8c9")
   local function syncBots()
    local n=tonumber(pl:GetAttribute("CompanionBots")) or 0
@@ -2044,8 +2178,8 @@ do
   table.insert(hooks,pl:GetAttributeChangedSignal("CompanionBots"):Connect(syncBots))
 
   local modScroll=Instance.new("ScrollingFrame",frame)
-  modScroll.Position=UDim2.fromOffset(24,350)
-  modScroll.Size=UDim2.fromOffset(612,222)
+  modScroll.Position=UDim2.fromOffset(24,466)
+  modScroll.Size=UDim2.fromOffset(612,190)
   modScroll.CanvasSize=UDim2.new(0,0,0,0)
   modScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
   modScroll.ScrollBarThickness=4
@@ -2060,21 +2194,60 @@ do
   modPad.PaddingRight=UDim.new(0,10)
   modPad.PaddingBottom=UDim.new(0,4)
 
+  local function getModuleSizeBadge(k,spec)
+   local isDecor=(spec and spec.isDecor==true) or (k>=106 and k<=115)
+   local label
+   if capitalBlocks and capitalBlocks.sizeLabel then
+    label=capitalBlocks.sizeLabel(spec or k)
+   elseif spec and spec.decorSize then
+    label=spec.decorSize
+   elseif spec and spec.scale=="micro" then
+    label="MICRO"
+   elseif spec then
+    local sx,sy,sz=spec.sx or 1,spec.sy or 1,spec.sz or 1
+    if sx==sy and sy==sz then
+     label=tostring(sx).."×"..tostring(sz)
+    else
+     label=tostring(sx).."×"..tostring(sy).."×"..tostring(sz)
+    end
+   else
+    label="1×1"
+   end
+   local badgeCol
+   if isDecor then
+    badgeCol="ff9ed2"
+   elseif label=="MICRO" then
+    badgeCol="68ede7"
+   elseif string.find(label,"3×") then
+    badgeCol="c6a4ff"
+   elseif string.find(label,"2×") then
+    badgeCol="ffb971"
+   else
+    badgeCol="84f5ed"
+   end
+   return label,badgeCol,isDecor
+  end
+
   local modTiles={}
   local function updateModHeader()
-   local capOwned,pipeOwned=0,0
-   for k=18,105 do
+   local capOwned,pipeOwned,decorOwned=0,0,0
+   for k=18,115 do
     if (tonumber(pl:GetAttribute("Stock"..k)) or 0)>0 then
-     if k>=101 then pipeOwned+=1 else capOwned+=1 end
+     local spec=getBlockSpec(k)
+     if (spec and spec.isDecor==true) or (k>=106 and k<=115) then
+      decorOwned+=1
+     elseif (spec and spec.isPipe==true) or (k>=101 and k<=105) then
+      pipeOwned+=1
+     else
+      capOwned+=1
+     end
     end
    end
-   if pipeOwned>0 then
-    modHead.Text=string.format("SHIPYARD MODULES  •  17 CORE + %d CAP + %d PIPES",capOwned,pipeOwned)
-   elseif capOwned>0 then
-    modHead.Text=string.format("SHIPYARD MODULES  •  17 CORE + %d CAPITAL",capOwned)
-   else
-    modHead.Text="SHIPYARD MODULES (17 CORE)"
-   end
+   local parts={"17 CORE"}
+   if capOwned>0 then table.insert(parts,capOwned.." CAP") end
+   if pipeOwned>0 then table.insert(parts,pipeOwned.." PIPES") end
+   if decorOwned>0 then table.insert(parts,decorOwned.." DECOR") end
+   modHead.Text=#parts>1 and ("SHIPYARD MODULES  •  "..table.concat(parts," + ")) or "SHIPYARD MODULES (17 CORE)"
   end
   local function ensureModTile(k)
    local entry=modTiles[k]
@@ -2090,18 +2263,37 @@ do
    if not entry then
     local spec=getBlockSpec(k)
     local name=(spec and spec.name) or (MODULES[k] and MODULES[k][1]) or ("Block #"..k)
-    local acc=(spec and spec.accent) or "84f5ed"
+    local sizeText,badgeCol,isDecor=getModuleSizeBadge(k,spec)
+    local acc=isDecor and "ff9ed2" or ((spec and spec.accent) or "84f5ed")
     local tile=Instance.new("Frame",modScroll)
     tile.LayoutOrder=k
     tile.Size=UDim2.fromOffset(194,40)
     tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.32 tile.BorderSizePixel=0
     corner(tile,2)
     local st=hairline(tile,acc,.80)
-    local mName=ui(tile,name,10,0,144,40)
+    if isDecor then accentBar(tile,"ff9ed2",.14,"left") end
+    local mName=ui(tile,name,8,3,144,18)
     mName.BackgroundTransparency=1 mName.Font=Enum.Font.GothamMedium mName.TextSize=11
     mName.TextTruncate=Enum.TextTruncate.AtEnd
-    mName.TextColor3=C("dce6ef") mName.TextXAlignment=Enum.TextXAlignment.Left
-    local mCount=ui(tile,"0",154,0,30,40)
+    mName.TextColor3=C(isDecor and "ffe6f3" or "dce6ef") mName.TextXAlignment=Enum.TextXAlignment.Left
+    local badgeW=#sizeText>=5 and 40 or 30
+    local szBadge=ui(tile,sizeText,8,22,badgeW,14)
+    szBadge.BackgroundColor3=C(badgeCol):Lerp(C("060d14"),.78)
+    szBadge.BackgroundTransparency=.08
+    szBadge.Font=Enum.Font.GothamBold szBadge.TextSize=8
+    szBadge.TextColor3=C(badgeCol)
+    corner(szBadge,2)
+    hairline(szBadge,badgeCol,.35)
+    if isDecor then
+     local dTag=ui(tile,"DECOR",8+badgeW+4,22,36,14)
+     dTag.BackgroundColor3=C("ff9ed2"):Lerp(C("060d14"),.80)
+     dTag.BackgroundTransparency=.12
+     dTag.Font=Enum.Font.GothamBold dTag.TextSize=7
+     dTag.TextColor3=C("ff9ed2")
+     corner(dTag,2)
+     hairline(dTag,"ff9ed2",.45)
+    end
+    local mCount=ui(tile,"0",152,0,34,40)
     mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=13
     mCount.TextXAlignment=Enum.TextXAlignment.Right
     entry={tile=tile,st=st,count=mCount,acc=acc}
@@ -2111,7 +2303,7 @@ do
    entry.count.TextColor3=C(n>0 and entry.acc or "5c7282")
    entry.st.Transparency=n>0 and .60 or .84
   end
-  for k=1,105 do
+  for k=1,115 do
    ensureModTile(k)
    table.insert(hooks,pl:GetAttributeChangedSignal("Stock"..k):Connect(function()
     ensureModTile(k)

@@ -1,4 +1,4 @@
-return {
+local origins={
  suits={{"Survey","e6e3d8","26323d"},{"Salvage","e07b39","202a34"},{"Abyss","1c7c94","121e2b"},{"Eclipse","2b2738","b08cff"}},
  devParts={{"Cockpit",0,"Cockpits",4,2},{"Reactor",0,"Reactors",3,3},{"Gyroscope",0,"Gyros",3,4}},
  products={
@@ -60,5 +60,19 @@ channels={
   {key="JavaGround",name="Java Ground Espresso",origin="JAVA-7",sellPerKg=880,unit="g",color="66f5d5"},
   {key="JavaInfused",name="Java Bio-Crystal Reserve",origin="JAVA-7",sellPerKg=1760,unit="g",color="c6a4ff"}
  },
- station={name="AETHERIA",center={2200,2650,-3200},padRadius=240,bonus=1.15}
+ station={name="AETHERIA",center={2200,2650,-3200},padRadius=240,bonus=1.15},
+ consumables={
+  {key="CyberEspresso",name="Cyber-Espresso Can",price=12,max=20,heal=15,speed=22,jump=nil,dur=25,tag="Vending",accent="84f5ed",desc="+15 HP • +Speed Boost (25s)"},
+  {key="MedGelCoffee",name="Aster Med-Latte Shot",price=18,max=20,heal=45,speed=nil,jump=nil,dur=0,tag="Vending",accent="66e896",desc="+45 HP Instant Heal"},
+  {key="CaramelEnergyBar",name="Caffeinated Ration Bar",price=10,max=20,heal=30,speed=nil,jump=nil,dur=0,tag="Vending",accent="ffb971",desc="+30 HP Instant Heal"},
+  {key="NitroColdBrew",name="Zero-G Nitro Cold Brew",price=30,max=20,heal=35,speed=24,jump=6.2,dur=22,tag="Vending",accent="c6a4ff",desc="+35 HP • Max Speed & Jump (22s)"},
+  {key="CoffeePizza",name="Roast & Slice Coffee Pizza",price=25,max=20,heal=65,speed=20,jump=nil,dur=30,tag="Pizza",accent="ffb971",desc="+65 HP • Espresso Speed (30s)"},
+  {key="CoffeeBurger",name="Brew & Burger Mocha Smash",price=22,max=20,heal=55,speed=18,jump=6.8,dur=30,tag="Burger",accent="ff9ed2",desc="+55 HP • Mocha Jump Boost (30s)"},
+ }
 }
+local consumableByKey={}
+for _,item in origins.consumables do
+ consumableByKey[item.key]=item
+end
+origins.consumableByKey=consumableByKey
+return origins

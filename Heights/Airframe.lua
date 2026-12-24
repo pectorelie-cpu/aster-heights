@@ -1,5 +1,6 @@
 local A={}
 local CB
+local MAX_BLOCK_ID=115
 local FALLBACK_SIZE={
  [2]={1,2,1},[59]={1,2,1},[60]={2,2,2},
  [33]={3,2,1},
@@ -7,7 +8,8 @@ local FALLBACK_SIZE={
  [76]={2,2,2},[80]={2,2,2},[90]={2,2,2},[93]={2,2,2},
  [45]={3,3,3},[52]={3,3,3},
  [38]={2,1,1},[39]={2,1,1},[40]={2,1,1},[54]={2,1,1},[56]={2,1,1},
- [63]={2,1,1},[85]={2,1,1},[87]={2,1,1},[91]={2,2,1},[94]={2,2,1},[95]={2,2,1}
+ [63]={2,1,1},[85]={2,1,1},[87]={2,1,1},[91]={2,2,1},[94]={2,2,1},[95]={2,2,1},
+ [111]={2,1,2},[112]={2,1,2},[113]={2,2,2},[114]={2,1,2},[115]={2,1,2}
 }
 local HELM={[2]=true,[59]=true,[60]=true}
 local ENCLOSED_HELM={[2]=true,[60]=true}
@@ -40,9 +42,14 @@ local function baseSize(kind)
   end
   if type(cb.get)=="function" then
    local spec=cb.get(kind)
-   local sz=type(spec)=="table" and spec.size
-   if type(sz)=="table" and #sz>=3 then return sz[1],sz[2],sz[3] end
-   if typeof and typeof(sz)=="Vector3" then return sz.X,sz.Y,sz.Z end
+   if type(spec)=="table" then
+    if type(spec.sx)=="number" and type(spec.sy)=="number" and type(spec.sz)=="number" then
+     return spec.sx,spec.sy,spec.sz
+    end
+    local sz=spec.size
+    if type(sz)=="table" and #sz>=3 then return sz[1],sz[2],sz[3] end
+    if typeof and typeof(sz)=="Vector3" then return sz.X,sz.Y,sz.Z end
+   end
   end
  end
  local f=FALLBACK_SIZE[kind]
@@ -88,7 +95,7 @@ function A.validate(blocks)
  for i,v in blocks do
   local kind=v[4]
   local rot=v[5]
-  if type(kind)~="number" or kind%1~=0 or kind<1 or kind>105 then return nil,"Invalid module type." end
+  if type(kind)~="number" or kind%1~=0 or kind<1 or kind>MAX_BLOCK_ID then return nil,"Invalid module type." end
   if rot~=nil and (type(rot)~="number" or rot%1~=0 or rot<0 or rot>3) then return nil,"Invalid module rotation." end
   if HELM[kind] then helmCount+=1 pilot=i end
   if PROPULSION[kind] then propCount+=1 end

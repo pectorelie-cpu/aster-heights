@@ -465,11 +465,11 @@ return function(signal)
   for k=1,17 do
    if used[k] then left[k]-=used[k] end
   end
-  -- Check any capital blocks (18..105) referenced in blocks or placedCache, plus starter pipes (101..104)
+  -- Check any capital blocks (18..115) referenced in blocks or placedCache, plus starter pipes (101..104)
   local seenCap={[101]=true,[102]=true,[103]=true,[104]=true}
-  for k in used do if k>=18 and k<=105 then seenCap[k]=true end end
+  for k in used do if k>=18 and k<=115 then seenCap[k]=true end end
   if b and b.placedCache then
-   for k in b.placedCache do if k>=18 and k<=105 then seenCap[k]=true end end
+   for k in b.placedCache do if k>=18 and k<=115 then seenCap[k]=true end end
   end
   for k in seenCap do
    left[k]=capTotalOwned(pl,b,k)-(used[k] or 0)
@@ -663,10 +663,10 @@ return function(signal)
    for k=1,17 do
     if left[k]~=nil then b.owner:SetAttribute("Stock"..k,left[k]) end
    end
-   -- Delta-tracked Stock18..105 without double-subtraction
+   -- Delta-tracked Stock18..115 without double-subtraction
    local newCache={}
    local newLast={}
-   for k=18,105 do
+   for k=18,115 do
     if left[k]~=nil then
      local rem=math.max(0,left[k])
      b.owner:SetAttribute("Stock"..k,rem)
@@ -1255,7 +1255,7 @@ return function(signal)
   if action=="Edit" then
    if not nearDeck() or type(v)~="table" then return end
    local lim=gridLimits(i)
-   for j,k in {lim[1],lim[2],lim[3],105} do
+   for j,k in {lim[1],lim[2],lim[3],115} do
     local a=v[j]
     if type(a)~="number" or a%1~=0 or math.abs(a)>k or (j%2==0 and a<0) then return end
    end
@@ -1345,7 +1345,7 @@ return function(signal)
    local cleanPlan={}
    for _,block in plan do
     if type(block)~="table" or (#block~=4 and #block~=5) then return end
-    for j,max in {lim[1],lim[2],lim[3],105} do
+    for j,max in {lim[1],lim[2],lim[3],115} do
      local a=block[j]
      if type(a)~="number" or a%1~=0 or math.abs(a)>max or (j==2 and a<0) or (j==4 and a<=0) then return end
     end

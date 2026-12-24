@@ -121,7 +121,40 @@ handler(back,"Sell","JavaRoasted",100)
 assert(back.JavaRoasted==0 and back.Credits==jb+math.ceil(0.1*440*1.15),"JavaRoasted 100g orbital sell failed")
 atOrbital=false
 handler(back,"DevTool","AllBlocks9999")
-assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.ToolTier==4,"AllBlocks9999 failed")
+assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.ToolTier==4,"AllBlocks9999 failed")
+assert((back.CyberEspresso or 0)>=10 and (back.CoffeePizza or 0)>=10 and (back.CoffeeBurger or 0)>=10,"AllBlocks9999 consumables failed")
+-- Test BuyItem and atomic BuyCart (decor 1x1 #106, decor 2x2 #111, CoffeePizza, CyberEspresso)
+local buyer=guest(88) register(buyer)
+handler(buyer,1,2,1)
+buyer:SetAttribute("Credits",500)
+local _origFFC2=workspace.FindFirstChild
+workspace.FindFirstChild=function(self,name)
+ if name=="SelfOrderKiosk" or name=="PizzaTablet" or name=="BurgerTablet" or name=="VendingTerminal" then return {Position=location} end
+ return _origFFC2(self,name)
+end
+-- Single BuyItem
+handler(buyer,"BuyItem","CyberEspresso",2)
+assert(buyer.CyberEspresso==2 and buyer.Credits==500-2*12,"BuyItem failed")
+-- Atomic BuyCart rollback on insufficient credits (cost: 140 + 650 + 25 = 815 > 476)
+local beforeCred=buyer.Credits
+handler(buyer,"BuyCart",{
+ {type="block",id=106,qty=1},
+ {type="block",id=111,qty=1},
+ {type="item",id="CoffeePizza",qty=1},
+})
+assert(buyer.Credits==beforeCred and (buyer.Stock106 or 0)==0 and (buyer.Stock111 or 0)==0 and (buyer.CoffeePizza or 0)==0,"BuyCart should roll back atomically when underfunded")
+-- Fund and commit BuyCart
+buyer:SetAttribute("Credits",buyer.Credits+1000)
+local preCartCred=buyer.Credits
+handler(buyer,"BuyCart",{
+ {type="block",id=106,qty=1},
+ {type="block",id=111,qty=1},
+ {type="item",id="CoffeePizza",qty=2},
+ {type="item",id="CyberEspresso",qty=1},
+})
+local expectedCost=140+650+2*25+12
+assert(buyer.Credits==preCartCred-expectedCost and buyer.Stock106==1 and buyer.Stock111==1 and buyer.CoffeePizza==2 and buyer.CyberEspresso==3,"BuyCart atomic commit failed")
+workspace.FindFirstChild=_origFFC2
 handler(back,"Reset") assert(not back.respawn) handler(back,"Reset") assert(back.respawn and not back.Faction)
 close(back)
 local clean=guest(8) register(clean)

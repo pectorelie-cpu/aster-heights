@@ -45,11 +45,11 @@ local OS=(function()
 ${load('OrbitalStation')}
 end)()
 
--- 1. Verify exact 105 unique blocks across 8 categories (incl. 5 Conveyor Pipes 101..105)
+-- 1. Verify exact 115 unique blocks across 8 categories (incl. 5 Conveyor Pipes 101..105 + 10 Decor 106..115)
 assert(#CB.categories==8,"expected 8 categories")
-assert(#CB.blocks==105,"expected EXACTLY 105 blocks, got "..#CB.blocks)
+assert(#CB.blocks==115,"expected EXACTLY 115 blocks, got "..#CB.blocks)
 local seenCats={}
-for i=1,105 do
+for i=1,115 do
  local sp=CB.get(i)
  assert(sp and sp.id==i and type(sp.name)=="string" and sp.price>0,"invalid block "..i)
  seenCats[sp.cat]=true
@@ -57,6 +57,19 @@ end
 for i=101,105 do
  local sp=CB.get(i)
  assert(sp.isPipe and sp.conveyor and sp.role=="pipe","pipe block "..i.." missing flags")
+end
+for i=106,115 do
+ local sp=CB.get(i)
+ assert(sp.isDecor and sp.role=="decor","decor block "..i.." missing flags")
+ if i<=110 then
+  assert(sp.decorSize=="1×1" and CB.sizeLabel(i)=="1×1","decor block "..i.." should be 1×1")
+ else
+  assert(sp.decorSize=="2×2" and CB.sizeLabel(i)=="2×2","decor block "..i.." should be 2×2")
+ end
+ local count=0
+ local function partFn() count+=1 return Instance.new("Part") end
+ CB.sculpt(i,0,0,0,0,partFn)
+ assert(count>=1,"decor block "..i.." did not sculpt any parts")
 end
 for _,cat in CB.categories do assert(seenCats[cat.id],"empty category "..cat.id) end
 -- 1b. Verify pure-Luau Conveyor Graph BFS
@@ -161,6 +174,6 @@ assert((shipPl:GetAttribute("RefinedAlloy") or 0)>=1,"Refinery should produce Re
 assert((shipPl:GetAttribute("JavaRoasted") or 0)==100 and (shipPl:GetAttribute("JavaRaw") or 0)==0,"XL Roaster should roast 1000g JavaRaw -> 100g JavaRoasted")
 assert((shipPl:GetAttribute("AlbaRoasted") or 0)==100 and (shipPl:GetAttribute("AlbaRaw") or 0)==0,"XL Roaster should roast 1000g AlbaRaw -> 100g AlbaRoasted")
 
-print("Capital: 105 blocks (incl. 5 pipes), conveyor BFS, relaxed Airframe, 3D flood-fill pressurization, Aetheria, ShipWeapons & 1000g->100g Alba/Java coffee OK")
+print("Capital: 115 blocks (incl. 5 pipes + 10 1x1/2x2 decor), conveyor BFS, relaxed Airframe, 3D flood-fill pressurization, Aetheria, ShipWeapons & 1000g->100g Alba/Java coffee OK")
 `)
 try{cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})}finally{fs.unlinkSync(file)}

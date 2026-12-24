@@ -842,6 +842,423 @@ if not server then
  task.spawn(discoverPipBots)
  table.insert(residents,stepPipBots)
 end
+
+-- Stationary client-side animator & floating bubbles for Aster Valley VendorBots (Vendor_Pizza / Vendor_Burger).
+local vendorBots={}
+if not server then
+ local VENDOR_CONFIG={
+  Pizza={
+   header="ROAST & SLICE  •  PIZZA BOT",
+   border="ffb971",
+   lines={
+    "Hot Espresso Pizza! Tap the counter tablet!",
+    "Roast & Slice — +65 HP & Speed Boost!",
+    "Fresh out of the roaster oven!",
+   },
+  },
+  Burger={
+   header="BREW & BURGER  •  CHEF BOT",
+   border="84f5ed",
+   lines={
+    "Mocha Smash Burgers! Order on the tablet!",
+    "Brew & Burger — +55 HP & Jump Boost!",
+    "Sizzling coffee glaze on every patty!",
+   },
+  },
+ }
+ local VENDOR_PARTS={"VendorTorso","VendorHead","VendorArmL","VendorArmR","VendorAnt1","VendorAnt2"}
+
+ local function vendorKind(model)
+  local attr=model:GetAttribute("VendorBot")
+  if type(attr)=="string" then
+   if string.find(attr,"Burger",1,true) then return "Burger" end
+   if string.find(attr,"Pizza",1,true) then return "Pizza" end
+  end
+  if string.find(model.Name,"Burger",1,true) then return "Burger" end
+  return "Pizza"
+ end
+
+ local function makeVendorBubble(adornee,cfg)
+  local ok,gui=pcall(function()
+   local bb=Instance.new("BillboardGui")
+   bb.Name="VendorBubble"
+   bb.Adornee=adornee
+   bb.Size=UDim2.new(0,310,0,72)
+   bb.StudsOffset=V(0,3.4,0)
+   bb.AlwaysOnTop=false
+   bb.LightInfluence=0
+   bb.MaxDistance=48
+   bb.Enabled=false
+   local frame=Instance.new("Frame",bb)
+   frame.Size=UDim2.fromScale(1,1)
+   frame.BackgroundColor3=C("0d1924")
+   frame.BackgroundTransparency=.14
+   frame.BorderSizePixel=0
+   local corner=Instance.new("UICorner",frame)
+   corner.CornerRadius=UDim.new(0,10)
+   local stroke=Instance.new("UIStroke",frame)
+   stroke.Color=C(cfg.border)
+   stroke.Thickness=1.5
+   stroke.Transparency=.22
+   local hdr=Instance.new("TextLabel",frame)
+   hdr.Name="Header"
+   hdr.BackgroundTransparency=1
+   hdr.Position=UDim2.new(0,12,0,6)
+   hdr.Size=UDim2.new(1,-24,0,15)
+   hdr.Font=Enum.Font.GothamBold
+   hdr.TextSize=11
+   hdr.TextXAlignment=Enum.TextXAlignment.Left
+   hdr.TextColor3=C(cfg.border)
+   hdr.Text=cfg.header
+   local txt=Instance.new("TextLabel",frame)
+   txt.Name="Line"
+   txt.BackgroundTransparency=1
+   txt.Position=UDim2.new(0,12,0,22)
+   txt.Size=UDim2.new(1,-24,1,-28)
+   txt.Font=Enum.Font.GothamMedium
+   txt.TextSize=13
+   txt.TextWrapped=true
+   txt.TextXAlignment=Enum.TextXAlignment.Left
+   txt.TextYAlignment=Enum.TextYAlignment.Top
+   txt.TextColor3=C("e9f0ea")
+   txt.Text=""
+   bb.Parent=adornee
+   return {bb=bb,label=txt,lastText=""}
+  end)
+  return ok and gui or nil
+ end
+
+ local function readRestCF(part)
+  local cf=part:GetAttribute("RestCF")
+  if typeof(cf)=="CFrame" then return cf end
+  return part.CFrame
+ end
+
+ local function cacheVendorPart(bot,part)
+  if not part or not part:IsA("BasePart") then return end
+  local name=part.Name
+  for _,pname in ipairs(VENDOR_PARTS) do
+   if name==pname then
+    local restCF=readRestCF(part)
+    local entry={part=part,restCF=restCF,size=part.Size,extras={}}
+    if pname=="VendorArmL" or pname=="VendorArmR" then
+     entry.pivot=restCF*F(0,part.Size.Y*.42,0)
+     entry.offset=entry.pivot:ToObjectSpace(restCF)
+    elseif pname=="VendorHead" then
+     entry.pivot=restCF*F(0,-part.Size.Y*.35,0)
+     entry.offset=entry.pivot:ToObjectSpace(restCF)
+    elseif pname=="VendorAnt1" or pname=="VendorAnt2" then
+     entry.pivot=restCF*F(0,-part.Size.Y*.45,0)
+     entry.offset=entry.pivot:ToObjectSpace(restCF)
+    end
+    bot.parts[pname]=entry
+    if pname=="VendorTorso" then
+     bot.origin=restCF.Position
+     bot.refCF=restCF
+    elseif pname=="VendorHead" and not bot.origin then
+     bot.origin=restCF.Position-V(0,1.6,0)
+     bot.refCF=restCF
+    end
+    return
+   end
+  end
+  -- Anchored un-welded tool/accessory parts parented under or prefixed by an arm/head name.
+  if not part.Anchored then return end
+  local ownerName
+  local parent=part.Parent
+  if parent and parent:IsA("BasePart") then
+   for _,pname in ipairs(VENDOR_PARTS) do
+    if parent.Name==pname then ownerName=pname break end
+   end
+  end
+  if not ownerName then
+   for _,pname in ipairs({"VendorArmR","VendorArmL","VendorHead"}) do
+    if string.sub(name,1,#pname)==pname and name~=pname then
+     ownerName=pname
+     break
+    end
+   end
+  end
+  if not ownerName then
+   if string.find(name,"Peel",1,true) or string.find(name,"Spatula",1,true) then
+    ownerName="VendorArmR"
+   end
+  end
+  if ownerName and bot.parts[ownerName] then
+   local owner=bot.parts[ownerName]
+   local accRest=readRestCF(part)
+   local already=false
+   for _,ex in ipairs(owner.extras) do
+    if ex.part==part then already=true break end
+   end
+   if not already then
+    table.insert(owner.extras,{part=part,rel=owner.restCF:ToObjectSpace(accRest)})
+   end
+  elseif ownerName then
+   table.insert(bot.pendingExtras,{part=part,ownerName=ownerName})
+  end
+ end
+
+ local function flushVendorExtras(bot)
+  if #bot.pendingExtras==0 then return end
+  local remain={}
+  for _,item in ipairs(bot.pendingExtras) do
+   local owner=bot.parts[item.ownerName]
+   if owner and item.part.Parent then
+    local accRest=readRestCF(item.part)
+    table.insert(owner.extras,{part=item.part,rel=owner.restCF:ToObjectSpace(accRest)})
+   elseif item.part.Parent then
+    table.insert(remain,item)
+   end
+  end
+  bot.pendingExtras=remain
+ end
+
+ local function applyPartWithExtras(entry,newCF)
+  entry.part.CFrame=newCF
+  local extras=entry.extras
+  if #extras>0 then
+   for _,ex in ipairs(extras) do
+    if ex.part and ex.part.Parent and ex.part.Anchored then
+     ex.part.CFrame=newCF*ex.rel
+    end
+   end
+  end
+ end
+
+ local function registerVendorBot(model)
+  if not model or not model:IsA("Model") or not model:GetAttribute("VendorBot") then return end
+  if vendorBots[model] then return end
+  local kind=vendorKind(model)
+  local cfg=VENDOR_CONFIG[kind] or VENDOR_CONFIG.Pizza
+  local okPivot,pivot=pcall(function() return model:GetPivot() end)
+  local bot={
+   model=model,
+   kind=kind,
+   cfg=cfg,
+   parts={},
+   pendingExtras={},
+   origin=okPivot and pivot.Position or nil,
+   refCF=okPivot and pivot or nil,
+   seed=(kind=="Pizza" and 0.4 or 2.9),
+   bubbleOffset=(kind=="Pizza" and 0.0 or 3.6),
+   curYaw=0,
+   bubble=nil,
+  }
+  for _,desc in ipairs(model:GetDescendants()) do
+   cacheVendorPart(bot,desc)
+  end
+  flushVendorExtras(bot)
+  local adornee=(bot.parts.VendorHead and bot.parts.VendorHead.part)
+   or (bot.parts.VendorTorso and bot.parts.VendorTorso.part)
+   or model.PrimaryPart
+   or model:FindFirstChildWhichIsA("BasePart",true)
+  if adornee then
+   bot.bubble=makeVendorBubble(adornee,cfg)
+  end
+  model.DescendantAdded:Connect(function(desc)
+   if not bot.model.Parent then return end
+   cacheVendorPart(bot,desc)
+   flushVendorExtras(bot)
+   if not bot.bubble then
+    local a=(bot.parts.VendorHead and bot.parts.VendorHead.part)
+     or (bot.parts.VendorTorso and bot.parts.VendorTorso.part)
+     or model.PrimaryPart
+    if a then bot.bubble=makeVendorBubble(a,cfg) end
+   end
+  end)
+  vendorBots[model]=bot
+ end
+
+ local connectedValleys={}
+ local function hookValley(valley)
+  if not valley or connectedValleys[valley] then return end
+  connectedValleys[valley]=true
+  for _,inst in ipairs(valley:GetDescendants()) do
+   if inst:IsA("Model") and inst:GetAttribute("VendorBot") then
+    registerVendorBot(inst)
+   end
+  end
+  valley.DescendantAdded:Connect(function(inst)
+   if inst:IsA("Model") and inst:GetAttribute("VendorBot") then
+    registerVendorBot(inst)
+   end
+  end)
+ end
+
+ local function discoverVendorBots()
+  local map=workspace:FindFirstChild("Map")
+  if not map then
+   map=workspace:WaitForChild("Map",30)
+  end
+  if not map then return end
+  local valley=map:FindFirstChild("Aster Valley")
+  if valley then
+   hookValley(valley)
+  end
+  map.ChildAdded:Connect(function(ch)
+   if ch.Name=="Aster Valley" then
+    hookValley(ch)
+   end
+  end)
+  if not valley then
+   local waited=map:WaitForChild("Aster Valley",30)
+   if waited then hookValley(waited) end
+  end
+ end
+
+ local function stepVendorBots(localRoot,dt)
+  if not next(vendorBots) then return end
+  dt=math.min(dt or (1/60),.1)
+  local now=os.clock()
+  local myPos=localRoot.Position
+  local lerpA=1-math.exp(-dt*6.5)
+
+  for model,bot in pairs(vendorBots) do
+   if not model.Parent then
+    vendorBots[model]=nil
+   else
+    local origin=bot.origin
+    if not origin then
+     local okP,pv=pcall(function() return model:GetPivot() end)
+     if okP then origin=pv.Position bot.origin=origin bot.refCF=bot.refCF or pv end
+    end
+    if origin then
+     local dxM,dyM,dzM=myPos.X-origin.X,myPos.Y-origin.Y,myPos.Z-origin.Z
+     local distSq=dxM*dxM+dyM*dyM+dzM*dzM
+     if distSq>120*120 then
+      if bot.bubble and bot.bubble.bb and bot.bubble.bb.Enabled then
+       bot.bubble.bb.Enabled=false
+      end
+     else
+      local dist=math.sqrt(distSq)
+      local seed=bot.seed
+      local near18=dist<=18
+      local near16=dist<=16
+
+      -- Subtle idle torso bob & sway.
+      local swayBob=math.sin(now*2.0+seed)*.05
+      local swayRoll=math.sin(now*1.3+seed)*.025
+      local swayYaw=math.sin(now*.85+seed)*.03
+      local torsoEntry=bot.parts.VendorTorso
+      if torsoEntry and torsoEntry.part.Parent then
+       local newTorso=torsoEntry.restCF*F(0,swayBob,0)*A(0,swayYaw,swayRoll)
+       applyPartWithExtras(torsoEntry,newTorso)
+      end
+
+      -- Head tracking toward local player within 18 studs.
+      local targetYaw=0
+      if near18 and bot.refCF then
+       local localTarget=bot.refCF:PointToObjectSpace(myPos)
+       targetYaw=math.clamp(math.atan2(localTarget.X,localTarget.Z),-1.05,1.05)
+      else
+       targetYaw=.14*math.sin(now*.7+seed)
+      end
+      bot.curYaw+=(targetYaw-bot.curYaw)*lerpA
+      local headPitch=.045*math.sin(now*(near16 and 3.1 or 1.4)+seed)
+      local headRot=A(headPitch,bot.curYaw,swayRoll*.5)
+      local headEntry=bot.parts.VendorHead
+      local headBaseCF
+      if headEntry and headEntry.part.Parent then
+       headBaseCF=F(0,swayBob,0)*headEntry.pivot*headRot
+       applyPartWithExtras(headEntry,headBaseCF*headEntry.offset)
+      end
+
+      -- Subtle antenna wobble.
+      local antAmp=near16 and .18 or .09
+      local ant1=bot.parts.VendorAnt1
+      if ant1 and ant1.part.Parent then
+       local a1=A(math.sin(now*4.2+seed)*antAmp,0,math.cos(now*3.7+seed)*antAmp)
+       local antCF
+       if headBaseCF and headEntry then
+        local relPivot=headEntry.pivot:ToObjectSpace(ant1.pivot)
+        antCF=headBaseCF*relPivot*a1*ant1.offset
+       else
+        antCF=F(0,swayBob,0)*ant1.pivot*a1*ant1.offset
+       end
+       applyPartWithExtras(ant1,antCF)
+      end
+      local ant2=bot.parts.VendorAnt2
+      if ant2 and ant2.part.Parent then
+       local a2=A(-math.sin(now*4.7+seed+.8)*antAmp,0,-math.cos(now*4.1+seed)*antAmp)
+       local antCF
+       if headBaseCF and headEntry then
+        local relPivot=headEntry.pivot:ToObjectSpace(ant2.pivot)
+        antCF=headBaseCF*relPivot*a2*ant2.offset
+       else
+        antCF=F(0,swayBob,0)*ant2.pivot*a2*ant2.offset
+       end
+       applyPartWithExtras(ant2,antCF)
+      end
+
+      -- Left arm: welcoming wave when player is within 16 studs, gentle idle sway otherwise.
+      local armL=bot.parts.VendorArmL
+      if armL and armL.part.Parent then
+       local rxL,rzL
+       if near16 then
+        rxL=-2.25+.08*math.sin(now*3.2+seed)
+        rzL=.32+.36*math.sin(now*6.8+seed)
+       else
+        rxL=.10*math.sin(now*1.7+seed)
+        rzL=.05*math.cos(now*1.3+seed)
+       end
+       local armLCF=F(0,swayBob,0)*armL.pivot*A(rxL,0,rzL)*armL.offset
+       applyPartWithExtras(armL,armLCF)
+      end
+
+      -- Right arm: Pizza peel lift/tilt arcs OR Burger rhythmic spatula-flip.
+      local armR=bot.parts.VendorArmR
+      if armR and armR.part.Parent then
+       local rxR,ryR,rzR=0,0,0
+       if bot.kind=="Pizza" then
+        local energy=near16 and 1.25 or 0.9
+        rxR=-.58+.32*math.sin(now*2.1*energy+seed)
+        ryR=.16*math.cos(now*1.35+seed)
+        rzR=-.12+.16*math.sin(now*1.75+seed)
+       else
+        local wave=math.sin(now*2.6+seed)
+        local flip=math.max(0,math.sin(now*2.6+seed))
+        local flipPulse=flip*flip*flip
+        rxR=-.46-.48*flipPulse+.08*wave
+        ryR=.12*math.sin(now*1.6+seed)
+        rzR=-.10+.42*flipPulse
+       end
+       local armRCF=F(0,swayBob,0)*armR.pivot*A(rxR,ryR,rzR)*armR.offset
+       applyPartWithExtras(armR,armRCF)
+      end
+
+      -- Periodic floating speech bubble (hidden when player > 45 studs).
+      local bubble=bot.bubble
+      if bubble and bubble.bb then
+       if dist>45 then
+        if bubble.bb.Enabled then bubble.bb.Enabled=false end
+       else
+        local lines=bot.cfg.lines
+        local cycle=7.5
+        local t=now+bot.bubbleOffset
+        local show=(t%cycle)<5.0
+        if show then
+         local idx=(math.floor(t/cycle)%#lines)+1
+         local line=lines[idx]
+         if bubble.lastText~=line then
+          bubble.lastText=line
+          bubble.label.Text=line
+         end
+         if not bubble.bb.Enabled then bubble.bb.Enabled=true end
+        else
+         if bubble.bb.Enabled then bubble.bb.Enabled=false end
+        end
+       end
+      end
+     end
+    end
+   end
+  end
+ end
+
+ task.spawn(discoverVendorBots)
+ table.insert(residents,stepVendorBots)
+end
 function life.active(on)
  if on==hotel then return end
  hotel=on

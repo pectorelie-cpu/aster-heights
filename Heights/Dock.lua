@@ -7,7 +7,7 @@ local cas=game:GetService("ContextActionService")
 local rep=game:GetService("ReplicatedStorage")
 local V,F,C=Vector3.new,CFrame.new,Color3.fromHex
 local ice,white,gold,red="84f5ed","eef1e8","ffb967","ff6758"
-local amber,green,ghostRed,brass="ffb971","66e896","ff5a52","d99242"
+local amber,green,ghostRed,brass,sakura="ffb971","66e896","ff5a52","d99242","ff9ed2"
 local edit,travel=false,false
 local editMeta=nil
 
@@ -60,12 +60,23 @@ local FALLBACK_BLOCKS={
  {id=103,name="Conveyor Pipe T-Junction",cat="Industry",sx=1,sy=1,sz=1,scale="micro",role="pipe",conveyor=true,isPipe=true,accent="ffb967"},
  {id=104,name="Conveyor 6-Way Hub",cat="Industry",sx=1,sy=1,sz=1,scale="micro",role="pipe",conveyor=true,isPipe=true,accent="ffb967"},
  {id=105,name="Conveyor Sorter / Valve",cat="Industry",sx=1,sy=1,sz=1,scale="micro",role="pipe",conveyor=true,isPipe=true,accent="84f5ed"},
+ {id=106,name="Neon Accent Strip",cat="Command",sx=1,sy=1,sz=1,scale="micro",role="decor",isDecor=true,decorSize="1×1",accent="84f5ed"},
+ {id=107,name="Sakura Bonsai Pod",cat="Command",sx=1,sy=1,sz=1,scale="standard",role="decor",isDecor=true,decorSize="1×1",accent="ff9ed2"},
+ {id=108,name="Holo Art Frame",cat="Command",sx=1,sy=1,sz=1,scale="micro",role="decor",isDecor=true,decorSize="1×1",accent="c6a4ff"},
+ {id=109,name="Crew Lounge Chair",cat="Command",sx=1,sy=1,sz=1,scale="standard",role="decor",isDecor=true,decorSize="1×1",accent="ffb971"},
+ {id=110,name="Wall Gear Locker",cat="Command",sx=1,sy=1,sz=1,scale="standard",role="decor",isDecor=true,decorSize="1×1",accent="84f5ed"},
+ {id=111,name="Captain's Lounge Sofa",cat="Command",sx=2,sy=1,sz=2,scale="large",role="decor",isDecor=true,decorSize="2×2",accent="ffb971"},
+ {id=112,name="Holo Galaxy Table",cat="Command",sx=2,sy=1,sz=2,scale="large",role="decor",isDecor=true,decorSize="2×2",accent="84f5ed"},
+ {id=113,name="Zen Sakura Bio-Dome",cat="Command",sx=2,sy=2,sz=2,scale="large",role="decor",isDecor=true,decorSize="2×2",accent="ff9ed2"},
+ {id=114,name="Espresso Lounge Bar",cat="Command",sx=2,sy=1,sz=2,scale="large",role="decor",isDecor=true,decorSize="2×2",accent="ffb971"},
+ {id=115,name="Starlight Deck Rug",cat="Command",sx=2,sy=1,sz=2,scale="micro",role="decor",isDecor=true,decorSize="2×2",accent="c6a4ff"},
 }
 
--- 9-tab filter list for the E inventory modal (all 105 blocks)
+-- 10-tab filter list for the E inventory modal (all 115 blocks)
 local INV_TABS={
  {id="Structure",label="HULL",color="84f5ed"},
  {id="PIPES",label="PIPES",color="ffb967"},
+ {id="DECOR",label="DECOR",color="ff9ed2"},
  {id="Power",label="PWR",color="66e896"},
  {id="Propulsion",label="PROP",color="ffb967"},
  {id="Command",label="CMD",color="84f5ed"},
@@ -130,6 +141,16 @@ local SHORT_NAMES={
  [103]="Pipe T",
  [104]="Pipe Hub",
  [105]="Pipe Valve",
+ [106]="Neon Strip",
+ [107]="Bonsai Pod",
+ [108]="Holo Frame",
+ [109]="Lounge Chr",
+ [110]="Gear Lckr",
+ [111]="Capt. Sofa",
+ [112]="Holo Table",
+ [113]="Bio-Dome",
+ [114]="Esp. Bar",
+ [115]="Deck Rug",
 }
 
 local function shortName(spec)
@@ -186,12 +207,27 @@ local function isControllable(mKind)
  return mKind==3 or mKind==5 or mKind==9 or mKind==13 or mKind==14 or mKind==15 or mKind==17
 end
 
+local function isDecorSpec(spec)
+ if not spec then return false end
+ return spec.isDecor==true or (spec.id>=106 and spec.id<=115)
+end
+
 local function footprintLabel(spec)
  if not spec then return "1×1" end
+ if CB and CB.sizeLabel then return CB.sizeLabel(spec) end
+ if spec.decorSize then return spec.decorSize end
  if spec.scale=="micro" then return "MICRO" end
  local sx,sy,sz=spec.sx or 1,spec.sy or 1,spec.sz or 1
- if sz>1 then return tostring(sx).."×"..tostring(sy).."×"..tostring(sz) end
- return tostring(sx).."×"..tostring(sy)
+ if sx==sy and sy==sz then return tostring(sx).."×"..tostring(sz) end
+ return tostring(sx).."×"..tostring(sy).."×"..tostring(sz)
+end
+
+local function sizeBadgeColor(spec,label)
+ if isDecorSpec(spec) then return sakura end
+ if label=="MICRO" then return "68ede7" end
+ if string.find(label,"3×") then return "c6a4ff" end
+ if string.find(label,"2×") then return amber end
+ return ice
 end
 
 local function bayMeta(i)
@@ -547,6 +583,9 @@ function D.init(signal,freeze,canResume)
   if spec.isPipe==true then
    table.insert(byTab.PIPES,spec)
   end
+  if isDecorSpec(spec) then
+   table.insert(byTab.DECOR,spec)
+  end
   if byTab[spec.cat] then
    table.insert(byTab[spec.cat],spec)
   end
@@ -734,7 +773,7 @@ function D.init(signal,freeze,canResume)
    local selName=spec and spec.name or ("Block #"..activeKind)
    hud.Text=bayTag.."  •  "..selName.."  •  OUT OF STOCK — BUY AT FOUNDRY OR USE P CHEAT"
    hud.TextColor3=C(amber)
-   hint.Text="1-9 Hotbar  •  E All 105 Blocks  •  R Rotate "..((buildRot%4)*90).."°  •  X Delete  •  V "..camTag.."  •  C Wire  •  B Exit"
+   hint.Text="1-9 Hotbar  •  E All 115 Blocks  •  R Rotate "..((buildRot%4)*90).."°  •  X Delete  •  V "..camTag.."  •  C Wire  •  B Exit"
   else
    local spec=getSpec(activeKind)
    local selName=spec and spec.name or ("Block #"..activeKind)
@@ -742,7 +781,7 @@ function D.init(signal,freeze,canResume)
    hud.Text=bayTag.."  •  "..selName.."  •  ROT "..deg.."°  •  "..camTag
    hud.TextColor3=C(ice)
    if walkMode then
-    hint.Text="LMB Place  •  1-9 Hotbar  •  E All 105 Blocks  •  R Rotate  •  X Delete  •  V Orbit Drone  •  C Wire  •  B Exit"
+    hint.Text="LMB Place  •  1-9 Hotbar  •  E All 115 Blocks  •  R Rotate  •  X Delete  •  V Orbit Drone  •  C Wire  •  B Exit"
    else
     hint.Text="LMB Place  •  A/D Orbit  •  W/S Up/Down  •  Scroll Zoom  •  1-9 Hotbar  •  E Blocks  •  R Rot  •  X Del  •  V Walk  •  B Exit"
    end
@@ -789,7 +828,7 @@ function D.init(signal,freeze,canResume)
   return b,st
  end
 
- local invPill,invPillStroke=makeUtilPill(0,136,"[E] BLOCKS (105)",ice)
+ local invPill,invPillStroke=makeUtilPill(0,136,"[E] BLOCKS (115)",ice)
  local rotPill,rotPillStroke=makeUtilPill(142,102,"[R] ROT: 0°",gold)
  local viewPill,viewPillStroke=makeUtilPill(250,148,"[V] ORBIT DRONE",ice)
  local wirePill,wirePillStroke=makeUtilPill(404,126,"[C] WIRE MODE",ice)
@@ -829,19 +868,23 @@ function D.init(signal,freeze,canResume)
   nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
 
   local fpLbl=Instance.new("TextLabel",btn)
-  fpLbl.BackgroundTransparency=1 fpLbl.Position=UDim2.fromOffset(3,41)
-  fpLbl.Size=UDim2.fromOffset(32,12) fpLbl.Font=Enum.Font.GothamMedium
-  fpLbl.TextSize=8 fpLbl.TextColor3=C("839aa8")
-  fpLbl.TextXAlignment=Enum.TextXAlignment.Left
+  fpLbl.BorderSizePixel=0 fpLbl.Position=UDim2.fromOffset(3,41)
+  fpLbl.Size=UDim2.fromOffset(26,12) fpLbl.Font=Enum.Font.GothamBold
+  fpLbl.TextSize=7 fpLbl.TextColor3=C(ice) fpLbl.BackgroundColor3=C("0d1c29")
+  fpLbl.TextXAlignment=Enum.TextXAlignment.Center
+  Instance.new("UICorner",fpLbl).CornerRadius=UDim.new(0,2)
+  local fpStroke=Instance.new("UIStroke",fpLbl)
+  fpStroke.Thickness=1 fpStroke.Color=C(ice) fpStroke.Transparency=.4
+  fpStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
 
   local stockLbl=Instance.new("TextLabel",btn)
   stockLbl.BackgroundTransparency=1 stockLbl.AnchorPoint=Vector2.new(1,0)
-  stockLbl.Position=UDim2.new(1,-3,0,41) stockLbl.Size=UDim2.fromOffset(32,12)
-  stockLbl.Font=Enum.Font.GothamBold stockLbl.TextSize=9
+  stockLbl.Position=UDim2.new(1,-3,0,41) stockLbl.Size=UDim2.fromOffset(31,12)
+  stockLbl.Font=Enum.Font.GothamBold stockLbl.TextSize=8
   stockLbl.TextXAlignment=Enum.TextXAlignment.Right
 
   slotWidgets[s]={
-   btn=btn,stroke=st,bar=accentBar,num=numLbl,badge=badgeLbl,name=nameLbl,fp=fpLbl,stock=stockLbl,
+   btn=btn,stroke=st,bar=accentBar,num=numLbl,badge=badgeLbl,name=nameLbl,fp=fpLbl,fpStroke=fpStroke,stock=stockLbl,
   }
  end
 
@@ -852,7 +895,7 @@ function D.init(signal,freeze,canResume)
  deletePill.TextColor3=C("ff8d85") deletePill.Modal=true deletePill.AutoButtonColor=false
  local deletePillStroke=styleGlass(deletePill,ghostRed,.22,6)
 
- -- === FULL 105-BLOCK INVENTORY MODAL ([E]) ===
+ -- === FULL 115-BLOCK INVENTORY MODAL ([E]) ===
  local invModal=Instance.new("Frame",gui)
  invModal.AnchorPoint=Vector2.new(.5,.5)
  invModal.Position=UDim2.fromScale(.5,.465)
@@ -868,7 +911,7 @@ function D.init(signal,freeze,canResume)
  invTitle.BackgroundTransparency=1 invTitle.Position=UDim2.fromOffset(18,10)
  invTitle.Size=UDim2.new(1,-160,0,28) invTitle.Font=Enum.Font.GothamBold
  invTitle.TextSize=16 invTitle.TextColor3=C(ice) invTitle.TextXAlignment=Enum.TextXAlignment.Left
- invTitle.Text="BLOCK CATALOG  •  105 BLOCKS" invTitle.ZIndex=9
+ invTitle.Text="BLOCK CATALOG  •  115 BLOCKS" invTitle.ZIndex=9
 
  local invSlotLbl=Instance.new("TextLabel",invModal)
  invSlotLbl.BackgroundTransparency=1 invSlotLbl.AnchorPoint=Vector2.new(1,0)
@@ -885,22 +928,22 @@ function D.init(signal,freeze,canResume)
  invCloseBtn.ZIndex=9
  styleGlass(invCloseBtn,ice,.24,4)
 
- -- 9 Filter Tabs Row
+ -- 10 Filter Tabs Row
  local tabBar=Instance.new("Frame",invModal)
  tabBar.BackgroundTransparency=1 tabBar.BorderSizePixel=0
  tabBar.Position=UDim2.fromOffset(16,44) tabBar.Size=UDim2.new(1,-32,0,32)
  tabBar.ZIndex=9
  local tabLayout=Instance.new("UIListLayout",tabBar)
  tabLayout.FillDirection=Enum.FillDirection.Horizontal
- tabLayout.Padding=UDim.new(0,6)
+ tabLayout.Padding=UDim.new(0,5)
  tabLayout.SortOrder=Enum.SortOrder.LayoutOrder
 
  local tabButtons,tabStrokes={},{}
  for idx,tab in INV_TABS do
   local b=Instance.new("TextButton",tabBar)
   b.LayoutOrder=idx
-  b.Size=UDim2.new(1/9,-6,1,0)
-  b.Text=tab.label b.Font=Enum.Font.GothamBold b.TextSize=12
+  b.Size=UDim2.new(1/#INV_TABS,-5,1,0)
+  b.Text=tab.label b.Font=Enum.Font.GothamBold b.TextSize=11
   b.Modal=true b.AutoButtonColor=false b.ZIndex=9
   tabStrokes[tab.id]=styleGlass(b,tab.color,.22,4)
   tabButtons[tab.id]=b
@@ -959,7 +1002,8 @@ function D.init(signal,freeze,canResume)
    local count=pl:GetAttribute("Stock"..id) or 0
    local locked=isDrillLocked(id)
    local sel=(not deleteMode) and (not wireMode) and (activeSlot==s)
-   local accent=(spec and spec.accent) or ice
+   local isDecor=isDecorSpec(spec)
+   local accent=isDecor and sakura or ((spec and spec.accent) or ice)
 
    w.btn.BackgroundColor3=C(sel and "13313d" or "0a1520")
    w.btn.BackgroundTransparency=sel and .06 or .28
@@ -970,11 +1014,20 @@ function D.init(signal,freeze,canResume)
    w.num.TextColor3=C(sel and ice or "8aa3b0")
    w.name.Text=shortName(spec)
    w.name.TextColor3=C(sel and white or locked and "ffbe85" or count==0 and "738694" or "dce8ec")
-   w.fp.Text=footprintLabel(spec)
+   local fpText=footprintLabel(spec)
+   local fpCol=sizeBadgeColor(spec,fpText)
+   w.fp.Text=fpText
+   w.fp.Size=UDim2.fromOffset(#fpText>=5 and 32 or 24,12)
+   w.fp.TextColor3=C(fpCol)
+   w.fp.BackgroundColor3=C(fpCol):Lerp(C("060d14"),.78)
+   w.fpStroke.Color=C(fpCol)
 
    if locked then
     w.badge.Text="T4"
     w.badge.TextColor3=C(amber)
+   elseif isDecor then
+    w.badge.Text="DECOR"
+    w.badge.TextColor3=C(sakura)
    elseif spec and spec.conveyor==true then
     w.badge.Text="● PIPE"
     w.badge.TextColor3=C(brass)
@@ -1047,8 +1100,9 @@ function D.init(signal,freeze,canResume)
    local count=pl:GetAttribute("Stock"..id) or 0
    local locked=isDrillLocked(id)
    local cur=hotbar[activeSlot]==id
+   local isDecor=isDecorSpec(spec)
    cw.btn.BackgroundColor3=C(cur and "143440" or "0b1621")
-   cw.stroke.Color=C(cur and ice or locked and amber or (spec.accent or ice))
+   cw.stroke.Color=C(cur and ice or locked and amber or (isDecor and sakura) or (spec.accent or ice))
    cw.stroke.Thickness=cur and 1.8 or 1
    cw.stroke.Transparency=cur and .08 or (locked and .25 or .62)
    cw.stock.Text="x"..tostring(count)
@@ -1113,7 +1167,8 @@ function D.init(signal,freeze,canResume)
 
   local list=byTab[activeTab] or {}
   for idx,spec in list do
-   local accent=spec.accent or ice
+   local isDecor=isDecorSpec(spec)
+   local accent=isDecor and sakura or (spec.accent or ice)
    local card=Instance.new("TextButton",invGrid)
    card.LayoutOrder=idx
    card.Text="" card.Modal=true card.AutoButtonColor=false
@@ -1129,26 +1184,47 @@ function D.init(signal,freeze,canResume)
    nameLbl.Size=UDim2.new(1,-16,0,34) nameLbl.Font=Enum.Font.GothamBold
    nameLbl.TextSize=12 nameLbl.TextWrapped=true nameLbl.TextXAlignment=Enum.TextXAlignment.Left
    nameLbl.TextYAlignment=Enum.TextYAlignment.Top
-   nameLbl.TextColor3=C(white) nameLbl.Text=spec.name nameLbl.ZIndex=10
+   nameLbl.TextColor3=C(isDecor and "ffe6f3" or white) nameLbl.Text=spec.name nameLbl.ZIndex=10
 
-   -- Footprint badge
+   -- Colored Size Badge (1×1, 2×2, 2×1×2, 3×3, MICRO)
+   local fpText=footprintLabel(spec)
+   local fpCol=sizeBadgeColor(spec,fpText)
+   local fpW=#fpText>=5 and 46 or 38
    local fpLbl=Instance.new("TextLabel",card)
    fpLbl.BorderSizePixel=0 fpLbl.Position=UDim2.fromOffset(10,48)
-   fpLbl.Size=UDim2.fromOffset(44,18) fpLbl.Font=Enum.Font.GothamBold
-   fpLbl.TextSize=9 fpLbl.Text=footprintLabel(spec)
-   fpLbl.TextColor3=C("a7c2ce") fpLbl.BackgroundColor3=C("122230")
+   fpLbl.Size=UDim2.fromOffset(fpW,18) fpLbl.Font=Enum.Font.GothamBold
+   fpLbl.TextSize=9 fpLbl.Text=fpText
+   fpLbl.TextColor3=C(fpCol) fpLbl.BackgroundColor3=C(fpCol):Lerp(C("060d14"),.78)
    fpLbl.ZIndex=10
    Instance.new("UICorner",fpLbl).CornerRadius=UDim.new(0,3)
+   local fpStroke=Instance.new("UIStroke",fpLbl)
+   fpStroke.Thickness=1 fpStroke.Color=C(fpCol) fpStroke.Transparency=.35
+   fpStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+
+   -- Sakura DECOR pill on decoration blocks (106..115)
+   if isDecor then
+    local decorLbl=Instance.new("TextLabel",card)
+    decorLbl.BorderSizePixel=0 decorLbl.Position=UDim2.fromOffset(10+fpW+5,48)
+    decorLbl.Size=UDim2.fromOffset(42,18) decorLbl.Font=Enum.Font.GothamBold
+    decorLbl.TextSize=8 decorLbl.Text="DECOR"
+    decorLbl.TextColor3=C(sakura) decorLbl.BackgroundColor3=C(sakura):Lerp(C("060d14"),.80)
+    decorLbl.ZIndex=10
+    Instance.new("UICorner",decorLbl).CornerRadius=UDim.new(0,3)
+    local dStroke=Instance.new("UIStroke",decorLbl)
+    dStroke.Thickness=1 dStroke.Color=C(sakura) dStroke.Transparency=.4
+    dStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+   end
 
    -- Brass PIPE dot if spec.conveyor == true
    if spec.conveyor==true then
+    local px=10+fpW+6
     local pipeDot=Instance.new("Frame",card)
-    pipeDot.Position=UDim2.fromOffset(59,53) pipeDot.Size=UDim2.fromOffset(8,8)
+    pipeDot.Position=UDim2.fromOffset(px,53) pipeDot.Size=UDim2.fromOffset(8,8)
     pipeDot.BackgroundColor3=C(brass) pipeDot.BorderSizePixel=0 pipeDot.ZIndex=10
     Instance.new("UICorner",pipeDot).CornerRadius=UDim.new(1,0)
 
     local pipeTxt=Instance.new("TextLabel",card)
-    pipeTxt.BackgroundTransparency=1 pipeTxt.Position=UDim2.fromOffset(69,48)
+    pipeTxt.BackgroundTransparency=1 pipeTxt.Position=UDim2.fromOffset(px+10,48)
     pipeTxt.Size=UDim2.fromOffset(30,18) pipeTxt.Font=Enum.Font.GothamBold
     pipeTxt.TextSize=8 pipeTxt.Text="PIPE" pipeTxt.TextColor3=C(brass)
     pipeTxt.TextXAlignment=Enum.TextXAlignment.Left pipeTxt.ZIndex=10

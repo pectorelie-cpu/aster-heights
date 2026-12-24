@@ -25,7 +25,7 @@ if game.GameId>0 then
 end
 local profiles={}
 local api={}
-local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
+local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CyberEspresso","MedGelCoffee","CaramelEnergyBar","NitroColdBrew","CoffeePizza","CoffeeBurger"}
 local STARTER_CAP={[18]=2,[32]=1,[34]=2,[101]=8,[102]=4,[103]=2,[104]=2}
 local LEGACY_STARTER={
  Plates=2,Cockpits=1,Reactors=1,Gyros=1,Retro=2,
@@ -33,7 +33,7 @@ local LEGACY_STARTER={
  Batteries=1,Generators=0,CrewSeats=0,Roasters=0,
  Infusers=0,Spotlights=0,Wings=0,ShieldCaps=0
 }
-local MAX_BLOCK_ID=105
+local MAX_BLOCK_ID=115
 local MAX_CAP_STOCK=9999
 local MAX_SLOTS=4
 local CAPITAL_KIT={
@@ -296,20 +296,55 @@ local function dist(a,b)
  local d=a-b
  return math.sqrt(d.X*d.X+d.Y*d.Y+d.Z*d.Z)
 end
-local function near(p,name)
+local KIOSK_NAMES={"PartsTerminal","MiningTerminal","CapitalFoundry","ArmoryTerminal","SelfOrderKiosk","VendingTerminal","PizzaTablet","BurgerTablet"}
+local KIOSK_SET={}
+for _,kName in KIOSK_NAMES do KIOSK_SET[kName]=true end
+local function instPos(inst)
+ if not inst then return nil end
+ if type(inst.IsA)=="function" then
+  if inst:IsA("BasePart") then return inst.Position end
+  if inst:IsA("Model") and inst.PrimaryPart then return inst.PrimaryPart.Position end
+  return nil
+ end
+ return inst.Position
+end
+local function checkContainer(container,nameSet,pos)
+ if not container then return false end
+ if type(container.GetDescendants)=="function" then
+  for _,inst in container:GetDescendants() do
+   if nameSet[inst.Name] then
+    local p=instPos(inst)
+    if p and dist(pos,p)<=14 then return true end
+   end
+  end
+ elseif type(container.FindFirstChild)=="function" then
+  for name in nameSet do
+   local inst=container:FindFirstChild(name,true)
+   local p=instPos(inst)
+   if p and dist(pos,p)<=14 then return true end
+  end
+ end
+ return false
+end
+local function nearSet(p,nameSet)
  local c=p.Character local root=c and c.PrimaryPart
  if not root or root.Anchored or c:GetAttribute("Flying") then return false end
+ local pos=root.Position
  local map=workspace:FindFirstChild("Map")
- local city=map and map:FindFirstChild("Exchange")
- local a=city and city:FindFirstChild(name,true)
- if a and a.Position and dist(root.Position,a.Position)<=10 then return true end
- local shop=workspace:FindFirstChild("MiningShop")
- local b=shop and shop:FindFirstChild(name,true)
- if b and b.Position and dist(root.Position,b.Position)<=10 then return true end
- local orb=workspace:FindFirstChild("OrbitalStation")
- local o=orb and orb:FindFirstChild(name,true)
- if o and o.Position and dist(root.Position,o.Position)<=10 then return true end
+ if map then
+  if checkContainer(map:FindFirstChild("Exchange"),nameSet,pos) then return true end
+  if checkContainer(map:FindFirstChild("Aster Valley"),nameSet,pos) then return true end
+  if checkContainer(map:FindFirstChild("Aster Hotel"),nameSet,pos) then return true end
+ end
+ if checkContainer(workspace:FindFirstChild("MiningShop"),nameSet,pos) then return true end
+ if checkContainer(workspace:FindFirstChild("OrbitalStation"),nameSet,pos) then return true end
  return false
+end
+local function near(p,name)
+ return nearSet(p,{[name]=true})
+end
+local function nearAnyKiosk(p)
+ return nearSet(p,KIOSK_SET)
 end
 event.OnServerEvent:Connect(function(p,action,n,s)
  local r=profiles[p]
@@ -334,7 +369,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
  elseif action=="Buy" or action=="Grant" then
   if not valid(n,#catalog.products+(action=="Grant" and #catalog.devParts or 0)) then return end
   if action=="Grant" then if not r.dev then return end
-  elseif not (near(p,"PartsTerminal") or near(p,"MiningTerminal") or near(p,"CapitalFoundry") or near(p,"ArmoryTerminal")) then return end
+  elseif not nearAnyKiosk(p) then return end
   local item=catalog.products[n] or catalog.devParts[n-#catalog.products]
   if action=="Buy" and item[6] and (p:GetAttribute("ToolTier") or 1)<item[6] then
    tell(p,"Unlock Mk-III Quantum Extractor (Tier 4) first") return
@@ -353,7 +388,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   local isGrant=action=="GrantBlock"
   if isGrant then
    if not r.dev then return end
-  elseif not (near(p,"PartsTerminal") or near(p,"MiningTerminal") or near(p,"CapitalFoundry") or near(p,"ArmoryTerminal")) then return end
+  elseif not nearAnyKiosk(p) then return end
   local info=blockInfo(n)
   if not info then
    if not isGrant or n<18 then tell(p,"Block unavailable") return end
@@ -387,6 +422,100 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    syncCapStock(p,r,n)
    tell(p,info.name.." added"..(add>1 and (" (x"..add..")") or ""))
   end
+ elseif action=="BuyItem" then
+  if not nearAnyKiosk(p) then return end
+  local item=type(n)=="string" and catalog.consumableByKey and catalog.consumableByKey[n]
+  if not item then return end
+  local qty=s==nil and 1 or s
+  if not valid(qty,20) then return end
+  local cur=number(p:GetAttribute(n))
+  if cur+qty>item.max then tell(p,"Capacity reached") return end
+  local cost=item.price*qty
+  if cash<cost then tell(p,"Insufficient credits") return end
+  p:SetAttribute("Credits",cash-cost)
+  p:SetAttribute(n,cur+qty)
+  tell(p,item.name.." ×"..qty.." added   •   -"..cost.." SC")
+ elseif action=="BuyCart" then
+  if not nearAnyKiosk(p) then return end
+  if type(n)~="table" or #n<1 or #n>30 then tell(p,"Invalid order") return end
+  local blockReq={}
+  local itemReq={}
+  for i=1,#n do
+   local entry=n[i]
+   if type(entry)~="table" or not valid(entry.qty,99) then
+    tell(p,"Invalid order item") return
+   end
+   if entry.type=="block" then
+    if not valid(entry.id,MAX_BLOCK_ID) then tell(p,"Invalid order item") return end
+    local curReq=blockReq[entry.id] or 0
+    if curReq+entry.qty>MAX_CAP_STOCK then tell(p,"Capacity reached") return end
+    blockReq[entry.id]=curReq+entry.qty
+   elseif entry.type=="item" then
+    if type(entry.id)~="string" or not (catalog.consumableByKey and catalog.consumableByKey[entry.id]) then
+     tell(p,"Invalid order item") return
+    end
+    local curReq=itemReq[entry.id] or 0
+    if curReq+entry.qty>MAX_CAP_STOCK then tell(p,"Capacity reached") return end
+    itemReq[entry.id]=curReq+entry.qty
+   else
+    tell(p,"Invalid order item") return
+   end
+  end
+  local toolTier=p:GetAttribute("ToolTier") or 1
+  local totalCost=0
+  local totalCount=0
+  local blockPlan={}
+  for id,qty in blockReq do
+   local info=blockInfo(id)
+   if not info or info.devOnly or type(info.price)~="number" or info.price<0 then
+    tell(p,"Invalid order item") return
+   end
+   if info.requiresTool and toolTier<info.requiresTool then
+    tell(p,"Unlock Mk-III Quantum Extractor (Tier "..info.requiresTool..") first") return
+   end
+   if id<=17 and info.leg then
+    local cur=p:GetAttribute(info.leg[3]) or 0
+    if cur+qty>info.max then tell(p,info.name.." capacity reached") return end
+   else
+    local cur=r.capInv[tostring(id)] or 0
+    local maxCap=math.min(MAX_CAP_STOCK,info.max)
+    if cur+qty>maxCap then tell(p,info.name.." capacity reached") return end
+   end
+   table.insert(blockPlan,{id=id,qty=qty,info=info})
+   totalCost+=info.price*qty
+   totalCount+=qty
+  end
+  for key,qty in itemReq do
+   local item=catalog.consumableByKey[key]
+   local cur=number(p:GetAttribute(key))
+   if cur+qty>item.max then tell(p,item.name.." capacity reached") return end
+   totalCost+=item.price*qty
+   totalCount+=qty
+  end
+  if totalCost<0 then tell(p,"Invalid order") return end
+  if cash<totalCost then
+   tell(p,"Insufficient credits (need "..totalCost.." SC)") return
+  end
+  p:SetAttribute("Credits",cash-totalCost)
+  for _,b in blockPlan do
+   local id,qty,info=b.id,b.qty,b.info
+   if id<=17 and info.leg then
+    local attr=info.leg[3]
+    local cur=p:GetAttribute(attr) or 0
+    p:SetAttribute(attr,cur+qty)
+    local stock="Stock"..id
+    p:SetAttribute(stock,(p:GetAttribute(stock) or 0)+qty)
+   else
+    local key=tostring(id)
+    local cur=r.capInv[key] or 0
+    r.capInv[key]=cur+qty
+    syncCapStock(p,r,id)
+   end
+  end
+  for key,qty in itemReq do
+   p:SetAttribute(key,number(p:GetAttribute(key))+qty)
+  end
+  tell(p,"Order complete   /   "..totalCount.." items   •   -"..totalCost.." SC")
  elseif action=="UpgradeTool" then
   if r.dev and n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
@@ -480,7 +609,12 @@ event.OnServerEvent:Connect(function(p,action,n,s)
     r.capInv[tostring(k)]=MAX_CAP_STOCK-(STARTER_CAP[k] or 0)
     syncCapStock(p,r,k)
    end
-   tell(p,"All 105 blocks set to 9999! Tool Tier 4 unlocked.")
+   if catalog.consumables then
+    for _,item in catalog.consumables do
+     p:SetAttribute(item.key,math.max(number(p:GetAttribute(item.key)),10))
+    end
+   end
+   tell(p,"All 115 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
   elseif n=="CoffeePack" then
    p:SetAttribute("AlbaRaw",math.min(1000000000,(p:GetAttribute("AlbaRaw") or 0)+2000))
    p:SetAttribute("JavaRaw",math.min(1000000000,(p:GetAttribute("JavaRaw") or 0)+2000))

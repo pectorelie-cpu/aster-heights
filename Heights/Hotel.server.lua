@@ -34,6 +34,23 @@ end
 signal.OnServerEvent:Connect(Hotel.controlSuite)
 local lastDig={}
 local lastPropInteract={}
+local lastConsume={}
+local CONSUMABLE_KEYS={"CyberEspresso","MedGelCoffee","CaramelEnergyBar","NitroColdBrew","CoffeePizza","CoffeeBurger"}
+local function getConsumable(itemKey)
+ local byKey=catalog and catalog.consumableByKey
+ if not byKey then
+  local rs=game:GetService("ReplicatedStorage")
+  local mod=rs:FindFirstChild("Origins")
+  if mod then
+   local ok,m=pcall(require,mod)
+   if ok and type(m)=="table" and type(m.consumableByKey)=="table" then
+    catalog=m
+    byKey=m.consumableByKey
+   end
+  end
+ end
+ return byKey and byKey[itemKey] or nil
+end
 local buffTokens={}
 local interactables={}
 local oreNodes={}
@@ -170,21 +187,6 @@ local function buildInteractables()
   interactables[id]={pos=pos,cost=cost or 0,kind=kind,meta=meta}
   registered+=1
  end
- local function streetFoodPos(offset,fallback)
-  return resolvePos(function()
-   local p=findByName("StreetFoodCorner",fallback)
-   if p and (p-fallback).Magnitude<=16 then return p+offset end
-   return fallback
-  end,fallback)
- end
- -- Vending Kiosks (2)
- local vendWestFb=Vector3.new(-27.5,1604.4,-24.7)
- registerProp("VendingKiosk_West",resolvePos(function() return findByName("VendingKiosk_West",vendWestFb) end,vendWestFb),Vector3.new(3.6,6.2,3.6),"BUY CYBER-ESPRESSO","VENDING KIOSK  •  +SPEED","ffb971",10,"Vending")
- local vendEastFb=Vector3.new(87.8,1604.4,-87.0)
- registerProp("VendingKiosk_East",resolvePos(function() return findByName("VendingKiosk_East",vendEastFb) end,vendEastFb),Vector3.new(3.6,6.2,3.6),"BUY CYBER-ESPRESSO","VENDING KIOSK  •  +SPEED","ffb971",10,"Vending")
- -- Street Food Corner (2)
- registerProp("StreetFood_Noodle",streetFoodPos(Vector3.new(-3.5,-1.5,0),Vector3.new(-55.5,1604.5,-26.5)),Vector3.new(5.0,5.2,4.6),"ORDER ASTER NOODLE","STREET FOOD  •  RAMEN BUFF","ffb971",15,"Noodle")
- registerProp("StreetFood_Bao",streetFoodPos(Vector3.new(3.5,-1.5,0),Vector3.new(-48.5,1604.5,-26.5)),Vector3.new(5.0,5.2,4.6),"ORDER ORBIT BAO","STREET FOOD  •  JUMP BUFF","ffb971",12,"Bao")
  -- Outdoor Cafe Pergola (1)
  local cafeFb=Vector3.new(-68.0,1604.9,-75.0)
  registerProp("OutdoorCafePergola",resolvePos(function() return findByName("OutdoorCafePergola",cafeFb) end,cafeFb),Vector3.new(6.5,5.5,6.5),"ORDER SAKURA LATTE","OUTDOOR CAFE  •  +1 KG COFFEE","ff9ed2",10,"Cafe")
@@ -477,6 +479,36 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   end
   return
  end
+ if key=="UseConsumable" then
+  local now=os.clock()
+  if (lastConsume[pl] or 0)+0.8>now then return end
+  if type(on)~="string" then return end
+  local spec=getConsumable(on)
+  if not spec then return end
+  local cur=pl:GetAttribute(on) or 0
+  if cur<1 then return end
+  local c=pl.Character
+  local h=c and c:FindFirstChildOfClass("Humanoid")
+  if not h or h.Health<=0 then return end
+  lastConsume[pl]=now
+  pl:SetAttribute(on,cur-1)
+  local parts={}
+  if spec.heal and spec.heal>0 then
+   h.Health=math.min(h.MaxHealth,h.Health+spec.heal)
+   table.insert(parts,string.format("+%d HP",spec.heal))
+  end
+  if spec.speed and spec.dur and spec.dur>0 then
+   applyBuff(pl,h,"WalkSpeed",spec.speed,spec.dur)
+   table.insert(parts,string.format("+Speed (%ds)",spec.dur))
+  end
+  if spec.jump and spec.dur and spec.dur>0 then
+   applyBuff(pl,h,"JumpHeight",spec.jump,spec.dur)
+   table.insert(parts,string.format("+Jump (%ds)",spec.dur))
+  end
+  local summary=#parts>0 and table.concat(parts," • ") or "Applied"
+  Hotel.message(pl,string.format("Used %s! %s.",spec.name or on,summary),"Cup")
+  return
+ end
  if key=="PropInteract" then
   local now=os.clock()
   if (lastPropInteract[pl] or 0)+0.65>now then return end
@@ -705,6 +737,9 @@ local function join(pl)
  pl:SetAttribute("Stock102",4)
  pl:SetAttribute("Stock103",2)
  pl:SetAttribute("Stock104",2)
+ for _,k in ipairs(CONSUMABLE_KEYS) do
+  if pl:GetAttribute(k)==nil then pl:SetAttribute(k,0) end
+ end
  Hotel.assign(pl)
  task.spawn(function()register(pl)end)
  pl.CharacterAdded:Connect(function(char)
@@ -724,7 +759,7 @@ local function join(pl)
  task.spawn(function()if active[pl] then pl:LoadCharacterAsync() end end)
 end
 players.PlayerAdded:Connect(join)
-players.PlayerRemoving:Connect(function(pl)active[pl]=nil lastDig[pl]=nil lastPropInteract[pl]=nil buffTokens[pl]=nil Hotel.release(pl)end)
+players.PlayerRemoving:Connect(function(pl)active[pl]=nil lastDig[pl]=nil lastPropInteract[pl]=nil lastConsume[pl]=nil buffTokens[pl]=nil Hotel.release(pl)end)
 for _,pl in players:GetPlayers() do join(pl) end
 task.spawn(function()require(script.Parent.Bays)(signal)end)
 task.spawn(function()

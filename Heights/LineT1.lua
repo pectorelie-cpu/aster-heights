@@ -163,20 +163,59 @@ function T.bind(line,count,server,visuals)
  local function passenger(side,id)
   local actor=object("Model","Commuter "..id.." "..side,ensemble)
   local a={side=side,parts={}}
-  local function add(x,y,z,w,h,d,c,lit)
+  local function add(x,y,z,w,h,d,c,lit,rx,ry,rz)
    local p=piece(V(w,h,d),c,lit and Enum.Material.Neon,actor)
-   table.insert(a.parts,{p,F(x,y,z)})
+   table.insert(a.parts,{p,F(x,y,z)*A(rx or 0,ry or 0,rz or 0)})
    return p
   end
-  a.coat=add(0,2.52,0,1.52,1.83,.91,colors[1+(id+side)%#colors])
-  add(0,2.3,.57,1.1,1.41,.4,"283346")
-  local head=add(0,3.98,0,1.42,1.24,1.31,"354754")
+  local visor=((id+side)%2==0) and ice or amber
+  local altVisor=visor==ice and amber or ice
+  local coatHex=colors[1+(id+side)%#colors]
+  local tiDark,tiMid,tiTrim="1b2733","354754","6f8496"
+  -- Pelvis & utility waist belt
+  add(0,1.78,0,1.18,.38,.72,tiDark)
+  add(0,2.02,0,1.32,.18,.80,tiMid)
+  add(0,2.02,-.41,.42,.14,.06,visor,true)
+  -- Layered armored chestplate, glowing core strip & collar gorget
+  a.coat=add(0,2.66,0,1.48,1.18,.86,coatHex)
+  add(0,2.74,-.34,1.24,.76,.30,coatHex,false,.08,0,0)
+  add(0,2.94,-.49,.86,.16,.08,tiTrim)
+  add(0,2.68,-.49,.18,.46,.06,visor,true)
+  add(0,2.52,-.48,.68,.07,.05,visor,true)
+  add(0,3.28,0,1.06,.24,.72,tiDark)
+  add(0,3.34,-.32,.72,.10,.16,tiTrim,false,.22,0,0)
+  -- Sloped shoulder pauldrons with trim accents
+  for _,s in {-1,1} do
+   add(s*.86,3.12,0,.54,.38,.76,coatHex,false,0,0,-s*.32)
+   add(s*.90,3.28,0,.48,.10,.66,tiTrim,false,0,0,-s*.32)
+   add(s*1.00,3.12,-.32,.08,.20,.06,visor,true,0,0,-s*.32)
+  end
+  -- Sleek commuter thruster backpack with dual nozzles & cyan power cell
+  add(0,2.74,.58,1.08,1.12,.42,tiDark)
+  add(0,2.78,.74,.82,.78,.18,tiMid)
+  add(0,2.76,.84,.14,.62,.05,ice,true)
+  for _,s in {-1,1} do
+   add(s*.34,2.22,.62,.26,.30,.28,tiDark)
+   add(s*.34,2.06,.62,.18,.06,.18,ice,true)
+  end
+  -- Sculpted armored droid helmet, brow ridge, dual-tone visor, ear-comm pods & antenna
+  local head=add(0,4.0,0,1.28,1.16,1.24,tiMid)
   if server then head.Shape=Enum.PartType.Ball end
-  add(0,4,-.54,1.18,.38,.32,ink)
-  add(0,4,-.71,.83,.09,.04,ice,true)
+  add(0,4.24,-.22,1.08,.26,.86,coatHex,false,.14,0,0)
+  add(0,4.18,-.58,1.10,.14,.22,tiTrim,false,.16,0,0)
+  add(0,3.92,-.52,1.04,.44,.28,ink)
+  add(0,3.98,-.66,.88,.11,.05,visor,true)
+  add(0,3.84,-.65,.44,.05,.04,altVisor,true)
+  add(0,3.68,-.44,.62,.24,.34,tiDark,false,-.18,0,0)
+  for _,s in {-1,1} do
+   add(s*.68,3.98,.02,.22,.42,.42,tiDark)
+   add(s*.78,3.98,.02,.06,.20,.20,visor,true)
+  end
+  add(.68,4.52,.12,.07,.72,.07,tiTrim,false,-.08,0,-.06)
+  add(.70,4.90,.15,.11,.11,.11,visor,true)
   a.limbs={}
   for _,k in {-1,1} do
-   a.limbs[k]={piece(V(.46,1.64,.52),"32495b",nil,actor),piece(V(.38,1.47,.44),"5a6671",nil,actor)}
+   a.limbs[k]={piece(V(.44,1.62,.50),tiDark,nil,actor),piece(V(.36,1.44,.42),tiMid,nil,actor)}
   end
   return a
  end

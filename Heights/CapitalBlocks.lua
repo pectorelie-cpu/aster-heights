@@ -1,5 +1,5 @@
 -- CapitalBlocks.lua
--- Shared 105-block catalog, pure-Luau spatial, 3D flood-fill pressurization & conveyor network helpers,
+-- Shared 115-block catalog, pure-Luau spatial, 3D flood-fill pressurization & conveyor network helpers,
 -- and parametric Star-Citizen-grade multi-part 3D sculptor for Aster Heights.
 -- Compatible with both Roblox Studio and standalone Luau (tools/luau.exe).
 -- Zero HttpService dependency. Zero raw .Magnitude / .Unit / :Dot() / :Lerp() calls.
@@ -34,11 +34,16 @@ CB.palette = {
  cargo = "b47455",
  white = "fff1d6",
  o2 = "7ec8e3",
+ sakura = "ffb7d5",
+ rose = "e86b99",
+ bark = "5b3e31",
+ leather = "6e473b",
+ water = "56c7e8",
 }
 
 local P = CB.palette
 
--- 8 ordered categories covering all 105 blocks (Pipes 101..105 live in Industry with isPipe=true)
+-- 8 ordered categories covering all 115 blocks (Pipes 101..105 live in Industry with isPipe=true; Decor 106..115 live in Command with isDecor=true)
 CB.categories = {
  {id = "Structure", label = "HULL & DOORS", short = "HULL", color = "84f5ed"},
  {id = "Power", label = "POWER & REACTORS", short = "PWR", color = "66e896"},
@@ -50,7 +55,7 @@ CB.categories = {
  {id = "Logic", label = "LOGIC & ALARMS", short = "LOG", color = "c6a4ff"},
 }
 
--- Complete 105-block catalog (IDs 1..105, unique, no gaps).
+-- Complete 115-block catalog (IDs 1..115, unique, no gaps).
 -- IDs 1..17 preserve 100% backward compatibility with original Bays/Origins/Dock IDs.
 CB.blocks = {
  -- === 1..17 ORIGINAL CORE BLOCKS ===
@@ -177,6 +182,20 @@ CB.blocks = {
  {id=103, name="Conveyor Pipe T-Junction",  cat="Industry", sx=1,sy=1,sz=1, hp=95,  price=120, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.amber},
  {id=104, name="Conveyor 6-Way Hub",        cat="Industry", sx=1,sy=1,sz=1, hp=110, price=160, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.amber},
  {id=105, name="Conveyor Sorter / Valve",   cat="Industry", sx=1,sy=1,sz=1, hp=110, price=240, scale="micro", role="pipe", conveyor=true, isPipe=true, starter=2, accent=P.cyan},
+
+ -- === 106..110 DECORATION 1×1 (Command + isDecor=true) ===
+ {id=106, name="Neon Accent Strip",         cat="Command",  sx=1,sy=1,sz=1, hp=70,  price=140,  mass=4,  max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", accent=P.cyan,   desc="1×1 compact cyberpunk LED trim rail for interiors & corridors."},
+ {id=107, name="Sakura Bonsai Pod",         cat="Command",  sx=1,sy=1,sz=1, hp=80,  price=220,  mass=8,  max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.sakura, desc="1×1 glowing hydroponic mini sakura tree planter."},
+ {id=108, name="Holo Art Frame",            cat="Command",  sx=1,sy=1,sz=1, hp=75,  price=180,  mass=5,  max=9999, scale="micro",    role="decor", isDecor=true, decorSize="1×1", accent=P.violet, desc="1×1 animated space-coffee neon display poster."},
+ {id=109, name="Crew Lounge Chair",         cat="Command",  sx=1,sy=1,sz=1, hp=95,  price=260,  mass=12, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.amber,  desc="1×1 ergonomic titanium & leather shipboard armchair."},
+ {id=110, name="Wall Gear Locker",          cat="Command",  sx=1,sy=1,sz=1, hp=120, price=200,  mass=14, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.cyan,   desc="1×1 illuminated suit & coffee mug storage locker."},
+
+ -- === 111..115 DECORATION 2×2 (Command + isDecor=true) ===
+ {id=111, name="Captain's Lounge Sofa",     cat="Command",  sx=2,sy=1,sz=2, hp=180, price=650,  mass=28, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 wrap-around luxury L-sofa with glowing coffee table."},
+ {id=112, name="Holo Galaxy Table",         cat="Command",  sx=2,sy=1,sz=2, hp=210, price=920,  mass=34, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.cyan,   desc="2×2 holographic star-chart briefing table with orbiting core."},
+ {id=113, name="Zen Sakura Bio-Dome",       cat="Command",  sx=2,sy=2,sz=2, hp=260, price=1450, mass=48, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.sakura, desc="2×2 full-height indoor sakura sanctuary & water planter."},
+ {id=114, name="Espresso Lounge Bar",       cat="Command",  sx=2,sy=1,sz=2, hp=220, price=1100, mass=38, max=9999, scale="large",    role="decor", isDecor=true, decorSize="2×2", accent=P.amber,  desc="2×2 shipboard coffee bar counter with neon espresso rig."},
+ {id=115, name="Starlight Deck Rug",        cat="Command",  sx=2,sy=1,sz=2, hp=140, price=540,  mass=10, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="2×2", accent=P.violet, desc="2×2 illuminated lounge carpet & recessed deck lighting."},
 }
 
 -- Fast lookup map by block ID
@@ -187,6 +206,18 @@ end
 
 function CB.get(kind)
  return byId[kind]
+end
+
+function CB.sizeLabel(kindOrSpec)
+ local spec = (type(kindOrSpec) == "table") and kindOrSpec or byId[kindOrSpec]
+ if not spec then return "1×1" end
+ if spec.decorSize then return spec.decorSize end
+ if spec.scale == "micro" then return "MICRO" end
+ local sx, sy, sz = spec.sx or 1, spec.sy or 1, spec.sz or 1
+ if sx == sy and sy == sz then
+  return sx .. "×" .. sz
+ end
+ return sx .. "×" .. sy .. "×" .. sz
 end
 
 -- Normalized block unpacker accepting both {x=,y=,z=,kind=,rot=} and {x,y,z,kind,rot}
@@ -731,7 +762,7 @@ local function makeCornerWedge(a, cx, cy, cz, rdx, dy, rdz, w, h, d, ryawRad, ry
  return cw
 end
 
--- Parametric multi-part 3D sculptor for all 105 blocks.
+-- Parametric multi-part 3D sculptor for all 115 blocks.
 -- (cx, cy, cz) is the world center of the block's full rotated bounding box.
 -- partFn(dx, dy, dz, w, h, d, hexColor, material, solid?) places a part at (cx+dx, cy+dy, cz+dz).
 -- CB.sculpt handles rotating local offsets (dx, dz) and dimensions (w, d) by rot * 90° around +Y.
@@ -1008,7 +1039,7 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   end
  end
 
- -- ================= BLOCK DISPATCH (1..105) =================
+ -- ================= BLOCK DISPATCH (1..115) =================
 
  -- 1: Hull plate (sleek beveled plate with porcelain top, rib frames & subtle accent pips)
  if kind == 1 then
@@ -2023,6 +2054,276 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   p(0, 1.34, 0, 0.14, 0.12, 1.12, P.amber, M.Metal, false)
   pipeArm("-Z", P.cyan)
   pipeArm("+Z", P.cyan)
+
+ -- === 106..110 DECORATION 1×1 ===
+ elseif kind == 106 then -- Neon Accent Strip (1x1x1 cyberpunk LED trim rail)
+  p(0, -1.24, 1.02, 2.94, 0.42, 0.84, P.slate, M.Metal, true)
+  p(0, -1.10, 0.62, 2.92, 0.14, 0.18, P.ink, M.Metal, false)
+  for _, sx in ipairs({-1, 1}) do
+   p(sx * 1.38, -1.16, 0.96, 0.18, 0.56, 0.96, hull, M.Metal, true)
+   p(sx * 1.38, -0.92, 0.86, 0.14, 0.12, 0.64, P.brass, M.Metal, false)
+  end
+  neon(0, -1.04, 0.54, 2.72, 0.12, 0.08, P.cyan)
+  neon(0, -1.20, 0.54, 2.72, 0.07, 0.06, P.violet)
+  neon(0, -1.36, 0.54, 2.72, 0.06, 0.06, P.amber)
+  neon(0, -1.44, 0.96, 2.66, 0.06, 0.44, P.cyan)
+
+ elseif kind == 107 then -- Sakura Bonsai Pod (1x1x1 glowing hydroponic mini sakura tree)
+  -- Tiered titanium & brass hydroponic planter pot
+  p(0, -1.30, 0, 2.28, 0.34, 2.28, P.slate, M.Metal, true)
+  neon(0, -1.10, 0, 2.34, 0.08, 2.34, P.cyan)
+  p(0, -0.78, 0, 1.98, 0.64, 1.98, hull, M.Metal, true)
+  p(0, -0.44, 0, 2.12, 0.14, 2.12, P.brass, M.Metal, true)
+  p(0, -0.36, 0, 1.72, 0.10, 1.72, P.ink, M.Ground, true)
+  -- Bent bonsai trunk & limbs
+  tp(-0.08, -0.02, 0.04, 0.36, 0.82, 0.36, P.bark, M.Wood, true, 12, 0, 16)
+  tp(0.14, 0.48, -0.06, 0.28, 0.72, 0.28, P.bark, M.Wood, true, -10, 14, -22)
+  tp(-0.28, 0.62, 0.14, 0.18, 0.64, 0.18, P.bark, M.Wood, false, 18, 0, 38)
+  tp(0.38, 0.68, -0.18, 0.16, 0.56, 0.16, P.bark, M.Wood, false, -20, 0, -40)
+  -- Layered sakura blossom canopy
+  ball(0.12, 0.96, -0.04, 1.12, P.sakura, M.Fabric, false)
+  ball(-0.48, 0.84, 0.24, 0.84, P.rose, M.Fabric, false)
+  ball(0.56, 0.88, -0.24, 0.78, P.sakura, M.Fabric, false)
+  ball(0.02, 1.14, 0.22, 0.72, P.white, M.Fabric, false)
+  ball(0.32, 0.72, 0.34, 0.62, P.rose, M.Fabric, false)
+  -- Subtle fallen petals + rim glow pips
+  p(-0.44, -0.30, -0.42, 0.20, 0.04, 0.18, P.sakura, M.Neon, false)
+  p(0.46, -0.30, 0.34, 0.18, 0.04, 0.16, P.rose, M.Neon, false)
+  for _, s in ipairs({-1, 1}) do
+   neon(s * 0.76, -0.42, -1.04, 0.36, 0.06, 0.06, P.sakura)
+  end
+
+ elseif kind == 108 then -- Holo Art Frame (1x1x1 animated space-coffee neon display poster)
+  -- Wall-mounted frame housing along +Z
+  p(0, 0, 1.24, 2.58, 2.74, 0.36, P.slate, M.Metal, true)
+  p(0, 0, 1.04, 2.26, 2.42, 0.12, P.ink, M.Metal, true)
+  -- Frame rails & brass corners
+  for _, s in ipairs({-1, 1}) do
+   p(s * 1.20, 0, 1.02, 0.18, 2.74, 0.24, hull, M.Metal, true)
+   p(0, s * 1.28, 1.02, 2.58, 0.18, 0.24, hull, M.Metal, true)
+   neon(s * 1.14, 0, 0.89, 0.05, 2.22, 0.04, P.cyan)
+  end
+  neon(0, 1.22, 0.89, 2.18, 0.05, 0.04, P.violet)
+  neon(0, -1.22, 0.89, 2.18, 0.05, 0.04, P.amber)
+  -- Neon space-coffee poster artwork
+  neon(0, -0.34, 0.94, 0.92, 0.66, 0.04, P.amber) -- glowing cup silhouette
+  p(0, -0.68, 0.92, 1.18, 0.10, 0.04, P.ivory, M.Neon, false) -- saucer
+  neon(0.56, -0.34, 0.94, 0.18, 0.36, 0.04, P.amber) -- handle
+  neon(-0.22, 0.26, 0.94, 0.08, 0.38, 0.04, P.cyan) -- steam curl 1
+  neon(0.04, 0.36, 0.94, 0.08, 0.46, 0.04, P.sakura) -- steam curl 2
+  neon(0.28, 0.24, 0.94, 0.08, 0.34, 0.04, P.cyan) -- steam curl 3
+  tp(0, 0.14, 0.92, 1.72, 0.05, 0.04, P.violet, M.Neon, false, 0, 0, 18) -- orbital ring
+  neon(-0.66, 0.72, 0.94, 0.16, 0.16, 0.04, P.white) -- star
+  neon(0.72, 0.62, 0.94, 0.12, 0.12, 0.04, P.cyan) -- star
+  glassBox(0, 0, 0.86, 2.16, 2.32, 0.06, P.glass, 0.74, false)
+
+ elseif kind == 109 then -- Crew Lounge Chair (1x1x1 ergonomic titanium & leather armchair)
+  -- Low titanium plinth & pedestal
+  cyl(0, -1.34, 0.08, 0.26, 1.76, P.slate, M.Metal, "Y", true)
+  cyl(0, -1.16, 0.08, 0.12, 1.32, P.brass, M.Metal, "Y", false)
+  cyl(0, -0.96, 0.08, 0.34, 0.68, P.ink, M.Metal, "Y", true)
+  -- Ergonomic seat & angled leather backrest
+  p(0, -0.64, -0.02, 1.74, 0.36, 1.66, P.leather, M.Fabric, true)
+  p(0, -0.44, -0.14, 1.48, 0.18, 1.36, P.ivory, M.Fabric, false)
+  tp(0, 0.26, 0.74, 1.68, 1.62, 0.38, P.slate, M.Metal, true, -14, 0, 0)
+  tp(0, 0.28, 0.56, 1.42, 1.38, 0.22, P.leather, M.Fabric, true, -14, 0, 0)
+  tp(0, 1.06, 0.76, 1.18, 0.38, 0.26, P.ink, M.Fabric, false, -10, 0, 0)
+  -- Curved-style armrests + amber LED accent strips
+  for _, s in ipairs({-1, 1}) do
+   p(s * 0.94, -0.26, 0.02, 0.22, 0.56, 1.62, hull, M.Metal, true)
+   p(s * 0.94, 0.06, -0.04, 0.28, 0.12, 1.54, P.leather, M.Fabric, false)
+   neon(s * 1.06, -0.24, -0.06, 0.04, 0.08, 1.18, P.amber)
+  end
+  neon(0, -1.24, -0.82, 0.92, 0.06, 0.06, P.cyan)
+
+ elseif kind == 110 then -- Wall Gear Locker (1x1x1 illuminated suit & coffee mug storage locker)
+  -- Cabinet body along +Z
+  p(0, 0, 0.76, 2.58, 2.86, 1.32, hull, M.Metal, true)
+  p(0, -1.32, 0.68, 2.66, 0.24, 1.48, P.slate, M.Metal, true)
+  p(0, 1.32, 0.68, 2.66, 0.24, 1.48, P.brass, M.Metal, true)
+  -- Left solid louvered door with handle
+  p(-0.62, -0.04, 0.06, 1.16, 2.34, 0.14, P.slate, M.Metal, true)
+  for _, ly in ipairs({0.64, 0.44, 0.24}) do
+   p(-0.62, ly, -0.02, 0.82, 0.08, 0.06, P.ink, M.Metal, false)
+  end
+  p(-0.18, -0.08, -0.04, 0.08, 0.44, 0.08, P.brass, M.Metal, false)
+  -- Right illuminated glass display bay with coffee mugs & suit helm
+  p(0.62, -0.04, 0.18, 1.14, 2.30, 0.16, P.ink, M.Metal, false)
+  p(0.62, 0.12, 0.16, 1.06, 0.08, 0.92, P.slate, M.Metal, false)
+  p(0.62, -0.58, 0.16, 1.06, 0.08, 0.92, P.slate, M.Metal, false)
+  -- Stored mugs + EVA helmet silhouette
+  ball(0.62, 0.54, 0.22, 0.58, P.ivory, M.SmoothPlastic, false)
+  neon(0.62, 0.56, -0.04, 0.36, 0.18, 0.06, P.cyan)
+  cyl(0.42, -0.34, 0.20, 0.32, 0.26, P.amber, M.SmoothPlastic, "Y", false)
+  cyl(0.80, -0.34, 0.20, 0.32, 0.26, P.sakura, M.SmoothPlastic, "Y", false)
+  glassBox(0.62, -0.04, 0.04, 1.08, 2.24, 0.08, P.glass, 0.62, false)
+  -- Top illuminated light rail
+  neon(0, 1.18, 0.02, 2.28, 0.10, 0.10, P.cyan)
+
+ -- === 111..115 DECORATION 2×2 ===
+ elseif kind == 111 then -- Captain's Lounge Sofa (2x1x2 wrap-around L-sofa + glowing coffee table)
+  -- Base deck plinth with recessed LED strip
+  p(0, -1.32, 0, 5.76, 0.28, 5.76, P.slate, M.Metal, true)
+  neon(0, -1.16, -2.84, 5.4, 0.06, 0.08, P.amber)
+  neon(-2.84, -1.16, 0, 0.08, 0.06, 5.4, P.cyan)
+  neon(2.84, -1.16, 0, 0.08, 0.06, 5.4, P.cyan)
+  -- Rear wing (+Z) sofa seat & backrest
+  p(0, -0.78, 1.72, 5.42, 0.78, 1.88, P.leather, M.Fabric, true)
+  p(0, -0.32, 1.66, 5.18, 0.22, 1.62, P.ivory, M.Fabric, false)
+  p(0, 0.24, 2.48, 5.42, 1.56, 0.44, hull, M.Metal, true)
+  p(0, 0.26, 2.24, 5.12, 1.32, 0.28, P.leather, M.Fabric, true)
+  -- Left wing (-X) sofa return & backrest
+  p(-1.82, -0.78, -0.62, 1.78, 0.78, 3.12, P.leather, M.Fabric, true)
+  p(-1.74, -0.32, -0.62, 1.54, 0.22, 2.86, P.ivory, M.Fabric, false)
+  p(-2.52, 0.24, -0.58, 0.44, 1.56, 3.32, hull, M.Metal, true)
+  p(-2.28, 0.26, -0.58, 0.28, 1.32, 3.04, P.leather, M.Fabric, true)
+  -- Brass end-cap armrests
+  p(2.62, -0.26, 1.68, 0.30, 0.96, 1.96, P.brass, M.Metal, true)
+  p(-1.80, -0.26, -2.18, 1.88, 0.96, 0.30, P.brass, M.Metal, true)
+  -- Accent throw pillows
+  tp(-1.84, 0.06, 1.78, 0.78, 0.62, 0.28, P.sakura, M.Fabric, false, -18, 36, 0)
+  tp(1.94, 0.06, 1.82, 0.78, 0.62, 0.28, P.cyan, M.Fabric, false, -18, -22, 0)
+  tp(-1.88, 0.06, -1.52, 0.78, 0.62, 0.28, P.amber, M.Fabric, false, 16, 72, 0)
+  -- Sleek glowing coffee table in open quadrant
+  p(0.92, -0.84, -0.78, 2.48, 0.64, 2.12, P.ink, M.Metal, true)
+  neon(0.92, -0.50, -0.78, 2.32, 0.08, 1.96, P.cyan)
+  glassBox(0.92, -0.42, -0.78, 2.66, 0.12, 2.30, P.glass, 0.38, true)
+  cyl(0.46, -0.24, -0.62, 0.26, 0.22, P.ivory, M.SmoothPlastic, "Y", false)
+  cyl(1.24, -0.26, -0.96, 0.24, 0.20, P.amber, M.SmoothPlastic, "Y", false)
+
+ elseif kind == 112 then -- Holo Galaxy Table (2x1x2 star-chart briefing table + orbiting core)
+  -- Wide armored plinth & pedestal
+  p(0, -1.30, 0, 5.42, 0.34, 5.42, P.slate, M.Metal, true)
+  neon(0, -1.10, 0, 4.92, 0.08, 4.92, P.cyan)
+  cyl(0, -0.58, 0, 1.16, 2.68, hull, M.Metal, "Y", true)
+  cyl(0, -0.58, 0, 0.22, 2.94, P.brass, M.Metal, "Y", false)
+  -- Briefing table rim & projection surface
+  p(0, 0.08, 0, 5.04, 0.32, 5.04, P.slate, M.Metal, true)
+  p(0, 0.26, 0, 5.18, 0.12, 5.18, P.brass, M.Metal, true)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 2.42, 0.18, sz * 2.42, 0.42, 0.36, 0.42, hull, M.Metal, true)
+    neon(sx * 2.42, 0.38, sz * 2.42, 0.22, 0.06, 0.22, P.amber)
+   end
+  end
+  glassBox(0, 0.34, 0, 4.38, 0.08, 4.38, P.glass, 0.42, false)
+  cyl(0, 0.38, 0, 0.06, 3.84, P.cyan, M.Neon, "Y", false)
+  -- Floating holographic galaxy core & nested tilted orbital rings
+  local sun = ball(0, 0.96, 0, 0.72, P.amber, M.Neon, false)
+  setName(sun, "HoloCore")
+  for j = 0, 11 do
+   local t = math.rad(j * 30)
+   tp(math.cos(t) * 1.18, 0.96 + math.sin(t) * 0.22, math.sin(t) * 1.18, 0.08, 0.08, 0.56, P.cyan, M.Neon, false, 0, -j * 30, 10)
+  end
+  for j = 0, 7 do
+   local t = math.rad(j * 45)
+   tp(math.cos(t) * 1.72, 0.96 - math.sin(t) * 0.34, math.sin(t) * 1.72, 0.07, 0.07, 0.74, P.violet, M.Neon, false, 12, -j * 45, -14)
+  end
+  ball(1.18, 0.96, 0, 0.24, P.o2, M.Neon, false)
+  ball(-1.54, 1.14, 0.72, 0.28, P.sakura, M.Neon, false)
+  ball(0.44, 0.76, -1.66, 0.20, P.green, M.Neon, false)
+
+ elseif kind == 113 then -- Zen Sakura Bio-Dome (2x2x2 full-height indoor sakura sanctuary & water planter)
+  -- Tiered stone/slate water basin planter
+  p(0, -2.56, 0, 5.76, 0.76, 5.76, P.slate, M.Metal, true)
+  p(0, -2.14, 0, 5.84, 0.16, 5.84, P.brass, M.Metal, true)
+  neon(0, -2.04, -2.86, 5.2, 0.08, 0.08, P.cyan)
+  neon(0, -2.04, 2.86, 5.2, 0.08, 0.08, P.cyan)
+  -- Water pool & raised central mossy island
+  neon(0, -2.16, 0, 4.92, 0.08, 4.92, P.water)
+  glassBox(0, -2.06, 0, 5.18, 0.14, 5.18, P.water, 0.42, false)
+  cyl(0, -1.96, 0, 0.42, 3.12, hull, M.Metal, "Y", true)
+  cyl(0, -1.72, 0, 0.12, 2.74, P.ink, M.Ground, "Y", true)
+  -- Bio-dome structural arch ribs & overhead grow-light halo
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    tp(sx * 2.52, -0.18, sz * 2.52, 0.26, 3.92, 0.26, P.slate, M.Metal, true, -sz * 8, 0, sx * 8)
+    tp(sx * 2.10, 2.04, sz * 2.10, 0.22, 1.56, 0.22, P.brass, M.Metal, false, -sz * 34, 0, sx * 34)
+   end
+  end
+  p(0, 2.72, 0, 3.42, 0.22, 3.42, hull, M.Metal, true)
+  neon(0, 2.58, 0, 2.92, 0.08, 2.92, P.white)
+  glassBox(0, 0.42, 0, 5.04, 4.38, 5.04, P.glass, 0.84, false)
+  -- Dramatic sweeping sakura tree trunk & primary limbs
+  tp(-0.18, -0.92, 0.12, 0.72, 1.98, 0.72, P.bark, M.Wood, true, 10, 0, 14)
+  tp(0.18, 0.18, -0.12, 0.56, 1.72, 0.56, P.bark, M.Wood, true, -12, 18, -22)
+  tp(-0.78, 0.62, 0.34, 0.34, 1.48, 0.34, P.bark, M.Wood, false, 20, 0, 46)
+  tp(0.84, 0.82, -0.38, 0.32, 1.42, 0.32, P.bark, M.Wood, false, -24, 0, -48)
+  tp(0.08, 0.96, 0.72, 0.26, 1.24, 0.26, P.bark, M.Wood, false, 44, 0, -8)
+  -- Lush layered sakura blossom canopy
+  ball(0.18, 1.62, -0.12, 2.18, P.sakura, M.Fabric, false)
+  ball(-1.12, 1.24, 0.56, 1.74, P.rose, M.Fabric, false)
+  ball(1.18, 1.38, -0.52, 1.68, P.sakura, M.Fabric, false)
+  ball(-0.22, 1.88, 0.78, 1.48, P.white, M.Fabric, false)
+  ball(0.68, 1.18, 0.88, 1.36, P.rose, M.Fabric, false)
+  ball(-0.68, 1.42, -0.92, 1.44, P.sakura, M.Fabric, false)
+  -- Zen stone lantern by the water edge + floating blossoms
+  p(-1.86, -1.72, -1.76, 0.56, 0.68, 0.56, P.ivory, M.Metal, true)
+  neon(-1.86, -1.24, -1.76, 0.36, 0.32, 0.36, P.amber)
+  p(-1.86, -0.98, -1.76, 0.72, 0.16, 0.72, P.slate, M.Metal, true)
+  for _, pt in ipairs({{1.82, 1.32}, {1.36, -1.84}, {-1.12, 1.96}, {2.04, -0.44}}) do
+   p(pt[1], -1.96, pt[2], 0.28, 0.04, 0.24, P.sakura, M.Neon, false)
+  end
+
+ elseif kind == 114 then -- Espresso Lounge Bar (2x1x2 shipboard coffee bar counter + neon espresso rig + stools)
+  -- Deck plinth with warm amber toe-kick lighting
+  p(0, -1.32, 0, 5.76, 0.28, 5.76, P.slate, M.Metal, true)
+  neon(0, -1.16, -0.22, 4.92, 0.08, 0.08, P.amber)
+  -- Main espresso bar counter along +Z
+  p(0, -0.58, 1.18, 5.42, 1.24, 1.92, P.slate, M.Metal, true)
+  for _, ox in ipairs({-2.0, -1.0, 0, 1.0, 2.0}) do
+   p(ox, -0.58, 0.18, 0.14, 1.16, 0.12, P.brass, M.Metal, false)
+  end
+  p(0, 0.14, 1.08, 5.62, 0.22, 2.28, P.ivory, M.Metal, true)
+  neon(0, 0.02, -0.02, 5.36, 0.08, 0.08, P.amber)
+  -- Copper/brass dual-group neon espresso machine rig
+  p(-1.12, 0.74, 1.28, 2.18, 1.02, 1.18, P.copper, M.Metal, true)
+  p(-1.12, 1.30, 1.28, 2.26, 0.14, 1.24, P.brass, M.Metal, true)
+  neon(-1.12, 0.86, 0.66, 1.72, 0.16, 0.08, P.amber)
+  for _, mx in ipairs({-1.62, -0.62}) do
+   cyl(mx, 0.56, 0.62, 0.26, 0.22, P.ink, M.Metal, "Y", false)
+   cyl(mx, 0.36, 0.56, 0.24, 0.22, P.ivory, M.SmoothPlastic, "Y", false)
+  end
+  -- Glass pastry & bean display dome + neon sign strip
+  glassBox(1.42, 0.68, 1.12, 1.72, 0.92, 1.18, P.glass, 0.44, false)
+  p(1.42, 0.32, 1.12, 1.56, 0.10, 1.02, P.brass, M.Metal, false)
+  ball(1.06, 0.54, 1.12, 0.34, P.amber, M.SmoothPlastic, false)
+  ball(1.52, 0.54, 1.02, 0.34, P.sakura, M.SmoothPlastic, false)
+  neon(1.42, 1.18, 0.56, 1.48, 0.08, 0.06, P.cyan)
+  -- Two sleek bar stools on patron side (-Z)
+  for _, sx in ipairs({-1.42, 1.36}) do
+   cyl(sx, -1.12, -1.48, 0.16, 1.12, hull, M.Metal, "Y", true)
+   cyl(sx, -0.62, -1.48, 0.88, 0.26, P.brass, M.Metal, "Y", true)
+   cyl(sx, -0.14, -1.48, 0.24, 1.16, P.leather, M.Fabric, "Y", true)
+   neon(sx, -0.26, -1.48, 0.82, 0.06, 0.82, P.amber)
+  end
+
+ elseif kind == 115 then -- Starlight Deck Rug (2x1x2 illuminated lounge carpet & recessed deck lighting)
+  -- Low-profile titanium frame with brass corners
+  p(0, -1.36, 0, 5.84, 0.22, 5.84, P.slate, M.Metal, true)
+  for _, sx in ipairs({-1, 1}) do
+   for _, sz in ipairs({-1, 1}) do
+    p(sx * 2.74, -1.24, sz * 2.74, 0.42, 0.10, 0.42, P.brass, M.Metal, false)
+   end
+  end
+  -- Recessed violet/cyan perimeter LED light frame
+  neon(0, -1.24, -2.56, 5.18, 0.06, 0.12, P.violet)
+  neon(0, -1.24, 2.56, 5.18, 0.06, 0.12, P.violet)
+  neon(-2.56, -1.24, 0, 0.12, 0.06, 5.04, P.cyan)
+  neon(2.56, -1.24, 0, 0.12, 0.06, 5.04, P.cyan)
+  -- Layered woven carpet & geometric inlay
+  p(0, -1.23, 0, 4.92, 0.08, 4.92, P.ink, M.Fabric, true)
+  p(0, -1.21, 0, 3.84, 0.06, 3.84, "1e2c44", M.Fabric, false)
+  p(0, -1.20, 0, 3.12, 0.05, 3.12, P.brass, M.Fabric, false)
+  p(0, -1.19, 0, 2.86, 0.05, 2.86, P.ink, M.Fabric, false)
+  -- Central subtle diamond starlight emblem
+  tp(0, -1.17, 0, 1.48, 0.04, 1.48, P.violet, M.Neon, false, 0, 45, 0)
+  tp(0, -1.16, 0, 1.18, 0.04, 1.18, P.ink, M.Fabric, false, 0, 45, 0)
+  ball(0, -1.15, 0, 0.24, P.cyan, M.Neon, false)
+  -- Symmetrical recessed constellation pips
+  for _, pt in ipairs({{-1.76, -1.76}, {1.76, -1.76}, {-1.76, 1.76}, {1.76, 1.76}, {0, -2.02}, {0, 2.02}, {-2.02, 0}, {2.02, 0}}) do
+   neon(pt[1], -1.17, pt[2], 0.16, 0.04, 0.16, P.white)
+  end
 
  else
   -- Safe fallback for any unexpected ID

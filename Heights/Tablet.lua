@@ -6,17 +6,50 @@ local context=game:GetService("ContextActionService")
 local prompts=game:GetService("ProximityPromptService")
 local C,F=Color3.fromHex,CFrame.new
 local ivory,ice,gold,ink,glass,hover="f5eddf","84f5ed","ffb971","060d14","0b1822","10202e"
-local emerald,violet,amber,crimson="66e896","c6a4ff","ffb971","ff6758"
+local emerald,violet,amber,crimson,sakura="66e896","c6a4ff","ffb971","ff6758","ff9ed2"
 local ORBITAL_TERMS={CapitalFoundry=true,ArmoryTerminal=true,OrbitalExchange=true}
-local function footprintBadge(spec)
- if spec.scale=="micro" then return "MICRO","7ec8e3" end
+local KIOSK_TERMS={SelfOrderKiosk=true,VendingTerminal=true,PizzaTablet=true,BurgerTablet=true}
+local function getKioskMode(part)
+ local attr=part:GetAttribute("KioskMode")
+ if type(attr)=="string" and attr~="" then return attr end
+ if part.Name=="VendingTerminal" then return "Vending" end
+ if part.Name=="PizzaTablet" then return "Pizza" end
+ if part.Name=="BurgerTablet" then return "Burger" end
+ return "Blocks"
+end
+local function itemEffectBadge(item)
+ local bits={}
+ if item.heal and item.heal>0 then table.insert(bits,"+"..item.heal.." HP") end
+ if item.speed and item.speed>0 then
+  if item.jump and item.jump>0 then
+   table.insert(bits,"+SPD & JMP")
+  else
+   table.insert(bits,"+SPEED")
+  end
+ elseif item.jump and item.jump>0 then
+  table.insert(bits,"+JUMP")
+ end
+ return #bits>0 and table.concat(bits," • ") or "REFRESH"
+end
+local function footprintBadge(spec,cb)
+ if spec.isDecor then
+  return spec.decorSize or ((spec.sx or 1).."×"..(spec.sz or 1)),sakura
+ end
+ local lbl=(cb and cb.sizeLabel) and cb.sizeLabel(spec) or nil
+ if not lbl then
+  if spec.decorSize then lbl=spec.decorSize
+  elseif spec.scale=="micro" then lbl="MICRO"
+  else
+   local sx,sy,sz=spec.sx or 1,spec.sy or 1,spec.sz or 1
+   lbl=(sx==sy and sy==sz) and (sx.."×"..sz) or (sx.."×"..sy.."×"..sz)
+  end
+ end
+ if spec.decorSize then return lbl,amber end
+ if spec.scale=="micro" then return lbl,"7ec8e3" end
  local sx,sy,sz=spec.sx or 1,spec.sy or 1,spec.sz or 1
  local mx=math.max(sx,sy,sz)
  local col=mx>=3 and violet or (mx>=2 and amber or ice)
- if sx==sy and sy==sz then
-  return sx.."×"..sz,col
- end
- return sx.."×"..sy.."×"..sz,col
+ return lbl,col
 end
 local function fmtGrams(g)
  g=math.max(0,math.floor(tonumber(g) or 0))
@@ -51,6 +84,8 @@ local function blockStatLine(spec)
  elseif spec.role=="radar" then table.insert(bits,"RADAR")
  elseif spec.role=="warp" then table.insert(bits,"JUMP DRIVE")
  elseif spec.role=="pipe" then table.insert(bits,"CONVEYOR")
+ elseif spec.isDecor then table.insert(bits,spec.decorSize and (spec.decorSize.." DECOR") or "DECOR")
+ elseif spec.role=="decor" then table.insert(bits,"DECOR")
  elseif spec.airtight then table.insert(bits,"AIRTIGHT")
  end
  return table.concat(bits,"  •  ")
@@ -87,10 +122,12 @@ local function tile(parent,x,y,w,h,txt,size,col,bg,click,alpha,font,radius)
   local baseBg=bg and C(bg)
   local st=stroke(item,ice,.72)
   item.MouseEnter:Connect(function()
+   if item:GetAttribute("DynamicStyle") then return end
    if bg then item.BackgroundColor3=C(hover) item.BackgroundTransparency=.18 end
    st.Transparency=.42
   end)
   item.MouseLeave:Connect(function()
+   if item:GetAttribute("DynamicStyle") then return end
    if bg then item.BackgroundColor3=baseBg item.BackgroundTransparency=baseAlpha end
    st.Transparency=.72
   end)
@@ -110,7 +147,16 @@ local function surface(part,lift,active)
  local screen=tile(g,1,1,598,798,"",12,ice,ink,nil,.28,nil,4)
  stroke(screen,ice,.72)
  accent(screen,2,0,594,2,ice,.24)
- local headerTitle=part:GetAttribute("Commerce") or (part.Name=="MiningTerminal" and "MINING & ROASTERY" or (part:GetAttribute("Dock") or (lift and "EAST LIFT" or "HOSPITALITY")))
+ local kioskHeader
+ if KIOSK_TERMS[part.Name] then
+  local m=getKioskMode(part)
+  kioskHeader=m=="Vending" and "CYBER VENDING"
+   or m=="Pizza" and "ROAST & SLICE"
+   or m=="Burger" and "BREW & BURGER"
+   or m=="Decor" and "DECOR KIOSK"
+   or "ORDER & CART"
+ end
+ local headerTitle=part:GetAttribute("Commerce") or kioskHeader or (part.Name=="MiningTerminal" and "MINING & ROASTERY" or (part:GetAttribute("Dock") or (lift and "EAST LIFT" or "HOSPITALITY")))
  tile(screen,32,28,536,42,"A S T E R     /     "..headerTitle,#headerTitle>20 and 16 or 21,gold,nil,nil,nil,Enum.Font.GothamMedium)
  accent(screen,32,87,536,1,ice,.70)
  return g,screen
@@ -177,7 +223,7 @@ return function(signal,life,freeze,canResume)
    return
   end
   if ORBITAL_TERMS[part.Name] then
-   local outerCol,midCol,titleTxt,subTxt,btnTxt=ice,gold,"CAPITAL FOUNDRY","105-BLOCK CATALOG   •   PIPES & HULLS","F   /   OPEN FOUNDRY"
+   local outerCol,midCol,titleTxt,subTxt,btnTxt=ice,gold,"CAPITAL FOUNDRY","115-BLOCK CATALOG   •   PIPES & DECOR","F   /   OPEN FOUNDRY"
    if part.Name=="ArmoryTerminal" then
     outerCol,midCol,titleTxt,subTxt,btnTxt=crimson,violet,"ARMORY LAB","WEAPONS   •   TURRETS   •   SHIELDS","F   /   OPEN ARMORY"
    elseif part.Name=="OrbitalExchange" then
@@ -194,6 +240,33 @@ return function(signal,life,freeze,canResume)
    local access=tile(s,42,616,516,82,btnTxt,30,gold,glass,nil,.32,Enum.Font.GothamBold,2)
    stroke(access,outerCol,.56)
    accent(access,0,2,2,78,outerCol,.14)
+   return
+  end
+  if KIOSK_TERMS[part.Name] then
+   local mode=getKioskMode(part)
+   local outerCol,midCol,titleTxt,subTxt=sakura,ice,"SELF-ORDER KIOSK","1×1 & 2×2 DECOR   •   PIPES   •   CART"
+   if mode=="Decor" then
+    outerCol,midCol,titleTxt,subTxt=sakura,ice,"DECOR & BUILD KIOSK","1×1 & 2×2 DECOR   •   PIPES   •   CART"
+   elseif mode=="Vending" then
+    outerCol,midCol,titleTxt,subTxt=ice,emerald,"CYBER VENDING","COFFEE   •   MED-LATTE   •   BOOSTS"
+   elseif mode=="Pizza" then
+    outerCol,midCol,titleTxt,subTxt=amber,crimson,"ROAST & SLICE • PIZZA","COFFEE PIZZA   •   ESPRESSO   •   CART"
+   elseif mode=="Burger" then
+    outerCol,midCol,titleTxt,subTxt=sakura,amber,"BREW & BURGER","MOCHA SMASH   •   COLD BREW   •   CART"
+   end
+   local badge=tile(s,190,118,220,30,"ORDER & CART",13,outerCol,ink,nil,.22,Enum.Font.GothamBold,4)
+   stroke(badge,outerCol,.45)
+   for i=0,2 do
+    local sz=204-i*46
+    local diamond=tile(s,300-sz/2,298-sz/2,sz,sz,"",1,ice,i==0 and glass or i==1 and ink or glass,nil,i==0 and .52 or i==1 and .74 or .40,nil,0)
+    stroke(diamond,i==0 and outerCol or i==1 and midCol or ice,i==0 and .26 or i==1 and .48 or .45)
+    diamond.Rotation=45
+   end
+   tile(s,22,468,556,56,titleTxt,#titleTxt>18 and 31 or 38,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   tile(s,22,526,556,36,subTxt,18,outerCol,nil,nil,nil,Enum.Font.GothamMedium)
+   local access=tile(s,42,610,516,84,"F   /   TAP TO ORDER",30,gold,glass,nil,.28,Enum.Font.GothamBold,4)
+   stroke(access,outerCol,.48)
+   accent(access,0,2,3,80,outerCol,.12)
    return
   end
   if part.Name=="MiningTerminal" then
@@ -251,27 +324,37 @@ return function(signal,life,freeze,canResume)
   local function check(p) if p.Name=="DockPanel" then mount(p,false) end end
   bays.DescendantAdded:Connect(check) for _,p in bays:GetDescendants() do check(p) end
  end)
+ local function isTerminalPart(p)
+  if not p:IsA("BasePart") then return false end
+  return p:GetAttribute("Commerce")~=nil or KIOSK_TERMS[p.Name]==true or ORBITAL_TERMS[p.Name]==true or p.Name=="MiningTerminal" or p.Name=="PartsTerminal" or p.Name=="BankTerminal"
+ end
+ local function watchContainer(container)
+  if not container then return end
+  local function check(p)
+   if isTerminalPart(p) then mount(p,false) end
+  end
+  container.DescendantAdded:Connect(function(p) task.defer(check,p) end)
+  for _,p in container:GetDescendants() do check(p) end
+ end
  task.spawn(function()
-  local map=workspace:FindFirstChild("Map")
-  local district=map and map:WaitForChild("Exchange",15)
-  if district then for _,a in district:GetDescendants() do
-   if a:GetAttribute("Commerce") then mount(a,false) end
-  end end
+  local map=workspace:WaitForChild("Map",30)
+  if not map then return end
+  for _,name in ipairs({"Exchange","Aster Valley","Aster Hotel"}) do
+   task.spawn(function()
+    local c=map:WaitForChild(name,30)
+    if c then watchContainer(c) end
+   end)
+  end
  end)
  task.spawn(function()
   local shop=workspace:WaitForChild("MiningShop",30)
-  if not shop then return end
-  local function check(p)
-   if p:IsA("BasePart") and p:GetAttribute("Commerce") then mount(p,false) end
-  end
-  shop.DescendantAdded:Connect(function(p) task.defer(check,p) end)
-  for _,p in shop:GetDescendants() do check(p) end
+  if shop then watchContainer(shop) end
  end)
  task.spawn(function()
   local orb=workspace:WaitForChild("OrbitalStation",30)
   if not orb then return end
   local function check(p)
-   if p:IsA("BasePart") and (p:GetAttribute("Commerce") or p.Name=="DockPanel") then mount(p,false) end
+   if p:IsA("BasePart") and (isTerminalPart(p) or p.Name=="DockPanel") then mount(p,false) end
   end
   orb.DescendantAdded:Connect(function(p) task.defer(check,p) end)
   for _,p in orb:GetDescendants() do check(p) end
@@ -337,18 +420,33 @@ return function(signal,life,freeze,canResume)
    local isFoundry=part.Name=="CapitalFoundry"
    local isArmory=part.Name=="ArmoryTerminal"
    local isOrbEx=part.Name=="OrbitalExchange"
+   local isKiosk=KIOSK_TERMS[part.Name]==true
    local compactTop=isMining or isFoundry or isArmory or isOrbEx
-   local funds=tile(s,18,compactTop and 94 or 103,564,compactTop and 44 or 60,"",compactTop and 20 or 22,ice,nil,nil,nil,Enum.Font.GothamBold)
-   local status=tile(s,18,622,564,56,"",17,gold,nil,nil,nil,Enum.Font.GothamMedium)
-   status.TextTransparency=.12
-   status.TextWrapped=true
+   local funds,status
    local extraRefresh
+   local onServerMsg
+   if isKiosk then
+    funds=tile(s,24,92,276,22,"",14,ice,nil,nil,nil,Enum.Font.GothamBold)
+    funds.TextXAlignment=Enum.TextXAlignment.Left
+   else
+    funds=tile(s,18,compactTop and 94 or 103,564,compactTop and 44 or 60,"",compactTop and 20 or 22,ice,nil,nil,nil,Enum.Font.GothamBold)
+    status=tile(s,18,622,564,56,"",17,gold,nil,nil,nil,Enum.Font.GothamMedium)
+    status.TextTransparency=.12
+    status.TextWrapped=true
+   end
    local function refresh()
-    funds.Text=string.format("WALLET  %d SC     /     BANK  %d SC",player:GetAttribute("Credits") or 0,player:GetAttribute("Bank") or 0)
+    if isKiosk then
+     funds.Text=string.format("Credits: %d SC",player:GetAttribute("Credits") or 0)
+    else
+     funds.Text=string.format("WALLET  %d SC     /     BANK  %d SC",player:GetAttribute("Credits") or 0,player:GetAttribute("Bank") or 0)
+    end
     if extraRefresh then extraRefresh() end
    end
    refresh()
-   local message=remote.OnClientEvent:Connect(function(msg)status.Text=msg end)
+   local message=remote.OnClientEvent:Connect(function(msg)
+    if status then status.Text=msg end
+    if onServerMsg then onServerMsg(msg) end
+   end)
    local attr=player.AttributeChanged:Connect(refresh)
    g.Destroying:Connect(function()message:Disconnect() attr:Disconnect()end)
    local function buildMarketRows(parent,px,py,pw,ph,mult,bonusPct)
@@ -443,10 +541,13 @@ return function(signal,life,freeze,canResume)
       byTab[cat.id]={}
      end
      table.insert(tabs,{id="__PIPES",label="CONVEYOR PIPES",short="PIPES",color=amber,isPipeTab=true})
+     table.insert(tabs,{id="__DECOR",label="DECOR 1×1 & 2×2",short="DECOR",color=sakura,isDecorTab=true})
      byTab["__PIPES"]={}
+     byTab["__DECOR"]={}
      for _,spec in ipairs(cb.blocks) do
       if byTab[spec.cat] then table.insert(byTab[spec.cat],spec) end
       if spec.isPipe==true then table.insert(byTab["__PIPES"],spec) end
+      if spec.isDecor==true then table.insert(byTab["__DECOR"],spec) end
      end
      local catBtns,catBars,catPages,blockRows={},{},{},{}
      local subBar=tile(s,32,232,536,24,"",12,ice,nil,nil,nil,Enum.Font.GothamBold)
@@ -492,7 +593,7 @@ return function(signal,life,freeze,canResume)
        nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
        local stLine=tile(btnRow,14,32,282,20,blockStatLine(spec),11,ivory,nil,nil,nil,Enum.Font.GothamMedium)
        stLine.TextXAlignment=Enum.TextXAlignment.Left stLine.TextTransparency=.26 stLine.TextTruncate=Enum.TextTruncate.AtEnd
-       local fpTxt,fpCol=footprintBadge(spec)
+       local fpTxt,fpCol=footprintBadge(spec,cb)
        local fp=tile(btnRow,300,8,66,20,fpTxt,10,fpCol,ink,nil,.18,Enum.Font.GothamBold,2)
        stroke(fp,fpCol,.48)
        local lockBadge
@@ -610,6 +711,490 @@ return function(signal,life,freeze,canResume)
      bVal.Text="CARGO: "..totalVal.." SC"
     end
     extraRefresh()
+   elseif isKiosk then
+    local mode=getKioskMode(part)
+    local isFoodMode=(mode=="Vending" or mode=="Pizza" or mode=="Burger")
+    local modeCol=mode=="Vending" and ice or (mode=="Pizza" and amber or (mode=="Burger" and sakura or sakura))
+    local subText=mode=="Vending" and "VENDING  •  ADD TO CART"
+     or mode=="Pizza" and "ROAST & SLICE  •  ADD TO CART"
+     or mode=="Burger" and "BREW & BURGER  •  ADD TO CART"
+     or mode=="Decor" and "DECOR KIOSK  •  ADD TO CART"
+     or "SELF-ORDER  •  ADD TO CART"
+    local modeLbl=tile(s,300,92,276,22,subText,12,modeCol,nil,nil,nil,Enum.Font.GothamMedium)
+    modeLbl.TextXAlignment=Enum.TextXAlignment.Right
+
+    local cb=getCB()
+    local legacyMaxById,legacyAttrById={},{}
+    if catalog.products then
+     for _,prod in ipairs(catalog.products) do
+      if prod[5] then
+       legacyMaxById[prod[5]]=prod[4]
+       legacyAttrById[prod[5]]=prod[3]
+      end
+     end
+    end
+
+    local consumables=catalog.consumables or {}
+    local consByKey=catalog.consumableByKey or {}
+    local function addIfPresent(out,seen,key)
+     local it=consByKey[key]
+     if it and not seen[key] then seen[key]=true table.insert(out,it) end
+    end
+
+    local kioskTabs={}
+    if isFoodMode then
+     if mode=="Vending" then
+      local speedList,healList={},{}
+      for _,it in ipairs(consumables) do
+       if (it.speed and it.speed>0) or (it.jump and it.jump>0) then table.insert(speedList,it) end
+       if it.heal and it.heal>0 then table.insert(healList,it) end
+      end
+      table.sort(healList,function(a,b) return (a.heal or 0)>(b.heal or 0) end)
+      kioskTabs={
+       {label="ALL MENU",color=ice,kind="item",items=consumables},
+       {label="SPEED",color=violet,kind="item",items=speedList},
+       {label="HEAL",color=emerald,kind="item",items=healList},
+      }
+     elseif mode=="Pizza" then
+      local feat,all,seenF,seenA={},{},{},{}
+      for _,k in ipairs({"CoffeePizza","CyberEspresso","MedGelCoffee","NitroColdBrew"}) do addIfPresent(feat,seenF,k) end
+      addIfPresent(all,seenA,"CoffeePizza")
+      for _,it in ipairs(consumables) do if not seenA[it.key] then seenA[it.key]=true table.insert(all,it) end end
+      kioskTabs={
+       {label="FEATURED",color=amber,kind="item",items=feat},
+       {label="ALL MENU",color=ice,kind="item",items=all},
+      }
+     else
+      local feat,all,seenF,seenA={},{},{},{}
+      for _,k in ipairs({"CoffeeBurger","NitroColdBrew","CyberEspresso","MedGelCoffee"}) do addIfPresent(feat,seenF,k) end
+      addIfPresent(all,seenA,"CoffeeBurger")
+      for _,it in ipairs(consumables) do if not seenA[it.key] then seenA[it.key]=true table.insert(all,it) end end
+      kioskTabs={
+       {label="FEATURED",color=sakura,kind="item",items=feat},
+       {label="ALL MENU",color=ice,kind="item",items=all},
+      }
+     end
+    else
+     local d1,d2,pipes,hull,pwr,wpn={},{},{},{},{},{}
+     if cb and cb.blocks then
+      for _,spec in ipairs(cb.blocks) do
+       if spec.isDecor and spec.decorSize=="1×1" then table.insert(d1,spec) end
+       if spec.isDecor and spec.decorSize=="2×2" then table.insert(d2,spec) end
+       if spec.isPipe==true then table.insert(pipes,spec) end
+       if spec.cat=="Structure" then table.insert(hull,spec) end
+       if spec.cat=="Power" then table.insert(pwr,spec) end
+       if spec.cat=="Weapons" then table.insert(wpn,spec) end
+      end
+      local byIdAsc=function(a,b) return a.id<b.id end
+      table.sort(d1,byIdAsc) table.sort(d2,byIdAsc) table.sort(pipes,byIdAsc)
+      table.sort(hull,byIdAsc) table.sort(pwr,byIdAsc) table.sort(wpn,byIdAsc)
+     end
+     kioskTabs={
+      {label="DECOR 1×1",color=sakura,kind="block",items=d1},
+      {label="DECOR 2×2",color=sakura,kind="block",items=d2},
+      {label="PIPES",color=amber,kind="block",items=pipes},
+      {label="HULL",color=ice,kind="block",items=hull},
+      {label="PWR",color=emerald,kind="block",items=pwr},
+      {label="WPN",color=crimson,kind="block",items=wpn},
+     }
+    end
+
+    local cart={}
+    local cartOrder={}
+    local pendingOrder=false
+    local pendingTotal=0
+    local pendingCredits=0
+    local tabIdx=1
+    local catalogRefs={}
+
+    local catalogScroll=Instance.new("ScrollingFrame",s)
+    catalogScroll.Position=UDim2.fromOffset(24,156)
+    catalogScroll.Size=UDim2.fromOffset(552,304)
+    catalogScroll.ScrollBarThickness=4
+    catalogScroll.ScrollBarImageColor3=C(modeCol)
+    catalogScroll.ScrollBarImageTransparency=.32
+    catalogScroll.BackgroundTransparency=1
+    catalogScroll.BorderSizePixel=0
+    accent(s,24,152,552,1,ice,.68)
+    accent(s,24,464,552,1,emerald,.58)
+
+    local cartTray=tile(s,24,468,552,216,"",12,ivory,ink,nil,.14,Enum.Font.GothamMedium,4)
+    stroke(cartTray,emerald,.42)
+    accent(cartTray,2,0,548,2,emerald,.24)
+
+    local cartHeader=tile(cartTray,14,6,390,24,"YOUR ORDER CART  (0 items)",13,ivory,nil,nil,nil,Enum.Font.GothamBold)
+    cartHeader.TextXAlignment=Enum.TextXAlignment.Left
+
+    local cartMsg=tile(cartTray,12,139,528,19,"",11,gold,nil,nil,nil,Enum.Font.GothamMedium)
+    cartMsg.TextTruncate=Enum.TextTruncate.AtEnd
+    cartMsg.Text=player:GetAttribute("RegistryOnline") and "Tap  + ADD  above to build your order" or "Offline    /    session only"
+
+    local cartScroll=Instance.new("ScrollingFrame",cartTray)
+    cartScroll.Position=UDim2.fromOffset(10,34)
+    cartScroll.Size=UDim2.fromOffset(532,102)
+    cartScroll.ScrollBarThickness=3
+    cartScroll.ScrollBarImageColor3=C(emerald)
+    cartScroll.ScrollBarImageTransparency=.35
+    cartScroll.BackgroundTransparency=1
+    cartScroll.BorderSizePixel=0
+
+    local submitOrder
+    local payBtn=tile(cartTray,10,162,532,45,"ADD ITEMS TO ORDER",17,ivory,glass,function()
+     if submitOrder then submitOrder() end
+    end,.32,Enum.Font.GothamBold,4)
+    payBtn:SetAttribute("DynamicStyle",true)
+    local payStroke=payBtn:FindFirstChildOfClass("UIStroke")
+    if payStroke then payStroke.Color=C(ice) payStroke.Thickness=1.5 end
+    local payBar=accent(payBtn,0,3,3,39,emerald,.75)
+
+    local function setCartMsg(txt,col)
+     cartMsg.Text=txt
+     cartMsg.TextColor3=C(col or gold)
+    end
+
+    local function cartTotals()
+     local count,total=0,0
+     for _,k in ipairs(cartOrder) do
+      local e=cart[k]
+      if e and e.qty>0 then
+       count+=e.qty
+       total+=e.price*e.qty
+      end
+     end
+     return count,total
+    end
+
+    local function ownedAndRemaining(entryType,itemOrSpec)
+     if entryType=="item" then
+      local owned=player:GetAttribute(itemOrSpec.key) or 0
+      local maxCap=itemOrSpec.max or 20
+      return owned,math.max(0,maxCap-owned),maxCap
+     end
+     local id=itemOrSpec.id
+     local dispOwned=player:GetAttribute("Stock"..id) or 0
+     local maxCap=itemOrSpec.max or legacyMaxById[id] or 9999
+     local capBase=(id<=17 and legacyAttrById[id]) and (player:GetAttribute(legacyAttrById[id]) or 0) or dispOwned
+     return dispOwned,math.max(0,maxCap-capBase),maxCap
+    end
+
+    local rebuildCart
+    local function updatePayButton()
+     local count,total=cartTotals()
+     local credits=player:GetAttribute("Credits") or 0
+     cartHeader.Text=string.format("YOUR ORDER CART  (%d %s)",count,count==1 and "item" or "items")
+     if pendingOrder then
+      payBtn.Text="PROCESSING ORDER..."
+      payBtn.TextColor3=C(ivory)
+      payBtn.BackgroundColor3=C("17322a")
+      payBtn.BackgroundTransparency=.18
+      if payStroke then payStroke.Color=C(gold) payStroke.Transparency=.22 end
+      payBar.BackgroundColor3=C(gold)
+      payBar.BackgroundTransparency=.20
+     elseif count==0 then
+      payBtn.Text="ADD ITEMS TO ORDER"
+      payBtn.TextColor3=C("8ca0b0")
+      payBtn.BackgroundColor3=C(glass)
+      payBtn.BackgroundTransparency=.42
+      if payStroke then payStroke.Color=C(ice) payStroke.Transparency=.78 end
+      payBar.BackgroundColor3=C(emerald)
+      payBar.BackgroundTransparency=.82
+     elseif credits<total then
+      payBtn.Text=string.format("ACCEPT & PAY  •  %d SC  (NEED %d)",total,total-credits)
+      payBtn.TextColor3=C(amber)
+      payBtn.BackgroundColor3=C("261b12")
+      payBtn.BackgroundTransparency=.26
+      if payStroke then payStroke.Color=C(amber) payStroke.Transparency=.34 end
+      payBar.BackgroundColor3=C(amber)
+      payBar.BackgroundTransparency=.25
+     else
+      payBtn.Text=string.format("ACCEPT & PAY  •  %d SC",total)
+      payBtn.TextColor3=C(emerald)
+      payBtn.BackgroundColor3=C("0f3a25")
+      payBtn.BackgroundTransparency=.12
+      if payStroke then payStroke.Color=C(emerald) payStroke.Transparency=.08 end
+      payBar.BackgroundColor3=C(emerald)
+      payBar.BackgroundTransparency=.04
+     end
+    end
+
+    local function removeCartKey(k)
+     cart[k]=nil
+     local idx=table.find(cartOrder,k)
+     if idx then table.remove(cartOrder,idx) end
+    end
+
+    local function adjustCart(entryType,itemOrSpec,delta)
+     if pendingOrder then return end
+     local id=entryType=="item" and itemOrSpec.key or itemOrSpec.id
+     local k=entryType..":"..tostring(id)
+     local e=cart[k]
+     if delta>0 then
+      local _,rem=ownedAndRemaining(entryType,itemOrSpec)
+      local nextQty=(e and e.qty or 0)+delta
+      if nextQty>rem then
+       setCartMsg("Capacity reached for "..itemOrSpec.name,amber)
+       return
+      end
+      if nextQty>99 then
+       setCartMsg("Max 99 per order line",amber)
+       return
+      end
+      if not e then
+       if #cartOrder>=30 then
+        setCartMsg("Cart full (30 distinct items max)",amber)
+        return
+       end
+       local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
+       if entryType=="block" and itemOrSpec.requiresTool and tier<itemOrSpec.requiresTool then
+        setCartMsg("Unlock Tier "..itemOrSpec.requiresTool.." tool first",amber)
+        return
+       end
+       e={key=k,type=entryType,id=id,name=itemOrSpec.name,price=itemOrSpec.price,qty=0,raw=itemOrSpec}
+       cart[k]=e
+       table.insert(cartOrder,k)
+      end
+      e.qty=nextQty
+      setCartMsg(string.format("Added %s (×%d)  •  %d SC",e.name,e.qty,e.price*e.qty),emerald)
+     elseif e then
+      e.qty+=delta
+      if e.qty<=0 then
+       removeCartKey(k)
+       setCartMsg("Removed "..itemOrSpec.name,ice)
+      end
+     end
+     rebuildCart()
+    end
+
+    local clearBtn=tile(cartTray,470,5,68,24,"CLEAR",11,crimson,ink,function()
+     if pendingOrder or #cartOrder==0 then return end
+     cart={}
+     cartOrder={}
+     setCartMsg("Cart cleared",ice)
+     rebuildCart()
+    end,.28,Enum.Font.GothamBold,3)
+    local clearStroke=clearBtn:FindFirstChildOfClass("UIStroke")
+    if clearStroke then clearStroke.Color=C(crimson) clearStroke.Transparency=.52 end
+
+    submitOrder=function()
+     if pendingOrder then return end
+     local count,total=cartTotals()
+     if count==0 then
+      setCartMsg("Add items to your cart first",amber)
+      return
+     end
+     local credits=player:GetAttribute("Credits") or 0
+     if credits<total then
+      setCartMsg(string.format("Insufficient credits (need %d SC)",total),crimson)
+      return
+     end
+     local payload={}
+     for _,k in ipairs(cartOrder) do
+      local e=cart[k]
+      if e and e.qty>0 then
+       table.insert(payload,{type=e.type,id=e.id,qty=e.qty})
+      end
+     end
+     if #payload==0 then return end
+     pendingOrder=true
+     pendingTotal=total
+     pendingCredits=credits
+     setCartMsg("Submitting order...",gold)
+     updatePayButton()
+     remote:FireServer("BuyCart",payload)
+     task.delay(2.5,function()
+      if session==state and pendingOrder then
+       pendingOrder=false
+       updatePayButton()
+      end
+     end)
+    end
+
+    local function completeOrder(msg)
+     cart={}
+     cartOrder={}
+     pendingOrder=false
+     setCartMsg(msg or "Order complete!",emerald)
+     if life and type(life.sound)=="function" then pcall(life.sound,"Cup") end
+     rebuildCart()
+    end
+
+    onServerMsg=function(msg)
+     local text=tostring(msg or "")
+     local low=string.lower(text)
+     if string.find(low,"order complete",1,true) then
+      completeOrder(text)
+     elseif pendingOrder then
+      pendingOrder=false
+      setCartMsg(text,crimson)
+      updatePayButton()
+     else
+      setCartMsg(text,gold)
+     end
+    end
+
+    rebuildCart=function()
+     for _,ch in cartScroll:GetChildren() do ch:Destroy() end
+     if #cartOrder==0 then
+      local emptyLbl=tile(cartScroll,0,28,524,40,"Your cart is empty  —  tap  + ADD  on any item above",13,"7a92a4",nil,nil,nil,Enum.Font.GothamMedium)
+      emptyLbl.TextTransparency=.2
+      cartScroll.CanvasSize=UDim2.fromOffset(0,0)
+     else
+      local rowH=32
+      local gap=3
+      for i,k in ipairs(cartOrder) do
+       local e=cart[k]
+       if e then
+        local ry=(i-1)*(rowH+gap)
+        local line=tile(cartScroll,2,ry,520,rowH,"",12,ivory,glass,nil,.30,Enum.Font.GothamMedium,3)
+        accent(line,0,2,2,rowH-4,e.type=="item" and emerald or sakura,.22)
+        local nm=tile(line,10,0,256,rowH,e.name,13,ivory,nil,nil,nil,Enum.Font.GothamBold)
+        nm.TextXAlignment=Enum.TextXAlignment.Left
+        nm.TextTruncate=Enum.TextTruncate.AtEnd
+        local minusBtn=tile(line,272,4,28,24,"−",15,ivory,ink,function()
+         adjustCart(e.type,e.raw,-1)
+        end,.22,Enum.Font.GothamBold,3)
+        local ms=minusBtn:FindFirstChildOfClass("UIStroke")
+        if ms then ms.Color=C(crimson) ms.Transparency=.55 end
+        local qLbl=tile(line,303,0,42,rowH,"×"..e.qty,13,ice,nil,nil,nil,Enum.Font.GothamBold)
+        local plusBtn=tile(line,348,4,28,24,"+",15,emerald,ink,function()
+         adjustCart(e.type,e.raw,1)
+        end,.22,Enum.Font.GothamBold,3)
+        local ps=plusBtn:FindFirstChildOfClass("UIStroke")
+        if ps then ps.Color=C(emerald) ps.Transparency=.45 end
+        local subLbl=tile(line,382,0,128,rowH,(e.price*e.qty).." SC",13,gold,nil,nil,nil,Enum.Font.GothamBold)
+        subLbl.TextXAlignment=Enum.TextXAlignment.Right
+       end
+      end
+      cartScroll.CanvasSize=UDim2.fromOffset(0,#cartOrder*(rowH+gap)+2)
+     end
+     updatePayButton()
+    end
+
+    local function refreshCatalogState()
+     local credits=player:GetAttribute("Credits") or 0
+     local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
+     for _,ref in ipairs(catalogRefs) do
+      local owned,rem=ownedAndRemaining(ref.kind,ref.raw)
+      local locked=ref.kind=="block" and ref.raw.requiresTool~=nil and tier<ref.raw.requiresTool
+      ref.qtyLbl.Text="x"..owned
+      ref.qtyLbl.TextColor3=C(owned>0 and emerald or ice)
+      if locked then
+       ref.addBtn.Text="NEED T"..ref.raw.requiresTool
+       ref.addBtn.TextColor3=C(amber)
+       ref.addBtn.BackgroundColor3=C(ink)
+       if ref.addStroke then ref.addStroke.Color=C(amber) ref.addStroke.Transparency=.50 end
+      elseif rem<=0 then
+       ref.addBtn.Text="MAX"
+       ref.addBtn.TextColor3=C("8ca0b0")
+       ref.addBtn.BackgroundColor3=C(ink)
+       if ref.addStroke then ref.addStroke.Color=C("5a6e7c") ref.addStroke.Transparency=.65 end
+      else
+       ref.addBtn.Text="+ ADD"
+       ref.addBtn.TextColor3=C(credits>=ref.raw.price and emerald or ivory)
+       ref.addBtn.BackgroundColor3=C(credits>=ref.raw.price and "0f3020" or ink)
+       if ref.addStroke then ref.addStroke.Color=C(credits>=ref.raw.price and emerald or ice) ref.addStroke.Transparency=.36 end
+      end
+      ref.priceLbl.Text=ref.raw.price.." SC"
+      ref.priceLbl.TextColor3=C(credits>=ref.raw.price and gold or "b8a48c")
+     end
+    end
+
+    local tabBtns,tabBars={},{}
+    local function setKioskTab(idx)
+     tabIdx=idx
+     local tab=kioskTabs[idx]
+     for i,t in ipairs(kioskTabs) do
+      local on=i==idx
+      tabBtns[i].TextColor3=C(on and gold or ivory)
+      tabBtns[i].BackgroundColor3=C(on and hover or glass)
+      tabBtns[i].BackgroundTransparency=on and .12 or .44
+      local st=tabBtns[i]:FindFirstChildOfClass("UIStroke")
+      if st then st.Color=C(on and t.color or ice) st.Transparency=on and .16 or .74 end
+      tabBars[i].BackgroundColor3=C(on and t.color or ice)
+      tabBars[i].BackgroundTransparency=on and .04 or .78
+     end
+     for _,ch in catalogScroll:GetChildren() do ch:Destroy() end
+     catalogRefs={}
+     local list=tab.items or {}
+     if #list==0 then
+      tile(catalogScroll,12,80,520,56,"No items available in this category.",15,"8ca0b0",nil,nil,nil,Enum.Font.GothamMedium)
+      catalogScroll.CanvasSize=UDim2.fromOffset(0,0)
+      return
+     end
+     local rowH=60
+     local step=66
+     for i,raw in ipairs(list) do
+      local acc=raw.accent or tab.color or ice
+      local row=tile(catalogScroll,2,(i-1)*step,538,rowH,"",12,ivory,glass,nil,.30,Enum.Font.GothamMedium,3)
+      accent(row,0,2,3,rowH-4,acc,.16)
+      local nm=tile(row,13,6,285,24,raw.name,15,ivory,nil,nil,nil,Enum.Font.GothamBold)
+      nm.TextXAlignment=Enum.TextXAlignment.Left
+      nm.TextTruncate=Enum.TextTruncate.AtEnd
+
+      if tab.kind=="block" then
+       local fpTxt,fpCol=footprintBadge(raw,cb)
+       local badge=tile(row,13,33,58,19,fpTxt,10,fpCol,ink,nil,.16,Enum.Font.GothamBold,3)
+       stroke(badge,fpCol,.42)
+       local statTxt=raw.desc or blockStatLine(raw)
+       local descLbl=tile(row,76,33,222,19,statTxt,10,"c6d2dc",nil,nil,nil,Enum.Font.GothamMedium)
+       descLbl.TextXAlignment=Enum.TextXAlignment.Left
+       descLbl.TextTruncate=Enum.TextTruncate.AtEnd
+       descLbl.TextTransparency=.18
+      else
+       local effTxt=itemEffectBadge(raw)
+       local badge=tile(row,13,33,138,19,effTxt,10,acc,ink,nil,.16,Enum.Font.GothamBold,3)
+       stroke(badge,acc,.42)
+       local descLbl=tile(row,156,33,142,19,raw.desc or "",10,"c6d2dc",nil,nil,nil,Enum.Font.GothamMedium)
+       descLbl.TextXAlignment=Enum.TextXAlignment.Left
+       descLbl.TextTruncate=Enum.TextTruncate.AtEnd
+       descLbl.TextTransparency=.20
+      end
+
+      local qtyLbl=tile(row,302,8,94,22,"x0",13,ice,nil,nil,nil,Enum.Font.GothamBold)
+      qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
+      local priceLbl=tile(row,302,31,94,22,raw.price.." SC",13,gold,nil,nil,nil,Enum.Font.GothamBold)
+      priceLbl.TextXAlignment=Enum.TextXAlignment.Right
+
+      local addBtn=tile(row,404,13,122,34,"+ ADD",13,emerald,"0f3020",function()
+       adjustCart(tab.kind,raw,1)
+      end,.18,Enum.Font.GothamBold,4)
+      addBtn:SetAttribute("DynamicStyle",true)
+      local addStroke=addBtn:FindFirstChildOfClass("UIStroke")
+      if addStroke then addStroke.Color=C(emerald) addStroke.Transparency=.36 end
+
+      table.insert(catalogRefs,{kind=tab.kind,raw=raw,qtyLbl=qtyLbl,priceLbl=priceLbl,addBtn=addBtn,addStroke=addStroke})
+     end
+     catalogScroll.CanvasSize=UDim2.fromOffset(0,#list*step+2)
+     catalogScroll.CanvasPosition=Vector2.new(0,0)
+     refreshCatalogState()
+    end
+
+    local tabCount=#kioskTabs
+    local tabGap=5
+    local tabW=math.floor((552-(tabCount-1)*tabGap)/tabCount)
+    for i,t in ipairs(kioskTabs) do
+     local bx=24+(i-1)*(tabW+tabGap)
+     local btn=tile(s,bx,118,tabW,30,t.label,tabCount>=6 and 10 or 12,ivory,glass,function()
+      setKioskTab(i)
+     end,.44,Enum.Font.GothamBold,3)
+     btn:SetAttribute("DynamicStyle",true)
+     tabBtns[i]=btn
+     tabBars[i]=accent(btn,4,26,tabW-8,2,t.color or ice,.78)
+    end
+
+    extraRefresh=function()
+     local credits=player:GetAttribute("Credits") or 0
+     if pendingOrder and pendingTotal>0 and credits<=pendingCredits-pendingTotal then
+      completeOrder(string.format("Order complete   •   -%d SC",pendingTotal))
+      return
+     end
+     refreshCatalogState()
+     updatePayButton()
+    end
+
+    setKioskTab(1)
+    rebuildCart()
+    extraRefresh()
    elseif isMining then
     local tabNames={"TOOLS","SHIP PARTS","SELL MARKET"}
     local tabBtns={}
@@ -668,6 +1253,7 @@ return function(signal,life,freeze,canResume)
     local upgBar=accent(upgradeBtn,0,2,3,64,gold,.12)
 
     -- Tab 2: Ship Parts (ScrollingFrame, all 16 products)
+    local cbParts=getCB()
     local partsScroll=Instance.new("ScrollingFrame",pages[2])
     partsScroll.Position=UDim2.fromOffset(28,4) partsScroll.Size=UDim2.fromOffset(548,386)
     partsScroll.CanvasSize=UDim2.fromOffset(0,#catalog.products*66)
@@ -675,13 +1261,20 @@ return function(signal,life,freeze,canResume)
     partsScroll.BackgroundTransparency=1 partsScroll.BorderSizePixel=0
     local partRows={}
     for i,item in ipairs(catalog.products) do
+     local spec=cbParts and item[5] and cbParts.get(item[5]) or nil
      local btn=tile(partsScroll,4,(i-1)*66,530,58,"",14,ivory,glass,function()remote:FireServer("Buy",i)end,.34,Enum.Font.GothamMedium,2)
      local bar=accent(btn,0,2,3,54,ice,.32)
-     local nameLbl=tile(btn,16,0,260,58,item[1],20,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     local nameLbl=tile(btn,16,0,spec and 220 or 260,58,item[1],19,ivory,nil,nil,nil,Enum.Font.GothamBold)
      nameLbl.TextXAlignment=Enum.TextXAlignment.Left
-     local qtyLbl=tile(btn,282,0,76,58,"x0",17,ice,nil,nil,nil,Enum.Font.GothamMedium)
+     nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
+     if spec then
+      local fpTxt,fpCol=footprintBadge(spec,cbParts)
+      local fp=tile(btn,240,19,56,20,fpTxt,10,fpCol,ink,nil,.18,Enum.Font.GothamBold,2)
+      stroke(fp,fpCol,.48)
+     end
+     local qtyLbl=tile(btn,302,0,68,58,"x0",17,ice,nil,nil,nil,Enum.Font.GothamMedium)
      qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
-     local priceLbl=tile(btn,366,0,148,58,item[2].." SC",19,gold,nil,nil,nil,Enum.Font.GothamBold)
+     local priceLbl=tile(btn,376,0,138,58,item[2].." SC",19,gold,nil,nil,nil,Enum.Font.GothamBold)
      priceLbl.TextXAlignment=Enum.TextXAlignment.Right
      partRows[i]={btn=btn,bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item=item}
     end
@@ -753,23 +1346,33 @@ return function(signal,life,freeze,canResume)
     extraRefresh()
     setTab(1)
    else
+    local cbParts=getCB()
     local partsScroll=Instance.new("ScrollingFrame",s)
-    partsScroll.Position=UDim2.fromOffset(28,166) partsScroll.Size=UDim2.fromOffset(548,442)
+    partsScroll.Position=UDim2.fromOffset(28,166) partsScroll.Size=UDim2.fromOffset(548,418)
     partsScroll.CanvasSize=UDim2.fromOffset(0,#catalog.products*68)
     partsScroll.ScrollBarThickness=4 partsScroll.ScrollBarImageColor3=C(ice) partsScroll.ScrollBarImageTransparency=.4
     partsScroll.BackgroundTransparency=1 partsScroll.BorderSizePixel=0
     local partRows={}
     for i,item in ipairs(catalog.products) do
+     local spec=cbParts and item[5] and cbParts.get(item[5]) or nil
      local btn=tile(partsScroll,4,(i-1)*68,530,60,"",14,ivory,glass,function()remote:FireServer("Buy",i)end,.34,Enum.Font.GothamMedium,2)
      local bar=accent(btn,0,2,3,56,ice,.36)
-     local nameLbl=tile(btn,16,0,260,60,item[1],21,ivory,nil,nil,nil,Enum.Font.GothamBold)
+     local nameLbl=tile(btn,16,0,spec and 220 or 260,60,item[1],20,ivory,nil,nil,nil,Enum.Font.GothamBold)
      nameLbl.TextXAlignment=Enum.TextXAlignment.Left
-     local qtyLbl=tile(btn,282,0,76,60,"x0",18,ice,nil,nil,nil,Enum.Font.GothamMedium)
+     nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
+     if spec then
+      local fpTxt,fpCol=footprintBadge(spec,cbParts)
+      local fp=tile(btn,242,19,56,22,fpTxt,10,fpCol,ink,nil,.18,Enum.Font.GothamBold,2)
+      stroke(fp,fpCol,.48)
+     end
+     local qtyLbl=tile(btn,304,0,70,60,"x0",18,ice,nil,nil,nil,Enum.Font.GothamMedium)
      qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
-     local priceLbl=tile(btn,366,0,148,60,item[2].." SC",20,gold,nil,nil,nil,Enum.Font.GothamBold)
+     local priceLbl=tile(btn,380,0,136,60,item[2].." SC",20,gold,nil,nil,nil,Enum.Font.GothamBold)
      priceLbl.TextXAlignment=Enum.TextXAlignment.Right
      partRows[i]={bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item=item}
     end
+    local kioskNote=tile(s,28,592,544,22,"More 1×1 & 2×2 Decor at Self-Order Kiosks",12,sakura,nil,nil,nil,Enum.Font.GothamMedium)
+    kioskNote.TextTransparency=.20
     extraRefresh=function()
      local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
      local credits=player:GetAttribute("Credits") or 0
@@ -794,7 +1397,9 @@ return function(signal,life,freeze,canResume)
     end
     extraRefresh()
    end
-   status.Text=player:GetAttribute("RegistryOnline") and "Account linked" or "Offline    /    session only"
+   if status then
+    status.Text=player:GetAttribute("RegistryOnline") and "Account linked" or "Offline    /    session only"
+   end
   elseif dock then
    shipyard.panel(s,part,tile,tablet,signal)
   else
@@ -866,7 +1471,7 @@ return function(signal,life,freeze,canResume)
    local normal=(landing or lift) and -part.CFrame.RightVector or (isOrbCam and part.CFrame.LookVector or -part.CFrame.LookVector)
    local center=part.Position+normal*((landing or lift) and part.Size.X or part.Size.Z)*.5
    local aspect=cam.ViewportSize.X/math.max(1,cam.ViewportSize.Y)
-   local d=part.Size.Y*.62/math.tan(math.rad(24))*math.max(1,.75/math.max(.3,aspect))
+   local d=math.max(2.0,part.Size.Y*.62/math.tan(math.rad(24))*math.max(1,.75/math.max(.3,aspect)))
    cam.CFrame=state.start:Lerp(F(center+normal*d,center),t)
    cam.Focus=F(center) cam.FieldOfView=state.fov+(48-state.fov)*t
    input.MouseBehavior=Enum.MouseBehavior.Default
@@ -876,7 +1481,7 @@ return function(signal,life,freeze,canResume)
  prompts.PromptTriggered:Connect(function(prompt,who)
   if who and who~=player then return end
   local targetPart=prompt and prompt.Parent
-  if targetPart and targetPart:IsA("BasePart") and (targetPart.Name=="MiningTerminal" or ORBITAL_TERMS[targetPart.Name]) and not session and canResume() then
+  if targetPart and targetPart:IsA("BasePart") and (targetPart.Name=="MiningTerminal" or ORBITAL_TERMS[targetPart.Name] or KIOSK_TERMS[targetPart.Name]) and not session and canResume() then
    tablet.open("Commerce",targetPart)
   end
  end)
