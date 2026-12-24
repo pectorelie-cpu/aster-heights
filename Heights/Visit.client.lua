@@ -483,11 +483,19 @@ local body=require(script.Parent:WaitForChild("Body"))
 local life=require(script.Parent:WaitForChild("HotelLife"))
 local findShip
 task.spawn(function()findShip=require(script.Parent:WaitForChild("Traffic"))end)
+local function lockTrueFP(forceCycle)
+ if pl.CameraMinZoomDistance~=.5 then pl.CameraMinZoomDistance=.5 end
+ if pl.CameraMaxZoomDistance~=.5 then pl.CameraMaxZoomDistance=.5 end
+ if forceCycle then pl.CameraMode=Enum.CameraMode.Classic end
+ if pl.CameraMode~=Enum.CameraMode.LockFirstPerson then pl.CameraMode=Enum.CameraMode.LockFirstPerson end
+ if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
+ if input.MouseIconEnabled then input.MouseIconEnabled=false end
+end
 local function leaveScope()
  if scope then
   scope=nil workspace.CurrentCamera.CameraType=Enum.CameraType.Custom workspace.CurrentCamera.FieldOfView=73
   context:UnbindAction("AsterScope") prompts.Enabled=true caption.Visible=false
-  input.MouseIconEnabled=false
+  lockTrueFP(true)
  end
 end
 local function freeze(key)
@@ -929,7 +937,7 @@ local function closeMenu()
  menu:Destroy() menu=nil
  context:UnbindAction("ProfilePanel")
  prompts.Enabled=not waking
- pl.CameraMode=Enum.CameraMode.LockFirstPerson input.MouseBehavior=Enum.MouseBehavior.LockCenter input.MouseIconEnabled=false
+ lockTrueFP(true)
 end
 local function profileMenu(dev)
  if menu then closeMenu() return end
@@ -1404,26 +1412,31 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
   char:SetAttribute("PlanetUp",localUp)
  end
 end)
-run:BindToRenderStep("AsterMouseLock",Enum.RenderPriority.Input.Value+1,function()
+local wasOnFootFree=false
+local function isOnFootFree()
  local char=pl.Character
  local hum=char and char:FindFirstChildOfClass("Humanoid")
- local onFootFree=char~=nil and hum~=nil and hum.Health>0
+ return char~=nil and hum~=nil and hum.Health>0
   and not waking and not menu and not invOpen and not scope
   and not wrist.active() and not tablet.active()
   and not pl:GetAttribute("Editing") and not pl:GetAttribute("CommsOpen")
   and not char:GetAttribute("Piloting") and not char:GetAttribute("Flying")
   and not input:GetFocusedTextBox()
- if onFootFree then
-  if pl.CameraMode~=Enum.CameraMode.LockFirstPerson then pl.CameraMode=Enum.CameraMode.LockFirstPerson end
-  if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
-  if input.MouseIconEnabled then input.MouseIconEnabled=false end
+end
+run:BindToRenderStep("AsterMouseLock",Enum.RenderPriority.Input.Value+1,function()
+ local free=isOnFootFree()
+ if free then
+  lockTrueFP(not wasOnFootFree)
   if not prompts.Enabled then prompts.Enabled=true end
  end
+ wasOnFootFree=free
 end)
 run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function(dt)
  local cam=workspace.CurrentCamera
  local canGaze=available() and prompts.Enabled and not wrist.active() and (cam.CameraType~=Enum.CameraType.Scriptable or planetLookActive())
- if canGaze and not pl:GetAttribute("CommsOpen") then
+ if isOnFootFree() then
+  lockTrueFP(false)
+ elseif canGaze and not pl:GetAttribute("CommsOpen") then
   if input.MouseIconEnabled then input.MouseIconEnabled=false end
  end
  target=nil
@@ -1521,7 +1534,7 @@ input.InputBegan:Connect(function(k,used)
   return
  end
  if invOpen then
-  if k.KeyCode==Enum.KeyCode.X or k.KeyCode==Enum.KeyCode.I then
+  if k.KeyCode==Enum.KeyCode.X or k.KeyCode==Enum.KeyCode.Escape then
    if closeInv then closeInv() end
    return
   elseif k.KeyCode==Enum.KeyCode.P or k.KeyCode==Enum.KeyCode.J then
@@ -2067,9 +2080,7 @@ do
   local char=pl.Character
   local inCraft=char and (char:GetAttribute("Piloting") or char:GetAttribute("Flying"))
   if not menu and not tablet.active() and not wrist.active() and not scope and not inCraft then
-   pl.CameraMode=Enum.CameraMode.LockFirstPerson
-   input.MouseBehavior=Enum.MouseBehavior.LockCenter
-   input.MouseIconEnabled=false
+   lockTrueFP(true)
   end
  end
 
@@ -2579,9 +2590,7 @@ do
    local char=pl.Character
    local inCraft=char and (char:GetAttribute("Piloting") or char:GetAttribute("Flying"))
    if not menu and not tablet.active() and not wrist.active() and not scope and not inCraft then
-    pl.CameraMode=Enum.CameraMode.LockFirstPerson
-    input.MouseBehavior=Enum.MouseBehavior.LockCenter
-    input.MouseIconEnabled=false
+    lockTrueFP(true)
    end
   end
  end
@@ -3426,7 +3435,7 @@ local function spawnGuest(char)
   context:UnbindAction("AsterWakeInput")
   workspace.CurrentCamera.CameraType=Enum.CameraType.Custom
   prompts.Enabled=true life.ready(true)
-  input.MouseIconEnabled=false input.MouseBehavior=Enum.MouseBehavior.LockCenter
+  lockTrueFP(true)
   say("SUITE "..(pl:GetAttribute("Suite") or "").."    /    Look at the door and press F. Lift to the right. K for wrist link.")
  end
  task.delay(14,finish)

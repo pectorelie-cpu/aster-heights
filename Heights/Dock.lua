@@ -2079,6 +2079,8 @@ function D.init(signal,freeze,canResume)
   if walkMode and not invOpen then
    cas:UnbindAction("BayEdit")
    setHotbarModal(false)
+   pl.CameraMinZoomDistance=.5
+   pl.CameraMaxZoomDistance=.5
    pl.CameraMode=Enum.CameraMode.LockFirstPerson
    cam.CameraType=Enum.CameraType.Custom
    input.MouseBehavior=Enum.MouseBehavior.LockCenter
@@ -2417,6 +2419,8 @@ function D.init(signal,freeze,canResume)
    local cam=workspace.CurrentCamera
    cam.CameraType=Enum.CameraType.Custom
    if oldFov then cam.FieldOfView=oldFov end
+   pl.CameraMinZoomDistance=.5
+   pl.CameraMaxZoomDistance=.5
    pl.CameraMode=Enum.CameraMode.LockFirstPerson
    input.MouseBehavior=Enum.MouseBehavior.LockCenter
    input.MouseIconEnabled=false

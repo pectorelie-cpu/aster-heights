@@ -843,8 +843,11 @@ local function finish()
  local cam=workspace.CurrentCamera cam.CameraType=Enum.CameraType.Custom cam.FieldOfView=oldFov or 70
  run:UnbindFromRenderStep("Pilot")
  pcall(function() run:UnbindFromRenderStep("PilotMouseLock") end)
+ pcall(function() run:UnbindFromRenderStep("PilotMouseLockPost") end)
  pcall(function() run:UnbindFromRenderStep("TurretCam") end)
  actions:UnbindAction("CockpitControls")
+ pl.CameraMinZoomDistance=.5
+ pl.CameraMaxZoomDistance=.5
  pl.CameraMode=Enum.CameraMode.LockFirstPerson
  input.MouseBehavior=Enum.MouseBehavior.LockCenter
  input.MouseIconEnabled=false
@@ -1118,13 +1121,18 @@ local function start(c)
  if pendingPower>os.clock() then power() end
  pendingPower=-1
  pcall(function() run:UnbindFromRenderStep("PilotMouseLock") end)
- run:BindToRenderStep("PilotMouseLock",Enum.RenderPriority.Input.Value+1,function()
+ pcall(function() run:UnbindFromRenderStep("PilotMouseLockPost") end)
+ local function enforcePilotLock()
   if gui.Enabled and not manifest.Visible and not turretCamOn then
+   if pl.CameraMinZoomDistance~=.5 then pl.CameraMinZoomDistance=.5 end
+   if pl.CameraMaxZoomDistance~=.5 then pl.CameraMaxZoomDistance=.5 end
    if pl.CameraMode~=Enum.CameraMode.LockFirstPerson then pl.CameraMode=Enum.CameraMode.LockFirstPerson end
    if input.MouseBehavior~=Enum.MouseBehavior.LockCenter then input.MouseBehavior=Enum.MouseBehavior.LockCenter end
    if input.MouseIconEnabled then input.MouseIconEnabled=false end
   end
- end)
+ end
+ run:BindToRenderStep("PilotMouseLock",Enum.RenderPriority.Input.Value+1,enforcePilotLock)
+ run:BindToRenderStep("PilotMouseLockPost",Enum.RenderPriority.Camera.Value+1,enforcePilotLock)
  run:BindToRenderStep("Pilot",Enum.RenderPriority.Camera.Value+25,step)
 end
 local function watch(c)
