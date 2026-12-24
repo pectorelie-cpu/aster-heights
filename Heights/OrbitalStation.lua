@@ -2168,7 +2168,7 @@ local function sbSign(parent, anchorPart, relCF, w, h, text, face, textHex, bgHe
 
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face or Enum.NormalId.Front
-	gui.SizingMode = Enum.SizingMode.PixelsPerStud
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 42
 	gui.LightInfluence = 0.2
 	gui.Brightness = 1.25
