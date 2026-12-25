@@ -64,7 +64,7 @@ channels={
   createCost=10000,
   colors={"84f5ed","ffb971","66e896","c6a4ff","ff6758","ffd46a"}
  },
- blackMarket={name="OBSIDIAN RIFT",label="Black Market Meteor",center={-18500,28500,-135000},padRadius=260,safeRadius=240,bonus=1.65,bonusLabel="+65% BLACK MARKET SMUGGLER BONUS",accent="ff3b6b"},
+ blackMarket={name="OBSIDIAN RIFT",label="Black Market Meteor",center={-9000,-6000,11000},padRadius=260,safeRadius=240,bonus=1.65,bonusLabel="+65% BLACK MARKET SMUGGLER BONUS",accent="ff3b6b"},
  coffeeExchange={name="Aster Coffee Exchange",center={400,1700,-60},bonus=1.25,bonusLabel="+25% COFFEE EXCHANGE BONUS"},
  PLAYER_CARGO_CAP_KG=25,
  BLACK_MARKET_MAP_COST=40000,

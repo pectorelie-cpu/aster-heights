@@ -121,7 +121,7 @@ return function(yard,p,lit,sign,signal)
    "Press B on deck to build! 1-9 picks a slot, E opens all blocks, Right-Click deletes, and R rotates! Hold Shift to Sprint & Ctrl/C to Crouch.",
    "Visit the Mining Shop for personal gear (Pickaxes & Suits, Tiers I–IV) and the Parts Shop for ship parts (Tiers I–IV)!",
    "Mine Tier I–IV planets: NOVA-9 & JAVA-7 (Tier I, JAVA-7 fresh air), CRYO-4 (Tier II), PYRO-X (Tier III), and AETHER-9 (Tier IV, fresh air)!",
-   "Rumor says smugglers built the OBSIDIAN RIFT Black Market 112,000 SU north — Tier V Void Gear & Parts (+65% SC)! Press [N] in your ship to lock Nav!",
+   "Rumor says smugglers built the OBSIDIAN RIFT Black Market hidden in deep space — talk to Riven in the Aster Hotel Courtyard to unlock its [M] Star Map coordinates (+65% SC)!",
    "Connect 1x1 Pipes from your Cockpit or Cargo Pod to your Roaster, Grinder, and Drills — upgrade them up to Tier V!",
    "Use Slots 1-4 at your bay terminal to save 4 ships. Click UNLOCK TO EDIT anytime!",
    "Press C in Build Mode to wire buttons, seats, and sensors to Doors, Ramps, and Lights!",

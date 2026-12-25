@@ -1,5 +1,10 @@
 # Journal
 
+## Nouvelles coordonnées du Marché Noir `OBSIDIAN RIFT` (`-9000, -6000, 11000`) (2026-12-25)
+- **Coordonnées mises à jour partout** (`Origins.lua`, `FlightDeck.lua`, `Hotel.server.lua`, `Pilot.client.lua`, `Registry.lua`, `Sortie.lua`, `Visit.client.lua`, `Wrist.lua`, `registry-test.cjs`, `verify-flight.cjs`) : `(-18500, 28500, -135000)` → **`(-9000, -6000, 11000)`** (TP Dev à `(-9000, -5978, 11060)`). Le modèle Studio `Workspace.Map["Black Market Meteor"]` est conservé tel quel.
+- **Carte Stellaire `[M]` & textes (`Visit.client.lua`, `Hotel.server.lua`, `Concourse.lua`)** : échelle de projection de la carte recalée sur `38000` même après déblocage du Marché Noir pour que tout le secteur reste lisible d'un coup d'œil ; anciennes mentions `112k SU N` remplacées par le renvoi vers Riven dans la cour de l'hôtel.
+- **Tests** : `0` ancienne coordonnée restante dans `Heights/` ; compilation `-O0/-O2` OK sur les 9 scripts Lua ; `tools/aster.cjs test` **100 % PASS (`43 KLOC`, `2 019 KB`)**.
+
 ## Café vaisseau uniquement, Coffre Coffee Vault sécurisé, Pénalité de mort, Limite 25 kg / Cargo T1 100 kg, Carte `[M]` & Riven (40k SC) (2026-12-25)
 - **Traitement de café exclusivement à bord des vaisseaux (`Heights/Registry.lua`, `Heights/Tablet.lua`)** : désactivation côté serveur de `RoastExchangeVault` et `RoastBlackMarket` ; retrait des boutons de torréfaction hors vaisseau sur `CoffeeExchangeTerminal`, `ExchangeRoastTerminal` et `BlackMarketFence`. Le Coffee Exchange sert désormais uniquement à **vendre** le café sous toutes ses formes (`+25 % SC`) et à utiliser le **Coffee Vault**.
 - **Coffee Vault sécurisé façon Banque (`Heights/Registry.lua`, `Heights/Tablet.lua`)** : nouvel onglet **`COFFEE VAULT (SAFE)`** avec dépôt/retrait global ou par article (`VaultDepositAll`, `VaultDepositItem`, `VaultWithdrawItem`, `VaultWithdrawAll`), protégé à 100 % en cas de mort. Retraits plafonnés à la capacité sac joueur (`25 kg`).

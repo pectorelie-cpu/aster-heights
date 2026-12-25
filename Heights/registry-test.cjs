@@ -11,7 +11,7 @@ local now=0 local os={clock=function()now+=.25 return now end}
 local Vector3={new=vector.create}
 local close
 local location=vector.create(0,0,0)
-local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} elseif name=="BlackMarketTerminal" or name=="BlackMarketFence" then return {Position=vector.create(-18500,28500,-135000)} elseif name=="Informant_BlackMarket" then return {Position=vector.create(-36,1600,-36)} end return self end}
+local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} elseif name=="BlackMarketTerminal" or name=="BlackMarketFence" then return {Position=vector.create(-9000,-6000,11000)} elseif name=="Informant_BlackMarket" then return {Position=vector.create(-36,1600,-36)} end return self end}
 local Instance={new=function()return {FireClient=function(_,p,msg)p.msg=msg end,OnServerEvent={Connect=function(_,f)handler=f end}}end}
 local saved={}
 local store={}
@@ -204,7 +204,7 @@ do
  handler(sm,"BuyBlackMarketMap")
  assert(sm.BlackMarketMap==true and sm.Credits==500000-40000,"BuyBlackMarketMap failed")
  -- Move right to Obsidian Rift BlackMarketTerminal
- sm.Character.PrimaryPart.Position=vector.create(-18500,28500,-135000)
+ sm.Character.PrimaryPart.Position=vector.create(-9000,-6000,11000)
  handler(sm,"BuyBlock",150,1)
  handler(sm,"BuyItem","VoidEspresso",1)
  assert(sm.Stock150==1 and sm.VoidEspresso==1 and sm.Credits==500000-40000-95000-150,"Black Market purchase at meteor failed")
@@ -292,7 +292,7 @@ do
  handler(bm5,"UpgradeTool","Tier5")
  handler(bm5,"UpgradeSuit","Tier5")
  assert(bm5.ToolTier==1 and bm5.SuitTier==1,"Tier V upgrades must be blocked away from Black Market")
- bm5.Character.PrimaryPart.Position=vector.create(-18500,28500,-135000)
+ bm5.Character.PrimaryPart.Position=vector.create(-9000,-6000,11000)
  handler(bm5,"UpgradeTool","Tier5")
  handler(bm5,"UpgradeSuit","Tier5")
  assert(bm5.ToolTier==5 and bm5.SuitTier==5 and bm5.Credits==500000-165000-190000,"Tier V Black Market upgrades failed")

@@ -886,7 +886,7 @@ for _,p in ipairs(rawPlanets) do
   accent=p.accent or "ffb971",
  })
 end
-local BM_CENTER=V(-18500,28500,-135000)
+local BM_CENTER=V(-9000,-6000,11000)
 local BM_SAFE_RAD=280
 if type(catalog.blackMarket)=="table" and type(catalog.blackMarket.center)=="table" then
  local bc=catalog.blackMarket.center
@@ -1249,7 +1249,7 @@ local function profileMenu(dev)
      {"NOVA-9 PLANET (NORTH)",V(0,2772,-10000),false,"ffb971"},{"NOVA-9 PLANET (SOUTH)",V(0,1628,-10000),false,"ffb971"},
      {"JAVA-7 PLANET (NORTH)",V(-6500,2915,-6800),false,"66e896"},{"AETHERIA ORBITAL YARD",V(2200,2655,-3150),false,accentHex},
      {"CRYO-4 GIANT",V(16500,18868,-24500),false,"68ede7"},{"PYRO-X GIANT",V(-21500,-13200,-26500),false,"ff6758"},
-     {"AETHER-9 GIANT",V(21500,13270,28000),false,"72ffaf"},{"OBSIDIAN RIFT (BLACK MARKET)",V(-18500,28522,-134940),false,"ff3b6b"},
+     {"AETHER-9 GIANT",V(21500,13270,28000),false,"72ffaf"},{"OBSIDIAN RIFT (BLACK MARKET)",V(-9000,-5978,11060),false,"ff3b6b"},
      {"LINE S1 SAKURA PIER",V(100,1604,-46),false,accentHex},
      {"AETHERIA SKYBUS PIER",V(2198,2654,-3064),false,accentHex},
      {"TITAN MEGA-YARD (BAY 17)",V(2460,2655,-3325),false,"ffd46a"},
@@ -4406,7 +4406,7 @@ do
   if pl:GetAttribute("BlackMarketMap")==true then
    local bm=catalog.blackMarket or {}
    local bc=bm.center
-   local bp=typeof(bc)=="Vector3" and bc or (type(bc)=="table" and V(bc[1],bc[2],bc[3]) or V(-18500,28500,-135000))
+   local bp=typeof(bc)=="Vector3" and bc or (type(bc)=="table" and V(bc[1],bc[2],bc[3]) or V(-9000,-6000,11000))
    table.insert(list,{
     id=bm.name or "OBSIDIAN RIFT",
     name=bm.name or "OBSIDIAN RIFT",
@@ -4658,7 +4658,7 @@ do
 
   local function project(pos)
    local hasBM=pl:GetAttribute("BlackMarketMap")==true
-   local baseSpan=hasBM and 150000 or 38000
+   local baseSpan=38000
    local span=baseSpan/zoom
    local u=(pos.X-panX)/span
    local v=(viewMode=="TOP" and (pos.Z-panY) or (-(pos.Y-panY)))/span
@@ -4685,7 +4685,7 @@ do
     if rebuildMap then rebuildMap() end
    elseif dragging and dragStart and inp.UserInputType==Enum.UserInputType.MouseMovement then
     local hasBM=pl:GetAttribute("BlackMarketMap")==true
-    local span=(hasBM and 150000 or 38000)/zoom
+    local span=38000/zoom
     local dx=inp.Position.X-dragStart.X
     local dy=inp.Position.Y-dragStart.Y
     panX=panStart.X-dx/(CW*0.44)*span

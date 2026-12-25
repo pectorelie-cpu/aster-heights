@@ -61,7 +61,7 @@ function W.toggle(remote,freeze)
  end)
 end
 local function location(pos)
- if (pos-Vector3.new(-18500,28500,-135000)).Magnitude<=420 then
+ if (pos-Vector3.new(-9000,-6000,11000)).Magnitude<=420 then
   return "OBSIDIAN RIFT","BLACK MARKET TIER V  •  +65% SC"
  end
  if (pos-Vector3.new(0,2200,-10000)).Magnitude<=1500 then

@@ -9,7 +9,7 @@ local function vdot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
 local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME,P_HAS_O2=V(0,2200,-10000),560,1500,720,"NOVA-9",false
 local J_CENTER,J_RAD,J_SOI,J_ATMO,J_NAME,J_HAS_O2=V(-6500,2400,-6800),500,1400,680,"JAVA-7",true
 local A_CENTER,A_NAME,A_PAD_RAD=V(2200,2650,-3200),"AETHERIA",240
-local BM_CENTER,BM_NAME,BM_PAD_RAD,BM_SAFE_RAD=V(-18500,28500,-135000),"OBSIDIAN RIFT",260,240
+local BM_CENTER,BM_NAME,BM_PAD_RAD,BM_SAFE_RAD=V(-9000,-6000,11000),"OBSIDIAN RIFT",260,240
 local PLANET_LIST={
  {name="NOVA-9",center=V(0,2200,-10000),radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",hasOxygen=false,minToolTier=1},
  {name="JAVA-7",center=V(-6500,2400,-6800),radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",hasOxygen=true,minToolTier=1},

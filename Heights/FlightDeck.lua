@@ -402,7 +402,7 @@ function D.new(canopy)
   {center=V(21500,11800,28000),rad=1450,soi=3500,atmo=1820,name="AETHER-9",hasO2=true},
  }
  local A_CENTER,A_NAME=V(2200,2650,-3200),"AETHERIA"
- local BM_CENTER,BM_NAME,BM_RAD=V(-18500,28500,-135000),"OBSIDIAN RIFT",260
+ local BM_CENTER,BM_NAME,BM_RAD=V(-9000,-6000,11000),"OBSIDIAN RIFT",260
  local BAY_CENTER=V(0,1600,0)
  do
   local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)

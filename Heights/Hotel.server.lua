@@ -21,7 +21,7 @@ local FALLBACK_PLANETS={
  {name="PYRO-X",center={-21500,-14500,-26500},radius=1280,atmo=1600,coffee="Pyro",hasOxygen=false,o2Drain=8.0,o2RefillRate=0,minToolTier=3},
  {name="AETHER-9",center={21500,11800,28000},radius=1450,atmo=1820,coffee="Aether",hasOxygen=true,o2Drain=0,o2RefillRate=24,minToolTier=4},
 }
-local FALLBACK_BM={name="OBSIDIAN RIFT",center={-18500,28500,-135000},padRadius=260,safeRadius=240}
+local FALLBACK_BM={name="OBSIDIAN RIFT",center={-9000,-6000,11000},padRadius=260,safeRadius=240}
 local FALLBACK_SUITS={
  {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14,sprintSpeed=21},
  {tier=2,name="Reinforced Survey Suit",price=3500,maxO2=160,maxHP=130,drainMult=0.80,refillMult=1.15,walkSpeed=15.5,sprintSpeed=23},
@@ -714,7 +714,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   elseif kind=="Telescope" then
    signal:FireClient(pl,"","Scope")
   elseif kind=="StarChart" then
-   Hotel.message(pl,"Star Chart  •  Tier I: NOVA-9 (Alba) & JAVA-7 (Java, fresh air)  •  Tier II: CRYO-4 (Cryo)  •  Tier III: PYRO-X (Pyro)  •  Tier IV: AETHER-9 (Aether, fresh air)  •  Tier V Black Market: OBSIDIAN RIFT (112k SU N).","Chime")
+   Hotel.message(pl,"Star Chart  •  Tier I: NOVA-9 (Alba) & JAVA-7 (Java, fresh air)  •  Tier II: CRYO-4 (Cryo)  •  Tier III: PYRO-X (Pyro)  •  Tier IV: AETHER-9 (Aether, fresh air)  •  Tier V Black Market: OBSIDIAN RIFT (ask Riven in Hotel Courtyard).","Chime")
   elseif kind=="Ticket" then
    local stIdx=tonumber(prop.meta) or 1
    local okT1,T1=pcall(function() return require(game.ReplicatedStorage:WaitForChild("LineT1",5)) end)
@@ -745,7 +745,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   elseif kind=="FireCab" then
    Hotel.message(pl,"Fire safety kit ready! Pressure looks good.","Chime")
   elseif kind=="HoloTable" then
-   Hotel.message(pl,"Station Map  •  Hotel, Line T1, Line T2 Coffee Exchange, Skybus S1 to Aetheria  •  Tier I–IV Planets (JAVA-7 & AETHER-9 fresh air)  •  Tier V Black Market: OBSIDIAN RIFT (112k SU N)!","Chime")
+   Hotel.message(pl,"Station Map  •  Hotel, Line T1, Line T2 Coffee Exchange, Skybus S1 to Aetheria  •  Tier I–IV Planets (JAVA-7 & AETHER-9 fresh air)  •  Tier V Black Market: OBSIDIAN RIFT (ask Riven in Hotel Courtyard)!","Chime")
   elseif kind=="Pedestal" then
    Hotel.message(pl,tostring(prop.meta or "Shipyard module showcase."),"Chime")
   end
@@ -1112,7 +1112,7 @@ while task.wait(.5) do
  local dt=math.clamp(nowTick-lastO2Tick,0.1,1.5)
  lastO2Tick=nowTick
  local bmCfg=(type(catalog.blackMarket)=="table" and catalog.blackMarket) or FALLBACK_BM
- local bmPos=toVec3(bmCfg.center) or Vector3.new(-18500,28500,-135000)
+ local bmPos=toVec3(bmCfg.center) or Vector3.new(-9000,-6000,11000)
  local bmSafeRad=tonumber(bmCfg.safeRadius) or 240
  local planetsList=(type(catalog.planets)=="table" and #catalog.planets>0) and catalog.planets or FALLBACK_PLANETS
  local aethCenter=(orbitalStation and orbitalStation.center) or (catalog.station and toVec3(catalog.station.center)) or Vector3.new(2200,2650,-3200)
