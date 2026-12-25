@@ -69,7 +69,7 @@ CB.blocks = {
  {id=6,  name="O2 tank",                cat="Life",       sx=1,sy=1,sz=1, hp=100, price=2100,  mass=2.0, role="o2", o2=120, conveyor=true, accent=P.o2},
  {id=7,  name="Fuel tank",              cat="Life",       sx=1,sy=1,sz=1, hp=100, price=2600,  mass=2.0, role="fuel", fuel=80, conveyor=true, accent=P.amber},
  {id=8,  name="Cargo pod",              cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=3800,  mass=2.5, role="cargo", cargo=25, airtight=true, conveyor=true, accent=P.cargo},
- {id=9,  name="Mining drill",           cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=5500,  mass=3.0, role="drill", drillYield=1, requiresTool=4, conveyor=true, accent=P.cyan},
+ {id=9,  name="Mining drill",           cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=5500,  mass=3.0, role="drill", drillYield=1, miningTier=4, requiresTool=4, conveyor=true, accent=P.cyan},
  {id=10, name="Battery pack",           cat="Power",      sx=1,sy=1,sz=1, hp=100, price=1650,  mass=2.0, role="battery", energy=150, starter=1, accent=P.green},
  {id=11, name="Solar generator",        cat="Power",      sx=1,sy=1,sz=1, hp=100, price=4400,  mass=1.2, role="generator", genRate=18, accent=P.green},
  {id=12, name="Crew seat",              cat="Command",    sx=1,sy=1,sz=1, hp=100, price=2000,  mass=1.2, role="crewSeat", accent=P.cyan},
@@ -163,8 +163,8 @@ CB.blocks = {
  {id=88, name="Breach Alarm Sensor",        cat="Life", sx=1,sy=1,sz=1, hp=90,  price=2450,  mass=0.7, scale="micro", role="breachSensor", accent=P.red},
 
  -- === 89..96 INDUSTRY (8 new -> 12 total) ===
- {id=89, name="Heavy Mining Drill",         cat="Industry", sx=2,sy=1,sz=2, hp=260, price=13000, mass=6.8,  role="drill", drillYield=3, requiresTool=4, conveyor=true, accent=P.cyan},
- {id=90, name="Orbital Extraction Laser",   cat="Industry", sx=2,sy=2,sz=2, hp=300, price=29500, mass=12.5, role="drill", drillYield=5, range=160, requiresTool=4, conveyor=true, accent=P.violet},
+ {id=89, name="Heavy Mining Drill",         cat="Industry", sx=2,sy=1,sz=2, hp=260, price=13000, mass=6.8,  role="drill", drillYield=3, miningTier=3, requiresTool=4, conveyor=true, accent=P.cyan},
+ {id=90, name="Orbital Extraction Laser",   cat="Industry", sx=2,sy=2,sz=2, hp=300, price=29500, mass=12.5, role="drill", drillYield=5, miningTier=4, range=160, requiresTool=4, conveyor=true, accent=P.violet},
  {id=91, name="Ore Refinery",               cat="Industry", sx=2,sy=2,sz=1, hp=280, price=17500, mass=8.5,  role="refinery", airtight=true, conveyor=true, accent=P.ore},
  {id=92, name="Compact Cargo Box",          cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=1800,  mass=1.5,  scale="micro", role="cargo", cargo=12, airtight=true, conveyor=true, accent=P.cargo},
  {id=93, name="Capital Cargo Container XL", cat="Industry", sx=2,sy=2,sz=2, hp=320, price=18500, mass=14.0, role="cargo", cargo=180, airtight=true, conveyor=true, accent=P.cargo},
@@ -237,18 +237,18 @@ CB.blocks = {
  {id=142, name="Heavy Hangar Ramp Gate",    cat="Structure", sx=3,sy=2,sz=1, hp=440, price=4300, mass=8.5, max=9999, scale="large",    role="rampDoor", airtight=true, decorSize="3×2", accent="ffb967", desc="3×2×1 capital boarding ramp gate that folds downward for crew & freight."},
 
  -- === 143..149 TIERED DRILLS & HIGH-SPEED ENGINES ===
- {id=143, name="Rotary Auger Drill",            cat="Industry",   sx=1,sy=1,sz=2, hp=140, price=2400,  mass=2.2,  role="drill",  drillYield=1, range=85,  boreRadius=7,  conveyor=true, accent=P.amber,  desc="Starter-friendly 1×1×2 rotary auger drill with no tool gate."},
- {id=144, name="Twin-Bore Industrial Drill",    cat="Industry",   sx=2,sy=1,sz=2, hp=240, price=8700,  mass=6.5,  role="drill",  drillYield=3, beanBonus=1.35, range=105, boreRadius=10, requiresTool=2, conveyor=true, accent=P.cyan, desc="2×1×2 twin-bore mining drill (+35% coffee bean yield)."},
- {id=145, name="Thermal Plasma Lance",          cat="Industry",   sx=1,sy=1,sz=3, hp=220, price=17500, mass=5.0,  role="drill",  drillYield=4, range=185, boreRadius=8,  requiresTool=3, conveyor=true, accent=P.red,    desc="1×1×3 long-range thermal plasma mining lance."},
- {id=146, name="Seismic Core Excavator",        cat="Industry",   sx=2,sy=2,sz=2, hp=340, price=33000, mass=15.0, role="drill",  drillYield=7, range=125, boreRadius=14, requiresTool=4, conveyor=true, accent=P.amber,  desc="2×2×2 wide-bore seismic excavator for capital mining rigs."},
- {id=147, name="Quantum Singularity Extractor", cat="Industry",   sx=2,sy=2,sz=3, hp=420, price=68000, mass=22.0, role="drill",  drillYield=10, beanBonus=1.6, range=240, boreRadius=16, requiresTool=4, conveyor=true, accent=P.violet, desc="2×2×3 apex extractor with +60% coffee bean yield and 240 stud reach."},
+ {id=143, name="Rotary Auger Drill",            cat="Industry",   sx=1,sy=1,sz=2, hp=140, price=2400,  mass=2.2,  role="drill",  drillYield=1, miningTier=1, range=85,  boreRadius=7,  conveyor=true, accent=P.amber,  desc="Starter-friendly 1×1×2 rotary auger drill with no tool gate."},
+ {id=144, name="Twin-Bore Industrial Drill",    cat="Industry",   sx=2,sy=1,sz=2, hp=240, price=8700,  mass=6.5,  role="drill",  drillYield=3, miningTier=2, beanBonus=1.35, range=105, boreRadius=10, requiresTool=2, conveyor=true, accent=P.cyan, desc="2×1×2 twin-bore mining drill (+35% coffee bean yield)."},
+ {id=145, name="Thermal Plasma Lance",          cat="Industry",   sx=1,sy=1,sz=3, hp=220, price=17500, mass=5.0,  role="drill",  drillYield=4, miningTier=3, range=185, boreRadius=8,  requiresTool=3, conveyor=true, accent=P.red,    desc="1×1×3 long-range thermal plasma mining lance."},
+ {id=146, name="Seismic Core Excavator",        cat="Industry",   sx=2,sy=2,sz=2, hp=340, price=33000, mass=15.0, role="drill",  drillYield=7, miningTier=4, range=125, boreRadius=14, requiresTool=4, conveyor=true, accent=P.amber,  desc="2×2×2 wide-bore seismic excavator for capital mining rigs."},
+ {id=147, name="Quantum Singularity Extractor", cat="Industry",   sx=2,sy=2,sz=3, hp=420, price=68000, mass=22.0, role="drill",  drillYield=10, miningTier=4, beanBonus=1.6, range=240, boreRadius=16, requiresTool=4, conveyor=true, accent=P.violet, desc="2×2×3 apex extractor with +60% coffee bean yield and 240 stud reach."},
  {id=148, name="Hyper-Ion Drive",               cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=36000, mass=10.0, role="engine", thrust=320, maxSpeed=450, conveyor=true, accent=P.cyan,   desc="2×2×2 high-efficiency hyper-ion capital drive (450 SU/s max)."},
  {id=149, name="Nova Antimatter Thruster",      cat="Propulsion", sx=3,sy=3,sz=3, hp=520, price=98000, mass=24.0, role="engine", thrust=680, maxSpeed=520, conveyor=true, accent=P.violet, desc="3×3×3 apex antimatter thruster (520 SU/s max)."},
 
  -- === 150..155 BLACK MARKET CONTRABAND (Obsidian Rift exclusive!) ===
  {id=150, name="Phantom Smuggler Drive",        cat="Propulsion", sx=2,sy=2,sz=2, hp=420, price=95000,  mass=14.0, role="engine",    thrust=480, maxSpeed=680, usesFuel=true, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Smuggled high-speed void drive (680 SU/s max)."},
  {id=151, name="Rift Warp Core",                cat="Propulsion", sx=3,sy=2,sz=3, hp=680, price=220000, mass=28.0, role="engine",    thrust=920, maxSpeed=960, usesFuel=true, conveyor=true, blackMarketOnly=true, accent="c84bff", desc="Contraband capital warp core (960 SU/s max!)."},
- {id=152, name="Contraband Void Drill",         cat="Industry",   sx=2,sy=2,sz=3, hp=520, price=125000, mass=16.0, role="drill",     drillYield=15, beanBonus=2.0, range=280, boreRadius=18, requiresTool=4, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Illegal void bore (+100% coffee beans, 280 reach)."},
+ {id=152, name="Contraband Void Drill",         cat="Industry",   sx=2,sy=2,sz=3, hp=520, price=125000, mass=16.0, role="drill",     drillYield=15, miningTier=4, beanBonus=2.0, range=280, boreRadius=18, requiresTool=4, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Illegal void bore (+100% coffee beans, 280 reach)."},
  {id=153, name="Smuggler Stealth Hold",         cat="Industry",   sx=3,sy=2,sz=3, hp=620, price=85000,  mass=24.0, role="cargo",     cargo=900, airtight=true, conveyor=true, isStorage=true, blackMarketOnly=true, accent="c84bff", desc="Cloaked Titan contraband hold (+900 kg cargo)."},
  {id=154, name="Overclocked Void Reactor",      cat="Power",      sx=2,sy=2,sz=2, hp=460, price=90000,  mass=14.0, role="generator", energy=500, genRate=75, powerGen=75, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Overclocked rift reactor (+500 kWh, +75/s)."},
  {id=155, name="Black-Market Railcannon",       cat="Weapons",    sx=2,sy=2,sz=3, hp=560, price=140000, mass=18.0, role="weapon",    wpnType="railgun", damage=280, cooldown=1.15, range=1600, energyCost=24, magSize=18, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Contraband railcannon (280 DMG, 18-round mag)."},
@@ -3786,6 +3786,19 @@ function CB.renderItemPreview(vp, itemType, itemKey)
    vpMakePart(wm, V(0.12, 1.50, 1.50), V(0, 0.13, 0), P.green, M.SmoothPlastic, "Cylinder", 0, 0, 90)
    vpMakePart(wm, V(0.55, 1.38, 1.38), V(0, 0.42, 0), "e3a354", M.SmoothPlastic, "Cylinder", 0, 0, 90)
   end
+ elseif itemType == "suit" then
+  local tier = tonumber(itemKey) or 1
+  local acc = tier==2 and P.green or tier==3 and P.amber or tier==4 and P.violet or P.cyan
+  local shell = tier==2 and "dce6e0" or tier==3 and "36302a" or tier==4 and "221e30" or "e6e3d8"
+  -- Sculpted EVA helmet + visor + life-support O2 backpack
+  vpMakePart(wm, V(1.12, 1.18, 1.14), V(0, 0.42, -0.04), shell, M.SmoothPlastic, "Ball")
+  vpMakePart(wm, V(0.92, 0.62, 0.52), V(0, 0.46, -0.42), acc, M.Glass, "Ball", 0, 0, 0, 0.12)
+  vpMakePart(wm, V(0.96, 0.12, 0.14), V(0, 0.72, -0.44), acc, M.Neon)
+  vpMakePart(wm, V(0.86, 0.24, 0.86), V(0, -0.14, 0), P.brass, M.Metal, "Cylinder", 0, 0, 90)
+  vpMakePart(wm, V(1.06, 1.02, 0.56), V(0, -0.68, 0.04), shell, M.SmoothPlastic)
+  vpMakePart(wm, V(0.32, 0.92, 0.32), V(-0.24, -0.62, 0.48), acc, M.Metal, "Cylinder", 0, 0, 90)
+  vpMakePart(wm, V(0.32, 0.92, 0.32), V(0.24, -0.62, 0.48), acc, M.Metal, "Cylinder", 0, 0, 90)
+  vpMakePart(wm, V(0.18, 0.14, 0.10), V(0, -0.58, -0.28), acc, M.Neon)
  elseif itemType == "bot" then
   vpMakePart(wm, V(1.15, 1.15, 1.15), V(0, 0.1, 0), P.ivory, M.SmoothPlastic, "Ball")
   vpMakePart(wm, V(0.92, 0.42, 0.5), V(0, 0.12, -0.42), P.ink, M.SmoothPlastic)

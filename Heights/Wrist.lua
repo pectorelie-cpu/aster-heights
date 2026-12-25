@@ -61,8 +61,8 @@ function W.toggle(remote,freeze)
  end)
 end
 local function location(pos)
- if (pos-Vector3.new(0,6200,-112000)).Magnitude<=420 then
-  return "OBSIDIAN RIFT","BLACK MARKET  •  +65% BONUS COINS"
+ if (pos-Vector3.new(-18500,28500,-135000)).Magnitude<=420 then
+  return "OBSIDIAN RIFT","BLACK MARKET  •  +65% BONUS SC"
  end
  if (pos-Vector3.new(0,2200,-10000)).Magnitude<=1500 then
   return "NOVA-9 PLANET","NO AIR  •  USE SUIT O2"
@@ -70,13 +70,13 @@ local function location(pos)
  if (pos-Vector3.new(-6500,2400,-6800)).Magnitude<=1400 then
   return "JAVA-7 PLANET","FRESH AIR  •  SAFE TO BREATHE"
  end
- if (pos-Vector3.new(19500,3400,-19500)).Magnitude<=2600 then
+ if (pos-Vector3.new(16500,17800,-24500)).Magnitude<=2600 then
   return "CRYO-4 GIANT","SUB-ZERO  •  NO O2"
  end
- if (pos-Vector3.new(-25500,4200,-24500)).Magnitude<=3100 then
+ if (pos-Vector3.new(-21500,-14500,-26500)).Magnitude<=3100 then
   return "PYRO-X GIANT","SCORCHING ASH  •  NO O2"
  end
- if (pos-Vector3.new(26500,5200,26500)).Magnitude<=3500 then
+ if (pos-Vector3.new(21500,11800,28000)).Magnitude<=3500 then
   return "AETHER-9 GIANT","FRESH AIR  •  HYPER-O2"
  end
  if (pos-Vector3.new(2460,2655,-3325)).Magnitude<=180 then
@@ -86,7 +86,7 @@ local function location(pos)
   return "AETHERIA STATION","ORBITAL SHIPYARD & FOUNDRY"
  end
  if (pos-Vector3.new(400,1700,-60)).Magnitude<=110 then
-  return "COFFEE EXCHANGE","+25% BONUS COINS FOR BEANS"
+  return "COFFEE EXCHANGE","+25% BONUS SC FOR BEANS"
  end
  if (pos-Vector3.new(-384,1700,-48)).Magnitude<=28 or (pos-Vector3.new(60,1600,-396)).Magnitude<=28 then
   return "MINING SHOP","TOOLS  •  SELL ORE & COFFEE"
@@ -160,37 +160,162 @@ function W.mount(watch)
   p.Parent=g return p
  end
  local white,mint,gold="f3f0e6","84f5ed","ffb971"
+ local activeTab="STATUS"
+ local clanGui=nil
+ local function closeClanModal()
+  if clanGui then clanGui:Destroy() clanGui=nil end
+ end
+ local origMod=require(game.ReplicatedStorage:WaitForChild("Origins"))
+ local clanCost=(origMod.clanConfig and origMod.clanConfig.createCost) or 10000
+ local clanColors=(origMod.clanConfig and origMod.clanConfig.colors) or {"84f5ed","ffb971","66e896","c6a4ff","ff6758","ffd46a"}
+ local function openClanModal()
+  closeClanModal()
+  W.close()
+  local mg=Instance.new("ScreenGui")
+  mg.Name="ClanCreatorGui" mg.ResetOnSpawn=false mg.DisplayOrder=25 mg.IgnoreGuiInset=false
+  mg.Parent=pl:WaitForChild("PlayerGui")
+  clanGui=mg
+  pl.CameraMode=Enum.CameraMode.Classic
+  input.MouseBehavior=Enum.MouseBehavior.Default
+  input.MouseIconEnabled=true
+  prompts.Enabled=false
+  local backdrop=Instance.new("TextButton",mg)
+  backdrop.Size=UDim2.fromScale(1,1) backdrop.BackgroundColor3=C("03070c")
+  backdrop.BackgroundTransparency=.45 backdrop.Text="" backdrop.Modal=true backdrop.AutoButtonColor=false
+  local card=Instance.new("Frame",mg)
+  card.AnchorPoint=Vector2.new(.5,.5) card.Position=UDim2.fromScale(.5,.5)
+  card.Size=UDim2.fromOffset(440,360) card.BackgroundColor3=C("060d14") card.BackgroundTransparency=.08
+  card.BorderSizePixel=0
+  Instance.new("UICorner",card).CornerRadius=UDim.new(0,6)
+  local st=Instance.new("UIStroke",card) st.Color=C(mint) st.Thickness=1.2 st.Transparency=.35
+  local hdr=Instance.new("TextLabel",card)
+  hdr.Position=UDim2.fromOffset(22,16) hdr.Size=UDim2.fromOffset(396,30) hdr.BackgroundTransparency=1
+  hdr.Font=Enum.Font.GothamBold hdr.TextSize=20 hdr.TextColor3=C(mint) hdr.TextXAlignment=Enum.TextXAlignment.Left
+  hdr.Text="CREATE A CLAN  •  "..clanCost.." SC"
+  local nameLbl=Instance.new("TextLabel",card)
+  nameLbl.Position=UDim2.fromOffset(22,60) nameLbl.Size=UDim2.fromOffset(396,18) nameLbl.BackgroundTransparency=1
+  nameLbl.Font=Enum.Font.GothamBold nameLbl.TextSize=11 nameLbl.TextColor3=C("a8c2d0") nameLbl.TextXAlignment=Enum.TextXAlignment.Left
+  nameLbl.Text="CLAN NAME (3–18 CHARACTERS)"
+  local nameBox=Instance.new("TextBox",card)
+  nameBox.Position=UDim2.fromOffset(22,82) nameBox.Size=UDim2.fromOffset(396,36)
+  nameBox.BackgroundColor3=C("0c1926") nameBox.BorderSizePixel=0 nameBox.Font=Enum.Font.GothamMedium
+  nameBox.TextSize=15 nameBox.TextColor3=C(white) nameBox.PlaceholderText="Star Brewers" nameBox.Text="" nameBox.ClearTextOnFocus=false
+  Instance.new("UICorner",nameBox).CornerRadius=UDim.new(0,4)
+  Instance.new("UIStroke",nameBox).Color=C(mint)
+  local tagLbl=Instance.new("TextLabel",card)
+  tagLbl.Position=UDim2.fromOffset(22,128) tagLbl.Size=UDim2.fromOffset(396,18) tagLbl.BackgroundTransparency=1
+  tagLbl.Font=Enum.Font.GothamBold tagLbl.TextSize=11 tagLbl.TextColor3=C("a8c2d0") tagLbl.TextXAlignment=Enum.TextXAlignment.Left
+  tagLbl.Text="CLAN TAG (2–4 LETTERS/NUMBERS)"
+  local tagBox=Instance.new("TextBox",card)
+  tagBox.Position=UDim2.fromOffset(22,150) tagBox.Size=UDim2.fromOffset(180,36)
+  tagBox.BackgroundColor3=C("0c1926") tagBox.BorderSizePixel=0 tagBox.Font=Enum.Font.GothamBold
+  tagBox.TextSize=16 tagBox.TextColor3=C(gold) tagBox.PlaceholderText="STAR" tagBox.Text="" tagBox.ClearTextOnFocus=false
+  Instance.new("UICorner",tagBox).CornerRadius=UDim.new(0,4)
+  Instance.new("UIStroke",tagBox).Color=C(gold)
+  local previewLbl=Instance.new("TextLabel",card)
+  previewLbl.Position=UDim2.fromOffset(214,150) previewLbl.Size=UDim2.fromOffset(204,36)
+  previewLbl.BackgroundColor3=C("0a141f") previewLbl.BorderSizePixel=0 previewLbl.Font=Enum.Font.GothamBold
+  previewLbl.TextSize=14 previewLbl.TextColor3=C(mint) previewLbl.Text="[STAR] Star Brewers"
+  Instance.new("UICorner",previewLbl).CornerRadius=UDim.new(0,4)
+  local pickedCol=clanColors[1]
+  local colBtns={}
+  local function updatePrev()
+   local t=string.upper(string.gsub(tagBox.Text or "","[^%w]",""))
+   if #t>4 then t=string.sub(t,1,4) end
+   local n=nameBox.Text or ""
+   previewLbl.Text="["..(t~="" and t or "TAG").."] "..(n~="" and n or "Clan Name")
+   previewLbl.TextColor3=C(pickedCol)
+   for i,b in ipairs(colBtns) do
+    local bs=b:FindFirstChildOfClass("UIStroke")
+    if bs then bs.Thickness=(clanColors[i]==pickedCol) and 2.5 or 1 bs.Transparency=(clanColors[i]==pickedCol) and 0 or .65 end
+   end
+  end
+  nameBox:GetPropertyChangedSignal("Text"):Connect(updatePrev)
+  tagBox:GetPropertyChangedSignal("Text"):Connect(updatePrev)
+  local cLbl=Instance.new("TextLabel",card)
+  cLbl.Position=UDim2.fromOffset(22,198) cLbl.Size=UDim2.fromOffset(396,18) cLbl.BackgroundTransparency=1
+  cLbl.Font=Enum.Font.GothamBold cLbl.TextSize=11 cLbl.TextColor3=C("a8c2d0") cLbl.TextXAlignment=Enum.TextXAlignment.Left
+  cLbl.Text="TAG COLOR"
+  for i,hex in ipairs(clanColors) do
+   local cb=Instance.new("TextButton",card)
+   cb.Position=UDim2.fromOffset(22+(i-1)*67,222) cb.Size=UDim2.fromOffset(58,34)
+   cb.BackgroundColor3=C(hex) cb.BorderSizePixel=0 cb.Text="" cb.AutoButtonColor=true
+   Instance.new("UICorner",cb).CornerRadius=UDim.new(0,4)
+   local bs=Instance.new("UIStroke",cb) bs.Color=C(white) bs.Thickness=1 bs.Transparency=.65
+   cb.Activated:Connect(function() pickedCol=hex updatePrev() end)
+   colBtns[i]=cb
+  end
+  updatePrev()
+  local function finishModal()
+   closeClanModal()
+   pl.CameraMode=Enum.CameraMode.LockFirstPerson
+   input.MouseBehavior=Enum.MouseBehavior.LockCenter
+   input.MouseIconEnabled=false
+   prompts.Enabled=true
+  end
+  local createBtn=Instance.new("TextButton",card)
+  createBtn.Position=UDim2.fromOffset(22,284) createBtn.Size=UDim2.fromOffset(262,50)
+  createBtn.BackgroundColor3=C("1a2d24") createBtn.BorderSizePixel=0 createBtn.Font=Enum.Font.GothamBold
+  createBtn.TextSize=14 createBtn.TextColor3=C("66e896") createBtn.Text="FOUND CLAN ("..clanCost.." SC)"
+  Instance.new("UICorner",createBtn).CornerRadius=UDim.new(0,4)
+  Instance.new("UIStroke",createBtn).Color=C("66e896")
+  createBtn.Activated:Connect(function()
+   local reg=game.ReplicatedStorage:FindFirstChild("RegisterCitizen")
+   if reg then reg:FireServer("CreateClan",nameBox.Text,tagBox.Text,pickedCol) end
+   finishModal()
+  end)
+  local cancelBtn=Instance.new("TextButton",card)
+  cancelBtn.Position=UDim2.fromOffset(296,284) cancelBtn.Size=UDim2.fromOffset(122,50)
+  cancelBtn.BackgroundColor3=C("1a1418") cancelBtn.BorderSizePixel=0 cancelBtn.Font=Enum.Font.GothamBold
+  cancelBtn.TextSize=14 cancelBtn.TextColor3=C(white) cancelBtn.Text="CANCEL"
+  Instance.new("UICorner",cancelBtn).CornerRadius=UDim.new(0,4)
+  Instance.new("UIStroke",cancelBtn).Color=C(mint)
+  cancelBtn.Activated:Connect(finishModal)
+  backdrop.Activated:Connect(finishModal)
+ end
  label(1,1,918,518,"",10,white,"060d14",nil,mint,.28,nil,4)
  bar(2,1,916,2,mint,.22)
  bar(1,2,2,516,mint,.32)
- label(24,18,310,49,"ASTER   /   WRIST OS",21,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
- local wallet=label(400,18,315,49,"",27,gold,nil,nil,nil,nil,Enum.Font.GothamBold)
+ label(24,18,220,49,"ASTER / WRIST",20,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
+ local statusTabBtn,clanTabBtn
+ local refresh
+ statusTabBtn=label(250,18,126,49,"STATUS",18,mint,"0b1822",function() activeTab="STATUS" refresh() end,mint,.22,Enum.Font.GothamBold,2)
+ clanTabBtn=label(384,18,126,49,"CLANS",18,white,"0b1822",function() activeTab="CLANS" refresh() end,gold,.42,Enum.Font.GothamBold,2)
+ local wallet=label(518,18,218,49,"",22,gold,nil,nil,nil,nil,Enum.Font.GothamBold)
  label(746,18,151,49,"K   CLOSE",19,white,"0b1822",W.close,mint,.34,Enum.Font.GothamBold,2)
  bar(24,74,872,1,mint,.70)
- local title=label(30,90,860,68,"",40,white,nil,nil,nil,nil,Enum.Font.GothamBold)
- local details=label(40,159,840,58,"",23,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
- local houses=require(game.ReplicatedStorage:WaitForChild("Origins")).houses
- local place=label(28,232,861,77,"",32,white,"0a1620",nil,mint,.34,Enum.Font.GothamBold,2)
+ local statusGroup=Instance.new("Frame",g)
+ statusGroup.Size=UDim2.fromOffset(920,440) statusGroup.Position=UDim2.fromOffset(0,78) statusGroup.BackgroundTransparency=1
+ local clanGroup=Instance.new("Frame",g)
+ clanGroup.Size=UDim2.fromOffset(920,440) clanGroup.Position=UDim2.fromOffset(0,78) clanGroup.BackgroundTransparency=1 clanGroup.Visible=false
+ local function sLabel(x,y,w,h,txt,size,color,bg,fn,stroke,alpha,font,radius)
+  local o=label(x,y,w,h,txt,size,color,bg,fn,stroke,alpha,font,radius)
+  o.Parent=statusGroup return o
+ end
+ local title=sLabel(30,12,860,68,"",40,white,nil,nil,nil,nil,Enum.Font.GothamBold)
+ local details=sLabel(40,81,840,58,"",23,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
+ local houses=origMod.houses
+ local place=sLabel(28,154,861,77,"",32,white,"0a1620",nil,mint,.34,Enum.Font.GothamBold,2)
  bar(0,2,2,73,mint,.16,place)
- local sub=label(28,313,861,56,"",21,mint,"08121b",nil,mint,.42,Enum.Font.GothamMedium,2)
+ local sub=sLabel(28,235,861,56,"",21,mint,"08121b",nil,mint,.42,Enum.Font.GothamMedium,2)
  local stock,headers={},{}
  title.TextScaled=true
  Instance.new("UITextSizeConstraint",title).MaxTextSize=40
  for i,name in {"HULL","PILOT","ENGINE","GYRO","RETRO","O2","FUEL","CARGO"} do
   local x=28+108*(i-1)
-  headers[i]=label(x,235,103,50,name,15,gold,"09141e",nil,gold,.38,Enum.Font.GothamMedium,2)
+  headers[i]=sLabel(x,157,103,50,name,15,gold,"09141e",nil,gold,.38,Enum.Font.GothamMedium,2)
   bar(2,0,99,2,gold,.28,headers[i])
-  stock[i]=label(x,290,103,76,"",40,mint,"0a1620",nil,mint,.32,Enum.Font.GothamBold,2)
+  stock[i]=sLabel(x,212,103,76,"",40,mint,"0a1620",nil,mint,.32,Enum.Font.GothamBold,2)
   bar(2,0,99,2,mint,.30,stock[i])
  end
- local shortcuts=label(28,374,861,36,"",17,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
+ local shortcuts=sLabel(28,296,861,36,"",17,mint,nil,nil,nil,nil,Enum.Font.GothamMedium)
  shortcuts.TextTransparency=.16
- local travel=label(28,419,372,75,"HANGARS  (BAY REGISTRY)  >",21,gold,"0c1720",function()
+ local travel=sLabel(28,341,372,75,"HANGARS  (BAY REGISTRY)  >",21,gold,"0c1720",function()
   if not session then return end
   W.close() signal:FireServer("RegistryTP")
  end,gold,.30,Enum.Font.GothamBold,2)
  bar(0,2,2,71,gold,.08,travel)
- local lobbyBtn=label(412,419,232,75,"HOTEL LOBBY  >",21,mint,"0c1720",function()
+ local lobbyBtn=sLabel(412,341,232,75,"HOTEL LOBBY  >",21,mint,"0c1720",function()
   if not session then return end
   local char=pl.Character
   local root=char and char.PrimaryPart
@@ -202,24 +327,112 @@ function W.mount(watch)
   end
  end,mint,.30,Enum.Font.GothamBold,2)
  bar(0,2,2,71,mint,.12,lobbyBtn)
- local ctrlBtn=label(656,419,233,75,"CONTROLS  [F1]",21,white,"0c1720",function()
+ local ctrlBtn=sLabel(656,341,233,75,"CONTROLS  [F1]",21,white,"0c1720",function()
   if not session then return end
   W.close()
   pl:SetAttribute("_ToggleControls",(pl:GetAttribute("_ToggleControls") or 0)+1)
  end,mint,.30,Enum.Font.GothamBold,2)
  bar(0,2,2,71,white,.22,ctrlBtn)
- local function refresh()
+ local function buildClanPanel()
+  for _,ch in clanGroup:GetChildren() do ch:Destroy() end
+  local reg=game.ReplicatedStorage:FindFirstChild("RegisterCitizen")
+  local myClanId=pl:GetAttribute("ClanId")
+  local myRole=pl:GetAttribute("ClanRole") or "Member"
+  local inv=pl:GetAttribute("ClanInvite")
+  local y=12
+  if type(inv)=="string" and inv~="" then
+   local _,itag,iname,icol,ifrom=string.match(inv,"^([^|]+)|([^|]+)|([^|]+)|([^|]+)|(.*)$")
+   if itag then
+    local banner=label(28,y,864,74,"",14,white,"1a1426",nil,icol or gold,.22,Enum.Font.GothamBold,4)
+    banner.Parent=clanGroup
+    local itxt=label(42,y+10,560,54,"INVITE: ["..itag.."] "..(iname or "").."  (from "..(ifrom or "?")..")",20,icol or gold,nil,nil,nil,nil,Enum.Font.GothamBold)
+    itxt.Parent=clanGroup itxt.TextXAlignment=Enum.TextXAlignment.Left
+    local accBtn=label(614,y+13,130,48,"ACCEPT",18,"66e896","0d261c",function() if reg then reg:FireServer("AcceptClanInvite") end end,"66e896",.22,Enum.Font.GothamBold,4)
+    accBtn.Parent=clanGroup
+    local decBtn=label(752,y+13,130,48,"DECLINE",18,"ff6758","260e12",function() if reg then reg:FireServer("DeclineClanInvite") end end,"ff6758",.22,Enum.Font.GothamBold,4)
+    decBtn.Parent=clanGroup
+    y+=84
+   end
+  end
+  if not myClanId then
+   local cHdr=label(28,y,864,46,"NO CLAN YET — TEAM UP WITH FRIENDS!",24,white,nil,nil,nil,nil,Enum.Font.GothamBold)
+   cHdr.Parent=clanGroup cHdr.TextXAlignment=Enum.TextXAlignment.Left
+   local cBtn=label(28,y+56,864,78,"CREATE CLAN   •   "..clanCost.." SPACE CREDITS",26,gold,"261d0a",openClanModal,gold,.18,Enum.Font.GothamBold,4)
+   cBtn.Parent=clanGroup
+   local lHdr=label(28,y+152,864,30,"ACTIVE CLANS IN SERVER",17,mint,nil,nil,nil,nil,Enum.Font.GothamBold)
+   lHdr.Parent=clanGroup lHdr.TextXAlignment=Enum.TextXAlignment.Left
+   local seen,cy={},y+186
+   for _,op in game.Players:GetPlayers() do
+    local cid=op:GetAttribute("ClanId")
+    if cid and not seen[cid] and cy<400 then
+     seen[cid]=true
+     local row=label(40,cy,840,36,"["..tostring(op:GetAttribute("ClanTag")).."] "..tostring(op:GetAttribute("ClanName")),19,tostring(op:GetAttribute("ClanColor") or mint),"0a1620",nil,mint,.42,Enum.Font.GothamBold,3)
+     row.Parent=clanGroup row.TextXAlignment=Enum.TextXAlignment.Left
+     cy+=42
+    end
+   end
+   if not next(seen) then
+    local none=label(40,cy,840,40,"Be the first to found a clan in this server!",19,"8fa8b8",nil,nil,nil,nil,Enum.Font.GothamMedium)
+    none.Parent=clanGroup none.TextXAlignment=Enum.TextXAlignment.Left
+   end
+  else
+   local cCol=tostring(pl:GetAttribute("ClanColor") or mint)
+   local cTag=tostring(pl:GetAttribute("ClanTag") or "")
+   local cName=tostring(pl:GetAttribute("ClanName") or "")
+   local hdr=label(28,y,610,58,"["..cTag.."]  "..cName.."   •   "..string.upper(myRole),26,cCol,"0a1620",nil,cCol,.25,Enum.Font.GothamBold,4)
+   hdr.Parent=clanGroup
+   local lvBtn=label(650,y,242,58,myRole=="Leader" and "LEAVE / PASS" or "LEAVE CLAN",19,"ff6758","260e12",function() if reg then reg:FireServer("LeaveClan") end end,"ff6758",.22,Enum.Font.GothamBold,4)
+   lvBtn.Parent=clanGroup
+   y+=72
+   local mHdr=label(28,y,420,28,"MEMBERS ONLINE",16,mint,nil,nil,nil,nil,Enum.Font.GothamBold)
+   mHdr.Parent=clanGroup mHdr.TextXAlignment=Enum.TextXAlignment.Left
+   local iHdr=label(466,y,426,28,"INVITE PLAYERS",16,gold,nil,nil,nil,nil,Enum.Font.GothamBold)
+   iHdr.Parent=clanGroup iHdr.TextXAlignment=Enum.TextXAlignment.Left
+   local myY,iy=y+34,y+34
+   for _,op in game.Players:GetPlayers() do
+    local ocid=op:GetAttribute("ClanId")
+    if ocid==myClanId and myY<396 then
+     local mRow=label(28,myY,myRole=="Leader" and op~=pl and 322 or 420,42,(op.DisplayName or op.Name).." ("..tostring(op:GetAttribute("ClanRole") or "Member")..")",17,white,"0a1620",nil,cCol,.4,Enum.Font.GothamMedium,3)
+     mRow.Parent=clanGroup mRow.TextXAlignment=Enum.TextXAlignment.Left
+     if myRole=="Leader" and op~=pl then
+      local kb=label(358,myY,90,42,"KICK",16,"ff6758","260e12",function() if reg then reg:FireServer("KickClan",op.UserId) end end,"ff6758",.25,Enum.Font.GothamBold,3)
+      kb.Parent=clanGroup
+     end
+     myY+=48
+    elseif not ocid and op~=pl and iy<396 then
+     local pRow=label(466,iy,314,42,op.DisplayName or op.Name,17,white,"0a1620",nil,gold,.45,Enum.Font.GothamMedium,3)
+     pRow.Parent=clanGroup pRow.TextXAlignment=Enum.TextXAlignment.Left
+     if myRole=="Leader" then
+      local ib=label(788,iy,104,42,"INVITE",16,gold,"261d0a",function() if reg then reg:FireServer("InviteClan",op.UserId) end end,gold,.22,Enum.Font.GothamBold,3)
+      ib.Parent=clanGroup
+     end
+     iy+=48
+    end
+   end
+  end
+ end
+ refresh=function()
   if not g.Enabled then return end
+  local isStatus=(activeTab=="STATUS")
+  statusGroup.Visible=isStatus
+  clanGroup.Visible=not isStatus
+  statusTabBtn.TextColor3=C(isStatus and mint or white)
+  clanTabBtn.TextColor3=C(not isStatus and gold or white)
   local char=pl.Character
   local rawO2=char and char:GetAttribute("SuitO2")
-  local o2Num=type(rawO2)=="number" and math.clamp(math.floor(rawO2+.5),0,100) or 100
-  shortcuts.Text=string.format("BANK  %d Coins   •   SUIT O2  %d%%   •   BOTS  %d/3   •   [J] SUIT%s",read("Bank",0),o2Num,read("CompanionBots",0),read("Developer",false) and "   •   [P] DEV" or "")
-  wallet.Text=string.format("%d  Coins",read("Credits",0))
+  local rawMaxO2=char and char:GetAttribute("SuitMaxO2")
+  local maxO2=(type(rawMaxO2)=="number" and rawMaxO2>0) and math.floor(rawMaxO2+.5) or 100
+  local o2Num=type(rawO2)=="number" and math.clamp(math.floor(rawO2+.5),0,maxO2) or maxO2
+  local o2Str=maxO2>100 and (o2Num.."/"..maxO2) or (o2Num.."%")
+  shortcuts.Text=string.format("BANK  %d SC   •   O2  %s   •   BOTS  %d/3   •   [J] SUIT%s",read("Bank",0),o2Str,read("CompanionBots",0),read("Developer",false) and "   •   [P] DEV" or "")
+  wallet.Text=string.format("%d  SC",read("Credits",0))
+  if not isStatus then buildClanPanel() return end
   local root=char and char.PrimaryPart
   if not root then return end
   local where,extra,bay=location(root.Position)
   local team=houses[read("Faction",1)] or houses[1]
-  title.Text=pl.DisplayName.."   /   @"..pl.Name
+  local cTag=pl:GetAttribute("ClanTag")
+  title.Text=(cTag and cTag~="" and ("["..cTag.."] ") or "")..pl.DisplayName.."   /   @"..pl.Name
   details.Text=team[1]..(bay and "    +    "..where or "")
   details.TextColor3=C(team[3])
   place.Visible=not bay sub.Visible=not bay
@@ -229,14 +442,18 @@ function W.mount(watch)
    if bay then t.Text=tostring(read("Stock"..i,0)) end
   end
  end
- local o2Conn
+ local o2Conn,maxO2Conn
  local function bindCharO2(ch)
   if o2Conn then o2Conn:Disconnect() o2Conn=nil end
-  if ch then o2Conn=ch:GetAttributeChangedSignal("SuitO2"):Connect(refresh) end
+  if maxO2Conn then maxO2Conn:Disconnect() maxO2Conn=nil end
+  if ch then
+   o2Conn=ch:GetAttributeChangedSignal("SuitO2"):Connect(refresh)
+   maxO2Conn=ch:GetAttributeChangedSignal("SuitMaxO2"):Connect(refresh)
+  end
  end
  if pl.Character then bindCharO2(pl.Character) end
  pl.CharacterAdded:Connect(bindCharO2)
- for _,attr in {"Bay","Credits","CompanionBots","Stock1","Stock2","Stock3","Stock4","Stock5","Stock6","Stock7","Stock8","Bank","Developer","Suite","Faction"} do
+ for _,attr in {"Bay","Credits","CompanionBots","Stock1","Stock2","Stock3","Stock4","Stock5","Stock6","Stock7","Stock8","Bank","Developer","Suite","Faction","SuitTier","ClanId","ClanTag","ClanName","ClanColor","ClanRole","ClanInvite"} do
   pl:GetAttributeChangedSignal(attr):Connect(refresh)
  end
  g:GetPropertyChangedSignal("Enabled"):Connect(refresh)

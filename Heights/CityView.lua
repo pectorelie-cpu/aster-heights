@@ -1316,9 +1316,9 @@ local function stepBillboards(t)
  for _,bd in boards do
   local idx=(slideBase+bd.phase)%4
   if idx==0 then
-   if bd.banner then bd.banner.Text=flash and "★   RICHEST PLAYER ON SERVER   ★" or "◆   ORBIT BANK TOP COINS   ◆" bd.banner.TextColor3=C(amber) end
-   if bd.headline then bd.headline.Text=richName.."\n"..tostring(richVal).." COINS" bd.headline.TextColor3=C(ice) end
-   if bd.subline then bd.subline.Text="SAVE YOUR COINS AT ORBIT BANK TO CLIMB THE BOARD" end
+   if bd.banner then bd.banner.Text=flash and "★   RICHEST PLAYER ON SERVER   ★" or "◆   ORBIT BANK TOP CREDITS   ◆" bd.banner.TextColor3=C(amber) end
+   if bd.headline then bd.headline.Text=richName.."\n"..tostring(richVal).." SC" bd.headline.TextColor3=C(ice) end
+   if bd.subline then bd.subline.Text="SAVE YOUR SPACE CREDITS AT ORBIT BANK TO CLIMB THE BOARD" end
    if bd.ticker then bd.ticker.BackgroundColor3=C(flash and amber or ice) end
   elseif idx==1 then
    if bd.banner then bd.banner.Text="★   ASTER HEIGHTS LIVE TELEMETRY   ★" bd.banner.TextColor3=C(ice) end
@@ -1332,7 +1332,7 @@ local function stepBillboards(t)
    if bd.ticker then bd.ticker.BackgroundColor3=C(flash and amber or rose) end
   else
    if bd.banner then bd.banner.Text="★   NEW AT VECTOR PARTS   ★" bd.banner.TextColor3=C(mint) end
-   if bd.headline then bd.headline.Text="COMPANION BOTS\n"..tostring(botPrice).." COINS" bd.headline.TextColor3=C(ice) end
+   if bd.headline then bd.headline.Text="COMPANION BOTS\n"..tostring(botPrice).." SC" bd.headline.TextColor3=C(ice) end
    if bd.subline then bd.subline.Text="BUY UP TO 3 ANIMATED HOVER-BOTS AT VECTOR PARTS (T1)" end
    if bd.ticker then bd.ticker.BackgroundColor3=C(flash and ice or amber) end
   end

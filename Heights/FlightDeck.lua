@@ -387,12 +387,12 @@ function D.new(canopy)
  local DEST_PLANETS={
   {center=V(0,2200,-10000),rad=560,soi=1500,atmo=720,name="NOVA-9",hasO2=false},
   {center=V(-6500,2400,-6800),rad=500,soi=1400,atmo=680,name="JAVA-7",hasO2=true},
-  {center=V(19500,3400,-19500),rad=1050,soi=2600,atmo=1320,name="CRYO-4",hasO2=false},
-  {center=V(-25500,4200,-24500),rad=1280,soi=3100,atmo=1600,name="PYRO-X",hasO2=false},
-  {center=V(26500,5200,26500),rad=1450,soi=3500,atmo=1820,name="AETHER-9",hasO2=true},
+  {center=V(16500,17800,-24500),rad=1050,soi=2600,atmo=1320,name="CRYO-4",hasO2=false},
+  {center=V(-21500,-14500,-26500),rad=1280,soi=3100,atmo=1600,name="PYRO-X",hasO2=false},
+  {center=V(21500,11800,28000),rad=1450,soi=3500,atmo=1820,name="AETHER-9",hasO2=true},
  }
  local A_CENTER,A_NAME=V(2200,2650,-3200),"AETHERIA"
- local BM_CENTER,BM_NAME,BM_RAD=V(0,6200,-112000),"OBSIDIAN RIFT",260
+ local BM_CENTER,BM_NAME,BM_RAD=V(-18500,28500,-135000),"OBSIDIAN RIFT",260
  local BAY_CENTER=V(0,1600,0)
  do
   local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)

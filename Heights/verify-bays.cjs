@@ -238,7 +238,7 @@ do
  tr.Position=V(2200,2654,-3312)
  tycoon:SetAttribute("Credits",24999)
  send(tycoon,"Claim",17)
- assert(not tycoon.attrs.Bay and not tycoon.attrs.TitanLeased,"Bay 17 must require 25,000 Coins")
+ assert(not tycoon.attrs.Bay and not tycoon.attrs.TitanLeased,"Bay 17 must require 25,000 Space Credits")
  tycoon:SetAttribute("Credits",25500)
  send(tycoon,"Claim",17)
  assert(tycoon.attrs.Bay==17 and tycoon.attrs.TitanLeased and tycoon.attrs.Credits==500,"Bay 17 paid lease failed")

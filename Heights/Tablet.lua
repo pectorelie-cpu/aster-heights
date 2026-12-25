@@ -130,7 +130,7 @@ local function fmtGrams(g)
  return g.." g"
 end
 local function fmtCoinsBtn(n)
- local txt=tostring(math.floor(tonumber(n) or 0)).." Coins"
+ local txt=tostring(math.floor(tonumber(n) or 0)).." SC"
  local sz=#txt>12 and 10 or (#txt>10 and 11 or 12)
  return txt,sz
 end
@@ -443,7 +443,7 @@ return function(signal,life,freeze,canResume)
    if part.Name=="ArmoryTerminal" then
     drawDiamondScreen(crimson,violet,"ARMORY LAB","WEAPONS  •  TURRETS  •  SHIELDS","F  /  OPEN ARMORY")
    elseif part.Name=="OrbitalExchange" then
-    drawDiamondScreen(emerald,gold,"ORBITAL EXCHANGE","+15% EXTRA COINS FOR CARGO","F  /  SELL CARGO")
+    drawDiamondScreen(emerald,gold,"ORBITAL EXCHANGE","+15% EXTRA SC FOR CARGO","F  /  SELL CARGO")
    else
     drawDiamondScreen(ice,gold,"CAPITAL FOUNDRY","149 BLOCKS  •  DRILLS, DRIVES & DECOR","F  /  OPEN FOUNDRY")
    end
@@ -454,11 +454,11 @@ return function(signal,life,freeze,canResume)
    return
   end
   if part.Name=="BlackMarketFence" then
-   drawDiamondScreen("ff3b6b",gold,"SMUGGLER FENCE","+65% BLACK MARKET COINS  •  OVER-ROAST","F  /  SELL CONTRABAND","NO QUESTIONS")
+   drawDiamondScreen("ff3b6b",gold,"SMUGGLER FENCE","+65% BLACK MARKET SC  •  OVER-ROAST","F  /  SELL CONTRABAND","NO QUESTIONS")
    return
   end
   if EXCHANGE_TERMS[part.Name] then
-   drawDiamondScreen(gold,emerald,"COFFEE SHOP","+25% EXTRA COINS  •  EASY STEPS","F  /  OPEN COFFEE SHOP")
+   drawDiamondScreen(gold,emerald,"COFFEE SHOP","+25% EXTRA SC  •  EASY STEPS","F  /  OPEN COFFEE SHOP")
    return
   end
   if KIOSK_TERMS[part.Name] then
@@ -485,12 +485,12 @@ return function(signal,life,freeze,canResume)
    return
   end
   if part.Name=="BankTerminal" then
-   drawDiamondScreen(emerald,gold,"BANK","SAVE & GET YOUR COINS","F  /  OPEN BANK")
+   drawDiamondScreen(emerald,gold,"BANK","SAVE & GET YOUR SC","F  /  OPEN BANK")
    return
   end
   local rawComm=part:GetAttribute("Commerce")
   if type(rawComm)=="string" and rawComm~="" then
-   drawDiamondScreen(ice,gold,string.upper(rawComm),"SHOP  •  COINS  •  GEAR","F  /  OPEN SHOP")
+   drawDiamondScreen(ice,gold,string.upper(rawComm),"SHOP  •  SPACE CREDITS  •  GEAR","F  /  OPEN SHOP")
    return
   end
   if part:GetAttribute("Dock") then
@@ -729,7 +729,7 @@ return function(signal,life,freeze,canResume)
      if titanOn then rowVal=math.ceil(rowVal*titanMult) end
      totalVal+=rowVal
      local origin=it.origin and (" • "..it.origin) or ""
-     entry.sub.Text=string.format("%d Coins/kg%s%s • %s",unitPrice,tag,origin,fmtGrams(have))
+     entry.sub.Text=string.format("%d SC/kg%s%s • %s",unitPrice,tag,origin,fmtGrams(have))
      entry.sub.TextColor3=C(titanOn and gold or (isBonus and emerald or it.color))
      entry.s1.TextTransparency=have>=100 and 0 or .55
      entry.sAll.TextTransparency=have>0 and 0 or .55
@@ -739,7 +739,7 @@ return function(signal,life,freeze,canResume)
      local rowVal=isBonus and math.ceil(have*it.sell*mult) or (have*it.sell)
      if titanOn then rowVal=math.ceil(rowVal*titanMult) end
      totalVal+=rowVal
-     entry.sub.Text=string.format("%d Coins/%s%s • HAVE: %d %s",unitPrice,it.unit,tag,have,it.unit)
+     entry.sub.Text=string.format("%d SC/%s%s • HAVE: %d %s",unitPrice,it.unit,tag,have,it.unit)
      entry.sub.TextColor3=C(titanOn and gold or (isBonus and emerald or it.color))
      entry.s1.TextTransparency=have>0 and 0 or .55
      entry.sAll.TextTransparency=have>0 and 0 or .55
@@ -754,10 +754,10 @@ return function(signal,life,freeze,canResume)
   for j,action in {"Deposit","Withdraw"} do
    local bx=32+(j-1)*277
    local col=j==1 and emerald or gold
-   tile(s,bx,167,259,46,j==1 and "PUT COINS IN" or "TAKE COINS OUT",22,col,nil,nil,nil,Enum.Font.GothamBold)
+   tile(s,bx,167,259,46,j==1 and "DEPOSIT SC" or "WITHDRAW SC",22,col,nil,nil,nil,Enum.Font.GothamBold)
    accent(s,bx,215,259,2,col,.55)
    for i,amount in {10,100,1000,"All"} do
-    local lbl=(amount=="All") and "ALL COINS" or (tostring(amount).." Coins")
+    local lbl=(amount=="All") and "ALL SC" or (tostring(amount).." Space Credits")
     local btn=tile(s,bx,224+(i-1)*96,259,80,lbl,24,ivory,j==1 and "0d241b" or "261d0f",function()
      remote:FireServer(action,amount)
     end,.18,Enum.Font.GothamBold,10)
@@ -1031,7 +1031,7 @@ return function(signal,life,freeze,canResume)
   local bVal=tile(banner,356,0,164,42,"",14,gold,nil,nil,nil,Enum.Font.GothamBold)
   bVal.TextXAlignment=Enum.TextXAlignment.Right bVal.TextTruncate=Enum.TextTruncate.AtEnd
 
-  local sellAllBtn=tile(s,32,192,536,44,"SELL ALL CARGO (+0 Coins)",16,emerald,"0b2d1d",function()
+  local sellAllBtn=tile(s,32,192,536,44,"SELL ALL CARGO (+0 Space Credits)",16,emerald,"0b2d1d",function()
    remote:FireServer("SellAll")
   end,.12,Enum.Font.GothamBold,6)
   sellAllBtn:SetAttribute("DynamicStyle",true)
@@ -1043,8 +1043,8 @@ return function(signal,life,freeze,canResume)
   ctx.queuePreviews(orbJobs,ctx.bumpGen())
   local function refreshOrb()
    local totalVal,titanOn=refreshMarket()
-   bVal.Text="CARGO: "..totalVal.." Coins"
-   sellAllBtn.Text=totalVal>0 and string.format("SELL ALL CARGO (+%d Coins)",totalVal) or "SELL ALL CARGO (0 Coins)"
+   bVal.Text="CARGO: "..totalVal.." Space Credits"
+   sellAllBtn.Text=totalVal>0 and string.format("SELL ALL CARGO (+%d Space Credits)",totalVal) or "SELL ALL CARGO (0 Space Credits)"
    sellAllBtn.TextColor3=C(totalVal>0 and emerald or "8ca0b0")
    titanBadge.Visible=titanOn
    if titanOn then
@@ -1069,10 +1069,10 @@ return function(signal,life,freeze,canResume)
   local exPct=math.floor((exMult-1)*100+0.5)
   local titanMult=getTitanPct(catalog)
 
-  local exHdr=tile(s,32,94,322,34,"COFFEE SHOP  •  +"..exPct.."% EXTRA COINS",12,emerald,"0b221a",nil,.14,Enum.Font.GothamBold,8)
+  local exHdr=tile(s,32,94,322,34,"COFFEE SHOP  •  +"..exPct.."% EXTRA SC",12,emerald,"0b221a",nil,.14,Enum.Font.GothamBold,8)
   stroke(exHdr,emerald,.28)
   accent(exHdr,0,4,3,26,emerald,.08)
-  local coinPill=tile(s,362,94,206,34,"My Coins: 0",14,gold,"261d0f",nil,.12,Enum.Font.GothamBold,8)
+  local coinPill=tile(s,362,94,206,34,"Space Credits: 0",14,gold,"261d0f",nil,.12,Enum.Font.GothamBold,8)
   stroke(coinPill,gold,.26)
 
   -- 3-step visual header
@@ -1082,7 +1082,7 @@ return function(signal,life,freeze,canResume)
   local st2=tile(s,178,134,198,30,"2. MAKE SUPER COFFEE (FREE)",9,gold,"261d0a",nil,.16,Enum.Font.GothamBold,6)
   stroke(st2,gold,.36)
   tile(s,377,134,16,30,"→",14,gold,nil,nil,nil,Enum.Font.GothamBold)
-  local st3=tile(s,394,134,174,30,"3. SELL (+"..exPct.."% EXTRA COINS)",9,emerald,"0a261a",nil,.14,Enum.Font.GothamBold,6)
+  local st3=tile(s,394,134,174,30,"3. SELL (+"..exPct.."% EXTRA SC)",9,emerald,"0a261a",nil,.14,Enum.Font.GothamBold,6)
   stroke(st3,emerald,.30)
 
   -- Big action buttons: live roast profit preview + sell all
@@ -1222,7 +1222,7 @@ return function(signal,life,freeze,canResume)
 
   refreshExchange=function()
    local coins=math.floor(tonumber(player:GetAttribute("Credits")) or 0)
-   coinPill.Text="My Coins: "..tostring(coins)
+   coinPill.Text="Space Credits: "..tostring(coins)
    local titanOn=isTitanBonusActive()
    local tMult=titanOn and titanMult or 1
    local totalPayout,ownedRows,visibleCount=0,0,0
@@ -1233,10 +1233,10 @@ return function(signal,life,freeze,canResume)
     local unitPrice=linePayout(e.base,tMult)
     if e.isGrade then
      if tot>0 then val=linePayout((tot/1000)*e.base,tMult) end
-     c.info.Text=tot>0 and string.format("HAVE: %s • %d Coins/kg",fmtGrams(tot),unitPrice) or string.format("%d Coins/kg (+%d%%)",unitPrice,exPct)
+     c.info.Text=tot>0 and string.format("HAVE: %s • %d SC/kg",fmtGrams(tot),unitPrice) or string.format("%d SC/kg (+%d%%)",unitPrice,exPct)
     else
      if tot>0 then val=linePayout(tot*e.base,tMult) end
-     c.info.Text=tot>0 and string.format("HAVE: %d %s • %d Coins/%s",tot,e.unit,unitPrice,e.unit) or string.format("%d Coins/%s (+%d%%)",unitPrice,e.unit,exPct)
+     c.info.Text=tot>0 and string.format("HAVE: %d %s • %d SC/%s",tot,e.unit,unitPrice,e.unit) or string.format("%d SC/%s (+%d%%)",unitPrice,e.unit,exPct)
     end
     totalPayout+=val
     local show=(tot>0) or showAllPrices
@@ -1248,7 +1248,7 @@ return function(signal,life,freeze,canResume)
      c.stroke.Color=C(c.meta.col)
      c.stroke.Transparency=.20
      c.info.TextColor3=C(emerald)
-     c.btn.Text=string.format("SELL (+%d Coins)",val)
+     c.btn.Text=string.format("SELL (+%d Space Credits)",val)
      c.btn.TextSize=val>=10000 and 10 or 11
      c.btn.TextColor3=C(emerald)
      c.btn.BackgroundColor3=C("0f3b26")
@@ -1274,7 +1274,7 @@ return function(signal,life,freeze,canResume)
 
    local extraProfit,convertible=calcRoastProfit(tMult)
    if extraProfit>0 then
-    step1Btn.Text=string.format("MAKE SUPER COFFEE!\n(+%d EXTRA COINS)",extraProfit)
+    step1Btn.Text=string.format("MAKE SUPER COFFEE!\n(+%d EXTRA SC)",extraProfit)
     step1Btn.TextColor3=C(gold)
     s1St.Color=C(gold) s1St.Transparency=.08
    elseif convertible>0 then
@@ -1286,17 +1286,17 @@ return function(signal,life,freeze,canResume)
     step1Btn.TextColor3=C("a89882")
     s1St.Color=C("5c5244") s1St.Transparency=.62
    end
-   step2Btn.Text=totalPayout>0 and string.format("SELL ALL (+%d Coins)",totalPayout) or "NOTHING TO SELL YET"
+   step2Btn.Text=totalPayout>0 and string.format("SELL ALL (+%d Space Credits)",totalPayout) or "NOTHING TO SELL YET"
    step2Btn.TextColor3=C(totalPayout>0 and emerald or "8ca0b0")
    if os.clock()>=customMsgUntil then
     if extraProfit>0 then
-     exStatusLbl.Text=string.format("Tip: Tap MAKE SUPER COFFEE first for +%d extra Coins!",extraProfit)
+     exStatusLbl.Text=string.format("Tip: Tap MAKE SUPER COFFEE first for +%d extra Space Credits!",extraProfit)
      exStatusLbl.TextColor3=C(gold)
     elseif ownedRows>0 then
      exStatusLbl.Text=string.format("You have %d item%s ready! Sell one or tap SELL ALL (+%d%% bonus)!",ownedRows,ownedRows==1 and "" or "s",exPct)
      exStatusLbl.TextColor3=C(emerald)
     else
-     exStatusLbl.Text="Mine coffee beans on NOVA-9 or JAVA-7, then bring them here for +"..exPct.."% extra Coins!"
+     exStatusLbl.Text="Mine coffee beans on NOVA-9 or JAVA-7, then bring them here for +"..exPct.."% extra Space Credits!"
      exStatusLbl.TextColor3=C(ivory)
     end
    end
@@ -1494,7 +1494,7 @@ return function(signal,life,freeze,canResume)
       end
       local credits=player:GetAttribute("Credits") or 0
       if credits<raw.price then
-       setFoodMsg(string.format("Need %d more Coins for %s!",raw.price-credits,raw.name),amber)
+       setFoodMsg(string.format("Need %d more Space Credits for %s!",raw.price-credits,raw.name),amber)
        return
       end
       remote:FireServer("BuyItem",raw.key,1)
@@ -1515,7 +1515,7 @@ return function(signal,life,freeze,canResume)
       end
       local credits=player:GetAttribute("Credits") or 0
       if credits<raw.price then
-       setFoodMsg(string.format("Need %d more Coins for %s!",raw.price-credits,raw.name),amber)
+       setFoodMsg(string.format("Need %d more Space Credits for %s!",raw.price-credits,raw.name),amber)
        return
       end
       remote:FireServer("BuyItem",raw.key,1)
@@ -1631,14 +1631,14 @@ return function(signal,life,freeze,canResume)
     payStroke.Color=C(ice) payStroke.Transparency=.78
     payBar.BackgroundColor3=C(emerald) payBar.BackgroundTransparency=.82
    elseif credits<total then
-    payBtn.Text=string.format("PAY %d Coins (NEED %d MORE)",total,total-credits)
+    payBtn.Text=string.format("PAY %d Space Credits (NEED %d MORE)",total,total-credits)
     payBtn.TextColor3=C(amber)
     payBtn.BackgroundColor3=C("261b12")
     payBtn.BackgroundTransparency=.26
     payStroke.Color=C(amber) payStroke.Transparency=.34
     payBar.BackgroundColor3=C(amber) payBar.BackgroundTransparency=.25
    else
-    payBtn.Text=string.format("PAY NOW  •  %d Coins",total)
+    payBtn.Text=string.format("PAY NOW  •  %d Space Credits",total)
     payBtn.TextColor3=C(emerald)
     payBtn.BackgroundColor3=C("0f3a25")
     payBtn.BackgroundTransparency=.12
@@ -1707,7 +1707,7 @@ return function(signal,life,freeze,canResume)
      table.insert(cartOrder,k)
     end
     e.qty=nextQty
-    setCartMsg(string.format("Added %s (×%d) • %d Coins",e.name,e.qty,e.price*e.qty),emerald)
+    setCartMsg(string.format("Added %s (×%d) • %d Space Credits",e.name,e.qty,e.price*e.qty),emerald)
    elseif e then
     e.qty+=delta
     if e.qty<=0 then removeCartKey(k) setCartMsg("Removed "..itemOrSpec.name,ice) end
@@ -1728,7 +1728,7 @@ return function(signal,life,freeze,canResume)
    local count,total=cartTotals()
    if count==0 then setCartMsg("Add items to your cart first",amber) return end
    local credits=player:GetAttribute("Credits") or 0
-   if credits<total then setCartMsg(string.format("Need %d Coins",total),crimson) return end
+   if credits<total then setCartMsg(string.format("Need %d Space Credits",total),crimson) return end
    local payload={}
    for _,k in ipairs(cartOrder) do
     local e=cart[k]
@@ -1794,7 +1794,7 @@ return function(signal,life,freeze,canResume)
       local plusBtn=tile(line,340,4,28,24,"+",15,emerald,ink,function() adjustCart(e.type,e.raw,1) end,.22,Enum.Font.GothamBold,3)
       plusBtn:SetAttribute("DynamicStyle",true)
       stroke(plusBtn,emerald,.45)
-      local subLbl=tile(line,374,0,132,rowH,(e.price*e.qty).." Coins",12,gold,nil,nil,nil,Enum.Font.GothamBold)
+      local subLbl=tile(line,374,0,132,rowH,(e.price*e.qty).." Space Credits",12,gold,nil,nil,nil,Enum.Font.GothamBold)
       subLbl.TextXAlignment=Enum.TextXAlignment.Right subLbl.TextTruncate=Enum.TextTruncate.AtEnd
      end
     end
@@ -1882,7 +1882,7 @@ return function(signal,life,freeze,canResume)
   ctx.setExtraRefresh(function()
    local credits=player:GetAttribute("Credits") or 0
    if pendingOrder and pendingTotal>0 and credits<=pendingCredits-pendingTotal then
-    completeOrder(string.format("Order complete • -%d Coins",pendingTotal))
+    completeOrder(string.format("Order complete • -%d Space Credits",pendingTotal))
     return
    end
    refreshCatalogState()
@@ -2010,9 +2010,9 @@ return function(signal,life,freeze,canResume)
   local bmPct=math.floor((bmMult-1)*100+0.5)
   local titanMult=getTitanPct(catalog)
 
-  local hdr=tile(s,32,94,322,34,"SMUGGLER FENCE  •  +"..bmPct.."% BONUS COINS",12,bmCol,"260a14",nil,.12,Enum.Font.GothamBold,8)
+  local hdr=tile(s,32,94,322,34,"SMUGGLER FENCE  •  +"..bmPct.."% BONUS SC",12,bmCol,"260a14",nil,.12,Enum.Font.GothamBold,8)
   stroke(hdr,bmCol,.24) accent(hdr,0,4,3,26,bmCol,.06)
-  local coinPill=tile(s,362,94,206,34,"My Coins: 0",14,gold,"261d0f",nil,.12,Enum.Font.GothamBold,8)
+  local coinPill=tile(s,362,94,206,34,"Space Credits: 0",14,gold,"261d0f",nil,.12,Enum.Font.GothamBold,8)
   stroke(coinPill,gold,.26)
 
   local roastBtn=tile(s,32,138,262,50,"ILLEGAL OVER-ROAST ALL\n(FREE • 10:1 BEANS)",11,bmAlt,"220b30",function()
@@ -2028,7 +2028,7 @@ return function(signal,life,freeze,canResume)
   stroke(sellAllBtn,emerald,.14)
 
   local showAll=false
-  local tipLbl=tile(s,32,196,378,24,"Sells Vault + Bag for +"..bmPct.."% extra Coins!",11,ice,nil,nil,nil,Enum.Font.GothamBold)
+  local tipLbl=tile(s,32,196,378,24,"Sells Vault + Bag for +"..bmPct.."% extra Space Credits!",11,ice,nil,nil,nil,Enum.Font.GothamBold)
   tipLbl.TextXAlignment=Enum.TextXAlignment.Left
   local refreshFence
   local toggleBtn=tile(s,416,196,152,24,"Show All Prices",11,ivory,glass,function()
@@ -2099,7 +2099,7 @@ return function(signal,life,freeze,canResume)
   end)
 
   refreshFence=function()
-   coinPill.Text="My Coins: "..tostring(math.floor(tonumber(player:GetAttribute("Credits")) or 0))
+   coinPill.Text="Space Credits: "..tostring(math.floor(tonumber(player:GetAttribute("Credits")) or 0))
    local tMult=isTitanBonusActive() and titanMult or 1
    local total,vis=0,0
    for _,c in ipairs(cards) do
@@ -2109,11 +2109,11 @@ return function(signal,life,freeze,canResume)
     local val=0
     if tot>0 then
      val=calcVal(e.isGrade and ((tot/1000)*e.base) or (tot*e.base),tMult)
-     c.info.Text=e.isGrade and string.format("HAVE: %s • %d Coins/kg",fmtGrams(tot),unitP) or string.format("HAVE: %d %s • %d Coins/%s",tot,e.unit,unitP,e.unit)
-     c.btn.Text=string.format("SELL (+%d Coins)",val)
+     c.info.Text=e.isGrade and string.format("HAVE: %s • %d SC/kg",fmtGrams(tot),unitP) or string.format("HAVE: %d %s • %d SC/%s",tot,e.unit,unitP,e.unit)
+     c.btn.Text=string.format("SELL (+%d Space Credits)",val)
      c.btn.TextColor3=C(emerald) c.btnStroke.Color=C(emerald) c.stroke.Color=C(c.meta.col)
     else
-     c.info.Text=e.isGrade and string.format("%d Coins/kg (+%d%%)",unitP,bmPct) or string.format("%d Coins/%s (+%d%%)",unitP,e.unit,bmPct)
+     c.info.Text=e.isGrade and string.format("%d SC/kg (+%d%%)",unitP,bmPct) or string.format("%d SC/%s (+%d%%)",unitP,e.unit,bmPct)
      c.btn.Text="NONE" c.btn.TextColor3=C("6a8290") c.btnStroke.Color=C("3a4e5c") c.stroke.Color=C("384e5e")
     end
     total+=val
@@ -2123,9 +2123,9 @@ return function(signal,life,freeze,canResume)
    end
    sc.CanvasSize=UDim2.fromOffset(0,vis*68+10)
    toggleBtn.Text=showAll and "Hide Empty (0)" or "Show All Prices"
-   sellAllBtn.Text=total>0 and string.format("SELL ALL (+%d Coins)",total) or "NOTHING TO SELL YET"
+   sellAllBtn.Text=total>0 and string.format("SELL ALL (+%d Space Credits)",total) or "NOTHING TO SELL YET"
    if os.clock()>=msgUntil then
-    statusLbl.Text=total>0 and string.format("Total payout ready: +%d Coins (+%d%% Black Market!)",total,bmPct) or "Mine CRYO-4, PYRO-X & AETHER-9 for huge Black Market payouts!"
+    statusLbl.Text=total>0 and string.format("Total payout ready: +%d Space Credits (+%d%% Black Market!)",total,bmPct) or "Mine CRYO-4, PYRO-X & AETHER-9 for huge Black Market payouts!"
     statusLbl.TextColor3=C(total>0 and emerald or ivory)
    end
   end
@@ -2135,11 +2135,11 @@ return function(signal,life,freeze,canResume)
 
  local function buildMining(ctx)
   local s,remote,catalog=ctx.s,ctx.remote,ctx.catalog
-  local tabNames={"TOOLS","SHIP PARTS","SELL ORE & BEANS"}
-  local tabBtns,tabBars,pages,mTabJobs={},{},{},{{},{},{}}
+  local tabNames={"TOOLS","SUIT & O2","SHIP PARTS","SELL CARGO"}
+  local tabBtns,tabBars,pages,mTabJobs={},{},{},{{},{},{},{}}
   local function setTab(idx)
    local myGen=ctx.bumpGen()
-   for i=1,3 do
+   for i=1,4 do
     local on=i==idx
     pages[i].Visible=on
     tabBtns[i].TextColor3=C(on and gold or ivory)
@@ -2152,18 +2152,24 @@ return function(signal,life,freeze,canResume)
    ctx.queuePreviews(mTabJobs[idx] or {},myGen)
   end
   for i,label in ipairs(tabNames) do
-   local bx=32+(i-1)*182
-   local btn=tile(s,bx,150,172,46,label,15,ivory,glass,function() setTab(i) end,.42,Enum.Font.GothamBold,6)
+   local bx=32+(i-1)*136
+   local btn=tile(s,bx,150,128,46,label,13,ivory,glass,function() setTab(i) end,.42,Enum.Font.GothamBold,6)
    btn:SetAttribute("DynamicStyle",true)
    tabBtns[i]=btn
-   tabBars[i]=accent(btn,8,42,156,2,ice,.78)
+   tabBars[i]=accent(btn,8,42,112,2,ice,.78)
    local page=Instance.new("Frame",s)
    page.Position=UDim2.fromOffset(0,206) page.Size=UDim2.fromOffset(600,406)
    page.BackgroundTransparency=1 page.BorderSizePixel=0
    pages[i]=page
   end
 
-  -- Tab 1: Hand Tools — clickable next tool card + friendly speed multiplier
+  -- Tab 1: Hand Tools — clickable next tool card + planet unlock hints
+  local TOOL_PLANETS={
+   "Aster, NOVA-9, JAVA-7",
+   "+ CRYO-4 Giant",
+   "+ PYRO-X Giant",
+   "+ AETHER-9 & Drills",
+  }
   local baseCd=(catalog.handTools[1] and catalog.handTools[1].cooldown) or 0.55
   local toolCards={}
   for i,tool in ipairs(catalog.handTools) do
@@ -2180,9 +2186,10 @@ return function(signal,life,freeze,canResume)
    local title=tile(card,72,9,322,25,"T"..i.."  •  "..tool.name,17,ivory,nil,nil,nil,Enum.Font.GothamBold)
    title.TextXAlignment=Enum.TextXAlignment.Left title.TextTruncate=Enum.TextTruncate.AtEnd
    local mult=baseCd/math.max(0.05,tool.cooldown or baseCd)
-   local speedTxt=i==1 and "1.0× Speed" or string.format("%.1f× Faster!",mult)
+   local speedTxt=i==1 and "1.0× Speed" or string.format("%.1f× Faster",mult)
+   local pHint=TOOL_PLANETS[i] or ""
    local statsW=tool.unlocksShipDrill and 192 or 322
-   local stats=tile(card,72,38,statsW,22,string.format("Power %d–%d  •  %s",tool.minYield,tool.maxYield,speedTxt),12,ivory,nil,nil,nil,Enum.Font.GothamMedium)
+   local stats=tile(card,72,38,statsW,22,string.format("Power %d–%d • %s • %s",tool.minYield,tool.maxYield,speedTxt,pHint),11,ivory,nil,nil,nil,Enum.Font.GothamMedium)
    stats.TextXAlignment=Enum.TextXAlignment.Left stats.TextTransparency=.16 stats.TextTruncate=Enum.TextTruncate.AtEnd
    if tool.unlocksShipDrill then
     local badge=tile(card,268,38,126,22,"UNLOCKS SHIP DRILL",10,violet,ink,nil,.14,Enum.Font.GothamBold,4)
@@ -2201,12 +2208,50 @@ return function(signal,life,freeze,canResume)
   local upgStroke=stroke(upgradeBtn,gold,.22)
   local upgBar=accent(upgradeBtn,0,8,4,52,gold,.10)
 
-  -- Tab 2: Ship Parts with qty toggle + preserved entry.acc bar colors
+  -- Tab 2: Spacesuit & O2 Upgrades (persisted SuitTier 1..4)
+  local suitList=catalog.suitUpgrades or {
+   {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14,accent="84f5ed",desc="Basic pressurized station suit."},
+   {tier=2,name="Reinforced Survey Suit",price=3500,maxO2=160,maxHP=130,drainMult=0.80,refillMult=1.15,walkSpeed=16,accent="66e896",desc="+60% O2 tank • -20% drain • +30 HP"},
+   {tier=3,name="Cryo-Thermal Deep Suit",price=11500,maxO2=240,maxHP=170,drainMult=0.60,refillMult=1.25,walkSpeed=18,accent="ffb971",desc="240 O2 • -40% drain • +70 HP • Faster"},
+   {tier=4,name="Aether Apex Exo-Suit",price=32000,maxO2=350,maxHP=220,drainMult=0.40,refillMult=1.40,walkSpeed=20,accent="c6a4ff",desc="350 O2 • -60% drain • +120 HP • Max Speed"},
+  }
+  local suitCards={}
+  for i,sp in ipairs(suitList) do
+   local acc=sp.accent or ice
+   local card=tile(pages[2],32,4+(i-1)*78,536,70,"",12,ivory,glass,function()
+    local cur=math.clamp(math.floor(tonumber(player:GetAttribute("SuitTier")) or 1),1,#suitList)
+    if i==cur+1 then remote:FireServer("UpgradeSuit") end
+   end,.24,Enum.Font.GothamMedium,8)
+   card:SetAttribute("DynamicStyle",true)
+   local cst=stroke(card,acc,.58)
+   local cbar=accent(card,0,6,3,58,acc,.18)
+   local vp=mkThumb(card,10,8,54,acc)
+   table.insert(mTabJobs[2],{vp=vp,itemType="suit",itemKey=tostring(i)})
+   local title=tile(card,72,9,322,25,"MK-"..i.."  •  "..sp.name,16,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   title.TextXAlignment=Enum.TextXAlignment.Left title.TextTruncate=Enum.TextTruncate.AtEnd
+   local drainPct=math.round((1-(sp.drainMult or 1))*100)
+   local statLine=string.format("O2 %d • HP %d • -%d%% Drain • SPD %d",sp.maxO2 or 100,sp.maxHP or 100,drainPct,sp.walkSpeed or 14)
+   local stats=tile(card,72,38,322,22,statLine,11,ivory,nil,nil,nil,Enum.Font.GothamMedium)
+   stats.TextXAlignment=Enum.TextXAlignment.Left stats.TextTransparency=.16 stats.TextTruncate=Enum.TextTruncate.AtEnd
+   local tag=tile(card,402,16,122,38,"",12,gold,ink,nil,.18,Enum.Font.GothamBold,6)
+   tag.TextWrapped=true
+   local tst=stroke(tag,gold,.48)
+   suitCards[i]={card=card,stroke=cst,bar=cbar,title=title,tag=tag,tagStroke=tst,acc=acc,spec=sp}
+  end
+  local upgradeSuitBtn=tile(pages[2],32,322,536,68,"",17,gold,"2b1e0a",function()
+   local cur=math.clamp(math.floor(tonumber(player:GetAttribute("SuitTier")) or 1),1,#suitList)
+   if cur<#suitList then remote:FireServer("UpgradeSuit") end
+  end,.16,Enum.Font.GothamBold,8)
+  upgradeSuitBtn:SetAttribute("DynamicStyle",true)
+  local upgSuitStroke=stroke(upgradeSuitBtn,gold,.22)
+  local upgSuitBar=accent(upgradeSuitBtn,0,8,4,52,gold,.10)
+
+  -- Tab 3: Ship Parts with qty toggle + preserved entry.acc bar colors
   local buyQty=1
   local refreshMining
-  local pHdr=tile(pages[2],32,4,368,26,"BUY SHIP PARTS & DRILLS",12,ice,nil,nil,nil,Enum.Font.GothamBold)
+  local pHdr=tile(pages[3],32,4,368,26,"BUY SHIP PARTS & DRILLS",12,ice,nil,nil,nil,Enum.Font.GothamBold)
   pHdr.TextXAlignment=Enum.TextXAlignment.Left
-  mkQtyToggle(pages[2],412,4,function(q)
+  mkQtyToggle(pages[3],412,4,function(q)
    buyQty=q
    if refreshMining then refreshMining() end
   end)
@@ -2218,7 +2263,7 @@ return function(signal,life,freeze,canResume)
    end
    table.sort(extraSpecs,function(a,b) return a.id<b.id end)
   end
-  local partsScroll=Instance.new("ScrollingFrame",pages[2])
+  local partsScroll=Instance.new("ScrollingFrame",pages[3])
   partsScroll.Position=UDim2.fromOffset(28,36) partsScroll.Size=UDim2.fromOffset(548,362)
   partsScroll.CanvasSize=UDim2.fromOffset(0,(#catalog.products+#extraSpecs)*68+10)
   partsScroll.ScrollBarThickness=4 partsScroll.ScrollBarImageColor3=C(ice) partsScroll.ScrollBarImageTransparency=.4
@@ -2236,11 +2281,11 @@ return function(signal,life,freeze,canResume)
    local bar=accent(btn,0,6,3,50,acc,.22)
    local vp=mkThumb(btn,10,6,50,acc)
    if item[5] then
-    table.insert(mTabJobs[2],{vp=vp,blockId=item[5]})
+    table.insert(mTabJobs[3],{vp=vp,blockId=item[5]})
    elseif item[3]=="Coffee" then
-    table.insert(mTabJobs[2],{vp=vp,itemType="commodity",itemKey="Coffee"})
+    table.insert(mTabJobs[3],{vp=vp,itemType="commodity",itemKey="Coffee"})
    else
-    table.insert(mTabJobs[2],{vp=vp,itemType="bot",itemKey="CompanionBots"})
+    table.insert(mTabJobs[3],{vp=vp,itemType="bot",itemKey="CompanionBots"})
    end
    local nameLbl=tile(btn,68,8,224,24,item[1],15,ivory,nil,nil,nil,Enum.Font.GothamBold)
    nameLbl.TextXAlignment=Enum.TextXAlignment.Left nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
@@ -2271,7 +2316,7 @@ return function(signal,life,freeze,canResume)
    stroke(btn,acc,.52)
    local bar=accent(btn,0,6,3,50,acc,.22)
    local vp=mkThumb(btn,10,6,50,acc)
-   table.insert(mTabJobs[2],{vp=vp,blockId=spec.id})
+   table.insert(mTabJobs[3],{vp=vp,blockId=spec.id})
    local nameLbl=tile(btn,68,8,224,24,spec.name,15,ivory,nil,nil,nil,Enum.Font.GothamBold)
    nameLbl.TextXAlignment=Enum.TextXAlignment.Left nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
    local descLbl=tile(btn,68,34,224,20,descForBlock(cbParts,spec),11,"a8c2d0",nil,nil,nil,Enum.Font.GothamMedium)
@@ -2288,9 +2333,9 @@ return function(signal,life,freeze,canResume)
    partRows[rowIdx]={bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item={spec.name,spec.price,"Stock"..spec.id,spec.max or 9999,spec.id,spec.requiresTool},acc=acc}
   end
 
-  -- Tab 3: Sell Market (atomic SellAll + dynamic Titan bonus)
+  -- Tab 4: Sell Market (atomic SellAll + dynamic Titan bonus)
   local _,titanPct=getTitanPct(catalog)
-  local sellAllMarketBtn=tile(pages[3],32,2,536,44,"SELL ALL COFFEE & ORE",16,emerald,"0b291c",function()
+  local sellAllMarketBtn=tile(pages[4],32,2,536,44,"SELL ALL COFFEE & ORE",16,emerald,"0b291c",function()
    remote:FireServer("SellAll")
   end,.12,Enum.Font.GothamBold,6)
   sellAllMarketBtn:SetAttribute("DynamicStyle",true)
@@ -2298,16 +2343,55 @@ return function(signal,life,freeze,canResume)
   samSt.Thickness=1.6
   accent(sellAllMarketBtn,0,4,4,36,emerald,.08)
 
-  local titanBanner=tile(pages[3],32,52,536,28,string.format("★ +%d%% TITAN BONUS ACTIVE",titanPct),12,gold,"261d0a",nil,.18,Enum.Font.GothamBold,2)
+  local titanBanner=tile(pages[4],32,52,536,28,string.format("★ +%d%% TITAN BONUS ACTIVE",titanPct),12,gold,"261d0a",nil,.18,Enum.Font.GothamBold,2)
   stroke(titanBanner,gold,.32)
   accent(titanBanner,0,2,3,24,gold,.08)
   titanBanner.Visible=false
-  local refreshMarket,marketScroll,mktJobs=buildMarketRows(ctx,pages[3],28,52,548,346,1,0)
-  mTabJobs[3]=mktJobs
+  local refreshMarket,marketScroll,mktJobs=buildMarketRows(ctx,pages[4],28,52,548,346,1,0)
+  mTabJobs[4]=mktJobs
 
   refreshMining=function()
    local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
+   local suitTier=math.clamp(math.floor(tonumber(player:GetAttribute("SuitTier")) or 1),1,#suitList)
    local credits=player:GetAttribute("Credits") or 0
+   for i,entry in ipairs(suitCards) do
+    local eq=i==suitTier
+    local owned=i<suitTier
+    local isNext=i==suitTier+1
+    entry.card.BackgroundColor3=C(eq and hover or (isNext and "1c2214" or glass))
+    entry.card.BackgroundTransparency=eq and .16 or (isNext and .18 or .38)
+    entry.stroke.Color=C(eq and gold or owned and emerald or (isNext and gold or entry.acc))
+    entry.stroke.Transparency=eq and .18 or (isNext and .20 or (owned and .48 or .72))
+    entry.bar.BackgroundColor3=C(eq and gold or owned and emerald or entry.acc)
+    entry.title.TextColor3=C(eq and gold or owned and ivory or (isNext and gold or "cfd8e3"))
+    if eq then
+     entry.tag.Text="EQUIPPED" entry.tag.TextSize=12 entry.tag.TextColor3=C(gold) entry.tagStroke.Color=C(gold)
+    elseif owned then
+     entry.tag.Text="OWNED" entry.tag.TextSize=12 entry.tag.TextColor3=C(emerald) entry.tagStroke.Color=C(emerald)
+    elseif isNext then
+     local canAfford=credits>=entry.spec.price
+     entry.tag.Text="UPGRADE NOW\n"..entry.spec.price.." SC" entry.tag.TextSize=10
+     entry.tag.TextColor3=C(canAfford and gold or amber) entry.tagStroke.Color=C(canAfford and gold or amber)
+    else
+     entry.tag.Text=entry.spec.price.." SC" entry.tag.TextSize=11
+     entry.tag.TextColor3=C(credits>=entry.spec.price and ice or amber) entry.tagStroke.Color=C(credits>=entry.spec.price and ice or amber)
+    end
+   end
+   if suitTier<#suitList then
+    local nxt=suitList[suitTier+1]
+    local canAfford=credits>=nxt.price
+    upgradeSuitBtn.Text=string.format("UPGRADE SUIT — %d SC  (O2 %d • HP %d)",nxt.price,nxt.maxO2 or 100,nxt.maxHP or 100)
+    upgradeSuitBtn.TextColor3=C(canAfford and gold or ivory)
+    upgradeSuitBtn.TextTransparency=canAfford and 0 or .28
+    upgSuitStroke.Color=C(canAfford and gold or ice) upgSuitStroke.Transparency=canAfford and .22 or .68
+    upgSuitBar.BackgroundColor3=C(canAfford and gold or ice)
+   else
+    upgradeSuitBtn.Text="MAX EXO-SUIT UNLOCKED  •  350 O2 / 220 HP"
+    upgradeSuitBtn.TextColor3=C(emerald)
+    upgradeSuitBtn.TextTransparency=0
+    upgSuitStroke.Color=C(emerald) upgSuitStroke.Transparency=.32
+    upgSuitBar.BackgroundColor3=C(emerald)
+   end
    for i,entry in ipairs(toolCards) do
     local eq=i==tier
     local owned=i<tier
@@ -2330,12 +2414,12 @@ return function(signal,life,freeze,canResume)
      entry.tagStroke.Color=C(emerald)
     elseif isNext then
      local canAfford=credits>=entry.tool.price
-     entry.tag.Text="UPGRADE NOW\n"..entry.tool.price.." Coins"
+     entry.tag.Text="UPGRADE NOW\n"..entry.tool.price.." SC"
      entry.tag.TextSize=10
      entry.tag.TextColor3=C(canAfford and gold or amber)
      entry.tagStroke.Color=C(canAfford and gold or amber)
     else
-     entry.tag.Text=entry.tool.price.." Coins"
+     entry.tag.Text=entry.tool.price.." SC"
      entry.tag.TextSize=11
      entry.tag.TextColor3=C(credits>=entry.tool.price and ice or amber)
      entry.tagStroke.Color=C(credits>=entry.tool.price and ice or amber)
@@ -2344,7 +2428,7 @@ return function(signal,life,freeze,canResume)
    if tier<#catalog.handTools then
     local nxt=catalog.handTools[tier+1]
     local canAfford=credits>=nxt.price
-    upgradeBtn.Text=string.format("UPGRADE NOW — %d Coins",nxt.price)
+    upgradeBtn.Text=string.format("UPGRADE NOW — %d SC",nxt.price)
     upgradeBtn.TextColor3=C(canAfford and gold or ivory)
     upgradeBtn.TextTransparency=canAfford and 0 or .28
     upgStroke.Color=C(canAfford and gold or ice) upgStroke.Transparency=canAfford and .22 or .68
@@ -2374,14 +2458,14 @@ return function(signal,life,freeze,canResume)
      entry.bar.BackgroundColor3=C(entry.acc or ice)
      entry.name.TextColor3=C(ivory)
      local pTxt,pSz=fmtCoinsBtn(cost)
-     entry.price.Text=item[5] and pTxt or (item[2].." Coins (×1)")
+     entry.price.Text=item[5] and pTxt or (item[2].." SC (×1)")
      entry.price.TextSize=item[5] and pSz or 10
      entry.price.TextColor3=C(credits>=cost and gold or "b8a48c")
     end
    end
    local totalVal,titanOn=refreshMarket()
    titanBanner.Visible=titanOn
-   sellAllMarketBtn.Text=totalVal>0 and string.format("SELL ALL COFFEE & ORE (+%d Coins)",totalVal) or "SELL ALL COFFEE & ORE"
+   sellAllMarketBtn.Text=totalVal>0 and string.format("SELL ALL COFFEE & ORE (+%d Space Credits)",totalVal) or "SELL ALL COFFEE & ORE"
    if titanOn then
     marketScroll.Position=UDim2.fromOffset(28,84)
     marketScroll.Size=UDim2.fromOffset(548,314)
@@ -2512,7 +2596,7 @@ return function(signal,life,freeze,canResume)
      entry.bar.BackgroundColor3=C(entry.acc or ice)
      entry.name.TextColor3=C(ivory)
      local pTxt,pSz=fmtCoinsBtn(cost)
-     entry.price.Text=item[5] and pTxt or (item[2].." Coins (×1)")
+     entry.price.Text=item[5] and pTxt or (item[2].." SC (×1)")
      entry.price.TextSize=item[5] and pSz or 10
      entry.price.TextColor3=C(credits>=cost and gold or "b8a48c")
     end
@@ -2594,9 +2678,9 @@ return function(signal,life,freeze,canResume)
     local coins=math.floor(tonumber(player:GetAttribute("Credits")) or 0)
     local bank=math.floor(tonumber(player:GetAttribute("Bank")) or 0)
     if isKiosk then
-     funds.Text=string.format("My Coins: %d",coins)
+     funds.Text=string.format("Space Credits: %d",coins)
     else
-     funds.Text=string.format("My Coins: %d   •   Bank: %d",coins,bank)
+     funds.Text=string.format("Space Credits: %d   •   Bank: %d",coins,bank)
     end
     if extraRefresh then extraRefresh() end
    end

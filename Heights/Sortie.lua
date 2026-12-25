@@ -9,13 +9,13 @@ local function vdot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
 local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME,P_HAS_O2=V(0,2200,-10000),560,1500,720,"NOVA-9",false
 local J_CENTER,J_RAD,J_SOI,J_ATMO,J_NAME,J_HAS_O2=V(-6500,2400,-6800),500,1400,680,"JAVA-7",true
 local A_CENTER,A_NAME,A_PAD_RAD=V(2200,2650,-3200),"AETHERIA",240
-local BM_CENTER,BM_NAME,BM_PAD_RAD,BM_SAFE_RAD=V(0,6200,-112000),"OBSIDIAN RIFT",260,240
+local BM_CENTER,BM_NAME,BM_PAD_RAD,BM_SAFE_RAD=V(-18500,28500,-135000),"OBSIDIAN RIFT",260,240
 local PLANET_LIST={
- {name="NOVA-9",center=V(0,2200,-10000),radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",hasOxygen=false},
- {name="JAVA-7",center=V(-6500,2400,-6800),radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",hasOxygen=true},
- {name="CRYO-4",center=V(19500,3400,-19500),radius=1050,soi=2600,atmo=1320,gravity=162,coffee="Cryo",hasOxygen=false},
- {name="PYRO-X",center=V(-25500,4200,-24500),radius=1280,soi=3100,atmo=1600,gravity=188,coffee="Pyro",hasOxygen=false},
- {name="AETHER-9",center=V(26500,5200,26500),radius=1450,soi=3500,atmo=1820,gravity=205,coffee="Aether",hasOxygen=true},
+ {name="NOVA-9",center=V(0,2200,-10000),radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",hasOxygen=false,minToolTier=1},
+ {name="JAVA-7",center=V(-6500,2400,-6800),radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",hasOxygen=true,minToolTier=1},
+ {name="CRYO-4",center=V(16500,17800,-24500),radius=1050,soi=2600,atmo=1320,gravity=162,coffee="Cryo",hasOxygen=false,minToolTier=2},
+ {name="PYRO-X",center=V(-21500,-14500,-26500),radius=1280,soi=3100,atmo=1600,gravity=188,coffee="Pyro",hasOxygen=false,minToolTier=3},
+ {name="AETHER-9",center=V(21500,11800,28000),radius=1450,soi=3500,atmo=1820,gravity=205,coffee="Aether",hasOxygen=true,minToolTier=4},
 }
 local TITAN_SORTIE_BASE,TITAN_SORTIE_PER_BLOCK,TITAN_SORTIE_CAP,TITAN_COOP_BONUS,TITAN_MINING_MULT=120,4,650,0.50,1.5
 local SELL_PRICES={
@@ -59,6 +59,7 @@ do
       gravity=p.gravity or 128,
       coffee=p.coffee or "Alba",
       hasOxygen=p.hasOxygen==true,
+      minToolTier=tonumber(p.minToolTier) or 1,
      })
      if p.name=="NOVA-9" then
       P_CENTER=ctr P_RAD=p.radius or P_RAD P_SOI=p.soi or P_SOI P_ATMO=p.atmo or P_ATMO P_NAME=p.name
@@ -176,15 +177,15 @@ local function engineMaxSpeed(k)
  return FALLBACK_MAX_SPEED[k] or 300
 end
 local FALLBACK_DRILL={
- [9]={yield=1,range=95,bore=9,bean=1},
- [89]={yield=3,range=95,bore=9,bean=1},
- [90]={yield=5,range=160,bore=9,bean=1},
- [143]={yield=1,range=85,bore=7,bean=1},
- [144]={yield=3,range=105,bore=10,bean=1.35},
- [145]={yield=4,range=185,bore=8,bean=1},
- [146]={yield=7,range=125,bore=14,bean=1},
- [147]={yield=10,range=240,bore=16,bean=1.6},
- [152]={yield=15,range=280,bore=18,bean=2.0},
+ [9]={yield=1,range=95,bore=9,bean=1,tier=4},
+ [89]={yield=3,range=95,bore=9,bean=1,tier=3},
+ [90]={yield=5,range=160,bore=9,bean=1,tier=4},
+ [143]={yield=1,range=85,bore=7,bean=1,tier=1},
+ [144]={yield=3,range=105,bore=10,bean=1.35,tier=2},
+ [145]={yield=4,range=185,bore=8,bean=1,tier=3},
+ [146]={yield=7,range=125,bore=14,bean=1,tier=4},
+ [147]={yield=10,range=240,bore=16,bean=1.6,tier=4},
+ [152]={yield=15,range=280,bore=18,bean=2.0,tier=4},
 }
 local function drillProps(k)
  local s=blockSpec(k)
@@ -193,7 +194,8 @@ local function drillProps(k)
  local dr=(s and s.range) or fb.range
  local bore=(s and (s.boreRadius or s.bore)) or fb.bore
  local bean=(s and (s.beanBonus or s.bean)) or fb.bean
- return dy,dr,bore,bean
+ local dtier=(s and s.miningTier) or fb.tier or 1
+ return dy,dr,bore,bean,dtier
 end
 local function blockMaxHp(k)
  local s=blockSpec(k)
@@ -936,8 +938,8 @@ return function(pl,b,x,signal,say)
    local brakes,engines,drills,solars=0,0,0,0
    local blockedLiveEngines=0
    local engineThrust,gyroTorque,solarGen,reactorGen,drillYieldSum,activeDrillYield,drillRange=0,0,0,0,0,0,95
-   local connActiveYield,connActiveRange,connActiveBore,connActiveBean=0,0,7,1
-   local connAllYield,connAllRange,connAllBore,connAllBean=0,0,7,1
+   local connActiveYield,connActiveRange,connActiveBore,connActiveBean,connActiveTier=0,0,7,1,0
+   local connAllYield,connAllRange,connAllBore,connAllBean,connAllTier=0,0,7,1,0
    local totalMass,shipMaxSpeed=0,0
    local drillPipeOkNow,fuelPipeOkNow,o2PipeOkNow=true,true,true
    local livePipeWarn=""
@@ -984,7 +986,7 @@ return function(pl,b,x,signal,say)
      if not gyro or hp[i]>(hp[gyro] or 0) then gyro=i end
     elseif isDrill(k) then
      drills+=1
-     local dy,dr,bore,bean=drillProps(k)
+     local dy,dr,bore,bean,dtier=drillProps(k)
      drillYieldSum+=dy
      if dr>drillRange then drillRange=dr end
      local fed=(not pipeGraph or not pipeGraph.drillFed or pipeGraph.drillFed[i]==true)
@@ -996,6 +998,7 @@ return function(pl,b,x,signal,say)
       if dr>connAllRange then connAllRange=dr end
       if bore>connAllBore then connAllBore=bore end
       if bean>connAllBean then connAllBean=bean end
+      if dtier>connAllTier then connAllTier=dtier end
      end
      if moduleActive(i,k) then
       activeDrillYield+=dy
@@ -1004,6 +1007,7 @@ return function(pl,b,x,signal,say)
        if dr>connActiveRange then connActiveRange=dr end
        if bore>connActiveBore then connActiveBore=bore end
        if bean>connActiveBean then connActiveBean=bean end
+       if dtier>connActiveTier then connActiveTier=dtier end
       end
      end
     elseif k==11 or k==40 then
@@ -1197,8 +1201,12 @@ return function(pl,b,x,signal,say)
         adjust(bins[4],-3.5)
         drillHit=hp0
         drillActiveUntil=t+.36
+        local drillTierUsed=effDrill and connAllTier or connActiveTier
+        local reqPlanetTier=hitPlanet and (tonumber(hitPlanet.minToolTier) or 1) or 1
         if connectedDrillYield<=0 then
          notify("DRILL NOT PIPED TO CARGO POD OR COCKPIT — MATERIALS LOST!")
+        elseif hitPlanet~=nil and drillTierUsed<reqPlanetTier then
+         notify("DRILL TOO WEAK FOR "..hitPlanet.name.." (NEED TIER "..reqPlanetTier.." DRILL)")
         else
          pcall(function() workspace.Terrain:FillBall(hp0,connectedBoreRadius,Enum.Material.Air) end)
          local dy=math.min(20,connectedDrillYield)
@@ -1266,7 +1274,7 @@ return function(pl,b,x,signal,say)
         adjust(bins[3],-1)
         pl:SetAttribute("Coffee",beans-1)
         pl:SetAttribute("RoastedCoffee",(pl:GetAttribute("RoastedCoffee") or 0)+1)
-        notify(string.format("ROASTED +1 kg COFFEE (%d Coins/kg)",SELL_PRICES.RoastedCoffee or 18))
+        notify(string.format("ROASTED +1 kg COFFEE (%d SC/kg)",SELL_PRICES.RoastedCoffee or 18))
        end
       end
      end
@@ -1283,12 +1291,12 @@ return function(pl,b,x,signal,say)
          pl:SetAttribute("RoastedCoffee",roasted-1)
          pl:SetAttribute("Ore",ore-1)
          pl:SetAttribute("InfusedCoffee",(pl:GetAttribute("InfusedCoffee") or 0)+1)
-         notify(string.format("BREWED +1 kg NOVA-INFUSED RESERVE (%d Coins/kg)",SELL_PRICES.InfusedCoffee or 72))
+         notify(string.format("BREWED +1 kg NOVA-INFUSED RESERVE (%d SC/kg)",SELL_PRICES.InfusedCoffee or 72))
         elseif totals(bins[4])>=16 then
          adjust(bins[4],-16)
          pl:SetAttribute("RoastedCoffee",roasted-1)
          pl:SetAttribute("GroundCoffee",(pl:GetAttribute("GroundCoffee") or 0)+1)
-         notify(string.format("GROUND +1 kg ESPRESSO (%d Coins/kg)",SELL_PRICES.GroundCoffee or 34))
+         notify(string.format("GROUND +1 kg ESPRESSO (%d SC/kg)",SELL_PRICES.GroundCoffee or 34))
         end
        end
       end
@@ -1879,7 +1887,7 @@ return function(pl,b,x,signal,say)
     local base=math.min(TITAN_SORTIE_CAP,TITAN_SORTIE_BASE+#b.blocks*TITAN_SORTIE_PER_BLOCK)
     if hasCoop then base=math.floor(base*(1+TITAN_COOP_BONUS)) end
     pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+base)
-    say(pl,"TITAN CONTRACT COMPLETE  /  +"..base.." Coins"..(hasCoop and " (CO-OP +50%!)" or ""))
+    say(pl,"TITAN CONTRACT COMPLETE  /  +"..base.." Space Credits"..(hasCoop and " (CO-OP +50%!)" or ""))
     if hasCoop and game.Players and game.Players.GetPlayers then
      local okP,list=pcall(function() return game.Players:GetPlayers() end)
      if okP and type(list)=="table" then
@@ -1887,24 +1895,24 @@ return function(pl,b,x,signal,say)
       for _,cPl in list do
        if cPl and cPl~=pl and cPl.Parent and coopUserIds[cPl.UserId] then
         cPl:SetAttribute("Credits",(cPl:GetAttribute("Credits") or 0)+share)
-        say(cPl,"TITAN CO-OP PAYOUT  /  +"..share.." Coins")
+        say(cPl,"TITAN CO-OP PAYOUT  /  +"..share.." Space Credits")
        end
       end
      end
     end
    else
     pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+25)
-    say(pl,"Manual landing complete   /   +25 Coins")
+    say(pl,"Manual landing complete   /   +25 Space Credits")
    end
   elseif not landed and st.home then
    local msg="Emergency return to your bay."
    if departed and t>6 and hp[cockpit]>0 then
     if isTitan then
      pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+180)
-     msg="TITAN SORTIE RETURN  /  +180 Coins"
+     msg="TITAN SORTIE RETURN  /  +180 Space Credits"
     else
      pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+15)
-     msg=msg.."   /   +15 Coins"
+     msg=msg.."   /   +15 Space Credits"
     end
    end
    say(pl,msg)

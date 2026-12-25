@@ -864,9 +864,9 @@ local PLANETS={}
 local rawPlanets=catalog.planets or (catalog.planet and {catalog.planet}) or {
  {name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,gravity=128,accent="ffb971"},
  {name="JAVA-7",center={-6500,2400,-6800},radius=500,soi=1400,gravity=118,accent="66e896"},
- {name="CRYO-4",center={19500,3400,-19500},radius=1050,soi=2600,gravity=162,accent="68ede7"},
- {name="PYRO-X",center={-25500,4200,-24500},radius=1280,soi=3100,gravity=188,accent="ff6758"},
- {name="AETHER-9",center={26500,5200,26500},radius=1450,soi=3500,gravity=205,accent="72ffaf"},
+ {name="CRYO-4",center={16500,17800,-24500},radius=1050,soi=2600,gravity=162,accent="68ede7"},
+ {name="PYRO-X",center={-21500,-14500,-26500},radius=1280,soi=3100,gravity=188,accent="ff6758"},
+ {name="AETHER-9",center={21500,11800,28000},radius=1450,soi=3500,gravity=205,accent="72ffaf"},
 }
 for _,p in ipairs(rawPlanets) do
  local c=p.center or {0,2200,-10000}
@@ -879,7 +879,7 @@ for _,p in ipairs(rawPlanets) do
   accent=p.accent or "ffb971",
  })
 end
-local BM_CENTER=V(0,6200,-112000)
+local BM_CENTER=V(-18500,28500,-135000)
 local BM_SAFE_RAD=280
 if type(catalog.blackMarket)=="table" and type(catalog.blackMarket.center)=="table" then
  local bc=catalog.blackMarket.center
@@ -1059,7 +1059,7 @@ local function profileMenu(dev)
  corner(status,2) hairline(status,accentHex,.78) accentBar(status,accentHex,.18)
  local stPad=Instance.new("UIPadding",status) stPad.PaddingLeft=UDim.new(0,12) stPad.PaddingRight=UDim.new(0,12)
  local function refresh()
-  status.Text=string.format("%s   •   %d Coins   •   Bank %d Coins   •   Noclip: %s",pl:GetAttribute("RegistryOnline") and "ONLINE" or "SESSION",pl:GetAttribute("Credits") or 0,pl:GetAttribute("Bank") or 0,noclip and "ON" or "OFF")
+  status.Text=string.format("%s   •   %d Space Credits   •   Bank %d Space Credits   •   Noclip: %s",pl:GetAttribute("RegistryOnline") and "ONLINE" or "SESSION",pl:GetAttribute("Credits") or 0,pl:GetAttribute("Bank") or 0,noclip and "ON" or "OFF")
  end
  refresh()
  local hook=account.OnClientEvent:Connect(function(msg)status.Text=msg end)
@@ -1081,7 +1081,7 @@ local function profileMenu(dev)
    end
    if idx==1 then
     for i,n in {100,1000,10000} do
-     local b=ui(body,"+ "..n.." Coins",0+(i-1)*200,0,192,28,function()account:FireServer("Credit",n)end)
+     local b=ui(body,"+ "..n.." Space Credits",0+(i-1)*200,0,192,28,function()account:FireServer("Credit",n)end)
      b.Font=Enum.Font.GothamBold b.TextSize=11 corner(b,2) glassBtn(b,false,accentHex)
     end
     local devQuick={
@@ -1241,8 +1241,8 @@ local function profileMenu(dev)
      {"CHESS PLAZA",V(66,1604,-104),false},{"NORTH SKYLINE (AIR)",V(-18,1735,220),true},
      {"NOVA-9 PLANET (NORTH)",V(0,2772,-10000),false,"ffb971"},{"NOVA-9 PLANET (SOUTH)",V(0,1628,-10000),false,"ffb971"},
      {"JAVA-7 PLANET (NORTH)",V(-6500,2915,-6800),false,"66e896"},{"AETHERIA ORBITAL YARD",V(2200,2655,-3150),false,accentHex},
-     {"CRYO-4 GIANT",V(19500,4468,-19500),false,"68ede7"},{"PYRO-X GIANT",V(-25500,5500,-24500),false,"ff6758"},
-     {"AETHER-9 GIANT",V(26500,6670,26500),false,"72ffaf"},{"OBSIDIAN RIFT (BLACK MARKET)",V(0,6222,-111940),false,"ff3b6b"},
+     {"CRYO-4 GIANT",V(16500,18868,-24500),false,"68ede7"},{"PYRO-X GIANT",V(-21500,-13200,-26500),false,"ff6758"},
+     {"AETHER-9 GIANT",V(21500,13270,28000),false,"72ffaf"},{"OBSIDIAN RIFT (BLACK MARKET)",V(-18500,28522,-134940),false,"ff3b6b"},
      {"LINE S1 SAKURA PIER",V(100,1604,-46),false,accentHex},
      {"AETHERIA SKYBUS PIER",V(2198,2654,-3064),false,accentHex},
      {"TITAN MEGA-YARD (BAY 17)",V(2460,2655,-3325),false,"ffd46a"},
@@ -1625,7 +1625,7 @@ run:BindToRenderStep("AsterGaze",Enum.RenderPriority.Camera.Value+22,function(dt
     action=tostring(a:GetAttribute("InteractAction") or "USE")
     local subTxt=tostring(a:GetAttribute("InteractSub") or "INTERACT")
     local cost=tonumber(a:GetAttribute("InteractCost")) or 0
-    sub=cost>0 and (subTxt.."  •  "..cost.." Coins") or subTxt
+    sub=cost>0 and (subTxt.."  •  "..cost.." Space Credits") or subTxt
     accentHex=tostring(a:GetAttribute("InteractAccent") or "84f5ed")
     target=a
    elseif a.Name=="Suite access" and a:GetAttribute("RoomKey")==pl:GetAttribute("Suite") then
@@ -2434,7 +2434,7 @@ do
    fundsTop.BackgroundTransparency=1 fundsTop.TextXAlignment=Enum.TextXAlignment.Right
    fundsTop.TextColor3=C("8ef0b8") fundsTop.Font=Enum.Font.GothamBold fundsTop.TextSize=11
    local function syncFunds()
-    fundsTop.Text=string.format("%s Coins  •  Bank %s",fmtVal(pl:GetAttribute("Credits") or 0),fmtVal(pl:GetAttribute("Bank") or 0))
+    fundsTop.Text=string.format("%s Space Credits  •  Bank %s",fmtVal(pl:GetAttribute("Credits") or 0),fmtVal(pl:GetAttribute("Bank") or 0))
    end
    syncFunds()
    table.insert(hooks,pl:GetAttributeChangedSignal("Credits"):Connect(syncFunds))
@@ -2587,7 +2587,7 @@ do
      local val=ui(tile,"0",6,21,commW-12,20)
      val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=14
      val.TextColor3=C("f2f6fa") val.TextXAlignment=Enum.TextXAlignment.Left
-     local priceLbl=ui(tile,tostring(comm.sell).." Coins/"..(comm.unit or "kg"),6,41,commW-12,12)
+     local priceLbl=ui(tile,tostring(comm.sell).." Space Credits/"..(comm.unit or "kg"),6,41,commW-12,12)
      priceLbl.BackgroundTransparency=1 priceLbl.Font=Enum.Font.GothamMedium priceLbl.TextSize=8
      priceLbl.TextColor3=C(acc) priceLbl.TextXAlignment=Enum.TextXAlignment.Left
      local function sync() val.Text=fmtVal(pl:GetAttribute(comm.key) or 0).." "..(comm.unit or "kg") end
@@ -3061,7 +3061,7 @@ do
  mkColLabel(lbCols,"PLAYER",36,240)
  mkColLabel(lbCols,"PLACE",276,175)
  mkColLabel(lbCols,"ORE",451,85,Enum.TextXAlignment.Right)
- mkColLabel(lbCols,"COINS",536,116,Enum.TextXAlignment.Right)
+ mkColLabel(lbCols,"SC",536,116,Enum.TextXAlignment.Right)
 
  local lbRows=Instance.new("ScrollingFrame",lbBody)
  lbRows.LayoutOrder=4 lbRows.Size=UDim2.new(1,-24,0,0) lbRows.AutomaticSize=Enum.AutomaticSize.Y
@@ -3147,7 +3147,7 @@ do
    return a.name<b.name
   end)
   lbOnline.Text=string.format("%d ONLINE   •   TAB CLOSE",#list)
-  lbFooter.Text=string.format("COINS %s   •   BANK %s   •   COFFEE %s kg",
+  lbFooter.Text=string.format("SPACE CREDITS %s   •   BANK %s   •   COFFEE %s kg",
    fmtVal(pl:GetAttribute("Credits") or 0),
    fmtVal(pl:GetAttribute("Bank") or 0),
    fmtVal(pl:GetAttribute("Coffee") or 0))
@@ -3169,7 +3169,9 @@ do
    rec.rankLbl.TextColor3=C(i==1 and "ffb971" or i==2 and "84f5ed" or i==3 and "d4a276" or "8fa8b8")
    rec.rankLbl.Text=string.format("#%02d",i)
    rec.dot.BackgroundColor3=C(isFlying and "84f5ed" or onPlanet and "ffb971" or "66e896")
-   rec.dName.Text=p.DisplayName
+   local cTag=p:GetAttribute("ClanTag")
+   rec.dName.Text=(cTag and cTag~="" and ("["..cTag.."] ") or "")..p.DisplayName
+   rec.dName.TextColor3=C((cTag and cTag~="" and p:GetAttribute("ClanColor")) or "f2f6fa")
    rec.handle.Visible=(p.DisplayName~=p.Name)
    if rec.handle.Visible then rec.handle.Text="@"..p.Name end
    rec.pill.Visible=(p:GetAttribute("Developer")==true)
@@ -3185,7 +3187,7 @@ do
    rec.secLbl.Text=sectorTxt
    rec.secLbl.TextColor3=C(isFlying and "84f5ed" or (onBM and "ff3b6b") or (hitPlanet and hitPlanet.accent) or "9fb6c7")
    rec.oreLbl.Text=fmtVal(entry.ore).." kg"
-   rec.wealthLbl.Text=fmtVal(entry.wealth).." Coins"
+   rec.wealthLbl.Text=fmtVal(entry.wealth).." Space Credits"
   end
   for i=#list+1,#lbRowPool do
    lbRowPool[i].row.Visible=false
@@ -3272,17 +3274,21 @@ do
   local atmo=ch:GetAttribute("AtmoO2State")
   local cabin=ch:GetAttribute("CabinO2State")
   local suitO2=ch:GetAttribute("SuitO2")
+  local suitMaxO2=ch:GetAttribute("SuitMaxO2")
   local onGrav=ch:GetAttribute("OnShipGravity")==true
   local crewShip=ch:GetAttribute("CrewShip")~=nil
-  local o2Num=type(suitO2)=="number" and math.clamp(math.floor(suitO2+.5),0,100) or 100
+  local maxO2=(type(suitMaxO2)=="number" and suitMaxO2>0) and math.floor(suitMaxO2+.5) or 100
+  local o2Num=type(suitO2)=="number" and math.clamp(math.floor(suitO2+.5),0,maxO2) or maxO2
+  local o2Ratio=o2Num/math.max(1,maxO2)
+  local o2Txt=maxO2>100 and string.format("%d/%d",o2Num,maxO2) or string.format("%d%%",o2Num)
   local chRoot=ch and (ch:FindFirstChild("HumanoidRootPart") or ch.PrimaryPart)
   local hitP=chRoot and findPlanet(chRoot.Position) or nil
   local pLblName=(hitP and hitP.name) or "PLANET"
   local onBM=chRoot~=nil and (chRoot.Position-BM_CENTER).Magnitude<=BM_SAFE_RAD
   if atmo=="TOXIC_NO_O2" then
    o2Pill.Visible=true
-   o2Lbl.Text=string.format("%s  •  NO AIR (SUIT O2: %d%%)",pLblName,o2Num)
-   if o2Num<35 then startPulse()
+   o2Lbl.Text=string.format("%s  •  NO AIR (SUIT O2: %s)",pLblName,o2Txt)
+   if o2Ratio<0.35 then startPulse()
    else
     stopPulse()
     o2Pill.BackgroundColor3=C("24150d") o2Stroke.Color=C("ff6758") o2Stroke.Transparency=.28
@@ -3290,28 +3296,28 @@ do
    end
   elseif cabin=="VACUUM" then
    o2Pill.Visible=true
-   o2Lbl.Text=string.format("NO AIR  •  RAMP OPEN (SUIT O2: %d%%)",o2Num)
+   o2Lbl.Text=string.format("NO AIR  •  RAMP OPEN (SUIT O2: %s)",o2Txt)
    startPulse()
   elseif atmo=="BREATHABLE" then
    o2Pill.Visible=true stopPulse()
-   o2Lbl.Text=string.format("%s  •  FRESH AIR (O2: %d%%)",pLblName,o2Num)
+   o2Lbl.Text=string.format("%s  •  FRESH AIR (O2: %s)",pLblName,o2Txt)
    o2Pill.BackgroundColor3=C("081e15") o2Stroke.Color=C("66e896") o2Stroke.Transparency=.32
    o2Bar.BackgroundColor3=C("66e896") o2Lbl.TextColor3=C("66e896")
   elseif onBM then
    o2Pill.Visible=true stopPulse()
-   o2Lbl.Text=string.format("OBSIDIAN RIFT  •  BLACK MARKET (O2: %d%%)",o2Num)
+   o2Lbl.Text=string.format("OBSIDIAN RIFT  •  BLACK MARKET (O2: %s)",o2Txt)
    o2Pill.BackgroundColor3=C("220b14") o2Stroke.Color=C("ff3b6b") o2Stroke.Transparency=.28
    o2Bar.BackgroundColor3=C("ff3b6b") o2Lbl.TextColor3=C("ff8fa8")
   elseif cabin=="PRESSURIZED" or onGrav or crewShip then
    o2Pill.Visible=true stopPulse()
-   o2Lbl.Text=string.format("SHIP AIR OK  •  SUIT O2: %d%%",o2Num)
+   o2Lbl.Text=string.format("SHIP AIR OK  •  SUIT O2: %s",o2Txt)
    o2Pill.BackgroundColor3=C("060d14") o2Stroke.Color=C("66e896") o2Stroke.Transparency=.34
    o2Bar.BackgroundColor3=C("66e896") o2Lbl.TextColor3=C("b8f7cf")
-  elseif type(suitO2)=="number" and suitO2<99.5 then
+  elseif type(suitO2)=="number" and o2Num<maxO2-0.5 then
    o2Pill.Visible=true stopPulse()
-   o2Lbl.Text=string.format("SUIT O2: %d%%",o2Num)
-   o2Pill.BackgroundColor3=C("060d14") o2Stroke.Color=C(o2Num<35 and "ff6758" or "84f5ed") o2Stroke.Transparency=.32
-   o2Bar.BackgroundColor3=C(o2Num<35 and "ff6758" or "84f5ed") o2Lbl.TextColor3=C("d8f2f5")
+   o2Lbl.Text=string.format("SUIT O2: %s",o2Txt)
+   o2Pill.BackgroundColor3=C("060d14") o2Stroke.Color=C(o2Ratio<0.35 and "ff6758" or "84f5ed") o2Stroke.Transparency=.32
+   o2Bar.BackgroundColor3=C(o2Ratio<0.35 and "ff6758" or "84f5ed") o2Lbl.TextColor3=C("d8f2f5")
   else
    o2Pill.Visible=false stopPulse()
   end
@@ -3321,7 +3327,7 @@ do
   table.clear(o2Hooks)
   stopPulse()
   if not ch then o2Pill.Visible=false return end
-  for _,attr in {"AtmoO2State","CabinO2State","SuitO2","OnShipGravity","CrewShip","Piloting","Flying"} do
+  for _,attr in {"AtmoO2State","CabinO2State","SuitO2","SuitMaxO2","OnShipGravity","CrewShip","Piloting","Flying"} do
    table.insert(o2Hooks,ch:GetAttributeChangedSignal(attr):Connect(updateO2Pill))
   end
   updateO2Pill()
@@ -3335,6 +3341,84 @@ do
    updateO2Pill()
   end
  end)
+end
+
+-- 4c. Overhead Player Usernames + [CLAN] Tags (BillboardGui, MaxDistance 120)
+do
+ local plates={}
+ local function refreshPlate(other)
+  local rec=plates[other]
+  if not rec or not rec.lbl or not rec.lbl.Parent then return end
+  local tag=other:GetAttribute("ClanTag")
+  local col=other:GetAttribute("ClanColor") or "84f5ed"
+  if type(tag)=="string" and tag~="" then
+   rec.tagLbl.Visible=true
+   rec.tagLbl.Text="["..tag.."] "
+   rec.tagLbl.TextColor3=C(col)
+  else
+   rec.tagLbl.Visible=false
+  end
+  rec.lbl.Text=other.DisplayName
+  if other.DisplayName~=other.Name then
+   rec.subLbl.Visible=true
+   rec.subLbl.Text="@"..other.Name
+  else
+   rec.subLbl.Visible=false
+  end
+ end
+ local function attachPlate(other,char)
+  if other==pl or not char then return end
+  local head=char:WaitForChild("Head",8) or char:FindFirstChild("HumanoidRootPart") or char.PrimaryPart
+  if not head or other.Character~=char then return end
+  local old=head:FindFirstChild("PlayerNameplate")
+  if old then old:Destroy() end
+  local bb=Instance.new("BillboardGui")
+  bb.Name="PlayerNameplate"
+  bb.Adornee=head
+  bb.StudsOffset=V(0,2.75,0)
+  bb.Size=UDim2.fromOffset(196,42)
+  bb.MaxDistance=120
+  bb.AlwaysOnTop=false
+  bb.LightInfluence=0
+  bb.ResetOnSpawn=false
+  bb.Parent=head
+  local row=Instance.new("Frame",bb)
+  row.BackgroundColor3=C("060d14") row.BackgroundTransparency=.42 row.BorderSizePixel=0
+  row.Size=UDim2.fromScale(1,0) row.AutomaticSize=Enum.AutomaticSize.Y
+  row.Position=UDim2.fromScale(.5,.5) row.AnchorPoint=Vector2.new(.5,.5)
+  corner(row,4) hairline(row,"84f5ed",.65)
+  local pad=Instance.new("UIPadding",row)
+  pad.PaddingLeft=UDim.new(0,6) pad.PaddingRight=UDim.new(0,6) pad.PaddingTop=UDim.new(0,3) pad.PaddingBottom=UDim.new(0,3)
+  local vl=Instance.new("UIListLayout",row)
+  vl.FillDirection=Enum.FillDirection.Vertical vl.HorizontalAlignment=Enum.HorizontalAlignment.Center
+  vl.SortOrder=Enum.SortOrder.LayoutOrder vl.Padding=UDim.new(0,0)
+  local topLine=Instance.new("Frame",row)
+  topLine.LayoutOrder=1 topLine.BackgroundTransparency=1 topLine.Size=UDim2.fromOffset(0,18) topLine.AutomaticSize=Enum.AutomaticSize.X
+  local hl=Instance.new("UIListLayout",topLine)
+  hl.FillDirection=Enum.FillDirection.Horizontal hl.VerticalAlignment=Enum.VerticalAlignment.Center hl.SortOrder=Enum.SortOrder.LayoutOrder
+  local tagLbl=Instance.new("TextLabel",topLine)
+  tagLbl.LayoutOrder=1 tagLbl.BackgroundTransparency=1 tagLbl.Size=UDim2.fromOffset(0,18) tagLbl.AutomaticSize=Enum.AutomaticSize.X
+  tagLbl.Font=Enum.Font.GothamBold tagLbl.TextSize=12 tagLbl.Text=""
+  local lbl=Instance.new("TextLabel",topLine)
+  lbl.LayoutOrder=2 lbl.BackgroundTransparency=1 lbl.Size=UDim2.fromOffset(0,18) lbl.AutomaticSize=Enum.AutomaticSize.X
+  lbl.Font=Enum.Font.GothamBold lbl.TextSize=12 lbl.TextColor3=C("f2f6fa") lbl.Text=other.DisplayName
+  local subLbl=Instance.new("TextLabel",row)
+  subLbl.LayoutOrder=2 subLbl.BackgroundTransparency=1 subLbl.Size=UDim2.fromOffset(0,12) subLbl.AutomaticSize=Enum.AutomaticSize.X
+  subLbl.Font=Enum.Font.GothamMedium subLbl.TextSize=9 subLbl.TextColor3=C("8fa8b8") subLbl.Text=""
+  plates[other]={bb=bb,tagLbl=tagLbl,lbl=lbl,subLbl=subLbl}
+  refreshPlate(other)
+ end
+ local function watchPlayer(other)
+  if other==pl then return end
+  if other.Character then task.spawn(attachPlate,other,other.Character) end
+  other.CharacterAdded:Connect(function(ch) task.spawn(attachPlate,other,ch) end)
+  for _,attr in {"ClanTag","ClanColor","Faction"} do
+   other:GetAttributeChangedSignal(attr):Connect(function() refreshPlate(other) end)
+  end
+ end
+ for _,other in game.Players:GetPlayers() do watchPlayer(other) end
+ game.Players.PlayerAdded:Connect(watchPlayer)
+ game.Players.PlayerRemoving:Connect(function(other) plates[other]=nil end)
 end
 
  -- 4. Zero-G EVA Jetpack Controller
@@ -3629,7 +3713,7 @@ do
   {"1 / 2 / 3","Hands  •  Pickaxe/Drill  •  Quick Snack"},
   {"LEFT CLICK","Mine ore (when Pickaxe/Drill equipped)"},
   {"I","Open My Bag (Cargo, Ship Parts, Suit)"},
-  {"K","Open Wrist Link (Location, Coins, Travel)"},
+  {"K","Open Wrist Link (Location, Clans, Space Credits, Travel)"},
   {"G / H","Emote Wheel (hold G & release!)  •  Sounds"},
   {"J","Quick Suit & Glove Locker"},
   {"TAB","Show Players Online"},

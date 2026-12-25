@@ -146,7 +146,7 @@ return function(yard,p,lit,sign,signal)
     opened[pl]=true
     local amount=math.random(15,35)
     pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+amount)
-    signal:FireClient(pl,"Found supplies! +"..amount.." Coins","Chime")
+    signal:FireClient(pl,"Found supplies! +"..amount.." Space Credits","Chime")
    end)
   end
  end

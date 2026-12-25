@@ -1165,10 +1165,10 @@ function D.panel(s,part,tile,tablet,signal)
   local titanTitle=tile(titanBtn,18,16,356,36,"TITAN BAY 17   •   25 × 15 × 35",19,gold,nil,nil,nil,Enum.Font.GothamBold)
   titanTitle.TextXAlignment=Enum.TextXAlignment.Left
 
-  local titanSub=tile(titanBtn,18,54,356,32,"PRICE: "..feeStr.." Coins  •  +"..TITAN_BONUS_PCT.."% SALE BONUS",14,amber,nil,nil,nil,Enum.Font.GothamMedium)
+  local titanSub=tile(titanBtn,18,54,356,32,"PRICE: "..feeStr.." Space Credits  •  +"..TITAN_BONUS_PCT.."% SALE BONUS",14,amber,nil,nil,nil,Enum.Font.GothamMedium)
   titanSub.TextXAlignment=Enum.TextXAlignment.Left
 
-  local titanBadge=tile(titanBtn,382,30,138,42,feeStr.." Coins",13,gold,"36260f",nil,.12,Enum.Font.GothamBold,6)
+  local titanBadge=tile(titanBtn,382,30,138,42,feeStr.." Space Credits",13,gold,"36260f",nil,.12,Enum.Font.GothamBold,6)
   titanBadge:SetAttribute("DynamicStyle",true)
   local titanBadgeStroke=Instance.new("UIStroke",titanBadge)
   titanBadgeStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
@@ -1243,7 +1243,7 @@ function D.panel(s,part,tile,tablet,signal)
     titanBadgeStroke.Color=C(green)
     titanStroke.Color=C(green)
    else
-    titanBadge.Text=feeStr.." Coins"
+    titanBadge.Text=feeStr.." Space Credits"
     titanBadge.TextColor3=C(gold)
     titanBadge.BackgroundColor3=C("36260f")
     titanBadgeStroke.Color=C(gold)
@@ -1528,7 +1528,7 @@ function D.panel(s,part,tile,tablet,signal)
   wdrBtn:SetAttribute("DynamicStyle",true)
   setStroke(wdrBtn,ice,.36,1)
 
-  local xferBtn=tile(logCard,14,116,346,50,"SEND TO COFFEE SHOP (+25% Coins!)",13,green,"0a2e1e",function()
+  local xferBtn=tile(logCard,14,116,346,50,"SEND TO COFFEE SHOP (+25% Space Credits!)",13,green,"0a2e1e",function()
    signal:FireServer("Dock","TransferToExchange",0,"All")
   end,.08,Enum.Font.GothamBold,8)
   xferBtn:SetAttribute("DynamicStyle",true)

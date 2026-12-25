@@ -19,13 +19,19 @@ event.Name="RegisterCitizen"
 event.Parent=game.ReplicatedStorage
 local data=game:GetService("DataStoreService")
 local studio=game:GetService("RunService"):IsStudio()
-local store
+local store,clanStore
 if game.GameId>0 then
  pcall(function() store=data:GetDataStore(studio and "AsterStudio_v2" or "AsterProfiles_v2") end)
+ pcall(function() clanStore=data:GetDataStore(studio and "AsterClansStudio_v1" or "AsterClans_v1") end)
 end
 local profiles={}
+local clans={}
 local api={}
-local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CryoRaw","CryoRoasted","CryoGround","CryoInfused","PyroRaw","PyroRoasted","PyroGround","PyroInfused","AetherRaw","AetherRoasted","AetherGround","AetherInfused","CyberEspresso","MedGelCoffee","CaramelEnergyBar","NitroColdBrew","CoffeePizza","CoffeeBurger","VoidEspresso","SmugglerStim"}
+local CLAN_CREATE_COST=(catalog.clanConfig and catalog.clanConfig.createCost) or 10000
+local CLAN_COLORS=(catalog.clanConfig and catalog.clanConfig.colors) or {"84f5ed","ffb971","66e896","c6a4ff","ff6758","ffd46a"}
+local CLAN_COLOR_SET={}
+for _,hx in CLAN_COLORS do CLAN_COLOR_SET[hx]=true end
+local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","SuitTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CryoRaw","CryoRoasted","CryoGround","CryoInfused","PyroRaw","PyroRoasted","PyroGround","PyroInfused","AetherRaw","AetherRoasted","AetherGround","AetherInfused","CyberEspresso","MedGelCoffee","CaramelEnergyBar","NitroColdBrew","CoffeePizza","CoffeeBurger","VoidEspresso","SmugglerStim"}
 local STARTER_CAP={[18]=2,[32]=1,[34]=2,[101]=8,[102]=4,[103]=2,[104]=2,[105]=2}
 local LEGACY_STARTER={
  Plates=2,Cockpits=1,Reactors=1,Gyros=1,Retro=2,
@@ -45,7 +51,7 @@ local PROCESS_ALL_PERSONAL_KEYS={"Coffee","RoastedCoffee","GroundCoffee","AlbaRa
 local EXCHANGE_CENTER=Vector3.new(400,1700,-60)
 local EXCHANGE_BONUS=1.25
 local bmCfg=catalog.blackMarket or {}
-local BM_CENTER=bmCfg.center and Vector3.new(bmCfg.center[1],bmCfg.center[2],bmCfg.center[3]) or Vector3.new(0,6200,-112000)
+local BM_CENTER=bmCfg.center and Vector3.new(bmCfg.center[1],bmCfg.center[2],bmCfg.center[3]) or Vector3.new(-18500,28500,-135000)
 local BM_SAFE_RAD=bmCfg.safeRadius or 240
 local BM_BONUS=bmCfg.bonus or 1.65
 local ROAST_STAGES={
@@ -246,11 +252,101 @@ local function apply(p,r)
  p:SetAttribute("OriginCity",r.f and catalog.houses[r.f][2])
  p:SetAttribute("Faction",r.f)
 end
+local function suitSpecFor(tier)
+ local list=catalog.suitUpgrades
+ if type(list)=="table" and #list>0 then
+  return list[math.clamp(math.floor(tonumber(tier) or 1),1,#list)]
+ end
+ return {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14}
+end
+local function applySuitAttrs(p,tier)
+ local sp=suitSpecFor(tier)
+ p:SetAttribute("SuitTier",sp.tier or math.max(1,tonumber(tier) or 1))
+ local ch=p.Character
+ if ch and ch.SetAttribute then
+  ch:SetAttribute("SuitMaxO2",sp.maxO2 or 100)
+  local curO2=ch.GetAttribute and ch:GetAttribute("SuitO2")
+  if type(curO2)~="number" or curO2<sp.maxO2 then
+   ch:SetAttribute("SuitO2",sp.maxO2 or 100)
+  end
+  local h=ch.FindFirstChildOfClass and ch:FindFirstChildOfClass("Humanoid")
+  if h and h.Health>0 then
+   h.MaxHealth=sp.maxHP or 100
+   h.Health=h.MaxHealth
+   h.WalkSpeed=sp.walkSpeed or 14
+  end
+ end
+end
+local function applyClanAttrs(p,r)
+ if r and r.clanId then
+  p:SetAttribute("ClanId",r.clanId)
+  p:SetAttribute("ClanName",r.clanName or "")
+  p:SetAttribute("ClanTag",r.clanTag or "")
+  p:SetAttribute("ClanColor",r.clanColor or "84f5ed")
+  p:SetAttribute("ClanRole",r.clanRole or "Member")
+ else
+  p:SetAttribute("ClanId",nil)
+  p:SetAttribute("ClanName",nil)
+  p:SetAttribute("ClanTag",nil)
+  p:SetAttribute("ClanColor",nil)
+  p:SetAttribute("ClanRole",nil)
+ end
+end
+local function sanitizeClanText(raw,minLen,maxLen,upper)
+ if type(raw)~="string" then return nil end
+ local s=string.gsub(raw,"^%s+","")
+ s=string.gsub(s,"%s+$","")
+ s=string.gsub(s,"%s+"," ")
+ if upper then
+  s=string.upper(string.gsub(s,"[^%w]",""))
+ else
+  s=string.gsub(s,"[%c|]","")
+ end
+ if #s<minLen or #s>maxLen then return nil end
+ return s
+end
+local function filterClanString(p,txt)
+ local out=txt
+ pcall(function()
+  local ts=game:GetService("TextService")
+  if ts and ts.FilterStringAsync then
+   local res=ts:FilterStringAsync(txt,p.UserId)
+   if res and res.GetNonChatStringForBroadcastAsync then
+    local f=res:GetNonChatStringForBroadcastAsync()
+    if type(f)=="string" and #f>0 then out=f end
+   end
+  end
+ end)
+ return out
+end
+local function persistClan(clan)
+ if not clanStore or not clan or not clan.id then return end
+ pcall(function()
+  clanStore:UpdateAsync("clan_"..clan.id,function() return clan end)
+ end)
+end
 local function restore(p,r,v)
  for _,key in fields do p:SetAttribute(key,number(v[key])) end
  local toolTier=number(v.ToolTier)
  if toolTier<1 then toolTier=1 elseif toolTier>#catalog.handTools then toolTier=#catalog.handTools end
  p:SetAttribute("ToolTier",toolTier)
+ local maxSuit=(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades>0) and #catalog.suitUpgrades or 4
+ local suitTier=number(v.SuitTier)
+ if suitTier<1 then suitTier=1 elseif suitTier>maxSuit then suitTier=maxSuit end
+ applySuitAttrs(p,suitTier)
+ if type(v.clanId)=="string" and v.clanId~="" then
+  r.clanId=v.clanId
+  r.clanName=type(v.clanName)=="string" and v.clanName or "Clan"
+  r.clanTag=type(v.clanTag)=="string" and v.clanTag or "CLAN"
+  r.clanColor=type(v.clanColor)=="string" and v.clanColor or "84f5ed"
+  r.clanRole=type(v.clanRole)=="string" and v.clanRole or "Member"
+  if not clans[r.clanId] then
+   clans[r.clanId]={id=r.clanId,name=r.clanName,tag=r.clanTag,color=r.clanColor,leaderId=r.clanRole=="Leader" and p.UserId or 0}
+  end
+ else
+  r.clanId=nil r.clanName=nil r.clanTag=nil r.clanColor=nil r.clanRole=nil
+ end
+ applyClanAttrs(p,r)
  local oldInv=r.capInv
  r.f=nil r.g=nil r.s=nil
  r.slots=cleanSlots(v.slots,v.plan,v.links)
@@ -317,6 +413,9 @@ local function save(p,reset)
   end
   row.vault=vaultOut
   row.titanLeased=p:GetAttribute("TitanLeased")==true or nil
+  if r.clanId then
+   row.clanId=r.clanId row.clanName=r.clanName row.clanTag=r.clanTag row.clanColor=r.clanColor row.clanRole=r.clanRole
+  end
   for _,key in fields do row[key]=number(p:GetAttribute(key)) end
  end
  local ok,value
@@ -420,7 +519,7 @@ local function sellVaultWithBonus(p,mode,bonusMult,label)
  p:SetAttribute("Credits",math.min(1000000000,cash+earnedSC))
  if r.online then save(p) end
  local pct=math.floor((bonusMult-1)*100+0.5)
- local summary=string.format("Sold everything%s for +%d Coins! (+%d%% %s!%s)",label=="Black Market" and " at Black Market" or "",earnedSC,pct,label,titanBonus and (" +"..titanPct.."% Titan!") or "")
+ local summary=string.format("Sold everything%s for +%d Space Credits! (+%d%% %s!%s)",label=="Black Market" and " at Black Market" or "",earnedSC,pct,label,titanBonus and (" +"..titanPct.."% Titan!") or "")
  return earnedSC,summary
 end
 function api.sellVault(p,mode)
@@ -495,9 +594,9 @@ local function sellItemWithBonus(p,key,amountOrAll,bonusMult,isBlackMarket)
  local pct=math.floor((bonusMult-1)*100+0.5)
  local summary
  if isBlackMarket then
-  summary=string.format("Sold %s at Black Market for +%d Coins! (+%d%% Bonus!%s)",FRIENDLY_VAULT_NAMES[key],earnedSC,pct,titanNote)
+  summary=string.format("Sold %s at Black Market for +%d Space Credits! (+%d%% Bonus!%s)",FRIENDLY_VAULT_NAMES[key],earnedSC,pct,titanNote)
  else
-  summary=string.format("Sold %s for +%d Coins! (+%d%% Bonus!%s)",FRIENDLY_VAULT_NAMES[key],earnedSC,pct,titanNote)
+  summary=string.format("Sold %s for +%d Space Credits! (+%d%% Bonus!%s)",FRIENDLY_VAULT_NAMES[key],earnedSC,pct,titanNote)
  end
  return earnedSC,summary
 end
@@ -740,7 +839,7 @@ end
 local function nearAnyKiosk(p)
  return nearSet(p,KIOSK_SET)
 end
-event.OnServerEvent:Connect(function(p,action,n,s)
+event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
  local r=profiles[p]
  if not r or r.reset or not p:GetAttribute("RegistryReady") then return end
  if type(action)=="number" then
@@ -755,11 +854,11 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   if not near(p,"BankTerminal") then return end
   local balance=action=="Deposit" and cash or bank
   if n=="All" then n=balance end
-  if not valid(n,balance) then tell(p,"Not enough Coins!") return end
+  if not valid(n,balance) then tell(p,"Not enough Space Credits!") return end
   local delta=action=="Deposit" and n or -n
   if math.max(cash-delta,bank+delta)>1000000000 then return end
   p:SetAttribute("Credits",cash-delta) p:SetAttribute("Bank",bank+delta)
-  tell(p,action.." complete   /   "..n.." Coins")
+  tell(p,action.." complete   /   "..n.." Space Credits")
  elseif action=="Buy" or action=="Grant" then
   if not valid(n,#catalog.products+(action=="Grant" and #catalog.devParts or 0)) then return end
   if action=="Grant" then if not r.dev then return end
@@ -775,7 +874,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   if action=="Buy" then
    local okPaid
    okPaid,fromBank=spendCoins(p,price)
-   if not okPaid then tell(p,"Not enough Coins (need "..price.." Coins)") return end
+   if not okPaid then tell(p,"Not enough Space Credits (need "..price.." Space Credits)") return end
   end
   p:SetAttribute(item[3],qty+1)
   if item[5] then
@@ -819,7 +918,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
     local cost=info.price*add
     local okPaid
     okPaid,fromBank=spendCoins(p,cost)
-    if not okPaid then tell(p,"Not enough Coins (need "..cost.." Coins)") return end
+    if not okPaid then tell(p,"Not enough Space Credits (need "..cost.." Space Credits)") return end
    end
    p:SetAttribute(attr,cur+add)
    local stock="Stock"..n p:SetAttribute(stock,(p:GetAttribute(stock) or 0)+add)
@@ -835,7 +934,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
     local cost=info.price*add
     local okPaid
     okPaid,fromBank=spendCoins(p,cost)
-    if not okPaid then tell(p,"Not enough Coins (need "..cost.." Coins)") return end
+    if not okPaid then tell(p,"Not enough Space Credits (need "..cost.." Space Credits)") return end
    end
    r.capInv[key]=cur+add
    syncCapStock(p,r,n)
@@ -854,9 +953,9 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   if cur+qty>item.max then tell(p,"Capacity reached") return end
   local cost=item.price*qty
   local okPaid,fromBank=spendCoins(p,cost)
-  if not okPaid then tell(p,"Not enough Coins (need "..cost.." Coins)") return end
+  if not okPaid then tell(p,"Not enough Space Credits (need "..cost.." Space Credits)") return end
   p:SetAttribute(n,cur+qty)
-  tell(p,item.name.." ×"..qty.." added   •   -"..cost.." Coins"..bankNote(fromBank))
+  tell(p,item.name.." ×"..qty.." added   •   -"..cost.." Space Credits"..bankNote(fromBank))
  elseif action=="BuyCart" then
   if not nearAnyKiosk(p) then return end
   if type(n)~="table" or #n<1 or #n>30 then tell(p,"Invalid order") return end
@@ -923,7 +1022,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   if totalCost<0 then tell(p,"Invalid order") return end
   local okPaid,fromBank=spendCoins(p,totalCost)
   if not okPaid then
-   tell(p,"Not enough Coins (need "..totalCost.." Coins)") return
+   tell(p,"Not enough Space Credits (need "..totalCost.." Space Credits)") return
   end
   for _,b in blockPlan do
    local id,qty,info=b.id,b.qty,b.info
@@ -943,10 +1042,108 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   for key,qty in itemReq do
    p:SetAttribute(key,number(p:GetAttribute(key))+qty)
   end
-  tell(p,"Order complete   /   "..totalCount.." items   •   -"..totalCost.." Coins"..bankNote(fromBank))
+  tell(p,"Order complete   /   "..totalCount.." items   •   -"..totalCost.." Space Credits"..bankNote(fromBank))
+ elseif action=="UpgradeSuit" then
+  if not (near(p,"MiningTerminal") or near(p,"PartsTerminal")) then return end
+  local list=catalog.suitUpgrades
+  if type(list)~="table" or #list<2 then return end
+  local cur=math.clamp(number(p:GetAttribute("SuitTier")),1,#list)
+  if cur>=#list then tell(p,"Max spacesuit tier reached!") return end
+  local nxt=list[cur+1]
+  local okPaid,fromBank=spendCoins(p,nxt.price)
+  if not okPaid then tell(p,"Not enough Space Credits (need "..nxt.price.." SC)") return end
+  applySuitAttrs(p,cur+1)
+  tell(p,"Upgraded to "..nxt.name.."! (Max O2: "..nxt.maxO2..", HP: "..nxt.maxHP..")"..bankNote(fromBank))
+ elseif action=="CreateClan" then
+  if r.clanId then tell(p,"Leave your current clan first.") return end
+  local cleanName=sanitizeClanText(n,3,18,false)
+  local cleanTag=sanitizeClanText(s,2,4,true)
+  local colorHex=(type(colOrExtra)=="string" and CLAN_COLOR_SET[colOrExtra]) and colOrExtra or CLAN_COLORS[1]
+  if not cleanName then tell(p,"Clan name must be 3 to 18 characters.") return end
+  if not cleanTag then tell(p,"Clan tag must be 2 to 4 letters/numbers.") return end
+  for _,existing in clans do
+   if string.upper(existing.tag or "")==cleanTag then
+    tell(p,"Tag ["..cleanTag.."] is already taken!") return
+   end
+  end
+  cleanName=filterClanString(p,cleanName)
+  local okPaid,fromBank=spendCoins(p,CLAN_CREATE_COST)
+  if not okPaid then tell(p,"Need "..CLAN_CREATE_COST.." Space Credits to create a clan!") return end
+  local newId="c_"..tostring(p.UserId).."_"..tostring(math.floor(os.clock()*1000))
+  pcall(function() newId=tostring(game:GetService("HttpService"):GenerateGUID(false)) end)
+  local clan={id=newId,name=cleanName,tag=cleanTag,color=colorHex,leaderId=p.UserId}
+  clans[newId]=clan
+  persistClan(clan)
+  r.clanId=newId r.clanName=cleanName r.clanTag=cleanTag r.clanColor=colorHex r.clanRole="Leader"
+  applyClanAttrs(p,r)
+  p:SetAttribute("ClanInvite",nil)
+  tell(p,"Clan ["..cleanTag.."] "..cleanName.." created!"..bankNote(fromBank))
+ elseif action=="InviteClan" then
+  if not r.clanId or r.clanRole~="Leader" then tell(p,"Only the clan leader can invite players.") return end
+  local targetId=tonumber(n)
+  if not targetId or targetId==p.UserId then return end
+  local targetPl
+  for pl,tr in profiles do
+   if pl.UserId==targetId and not tr.clanId then targetPl=pl break end
+  end
+  if not targetPl then tell(p,"Player not found or already in a clan.") return end
+  local payload=r.clanId.."|"..r.clanTag.."|"..r.clanName.."|"..r.clanColor.."|"..(p.DisplayName or p.Name or "Leader")
+  targetPl:SetAttribute("ClanInvite",payload)
+  tell(p,"Invited "..(targetPl.DisplayName or targetPl.Name or "player").." to ["..r.clanTag.."]!")
+  tell(targetPl,"Clan invite from ["..r.clanTag.."] "..r.clanName.." — open Wrist OS [K]!")
+ elseif action=="AcceptClanInvite" then
+  if r.clanId then tell(p,"Leave your current clan first.") return end
+  local inv=p:GetAttribute("ClanInvite")
+  if type(inv)~="string" or inv=="" then return end
+  local cid,ctag,cname,ccol=string.match(inv,"^([^|]+)|([^|]+)|([^|]+)|([^|]+)")
+  if not cid or not ctag then p:SetAttribute("ClanInvite",nil) return end
+  if not clans[cid] then
+   clans[cid]={id=cid,name=cname or "Clan",tag=ctag,color=ccol or "84f5ed",leaderId=0}
+  end
+  r.clanId=cid r.clanName=cname or "Clan" r.clanTag=ctag r.clanColor=ccol or "84f5ed" r.clanRole="Member"
+  applyClanAttrs(p,r)
+  p:SetAttribute("ClanInvite",nil)
+  tell(p,"Joined clan ["..ctag.."] "..r.clanName.."!")
+ elseif action=="DeclineClanInvite" then
+  p:SetAttribute("ClanInvite",nil)
+  tell(p,"Clan invite declined.")
+ elseif action=="LeaveClan" then
+  if not r.clanId then return end
+  local oldId,oldTag,wasLeader=r.clanId,r.clanTag,r.clanRole=="Leader"
+  r.clanId=nil r.clanName=nil r.clanTag=nil r.clanColor=nil r.clanRole=nil
+  applyClanAttrs(p,r)
+  if wasLeader then
+   local nextPl,nextRec
+   for op,or2 in profiles do
+    if op~=p and or2.clanId==oldId then nextPl=op nextRec=or2 break end
+   end
+   if nextPl and nextRec then
+    nextRec.clanRole="Leader"
+    applyClanAttrs(nextPl,nextRec)
+    if clans[oldId] then clans[oldId].leaderId=nextPl.UserId persistClan(clans[oldId]) end
+    tell(nextPl,"You are now leader of ["..tostring(oldTag).."]!")
+   else
+    clans[oldId]=nil
+   end
+  end
+  tell(p,"Left clan ["..tostring(oldTag).."].")
+ elseif action=="KickClan" then
+  if not r.clanId or r.clanRole~="Leader" then return end
+  local targetId=tonumber(n)
+  if not targetId or targetId==p.UserId then return end
+  for op,or2 in profiles do
+   if op.UserId==targetId and or2.clanId==r.clanId then
+    or2.clanId=nil or2.clanName=nil or2.clanTag=nil or2.clanColor=nil or2.clanRole=nil
+    applyClanAttrs(op,or2)
+    tell(op,"You were removed from ["..r.clanTag.."].")
+    tell(p,"Removed "..(op.DisplayName or op.Name or "member").." from clan.")
+    break
+   end
+  end
  elseif action=="UpgradeTool" then
   if r.dev and n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
+   applySuitAttrs(p,(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades) or 4)
    tell(p,toolNameFor(#catalog.handTools).." unlocked! Ship Mining Drills now available.")
   else
    if not (near(p,"MiningTerminal") or near(p,"PartsTerminal")) then return end
@@ -954,7 +1151,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    if cur>=#catalog.handTools then tell(p,"Max hand tool tier reached") return end
    local nxt=catalog.handTools[cur+1]
    local okPaid,fromBank=spendCoins(p,nxt.price)
-   if not okPaid then tell(p,"Not enough Coins (need "..nxt.price.." Coins)") return end
+   if not okPaid then tell(p,"Not enough Space Credits (need "..nxt.price.." Space Credits)") return end
    p:SetAttribute("ToolTier",cur+1)
    if cur+1>=#catalog.handTools then
     tell(p,nxt.name.." unlocked! Ship Mining Drills now available."..bankNote(fromBank))
@@ -979,7 +1176,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    local earned=math.ceil(qty*comm.sell*bonus*titanMult-1e-9)
    p:SetAttribute(comm.key,have-qty)
    p:SetAttribute("Credits",math.min(1000000000,cash+earned))
-   tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." Coins"..bonusNote)
+   tell(p,"Sold "..qty.." kg "..comm.name.."   /   +"..earned.." Space Credits"..bonusNote)
   else
    local grade
    if catalog.coffeeGrades then
@@ -999,7 +1196,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    local earned=qty<100 and math.max(1,math.floor(total+0.5)) or math.ceil(total-1e-9)
    p:SetAttribute(grade.key,have-qty)
    p:SetAttribute("Credits",math.min(1000000000,cash+earned))
-   tell(p,"Sold "..qty.." g "..grade.name.."   /   +"..earned.." Coins"..bonusNote)
+   tell(p,"Sold "..qty.." g "..grade.name.."   /   +"..earned.." Space Credits"..bonusNote)
   end
  elseif action=="SellAll" then
   local atOrbital=near(p,"OrbitalExchange")
@@ -1024,7 +1221,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   if totalEarned<=0 then tell(p,"Nothing to sell") return end
   p:SetAttribute("Credits",math.min(1000000000,cash+totalEarned))
   local bonusNote=(atOrbital and " (+15% Orbital!)" or "")..(titanBonus and (" (+"..titanPct.."% Titan!)") or "")
-  tell(p,string.format("Sold all cargo for +%d Coins!%s",totalEarned,bonusNote))
+  tell(p,string.format("Sold all cargo for +%d Space Credits!%s",totalEarned,bonusNote))
  elseif action=="SellExchangeVault" then
   if not nearExchange(p) then
    tell(p,"Visit Aster Coffee Exchange (Line T2 East) to sell at +25%!") return
@@ -1070,6 +1267,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
+   applySuitAttrs(p,(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades) or 4)
    tell(p,"Tool tier set to T4 Mk-III Quantum Extractor")
   elseif valid(n,#catalog.handTools) then
    p:SetAttribute("ToolTier",n)
@@ -1092,6 +1290,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    tell(p,"Capital Kit granted! (22 block types added)")
   elseif n=="AllBlocks9999" then
    p:SetAttribute("ToolTier",#catalog.handTools)
+   applySuitAttrs(p,(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades) or 4)
    for _,item in catalog.products do
     if item[5] then
      local attr=item[3]
@@ -1126,7 +1325,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    tell(p,"Added +2kg Alba, Java, Cryo, Pyro & Aether Raw Beans + 50 kg Ore.")
   else return end
  elseif r.dev and action=="Credit" and valid(n,100000) then
-  p:SetAttribute("Credits",math.min(1000000000,cash+n)) tell(p,"Added "..n.." Coins")
+  p:SetAttribute("Credits",math.min(1000000000,cash+n)) tell(p,"Added "..n.." Space Credits")
  elseif r.dev and action=="Reset" then
   if not r.confirm or os.clock()>r.confirm then
    r.confirm=os.clock()+6 tell(p,"Press RESET again within 6s to erase this profile") return
@@ -1141,6 +1340,7 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   if api.release then api.release(p) end
   restore(p,r,{})
   p:SetAttribute("TitanLeased",nil)
+  p:SetAttribute("ClanInvite",nil)
   r.reset=false p:SetAttribute("Resetting",nil)
   if p.Parent then p:LoadCharacterAsync() end
   return

@@ -275,15 +275,15 @@ local crewTriggerCh=nil
 local coPilotRequest=false
 local coPilotAutoLand=false
 local A_CENTER=Vector3.new(2200,2650,-3200)
-local BM_CENTER=Vector3.new(0,6200,-112000)
+local BM_CENTER=Vector3.new(-18500,28500,-135000)
 local BM_NAME="OBSIDIAN RIFT"
 local BM_PAD_RAD=260
 local P_LIST={
  {name="NOVA-9",center=Vector3.new(0,2200,-10000),rad=560,soi=1500},
  {name="JAVA-7",center=Vector3.new(-6500,2400,-6800),rad=500,soi=1400},
- {name="CRYO-4",center=Vector3.new(19500,3400,-19500),rad=1050,soi=2600},
- {name="PYRO-X",center=Vector3.new(-25500,4200,-24500),rad=1280,soi=3100},
- {name="AETHER-9",center=Vector3.new(26500,5200,26500),rad=1450,soi=3500},
+ {name="CRYO-4",center=Vector3.new(16500,17800,-24500),rad=1050,soi=2600},
+ {name="PYRO-X",center=Vector3.new(-21500,-14500,-26500),rad=1280,soi=3100},
+ {name="AETHER-9",center=Vector3.new(21500,11800,28000),rad=1450,soi=3500},
 }
 local navTargets={"AUTO"}
 local navTargetIdx=1

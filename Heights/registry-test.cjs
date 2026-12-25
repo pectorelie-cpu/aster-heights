@@ -11,7 +11,7 @@ local now=0 local os={clock=function()now+=.25 return now end}
 local Vector3={new=vector.create}
 local close
 local location=vector.create(0,0,0)
-local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} elseif name=="BlackMarketTerminal" or name=="BlackMarketFence" then return {Position=vector.create(0,6200,-112000)} end return self end}
+local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} elseif name=="BlackMarketTerminal" or name=="BlackMarketFence" then return {Position=vector.create(-18500,28500,-135000)} end return self end}
 local Instance={new=function()return {FireClient=function(_,p,msg)p.msg=msg end,OnServerEvent={Connect=function(_,f)handler=f end}}end}
 local saved={}
 local store={}
@@ -170,7 +170,7 @@ do
  handler(sm,"BuyItem","VoidEspresso",1)
  assert((sm.Stock150 or 0)==0 and (sm.VoidEspresso or 0)==0,"blackMarketOnly items must be blocked away from Black Market Meteor")
  -- Move right to Obsidian Rift BlackMarketTerminal
- sm.Character.PrimaryPart.Position=vector.create(0,6200,-112000)
+ sm.Character.PrimaryPart.Position=vector.create(-18500,28500,-135000)
  handler(sm,"BuyBlock",150,1)
  handler(sm,"BuyItem","VoidEspresso",1)
  assert(sm.Stock150==1 and sm.VoidEspresso==1 and sm.Credits==500000-95000-150,"Black Market purchase at meteor failed")
@@ -224,8 +224,48 @@ buyer:SetAttribute("Ore",10)
 local tb=buyer.Credits
 handler(buyer,"Sell","Ore",10)
 assert(buyer.Ore==0 and buyer.Credits==tb+math.ceil(10*5*1.25),"Titan +25% sell bonus failed")
+-- Test SuitUpgrades (T1->T4) + persistence
+do
+ local su=guest(555) register(su)
+ handler(su,1,1,1)
+ assert(su.SuitTier==1,"new player should start with SuitTier==1")
+ su:SetAttribute("Credits",50000)
+ handler(su,"UpgradeSuit") assert(su.SuitTier==2 and su.Credits==50000-3500,"UpgradeSuit T2 failed")
+ handler(su,"UpgradeSuit") assert(su.SuitTier==3 and su.Credits==50000-3500-11500,"UpgradeSuit T3 failed")
+ handler(su,"UpgradeSuit") assert(su.SuitTier==4 and su.Credits==50000-3500-11500-32000,"UpgradeSuit T4 failed")
+ handler(su,"UpgradeSuit") assert(su.SuitTier==4,"UpgradeSuit beyond max should stay 4")
+ close(su)
+ local suBack=guest(555) register(suBack)
+ assert(suBack.SuitTier==4,"SuitTier must persist across reconnect")
+end
+-- Test Clans (CreateClan 10,000 SC, Invite, Accept, Kick, Leave, persistence)
+do
+ local ld=guest(601) register(ld) handler(ld,1,1,1)
+ local mb=guest(602) register(mb) handler(mb,1,2,1)
+ ld:SetAttribute("Credits",9999)
+ handler(ld,"CreateClan","Star Brewers","STAR","84f5ed")
+ assert(not ld.ClanId,"CreateClan must require 10,000 SC")
+ ld:SetAttribute("Credits",15000)
+ handler(ld,"CreateClan","Star Brewers","STAR","84f5ed")
+ assert(ld.ClanId and ld.ClanTag=="STAR" and ld.ClanRole=="Leader" and ld.Credits==5000,"CreateClan failed")
+ handler(ld,"InviteClan",602)
+ assert(mb.ClanInvite and string.find(mb.ClanInvite,"STAR"),"InviteClan did not set ClanInvite")
+ handler(mb,"AcceptClanInvite")
+ assert(mb.ClanId==ld.ClanId and mb.ClanTag=="STAR" and mb.ClanRole=="Member" and not mb.ClanInvite,"AcceptClanInvite failed")
+ handler(ld,"KickClan",602)
+ assert(not mb.ClanId and not mb.ClanTag,"KickClan failed")
+ handler(ld,"InviteClan",602)
+ handler(mb,"AcceptClanInvite")
+ close(ld)
+ local ldBack=guest(601) register(ldBack)
+ assert(ldBack.ClanId and ldBack.ClanTag=="STAR" and ldBack.ClanRole=="Leader","Clan must persist across reconnect")
+ handler(ldBack,"LeaveClan")
+ assert(not ldBack.ClanId and mb.ClanRole=="Leader","LeaveClan should promote remaining online member")
+ handler(mb,"LeaveClan")
+ assert(not mb.ClanId,"final LeaveClan failed")
+end
 -- Verify Coffee / 1 kg arbitrage fix & Stock105 starter cap
-assert(catalog.products[6][2]==95,"Coffee / 1 kg must be 95 Coins to prevent arbitrage")
+assert(catalog.products[6][2]==95,"Coffee / 1 kg must be 95 Space Credits to prevent arbitrage")
 assert(buyer.Stock105==2,"new profile must start with Stock105==2")
 -- Verify <100g partial gram sale rejection & atomic SellAll
 buyer:SetAttribute("AlbaRaw",500)

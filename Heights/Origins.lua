@@ -46,13 +46,23 @@ channels={
  },
  colors={{"Graphite","303d48"},{"Porcelain","dfd8c8"},{"Saffron","ce8538"},{"Oxide","ae4940"},{"Lagoon","257c82"},{"Iris","78699a"}},
  planets={
-  {name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",coffeeLabel="Alba Volcanic Beans",accent="ffb971",hasOxygen=false,atmoLabel="TOXIC SULFUR — NO O2",o2RefillRate=0,o2Drain=4.5},
-  {name="JAVA-7",center={-6500,2400,-6800},radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",coffeeLabel="Java Bio-Crystal Beans",accent="66e896",hasOxygen=true,atmoLabel="BREATHABLE BIO-O2",o2RefillRate=18,o2Drain=0},
-  {name="CRYO-4",center={19500,3400,-19500},radius=1050,soi=2600,atmo=1320,gravity=162,coffee="Cryo",coffeeLabel="Cryo Frost Beans",accent="6ce4ff",hasOxygen=false,atmoLabel="SUB-ZERO NITROGEN — NO O2",o2RefillRate=0,o2Drain=6.0},
-  {name="PYRO-X",center={-25500,4200,-24500},radius=1280,soi=3100,atmo=1600,gravity=188,coffee="Pyro",coffeeLabel="Pyro Ember Beans",accent="ff5c38",hasOxygen=false,atmoLabel="SCORCHING ASH — NO O2",o2RefillRate=0,o2Drain=8.0},
-  {name="AETHER-9",center={26500,5200,26500},radius=1450,soi=3500,atmo=1820,gravity=205,coffee="Aether",coffeeLabel="Aether Star Beans",accent="48f5a8",hasOxygen=true,atmoLabel="HYPER-O2 CANOPY — BREATHABLE",o2RefillRate=24,o2Drain=0}
+  {name="NOVA-9",center={0,2200,-10000},radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",coffeeLabel="Alba Volcanic Beans",accent="ffb971",hasOxygen=false,atmoLabel="TOXIC SULFUR — NO O2",o2RefillRate=0,o2Drain=4.5,minToolTier=1},
+  {name="JAVA-7",center={-6500,2400,-6800},radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",coffeeLabel="Java Bio-Crystal Beans",accent="66e896",hasOxygen=true,atmoLabel="BREATHABLE BIO-O2",o2RefillRate=18,o2Drain=0,minToolTier=1},
+  {name="CRYO-4",center={16500,17800,-24500},radius=1050,soi=2600,atmo=1320,gravity=162,coffee="Cryo",coffeeLabel="Cryo Frost Beans",accent="6ce4ff",hasOxygen=false,atmoLabel="SUB-ZERO NITROGEN — NO O2",o2RefillRate=0,o2Drain=6.0,minToolTier=2},
+  {name="PYRO-X",center={-21500,-14500,-26500},radius=1280,soi=3100,atmo=1600,gravity=188,coffee="Pyro",coffeeLabel="Pyro Ember Beans",accent="ff5c38",hasOxygen=false,atmoLabel="SCORCHING ASH — NO O2",o2RefillRate=0,o2Drain=8.0,minToolTier=3},
+  {name="AETHER-9",center={21500,11800,28000},radius=1450,soi=3500,atmo=1820,gravity=205,coffee="Aether",coffeeLabel="Aether Star Beans",accent="48f5a8",hasOxygen=true,atmoLabel="HYPER-O2 CANOPY — BREATHABLE",o2RefillRate=24,o2Drain=0,minToolTier=4}
  },
- blackMarket={name="OBSIDIAN RIFT",label="Black Market Meteor",center={0,6200,-112000},padRadius=260,safeRadius=240,bonus=1.65,bonusLabel="+65% BLACK MARKET SMUGGLER BONUS",accent="ff3b6b"},
+ suitUpgrades={
+  {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14,accent="84f5ed",desc="Basic pressurized station suit."},
+  {tier=2,name="Reinforced Survey Suit",price=3500,maxO2=160,maxHP=130,drainMult=0.80,refillMult=1.15,walkSpeed=16,accent="66e896",desc="+60% O2 tank • -20% drain • +30 HP"},
+  {tier=3,name="Cryo-Thermal Deep Suit",price=11500,maxO2=240,maxHP=170,drainMult=0.60,refillMult=1.25,walkSpeed=18,accent="ffb971",desc="240 O2 • -40% drain • +70 HP • Faster"},
+  {tier=4,name="Aether Apex Exo-Suit",price=32000,maxO2=350,maxHP=220,drainMult=0.40,refillMult=1.40,walkSpeed=20,accent="c6a4ff",desc="350 O2 • -60% drain • +120 HP • Max Speed"}
+ },
+ clanConfig={
+  createCost=10000,
+  colors={"84f5ed","ffb971","66e896","c6a4ff","ff6758","ffd46a"}
+ },
+ blackMarket={name="OBSIDIAN RIFT",label="Black Market Meteor",center={-18500,28500,-135000},padRadius=260,safeRadius=240,bonus=1.65,bonusLabel="+65% BLACK MARKET SMUGGLER BONUS",accent="ff3b6b"},
  coffeeExchange={name="Aster Coffee Exchange",center={400,1700,-60},bonus=1.25,bonusLabel="+25% DIRECT ROASTERY BONUS"},
  coffeeGrades={
   {key="AlbaRaw",name="Alba Raw Beans",origin="NOVA-9",sellPerKg=5,unit="g",color="d2a97e"},

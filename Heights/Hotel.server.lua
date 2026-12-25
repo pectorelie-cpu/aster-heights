@@ -1,5 +1,6 @@
 local players=game:GetService("Players")
 players.CharacterAutoLoads=false
+pcall(function() workspace.FallenPartsDestroyHeight=-35000 end)
 local map=workspace:FindFirstChild("Map")
 local levels=map and map:GetAttribute("SuiteLevels") or math.max(5,math.ceil(players.MaxPlayers/5))
 workspace:SetAttribute("SuiteLevels",levels)
@@ -13,13 +14,39 @@ local FALLBACK_HAND_TOOLS={
  {name="Mk-III Quantum Extractor",price=24000,radius=7.6,cooldown=0.25,minYield=4,maxYield=6,range=22,unlocksShipDrill=true},
 }
 local FALLBACK_PLANETS={
- {name="NOVA-9",center={0,2200,-10000},radius=560,atmo=720,coffee="Alba",hasOxygen=false,o2Drain=4.5,o2RefillRate=0},
- {name="JAVA-7",center={-6500,2400,-6800},radius=500,atmo=680,coffee="Java",hasOxygen=true,o2Drain=0,o2RefillRate=18},
- {name="CRYO-4",center={19500,3400,-19500},radius=1050,atmo=1320,coffee="Cryo",hasOxygen=false,o2Drain=6.0,o2RefillRate=0},
- {name="PYRO-X",center={-25500,4200,-24500},radius=1280,atmo=1600,coffee="Pyro",hasOxygen=false,o2Drain=8.0,o2RefillRate=0},
- {name="AETHER-9",center={26500,5200,26500},radius=1450,atmo=1820,coffee="Aether",hasOxygen=true,o2Drain=0,o2RefillRate=24},
+ {name="NOVA-9",center={0,2200,-10000},radius=560,atmo=720,coffee="Alba",hasOxygen=false,o2Drain=4.5,o2RefillRate=0,minToolTier=1},
+ {name="JAVA-7",center={-6500,2400,-6800},radius=500,atmo=680,coffee="Java",hasOxygen=true,o2Drain=0,o2RefillRate=18,minToolTier=1},
+ {name="CRYO-4",center={16500,17800,-24500},radius=1050,atmo=1320,coffee="Cryo",hasOxygen=false,o2Drain=6.0,o2RefillRate=0,minToolTier=2},
+ {name="PYRO-X",center={-21500,-14500,-26500},radius=1280,atmo=1600,coffee="Pyro",hasOxygen=false,o2Drain=8.0,o2RefillRate=0,minToolTier=3},
+ {name="AETHER-9",center={21500,11800,28000},radius=1450,atmo=1820,coffee="Aether",hasOxygen=true,o2Drain=0,o2RefillRate=24,minToolTier=4},
 }
-local FALLBACK_BM={name="OBSIDIAN RIFT",center={0,6200,-112000},padRadius=260,safeRadius=240}
+local FALLBACK_BM={name="OBSIDIAN RIFT",center={-18500,28500,-135000},padRadius=260,safeRadius=240}
+local FALLBACK_SUITS={
+ {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14},
+ {tier=2,name="Reinforced Survey Suit",price=3500,maxO2=160,maxHP=130,drainMult=0.80,refillMult=1.15,walkSpeed=16},
+ {tier=3,name="Cryo-Thermal Deep Suit",price=11500,maxO2=240,maxHP=170,drainMult=0.60,refillMult=1.25,walkSpeed=18},
+ {tier=4,name="Aether Apex Exo-Suit",price=32000,maxO2=350,maxHP=220,drainMult=0.40,refillMult=1.40,walkSpeed=20},
+}
+local function getSuitSpec(pl)
+ local list=(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades>0) and catalog.suitUpgrades or FALLBACK_SUITS
+ local tier=math.clamp(math.floor(tonumber(pl:GetAttribute("SuitTier")) or 1),1,#list)
+ return list[tier]
+end
+local function applySuitToChar(pl,char)
+ if not char then return end
+ local sp=getSuitSpec(pl)
+ char:SetAttribute("SuitMaxO2",sp.maxO2 or 100)
+ local curO2=char:GetAttribute("SuitO2")
+ if type(curO2)~="number" or curO2>(sp.maxO2 or 100) then
+  char:SetAttribute("SuitO2",sp.maxO2 or 100)
+ end
+ local h=char:FindFirstChildOfClass("Humanoid")
+ if h then
+  h.MaxHealth=sp.maxHP or 100
+  if h.Health>0 then h.Health=h.MaxHealth end
+  h.WalkSpeed=sp.walkSpeed or 14
+ end
+end
 local catalog={handTools=FALLBACK_HAND_TOOLS,planets=FALLBACK_PLANETS,blackMarket=FALLBACK_BM}
 task.spawn(function()
  local ok,mod=pcall(function()
@@ -107,7 +134,7 @@ local function applyBuff(pl,hum,stat,value,duration)
   tokens[stat]=nil
   if hum.Parent and hum.Health>0 then
    if stat=="JumpHeight" then hum.UseJumpPower=false end
-   hum[stat]=DEFAULT_STATS[stat]
+   hum[stat]=(stat=="WalkSpeed") and (getSuitSpec(pl).walkSpeed or 14) or DEFAULT_STATS[stat]
   end
  end)
 end
@@ -611,7 +638,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   if prop.cost>0 then
    local credits=pl:GetAttribute("Credits") or 0
    if credits<prop.cost then
-    Hotel.message(pl,string.format("Need %d Coins!",prop.cost),"Chime")
+    Hotel.message(pl,string.format("Need %d Space Credits!",prop.cost),"Chime")
     return
    end
    pl:SetAttribute("Credits",credits-prop.cost)
@@ -646,7 +673,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
    local roll=math.random(1,100)
    if roll<=12 then
     pl:SetAttribute("Credits",(pl:GetAttribute("Credits") or 0)+10)
-    Hotel.message(pl,"Your coin shimmers gold! Lucky Aster refund: +10 Coins.","Chime")
+    Hotel.message(pl,"Your coin shimmers gold! Lucky Aster refund: +10 Space Credits.","Chime")
    elseif roll<=22 then
     pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+2)
     Hotel.message(pl,"Micro-mineral resonance! +2 kg Ore discovered.","Chime")
@@ -680,9 +707,12 @@ signal.OnServerEvent:Connect(function(pl,key,on)
     Hotel.message(pl,string.format("T1-0%d  •  Next train in %ds.",stIdx,waitSec),"Chime")
    end
   elseif kind=="O2Pod" then
+   local sp=getSuitSpec(pl)
+   h.MaxHealth=sp.maxHP or 100
    h.Health=h.MaxHealth
-   c:SetAttribute("SuitO2",100)
-   Hotel.message(pl,"Suit air topped off to 100%! Ready for space.","Chime")
+   c:SetAttribute("SuitMaxO2",sp.maxO2 or 100)
+   c:SetAttribute("SuitO2",sp.maxO2 or 100)
+   Hotel.message(pl,"Suit air topped off to "..tostring(sp.maxO2 or 100).."/"..tostring(sp.maxO2 or 100).."! Ready for space.","Chime")
   elseif kind=="FireCab" then
    Hotel.message(pl,"Fire safety kit ready! Pressure looks good.","Chime")
   elseif kind=="HoloTable" then
@@ -775,6 +805,16 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   end
   local onOuterAster=on.X*on.X+on.Z*on.Z>460*460 or on.Y<1515
   if not hitPlanet and not onOuterAster then return end
+  if hitPlanet then
+   local reqTier=tonumber(hitPlanet.minToolTier) or 1
+   if tier<reqTier then
+    lastDig[pl]=now
+    local reqTool=catalog.handTools[reqTier]
+    local reqName=reqTool and reqTool.name or ("Tier "..reqTier.." Tool")
+    Hotel.message(pl,"Your tool is too weak for "..(hitPlanet.name or "this planet").."! Upgrade to "..reqName.." (Tier "..reqTier..") at the Mining Shop.","Chime")
+    return
+   end
+  end
   -- Server-side terrain check prevents awarding ore/beans for empty-air clicks.
   local dir=on-root.Position
   local dist=dir.Magnitude
@@ -878,6 +918,7 @@ local function join(pl)
   local root=char:WaitForChild("HumanoidRootPart",10)
   if not h or not root or not active[pl] or pl.Character~=char then return end
   h.UseJumpPower=false h.WalkSpeed=14 h.JumpHeight=3.4 h.JumpPower=31
+  applySuitToChar(pl,char)
   root.AssemblyLinearVelocity=Vector3.zero
   char:PivotTo(Hotel.start(pl))
   char:SetAttribute("CheckedIn",true)
@@ -956,7 +997,7 @@ while task.wait(.5) do
  local dt=math.clamp(nowTick-lastO2Tick,0.1,1.5)
  lastO2Tick=nowTick
  local bmCfg=(type(catalog.blackMarket)=="table" and catalog.blackMarket) or FALLBACK_BM
- local bmPos=toVec3(bmCfg.center) or Vector3.new(0,6200,-112000)
+ local bmPos=toVec3(bmCfg.center) or Vector3.new(-18500,28500,-135000)
  local bmSafeRad=tonumber(bmCfg.safeRadius) or 240
  local planetsList=(type(catalog.planets)=="table" and #catalog.planets>0) and catalog.planets or FALLBACK_PLANETS
  local aethCenter=(orbitalStation and orbitalStation.center) or (catalog.station and toVec3(catalog.station.center)) or Vector3.new(2200,2650,-3200)
@@ -991,10 +1032,15 @@ while task.wait(.5) do
    local inAetheria=(dAeth<580)
    local inBM=(dBM<=bmSafeRad)
    local cabinState=char:GetAttribute("CabinO2State")
+   local sp=getSuitSpec(pl)
+   local maxO2=sp.maxO2 or 100
+   local drainMult=sp.drainMult or 1.0
+   local refillMult=sp.refillMult or 1.0
+   char:SetAttribute("SuitMaxO2",maxO2)
    local suitO2=char:GetAttribute("SuitO2")
-   if type(suitO2)~="number" then suitO2=100 end
+   if type(suitO2)~="number" then suitO2=maxO2 end
    if inAsterDome or inAetheria or inBM then
-    char:SetAttribute("SuitO2",100)
+    char:SetAttribute("SuitO2",maxO2)
     char:SetAttribute("AtmoO2State","SAFE")
     if cabinState and not char:GetAttribute("S1Riding") then
      char:SetAttribute("CabinO2State",nil)
@@ -1013,10 +1059,10 @@ while task.wait(.5) do
     end
     if hitP then
      local hasO2=(hitP.hasOxygen==true)
-     local refill=tonumber(hitP.o2RefillRate) or 18
-     local drain=tonumber(hitP.o2Drain) or 4.5
+     local refill=(tonumber(hitP.o2RefillRate) or 18)*refillMult
+     local drain=(tonumber(hitP.o2Drain) or 4.5)*drainMult
      if hasO2 or cabinState=="PRESSURIZED" or cabinState=="SHIP O2" then
-      suitO2=math.min(100,suitO2+refill*dt)
+      suitO2=math.min(maxO2,suitO2+refill*dt)
       char:SetAttribute("SuitO2",suitO2)
       char:SetAttribute("AtmoO2State","BREATHABLE")
       if hasO2 and cabinState and not char:GetAttribute("S1Riding") then

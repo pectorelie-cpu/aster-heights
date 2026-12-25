@@ -1387,7 +1387,7 @@ task.spawn(function()
 
     if nearGate then
      showHud=true
-     hudText=string.format("Captain Milo: Buy a Line S1 ticket (%d Coins) — press [F] at the gate!",TICKET_PRICE)
+     hudText=string.format("Captain Milo: Buy a Line S1 ticket (%d Space Credits) — press [F] at the gate!",TICKET_PRICE)
      hudHex=amber
     elseif seatedIdx then
      activeSeatTarget=seatedIdx

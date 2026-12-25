@@ -214,7 +214,7 @@ function M.quickTransfer(pl, dest)
 			return false
 		end
 		if pl:GetAttribute("ShuttleTicket") ~= true then
-			notifyPlayer(pl, ("Buy a Line S1 ticket (%d Coins) at the pier first!"):format(15))
+			notifyPlayer(pl, ("Buy a Line S1 ticket (%d Space Credits) at the pier first!"):format(15))
 			return false
 		end
 		pl:SetAttribute("ShuttleTicket", false)
@@ -864,7 +864,7 @@ local function buildConcourse(root, center)
 
 	-- Expanded universe miniature planets: Cryo-4 (cyan), Pyro-X (ember), Aether-9 (emerald-gold) + Obsidian Rift (crimson rogue dot)
 	local cryoTilt = CFA(math.rad(16), math.rad(20), math.rad(-10))
-	local cryoRel = cryoTilt * CF(13.8, 0.6, 0)
+	local cryoRel = cryoTilt * CF(12.6, 5.2, -3.5)
 	local cryo = mkPart(f, orreryOrigin * cryoRel, V(1.35, 1.35, 1.35), PAL.cyan, false, Mat.Neon, 0.06, "OrreryCryo4")
 	cryo.Shape = Enum.PartType.Ball
 	local cryoOrbit = mkRing(f, orreryOrigin * cryoTilt, 13.8, 36, 0.08, 0.08, PAL.cyan, Mat.Neon, false, "OrreryOrbitCryo4")
@@ -875,7 +875,7 @@ local function buildConcourse(root, center)
 	end
 
 	local pyroTilt = CFA(math.rad(-20), math.rad(-18), math.rad(12))
-	local pyroRel = pyroTilt * CF(-15.6, -0.4, 3.2)
+	local pyroRel = pyroTilt * CF(-14.2, -4.8, -3.8)
 	local pyro = mkPart(f, orreryOrigin * pyroRel, V(1.5, 1.5, 1.5), "ff6a33", false, Mat.Neon, 0.04, "OrreryPyroX")
 	pyro.Shape = Enum.PartType.Ball
 	local pyroRing = mkRing(f, orreryOrigin * pyroRel * CFA(0.35, 0, -0.2), 1.3, 12, 0.1, 0.06, "ff8c42", Mat.Neon, false, "PyroXRing")
@@ -885,7 +885,7 @@ local function buildConcourse(root, center)
 	end
 
 	local aetherTilt = CFA(math.rad(12), math.rad(-32), math.rad(8))
-	local aetherRel = aetherTilt * CF(17.8, 1.2, -4.2)
+	local aetherRel = aetherTilt * CF(16.4, 3.6, 8.2)
 	local aether = mkPart(f, orreryOrigin * aetherRel, V(1.75, 1.75, 1.75), "6de89e", false, Mat.Neon, 0.05, "OrreryAether9")
 	aether.Shape = Enum.PartType.Ball
 	local aetherRing = mkRing(f, orreryOrigin * aetherRel * CFA(0.28, 0, 0.35), 1.55, 14, 0.12, 0.08, PAL.gold, Mat.Neon, false, "Aether9GoldRing")
@@ -895,7 +895,7 @@ local function buildConcourse(root, center)
 	end
 
 	local riftTilt = CFA(math.rad(-34), math.rad(14), math.rad(-22))
-	local riftRel = riftTilt * CF(0, 2.8, -22.5)
+	local riftRel = riftTilt * CF(-4.2, 6.8, -22.5)
 	local obsidianRift = mkPart(f, orreryOrigin * riftRel, V(0.75, 0.75, 0.75), "d92644", false, Mat.Neon, 0.08, "OrreryObsidianRift")
 	obsidianRift.Shape = Enum.PartType.Ball
 	table.insert(orreryItems, { part = obsidianRift, rel = riftRel, speed = -0.11 })
@@ -2026,7 +2026,7 @@ local function buildCapitalDrydocks(root, center, signal)
 	mkPart(tm, CF(tbx, cy + 48.0, tbz + 62.0), V(63, 0.9, 1.8), PAL.gold, false, Mat.Metal, 0, "SouthArchCrown")
 	mkSign(tm, CF(tbx, cy + 44.0, tbz + 62.8), 54, 4.8, "TITAN MEGA-YARD 17  •  25×15×35  •  3× PAYOUT", Enum.NormalId.Back, PAL.gold, PAL.navy)
 	local leaseStr = tostring(math.floor(TITAN_LEASE_FEE)):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
-	local tStatusLbl = mkSign(tm, CF(tbx, cy + 37.8, tbz + 62.8), 36, 3.6, leaseStr .. " Coins • +25% SALES", Enum.NormalId.Back, PAL.gold, PAL.navy)
+	local tStatusLbl = mkSign(tm, CF(tbx, cy + 37.8, tbz + 62.8), 36, 3.6, leaseStr .. " SC • +25% SALES", Enum.NormalId.Back, PAL.gold, PAL.navy)
 	tStatusLbl:SetAttribute("LabelBay", TITAN_BAY_INDEX)
 
 	-- Titan DockPanel terminal on south deck edge facing incoming pilot (+Z)
@@ -3450,7 +3450,7 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 			local now = os.clock()
 			if bumpDebounce[pl] and (now - bumpDebounce[pl]) < 4.0 then return end
 			bumpDebounce[pl] = now
-			notifyPlayer(pl, ("Line S1 ticket costs %d Coins. Press [F] at the gate or kiosk!"):format(S1_TICKET_PRICE))
+			notifyPlayer(pl, ("Line S1 ticket costs %d Space Credits. Press [F] at the gate or kiosk!"):format(S1_TICKET_PRICE))
 		end)
 	end
 
@@ -3494,12 +3494,12 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 	mkPart(kioskModel, kioskCF * CF(2.0, 5.9, 1.1), V(0.32, 3.5, 0.32), PAL.slate, false, Mat.Metal, 0, "PostR")
 
 	local screenPart = mkPart(kioskModel, kioskCF * CF(0, 4.95, -1.52) * CFA(math.rad(-10), 0, 0), V(4.0, 1.55, 0.2), PAL.navy, false, Mat.Metal, 0, "TicketScreen")
-	makeSurfaceText(screenPart, "TicketScreenGui", Enum.NormalId.Front, ("LINE S1 TICKET  •  %d COINS"):format(S1_TICKET_PRICE), "ASTER  ⇄  AETHERIA", PAL.gold, PAL.navy)
+	makeSurfaceText(screenPart, "TicketScreenGui", Enum.NormalId.Front, ("LINE S1 TICKET  •  %d SC"):format(S1_TICKET_PRICE), "ASTER  ⇄  AETHERIA", PAL.gold, PAL.navy)
 	mkNeon(kioskModel, kioskCF * CF(0, 7.42, -2.45), V(4.8, 0.12, 0.18), PAL.cyan, "CanopyGlow")
 	local kioskLight = mkPart(kioskModel, kioskCF * CF(0, 7.38, -0.6), V(0.5, 0.12, 0.5), "#FFF2D6", false, Mat.Neon, 0, "KioskLight")
 	mkLight(kioskLight, PAL.cyan, 1.3, 20)
 
-	local kioskPrompt = mkPrompt(screenPart, "Line S1 Ticket", ("Buy Ticket (%d Coins)"):format(S1_TICKET_PRICE), 11, 0.2)
+	local kioskPrompt = mkPrompt(screenPart, "Line S1 Ticket", ("Buy Ticket (%d Space Credits)"):format(S1_TICKET_PRICE), 11, 0.2)
 	local chime = makeKioskChime(screenPart)
 
 	local function buyS1Ticket(pl)
@@ -3509,17 +3509,17 @@ local function buildSkybusPier(parent, modelName, pierCenterCF, stopKey, station
 		end
 		local credits = tonumber(pl:GetAttribute("Credits")) or 0
 		if credits < S1_TICKET_PRICE then
-			notifyPlayer(pl, ("Need %d Coins for Line S1 (you have %d). Mine ore or sell coffee to earn Coins!"):format(S1_TICKET_PRICE, math.floor(credits)))
+			notifyPlayer(pl, ("Need %d Space Credits for Line S1 (you have %d). Mine ore or sell coffee to earn Space Credits!"):format(S1_TICKET_PRICE, math.floor(credits)))
 			return
 		end
 		pl:SetAttribute("Credits", credits - S1_TICKET_PRICE)
 		pl:SetAttribute("ShuttleTicket", true)
 		pcall(function() chime:Play() end)
-		notifyPlayer(pl, ("Line S1 ticket bought (-%d Coins)! Walk through the gate to board."):format(S1_TICKET_PRICE))
+		notifyPlayer(pl, ("Line S1 ticket bought (-%d Space Credits)! Walk through the gate to board."):format(S1_TICKET_PRICE))
 	end
 
 	kioskPrompt.Triggered:Connect(buyS1Ticket)
-	local gatePrompt = mkPrompt(ticketWall, "Line S1 Gate", ("Pay %d Coins & Pass"):format(S1_TICKET_PRICE), 9, 0.14)
+	local gatePrompt = mkPrompt(ticketWall, "Line S1 Gate", ("Pay %d Space Credits & Pass"):format(S1_TICKET_PRICE), 9, 0.14)
 	gatePrompt.Triggered:Connect(buyS1Ticket)
 
 	-- (Express Transfer kiosk removed so players genuinely ride Line S1 Skybus!)
@@ -3704,7 +3704,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		if pl:GetAttribute("ShuttleTicket") ~= true then
 			local credits = tonumber(pl:GetAttribute("Credits")) or 0
 			if credits < S1_TICKET_PRICE then
-				notifyPlayer(pl, ("Need %d Coins for Line S1 (you have %d)."):format(S1_TICKET_PRICE, math.floor(credits)))
+				notifyPlayer(pl, ("Need %d Space Credits for Line S1 (you have %d)."):format(S1_TICKET_PRICE, math.floor(credits)))
 				return false
 			end
 			pl:SetAttribute("Credits", credits - S1_TICKET_PRICE)
@@ -3786,7 +3786,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 		end
 		if not r then
 			if pl:GetAttribute("ShuttleTicket") ~= true then
-				notifyPlayer(pl, ("Line S1 ticket required (%d Coins at the pier kiosk or gate)."):format(S1_TICKET_PRICE))
+				notifyPlayer(pl, ("Line S1 ticket required (%d Space Credits at the pier kiosk or gate)."):format(S1_TICKET_PRICE))
 				return
 			end
 			if not st.doorsOpen then
@@ -3938,7 +3938,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 					entry.root.Anchored = false
 					entry.root.CFrame = CF(ejectPos)
 				end
-				notifyPlayer(entry.pl, ("Buy a Line S1 ticket (%d Coins) for the next trip!"):format(S1_TICKET_PRICE))
+				notifyPlayer(entry.pl, ("Buy a Line S1 ticket (%d Space Credits) for the next trip!"):format(S1_TICKET_PRICE))
 			end
 
 			for _, pl in ipairs(Players:GetPlayers()) do
@@ -3961,7 +3961,7 @@ local function setupSkybusSystem(stationRoot, center, signal, buildSkybusModel, 
 							else
 								hrp.Anchored = false
 								hrp.CFrame = CF(ejectPos)
-								notifyPlayer(pl, ("Line S1 ticket required (%d Coins) to board."):format(S1_TICKET_PRICE))
+								notifyPlayer(pl, ("Line S1 ticket required (%d Space Credits) to board."):format(S1_TICKET_PRICE))
 							end
 						end
 					end

@@ -65,10 +65,10 @@ ${atmoFn}
  assert(atmosphere(V(-6500,2400,-6800))=="JAVA-7","JAVA-7 center check broken")
  assert(atmosphere(V(-6500+680,2400,-6800))=="JAVA-7","JAVA-7 680 boundary check broken")
  assert(atmosphere(V(-6500+681,2400,-6800))=="VACUUM","JAVA-7 681 should be VACUUM")
- assert(atmosphere(V(19500,3400,-19500))=="CRYO-4","CRYO-4 center check broken")
- assert(atmosphere(V(-25500,4200,-24500))=="PYRO-X","PYRO-X center check broken")
- assert(atmosphere(V(26500,5200,26500))=="AETHER-9","AETHER-9 center check broken")
- assert(atmosphere(V(0,6200,-112000))=="OBSIDIAN RIFT","OBSIDIAN RIFT Black Market Meteor check broken")
+ assert(atmosphere(V(16500,17800,-24500))=="CRYO-4","CRYO-4 center check broken")
+ assert(atmosphere(V(-21500,-14500,-26500))=="PYRO-X","PYRO-X center check broken")
+ assert(atmosphere(V(21500,11800,28000))=="AETHER-9","AETHER-9 center check broken")
+ assert(atmosphere(V(-18500,28500,-135000))=="OBSIDIAN RIFT","OBSIDIAN RIFT Black Market Meteor check broken")
 end
 local deck=(function()
 local C=Color3.fromHex local D={}

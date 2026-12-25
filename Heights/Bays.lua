@@ -86,7 +86,7 @@ local function fmtCoins(num)
  return (s:reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,",""))
 end
 local function titanLabelText()
- return "LEASE: "..fmtCoins(TITAN_FEE).." Coins"
+ return "LEASE: "..fmtCoins(TITAN_FEE).." Space Credits"
 end
 local knownPlayers={}
 local playerPlacedCache={}
@@ -1879,14 +1879,14 @@ return function(signal)
      if n==17 and pl:GetAttribute("TitanLeased")~=true then
       local cred=pl:GetAttribute("Credits") or 0
       if cred<TITAN_FEE then
-       say(pl,"Titan Bay 17 costs "..fmtCoins(TITAN_FEE).." Coins.") return
+       say(pl,"Titan Bay 17 costs "..fmtCoins(TITAN_FEE).." Space Credits.") return
       end
       pl:SetAttribute("Credits",cred-TITAN_FEE)
       pl:SetAttribute("TitanLeased",true)
       bays[n].owner=pl owned[pl]=n bays[n].bayIndex=n bays[n].isTitan=true
       pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
       setBayLabel(n,pl.Name) setRegistryBayAttr(n,pl.Name) syncCoopAttrs(n)
-      say(pl,"TITAN BAY 17 UNLOCKED (-"..fmtCoins(TITAN_FEE).." Coins)! 25×15×35 grid & +"..TITAN_BONUS_PCT.."% sales!")
+      say(pl,"TITAN BAY 17 UNLOCKED (-"..fmtCoins(TITAN_FEE).." Space Credits)! 25×15×35 grid & +"..TITAN_BONUS_PCT.."% sales!")
      else
       bays[n].owner=pl owned[pl]=n bays[n].bayIndex=n bays[n].isTitan=(n==17)
       pl:SetAttribute("Used",0) pl:SetAttribute("Bay",n)
@@ -2259,7 +2259,7 @@ return function(signal)
    local credits=pl:GetAttribute("Credits") or 0
    pl:SetAttribute("Credits",math.min(1000000000,credits+earnedSC))
    local note=titanActive and " (TITAN)" or ""
-   say(pl,string.format("Sold %.2f kg coffee & %d ore at dock%s   /   +%d Coins",coffeeKg,oreQty,note,earnedSC))
+   say(pl,string.format("Sold %.2f kg coffee & %d ore at dock%s   /   +%d Space Credits",coffeeKg,oreQty,note,earnedSC))
    return
   end
   if b.assembled and action~="Launch" and action~="Clear" and action~="Save" and action~="Unassemble" and action~="TransferCargo" and action~="TransferToExchange" and action~="SellAtDock" and action~="AssembleAndBoard" then

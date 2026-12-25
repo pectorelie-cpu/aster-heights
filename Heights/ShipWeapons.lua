@@ -1348,16 +1348,18 @@ function SW.stepOxygen(sess, b, shipCF, hp, bins, adjust, dt, players, inSafeAtm
    local isCrewSeated = (ownerId ~= nil and (getAttr(char, "CrewShip") == ownerId or getAttr(char, "CoPiloting") == ownerId))
    local seatedCrew = isPilotSeated or isCrewSeated
    if insideBBox or seatedCrew then
+    local rawMaxO2 = getAttr(char, "SuitMaxO2")
+    local maxO2 = (type(rawMaxO2) == "number" and rawMaxO2 > 0) and rawMaxO2 or 100
     local suitO2 = getAttr(char, "SuitO2")
-    if type(suitO2) ~= "number" then suitO2 = 100 end
+    if type(suitO2) ~= "number" then suitO2 = maxO2 end
     if seatedCrew and (o2Avail or inSafeAtmo == true) then
-     suitO2 = math.min(100, suitO2 + 25 * dt)
+     suitO2 = math.min(maxO2, suitO2 + 25 * dt)
      writeAttr(char, "CabinO2State", "SHIP O2")
     else
      local pressurizedHere = (inSafeAtmo == true)
       or (o2Avail and (sess.cabinPressure or 0) >= 50 and SW.isPointPressurized(sess, root.Position, shipCF))
      if pressurizedHere then
-      suitO2 = math.min(100, suitO2 + 18 * dt)
+      suitO2 = math.min(maxO2, suitO2 + 18 * dt)
       writeAttr(char, "CabinO2State", "PRESSURIZED")
      else
       suitO2 = math.max(0, suitO2 - 3.5 * dt)
@@ -1926,7 +1928,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
       local okT, fs = takeStock(b, pl, "Ore", 2)
       if okT then
        giveStock(b, pl, "RefinedAlloy", 1, fs > 0)
-       say("REFINED +1 kg ALLOY (" .. tostring(SELL_PRICES.RefinedAlloy or 28) .. " Coins/kg)")
+       say("REFINED +1 kg ALLOY (" .. tostring(SELL_PRICES.RefinedAlloy or 28) .. " SC/kg)")
       end
      end
     end
@@ -1990,7 +1992,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
      if okT then
       local outKey = prefix .. "Roasted"
       giveStock(b, pl, outKey, rOut, fs > 0)
-      say("ROASTED +" .. rOut .. "g " .. string.upper(prefix) .. " (" .. tostring(SELL_PRICES[outKey] or 85) .. " Coins/kg)")
+      say("ROASTED +" .. rOut .. "g " .. string.upper(prefix) .. " (" .. tostring(SELL_PRICES[outKey] or 85) .. " SC/kg)")
      end
      return
     end
@@ -2005,7 +2007,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
     local okT, fs = takeStock(b, pl, "Coffee", batch)
     if okT then
      giveStock(b, pl, "RoastedCoffee", batch, fs > 0)
-     say("ROASTED +" .. batch .. " kg COFFEE (" .. tostring(SELL_PRICES.RoastedCoffee or 18) .. " Coins/kg)")
+     say("ROASTED +" .. batch .. " kg COFFEE (" .. tostring(SELL_PRICES.RoastedCoffee or 18) .. " SC/kg)")
     end
    end
   end
@@ -2042,7 +2044,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
        takeStock(b, pl, "Ore", iBatch)
        local outKey = prefix .. "Infused"
        giveStock(b, pl, outKey, iBatch * 100, fs > 0)
-       say("INFUSED +" .. (iBatch * 100) .. "g " .. string.upper(prefix) .. " RESERVE (" .. tostring(SELL_PRICES[outKey] or 340) .. " Coins/kg)")
+       say("INFUSED +" .. (iBatch * 100) .. "g " .. string.upper(prefix) .. " RESERVE (" .. tostring(SELL_PRICES[outKey] or 340) .. " SC/kg)")
       end
       return
      end
@@ -2053,7 +2055,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
       if okT then
        local outKey = prefix .. "Ground"
        giveStock(b, pl, outKey, gBatch * 100, fs > 0)
-       say("GROUND +" .. (gBatch * 100) .. "g " .. string.upper(prefix) .. " ESPRESSO (" .. tostring(SELL_PRICES[outKey] or 170) .. " Coins/kg)")
+       say("GROUND +" .. (gBatch * 100) .. "g " .. string.upper(prefix) .. " ESPRESSO (" .. tostring(SELL_PRICES[outKey] or 170) .. " SC/kg)")
       end
       return
      end
@@ -2070,7 +2072,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
       if okT then
        takeStock(b, pl, "Ore", batch)
        giveStock(b, pl, "InfusedCoffee", batch, fs > 0)
-       say("INFUSED +" .. batch .. " kg RESERVE (" .. tostring(SELL_PRICES.InfusedCoffee or 72) .. " Coins/kg)")
+       say("INFUSED +" .. batch .. " kg RESERVE (" .. tostring(SELL_PRICES.InfusedCoffee or 72) .. " SC/kg)")
       end
      end
     elseif curEnergy >= 14 then
@@ -2080,7 +2082,7 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
       local okT, fs = takeStock(b, pl, "RoastedCoffee", batch)
       if okT then
        giveStock(b, pl, "GroundCoffee", batch, fs > 0)
-       say("GROUND +" .. batch .. " kg ESPRESSO (" .. tostring(SELL_PRICES.GroundCoffee or 34) .. " Coins/kg)")
+       say("GROUND +" .. batch .. " kg ESPRESSO (" .. tostring(SELL_PRICES.GroundCoffee or 34) .. " SC/kg)")
       end
      end
     end

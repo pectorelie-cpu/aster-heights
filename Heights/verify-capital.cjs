@@ -69,6 +69,9 @@ assert(type(CB.renderPreview)=="function" and type(CB.renderItemPreview)=="funct
 assert(CB.ENGINE_PIPE_MIN_BLOCKS==6 and CB.get(41).conveyor==true and CB.get(77).conveyor==true,"CB pipe threshold or 41/77 conveyor flags missing")
 assert(origins.coffeeGrades[2].sellPerKg==85 and origins.coffeeGrades[6].sellPerKg==155,"harder coffeeGrades sellPerKg mismatch")
 assert(#origins.coffeeGrades==20 and #origins.planets==5 and origins.blackMarket.bonus==1.65,"5 planets / 20 coffee grades / Black Market +65% mismatch")
+assert(origins.planets[1].minToolTier==1 and origins.planets[2].minToolTier==1 and origins.planets[3].minToolTier==2 and origins.planets[4].minToolTier==3 and origins.planets[5].minToolTier==4,"planet minToolTier mismatch")
+assert(type(origins.suitUpgrades)=="table" and #origins.suitUpgrades==4 and origins.suitUpgrades[4].maxO2==350,"suitUpgrades mismatch")
+assert(CB.get(143).miningTier==1 and CB.get(144).miningTier==2 and CB.get(145).miningTier==3 and CB.get(146).miningTier==4,"drill miningTier mismatch")
 -- Verify all 155 blocks conveyorPort grid-cell center alignment
 do
  local portCount,badPorts=0,0
