@@ -885,7 +885,7 @@ return function(signal,life,freeze,canResume)
   cam.CFrame=s.start cam.Focus=s.focus cam.FieldOfView=s.fov
   cam.CameraType=s.kind player.CameraMode=s.mode
   input.MouseIconEnabled=s.icon input.MouseBehavior=s.behavior
-  prompts.Enabled=canResume()
+  prompts.Enabled=canResume() and not player:GetAttribute("Editing")
  end
  local function pick(n)
   if not session or session.closing or not session.lift or not n or n<1 or n>roof then return end
@@ -3184,7 +3184,7 @@ return function(signal,life,freeze,canResume)
  end
 
  function tablet.open(key,data)
-  if session then return end
+  if session or player:GetAttribute("Editing") then return end
   local landing=key=="Call"
   local lift=key=="Floors"
   local dock=key=="Bays"
@@ -3413,7 +3413,7 @@ return function(signal,life,freeze,canResume)
  prompts.PromptTriggered:Connect(function(prompt,who)
   if who and who~=player then return end
   local targetPart=prompt and prompt.Parent
-  if targetPart and targetPart:IsA("BasePart") and (targetPart.Name=="MiningTerminal" or targetPart.Name=="PartsTerminal" or targetPart.Name=="BankTerminal" or ORBITAL_TERMS[targetPart.Name] or EXCHANGE_TERMS[targetPart.Name] or KIOSK_TERMS[targetPart.Name] or BM_TERMS[targetPart.Name] or targetPart:GetAttribute("Commerce")~=nil) and not session and canResume() then
+  if targetPart and targetPart:IsA("BasePart") and (targetPart.Name=="MiningTerminal" or targetPart.Name=="PartsTerminal" or targetPart.Name=="BankTerminal" or ORBITAL_TERMS[targetPart.Name] or EXCHANGE_TERMS[targetPart.Name] or KIOSK_TERMS[targetPart.Name] or BM_TERMS[targetPart.Name] or targetPart:GetAttribute("Commerce")~=nil) and not session and canResume() and not player:GetAttribute("Editing") then
    tablet.open("Commerce",targetPart)
   end
  end)

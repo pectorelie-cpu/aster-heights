@@ -1,5 +1,11 @@
 # Journal
 
+## Correctif Build Mode (fermeture instantanée sur `B` / `BUILD NOW (B)`) (2026-12-25)
+- **`Heights/Visit.client.lua`** : retrait de `and not pl:GetAttribute("Editing")` dans le callback `canResume` passé à `Tablet` / `Dock`, qui faisait fermer le Build Mode dès la frame suivante dans `Dock.lua` (`RenderStepped`) et bloquait les touches dans `InputBegan`. Les gardes `Editing` à pied (`isOnFootFree`, minage, sprint/crouch, inventaire) sont conservées.
+- **`Heights/Tablet.lua`** : garde explicite `not player:GetAttribute("Editing")` ajoutée dans `tablet.close`, `tablet.open` et `prompts.PromptTriggered` afin qu'aucune tablette ni invite de proximité ne s'ouvre pendant le Build Mode.
+- **`Heights/Dock.lua`** : `BUILD NOW (B)` ferme désormais immédiatement la tablette (`tablet.close(true)`) avant `D.enterBuild()` (plus de course caméra `AsterTerminal`) ; `pl:SetAttribute("Editing", nil)` déplacé en début de `stop()` pour que `keepCursor` et `prompts.Enabled` lisent l'état post-sortie ; `RenderStepped` vérifie `or pl:GetAttribute("TabletOpen") == true`.
+- **Tests** : `luau-compile.exe -O0` & `-O2` exit `0` sur `Visit.client.lua`, `Tablet.lua`, `Dock.lua` ; `tools/aster.cjs test` **100 % PASS (`42 KLOC`, `1 986 KB`)**.
+
 ## Refonte Tiers I–V, Fix Build Mode, Séparation Shops, Inventaire Minecraft, Sprint/Crouch, Masquage Joueurs & 1ʳᵉ Personne Dynamique (2026-12-25)
 - **Fix Build Mode (`Dock.lua`)** : export `D.enterBuild()`, `BUILD NOW (B)` lance immédiatement l'éditeur, raccourci `B` lié en priorité `6500` (`AsterBuildToggle`), `nearDist` élargi (baies `1–17`), message clair si vaisseau assemblé/verrouillé, filtre des `23` blocs `deprecated` (visibles seulement si possédés) et barre de stats/poids/tier dans le menu `E`.
 - **Progression unifiée Tiers I–IV + Tier V Black Market (`Origins.lua`, `CapitalBlocks.lua`, `Registry.lua`, `Airframe.lua`, `Bays.lua`, `Sortie.lua`, `ShipWeapons.lua`, `FlightDeck.lua`)** : `MAX_BLOCK_ID = 169` (`156..169` ajoutés & sculptés avec ports convoyeurs alignés, `23` anciens doublons `deprecated=true`), helpers `CB.tier` & `CB.statsLines`. Pioches & scaphandres I–V (`Pickaxe Tier I–V`, `Spacesuit Tier I–V`), propulseurs (`300 → 960 SU/s`), foreuses (`miningTier 1..5`), torréfacteurs/infuseurs (`batch 1 → 25`), cargos (`25 → 1200 kg`), générateurs/batteries/O2/fuel/boucliers (`20% → 85%`).

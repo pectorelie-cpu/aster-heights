@@ -1516,7 +1516,7 @@ function D.panel(s,part,tile,tablet,signal)
   setStroke(assembleBtn,green,.18,1.6)
 
   local editDraftBtn=tile(shipPage,306,190,136,48,"BUILD NOW (B)",13,gold,"261d0f",function()
-   tablet.close(false)
+   tablet.close(true)
    task.defer(function()
     if D.enterBuild then D.enterBuild() end
    end)
@@ -3187,6 +3187,7 @@ function D.init(signal,freeze,canResume)
  local function stop()
   previewGen+=1
   setHotbarModal(false)
+  pl:SetAttribute("Editing",nil)
   if edit then
    local cam=workspace.CurrentCamera
    cam.CameraType=Enum.CameraType.Custom
@@ -3221,7 +3222,6 @@ function D.init(signal,freeze,canResume)
   hotbarDock.Visible=false statsBar.Visible=false chBar.Visible=false invModal.Visible=false
   elev.Visible=false crosshair.Visible=false
   hud.Visible=false conveyorBanner.Visible=false hint.Visible=false
-  pl:SetAttribute("Editing",nil)
   ghost.Parent=nil ghostArrow.Parent=nil srcGhost.Parent=nil
   prompts.Enabled=canResume()
  end
@@ -3593,7 +3593,7 @@ function D.init(signal,freeze,canResume)
  run.RenderStepped:Connect(function(dt)
   if not edit then return end
   local m=nearby()
-  if not m or not canResume() then stop() return end
+  if not m or not canResume() or pl:GetAttribute("TabletOpen")==true then stop() return end
   editMeta=m
 
   local fleet=workspace:FindFirstChild("Ships")

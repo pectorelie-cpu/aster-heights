@@ -781,7 +781,7 @@ local function spawnShipActionFX(data)
  end
 end
 local tablet=require(script.Parent:WaitForChild("Tablet"))(signal,life,freeze,function()
- return not waking and not scope and not wrist.active() and not invOpen and not menu and not lbOpen and not controlsOpen and not pl:GetAttribute("CommsOpen") and not pl:GetAttribute("Editing")
+ return not waking and not scope and not wrist.active() and not invOpen and not menu and not lbOpen and not controlsOpen and not pl:GetAttribute("CommsOpen")
 end)
 signal.OnClientEvent:Connect(function(txt,key,data)
  if waking then return end
