@@ -27,6 +27,7 @@ local FALLBACK_SUITS={
  {tier=3,name="Cryo-Thermal Deep Suit",price=11500,maxO2=240,maxHP=170,drainMult=0.60,refillMult=1.25,walkSpeed=18},
  {tier=4,name="Aether Apex Exo-Suit",price=32000,maxO2=350,maxHP=220,drainMult=0.40,refillMult=1.40,walkSpeed=20},
 }
+local catalog={handTools=FALLBACK_HAND_TOOLS,planets=FALLBACK_PLANETS,blackMarket=FALLBACK_BM,suitUpgrades=FALLBACK_SUITS}
 local function getSuitSpec(pl)
  local list=(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades>0) and catalog.suitUpgrades or FALLBACK_SUITS
  local tier=math.clamp(math.floor(tonumber(pl:GetAttribute("SuitTier")) or 1),1,#list)
@@ -47,7 +48,6 @@ local function applySuitToChar(pl,char)
   h.WalkSpeed=sp.walkSpeed or 14
  end
 end
-local catalog={handTools=FALLBACK_HAND_TOOLS,planets=FALLBACK_PLANETS,blackMarket=FALLBACK_BM}
 task.spawn(function()
  local ok,mod=pcall(function()
   return require(game.ReplicatedStorage:WaitForChild("Origins",15))
