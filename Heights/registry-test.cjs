@@ -11,7 +11,7 @@ local now=0 local os={clock=function()now+=.25 return now end}
 local Vector3={new=vector.create}
 local close
 local location=vector.create(0,0,0)
-local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} elseif name=="BlackMarketTerminal" or name=="BlackMarketFence" then return {Position=vector.create(-18500,28500,-135000)} end return self end}
+local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} elseif name=="BlackMarketTerminal" or name=="BlackMarketFence" then return {Position=vector.create(-18500,28500,-135000)} elseif name=="Informant_BlackMarket" then return {Position=vector.create(-36,1600,-36)} end return self end}
 local Instance={new=function()return {FireClient=function(_,p,msg)p.msg=msg end,OnServerEvent={Connect=function(_,f)handler=f end}}end}
 local saved={}
 local store={}
@@ -123,31 +123,42 @@ assert(back.JavaRoasted==0 and back.Credits==jb+math.ceil(0.1*155*1.15),"JavaRoa
 atOrbital=false
 handler(back,"DevTool","AllBlocks9999")
 assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.Stock141==9999 and back.Stock142==9999 and back.Stock143==9999 and back.Stock149==9999 and back.Stock150==9999 and back.Stock155==9999 and back.Stock156==9999 and back.Stock169==9999 and back.ToolTier==5 and back.SuitTier==5,"AllBlocks9999 failed")
--- Test ExchangeVault deposit, persistence, industrial roast/grind/infuse & +25% bonus sale
+-- Test ExchangeVault safe deposit/withdraw (25 kg bag cap), NO off-ship roasting, +25% sale & death penalty
 do
  local vp=guest(123) register(vp)
  handler(vp,1,1,1)
  vp.Character.PrimaryPart.Position=vector.create(400,1700,-60)
- local cKg,oQty=register.depositToVault(vp,{Coffee=2,AlbaRaw=1000,JavaRaw=500,Ore=4})
- assert(math.abs(cKg-3.5)<0.01 and oQty==4,"depositToVault counts mismatch")
- assert(math.abs((vp.VaultCoffeeKg or 0)-3.5)<0.01 and vp.VaultOreQty==4,"vault attrs mismatch")
+ local cKg,oQty=register.depositToVault(vp,{Coffee=2,AlbaRoasted=100,JavaRoasted=50,Ore=4})
+ assert(math.abs(cKg-2.15)<0.01 and oQty==4,"depositToVault counts mismatch")
+ assert(math.abs((vp.VaultCoffeeKg or 0)-2.15)<0.01 and vp.VaultOreQty==4,"vault attrs mismatch")
  assert((vp.VaultEstValue or 0)>0,"VaultEstValue must be positive")
  -- Verify persistence across reconnect
  close(vp)
  local vp2=guest(123) register(vp2)
- assert(vp2.Vault_Coffee==2 and vp2.Vault_AlbaRaw==1000 and vp2.Vault_JavaRaw==500 and vp2.Vault_Ore==4,"vault persistence failed")
+ assert(vp2.Vault_Coffee==2 and vp2.Vault_AlbaRoasted==100 and vp2.Vault_JavaRoasted==50 and vp2.Vault_Ore==4,"vault persistence failed")
  vp2.Character.PrimaryPart.Position=vector.create(400,1700,-60)
- -- Roast in Exchange Roastery (realistic 10:1 compression on Alba/Java raw grams; 1:1 on Coffee kg)
- handler(vp2,"RoastExchangeVault","Roast")
- assert(vp2.Vault_Coffee==0 and vp2.Vault_RoastedCoffee==2 and vp2.Vault_AlbaRaw==0 and vp2.Vault_AlbaRoasted==100 and vp2.Vault_JavaRaw==0 and vp2.Vault_JavaRoasted==50,"RoastExchangeVault Roast 10:1 compression failed")
- -- Sell ONLY JavaRoasted via SellExchangeItem (+25% bonus) while leaving AlbaRoasted, RoastedCoffee & Ore untouched!
+ -- Verify off-ship roasting is DISABLED at Coffee Exchange
+ vp2:SetAttribute("AlbaRaw",1000)
+ handler(vp2,"RoastExchangeVault","ProcessAll")
+ assert(vp2.AlbaRaw==1000 and (vp2.Vault_AlbaRaw or 0)==0,"RoastExchangeVault must NOT process coffee off-ship")
+ -- Verify VaultDepositItem & VaultWithdrawItem (clamped to 25 kg bag cap)
+ vp2:SetAttribute("Ore",30)
+ handler(vp2,"VaultDepositItem","Ore","All")
+ assert(vp2.Ore==0 and vp2.Vault_Ore==34,"VaultDepositItem failed")
+ vp2:SetAttribute("AlbaRaw",0)
+ handler(vp2,"VaultWithdrawItem","Ore","All")
+ assert(vp2.Ore==25 and vp2.Vault_Ore==9,"VaultWithdrawItem must clamp to 25 kg player backpack cap")
+ -- Store Ore back safely via VaultDepositAll
+ handler(vp2,"VaultDepositAll")
+ assert(vp2.Ore==0 and vp2.Vault_Ore==34,"VaultDepositAll failed")
+ -- Sell ONLY JavaRoasted via SellExchangeItem (+25% bonus) while leaving AlbaRoasted, Coffee & Ore untouched!
  local preSpecCred=vp2.Credits or 0
  handler(vp2,"SellExchangeItem","JavaRoasted","All")
  local expectedJava=math.ceil(0.05*155*1.25)
  assert((vp2.Vault_JavaRoasted or 0)==0,"JavaRoasted should be sold out")
  assert((vp2.Credits or 0)==preSpecCred+expectedJava,"SellExchangeItem JavaRoasted payout mismatch: got "..tostring((vp2.Credits or 0)-preSpecCred).." expected "..tostring(expectedJava))
- assert(vp2.Vault_AlbaRoasted==100 and vp2.Vault_RoastedCoffee==2 and vp2.Vault_Ore==4,"SellExchangeItem must NOT sell other coffees or ore")
- -- Sell all remaining vault items at +25% Direct Roastery Bonus
+ assert(vp2.Vault_AlbaRoasted==100 and vp2.Vault_Coffee==2 and vp2.Vault_Ore==34,"SellExchangeItem must NOT sell other coffees or ore")
+ -- Sell all remaining vault items at +25% bonus
  local preCred=vp2.Credits or 0
  handler(vp2,"SellExchangeVault","Vault")
  assert((vp2.VaultCoffeeKg or 0)==0 and (vp2.VaultOreQty or 0)==0,"vault should be empty after SellExchangeVault")
@@ -158,9 +169,25 @@ do
  local lockedCred=vp2.Credits
  handler(vp2,"SellExchangeVault","Vault")
  assert(vp2.Credits==lockedCred and vp2.Vault_Coffee==1,"distant SellExchangeVault must be blocked")
+ -- Verify Death Penalty: halve wallet Credits, keep Bank/Vault/Tools, wipe bag cargo & call clearShipCargo
+ local clearedShip=false
+ register.clearShipCargo=function(p) if p==vp2 then clearedShip=true return 12.5 end return 0 end
+ vp2:SetAttribute("Credits",1001)
+ vp2:SetAttribute("Bank",5000)
+ vp2:SetAttribute("Ore",10)
+ vp2:SetAttribute("AlbaRaw",500)
+ vp2:SetAttribute("ToolTier",3)
+ register.onPlayerDeath(vp2)
+ assert(vp2.Credits==500,"death must halve wallet Credits (floor)")
+ assert(vp2.Bank==5000,"death must NOT take Bank")
+ assert(vp2.Ore==0 and vp2.AlbaRaw==0,"death must wipe personal coffee/ore cargo")
+ assert(vp2.Vault_Coffee==1,"death must NOT wipe safe Coffee Vault")
+ assert(vp2.ToolTier==3,"death must NOT wipe tools")
+ assert(clearedShip,"death must call clearShipCargo")
+ register.clearShipCargo=nil
 end
 assert((back.CyberEspresso or 0)>=10 and (back.CoffeePizza or 0)>=10 and (back.CoffeeBurger or 0)>=10 and (back.VoidEspresso or 0)>=10 and (back.SmugglerStim or 0)>=10,"AllBlocks9999 consumables failed")
--- Test blackMarketOnly gate & Black Market Meteor (+65% Fence + RoastBlackMarket)
+-- Test blackMarketOnly gate, NO off-ship BM roasting, +65% Fence, and Riven 40k Black Market Map unlock
 do
  local sm=guest(777) register(sm)
  handler(sm,1,1,1)
@@ -169,19 +196,32 @@ do
  handler(sm,"BuyBlock",150,1)
  handler(sm,"BuyItem","VoidEspresso",1)
  assert((sm.Stock150 or 0)==0 and (sm.VoidEspresso or 0)==0,"blackMarketOnly items must be blocked away from Black Market Meteor")
+ -- Distant BuyBlackMarketMap blocked
+ handler(sm,"BuyBlackMarketMap")
+ assert(not sm.BlackMarketMap,"BuyBlackMarketMap must require proximity to Riven")
+ -- Move to Riven in Hotel Courtyard & buy coordinates (40,000 SC)
+ sm.Character.PrimaryPart.Position=vector.create(-36,1600,-36)
+ handler(sm,"BuyBlackMarketMap")
+ assert(sm.BlackMarketMap==true and sm.Credits==500000-40000,"BuyBlackMarketMap failed")
  -- Move right to Obsidian Rift BlackMarketTerminal
  sm.Character.PrimaryPart.Position=vector.create(-18500,28500,-135000)
  handler(sm,"BuyBlock",150,1)
  handler(sm,"BuyItem","VoidEspresso",1)
- assert(sm.Stock150==1 and sm.VoidEspresso==1 and sm.Credits==500000-95000-150,"Black Market purchase at meteor failed")
- -- Test RoastBlackMarket (ProcessAll: Raw->Roasted->Ground->Infused in vault) & SellBlackMarketItem (+65%)
+ assert(sm.Stock150==1 and sm.VoidEspresso==1 and sm.Credits==500000-40000-95000-150,"Black Market purchase at meteor failed")
+ -- Verify RoastBlackMarket is DISABLED & SellBlackMarketItem (+65%) works on ship-processed beans
  sm:SetAttribute("AetherRaw",1000)
  handler(sm,"RoastBlackMarket")
- assert(sm.AetherRaw==0 and sm.Vault_AetherInfused==100,"RoastBlackMarket ProcessAll 10:1 compression failed")
+ assert(sm.AetherRaw==1000 and (sm.Vault_AetherInfused or 0)==0,"RoastBlackMarket must NOT process coffee off-ship")
+ sm:SetAttribute("AetherRaw",0)
+ sm:SetAttribute("AetherInfused",100)
  local preBM=sm.Credits
  handler(sm,"SellBlackMarketItem","AetherInfused","All")
  local expectBM=math.ceil(0.1*3800*1.65)
- assert(sm.Vault_AetherInfused==0 and sm.Credits==preBM+expectBM,"SellBlackMarketItem +65% payout mismatch: "..tostring(sm.Credits-preBM).." vs "..tostring(expectBM))
+ assert((sm.AetherInfused or 0)==0 and sm.Credits==preBM+expectBM,"SellBlackMarketItem +65% payout mismatch: "..tostring(sm.Credits-preBM).." vs "..tostring(expectBM))
+ -- Persistence of BlackMarketMap across reconnect
+ close(sm)
+ local sm2=guest(777) register(sm2)
+ assert(sm2.BlackMarketMap==true,"BlackMarketMap must persist in DataStore")
 end
 -- Test BuyItem, atomic BuyCart (decor + new storage/bath/plant 120/122/123/128), and Titan +25% sell bonus
 local buyer=guest(88) register(buyer)

@@ -1171,7 +1171,7 @@ local function blockKeyStat(spec)
   local b=spec.batch or (id==158 or id==161) and 25 or (id==157 or id==160) and 12 or (id==156 or id==159) and 6 or (id==94 or id==95) and 5 or 1
   return string.format("BATCH %d",b)
  elseif role=="cargo" then
-  local c=spec.cargo or (id==153 and 1200 or id==120 and 520 or id==119 and 220 or id==93 and 180 or id==118 and 90 or id==121 and 35 or id==117 and 25 or id==116 and 20 or id==92 and 12 or 25)
+  local c=spec.cargo or (id==153 and 2000 or id==120 and 1000 or id==119 and 500 or id==93 and 180 or id==118 and 250 or id==121 and 35 or id==117 and 25 or id==116 and 20 or id==92 and 12 or 100)
   return string.format("CARGO %d kg",c)
  elseif role=="o2" then
   local o=spec.o2 or (id==164 and 1500 or id==163 and 750 or id==85 and 450 or id==84 and 60 or 120)

@@ -83,8 +83,8 @@ for i,kind in {2,3,4,6,7,8,8,6} do
  end
 end
 local preview=deck.parked(parts,32)
-assert(preview[1]==420 and preview[2]==180 and preview[4]==32 and preview[5]==55)
-assert(preview[8][3][1][2]==5 and preview[8][3][2][2]==25 and preview[8][3][3][2]==2)
+assert(preview[1]==420 and preview[2]==180 and preview[4]==32 and preview[5]==205)
+assert(preview[8][3][1][2]==5 and preview[8][3][2][2]==27 and preview[8][3][3][2]==0)
 assert(preview[9]==40 and preview[10]==1.5,"expected base cockpit energy 40 kWh and 1.5 kWh/s")
 do
  local p2=table.clone(parts)
@@ -103,7 +103,7 @@ local function hasLabel(text)
  return false
 end
 panel.Visible=true update(preview,preview[8])
-assert(hasLabel("32 / 55 kg") and hasLabel("2 / 25 kg"))
+assert(hasLabel("32 / 205 kg") and hasLabel("27 / 100 kg"))
 for j=1,5 do table.insert(preview[8][3],{10+j,0,25}) end
 update(preview,preview[8],1)
 assert(hasLabel("#15") and not hasLabel("CAB"))
@@ -164,7 +164,7 @@ function signal:FireClient(_,_,_,state)
  prevOxygen=summary[1]
  if mission==7 then
   local info=state[18]
-  assert(info[1]>280 and info[3]==180 and info[4]==19 and info[5]==30)
+  assert(info[1]>280 and info[3]==180 and info[4]==19 and info[5]==105)
   if clock>7.2 then
    assert(info[2]<180 and info[7]=="VACUUM")
    if info[8] then

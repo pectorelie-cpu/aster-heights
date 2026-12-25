@@ -65,7 +65,11 @@ channels={
   colors={"84f5ed","ffb971","66e896","c6a4ff","ff6758","ffd46a"}
  },
  blackMarket={name="OBSIDIAN RIFT",label="Black Market Meteor",center={-18500,28500,-135000},padRadius=260,safeRadius=240,bonus=1.65,bonusLabel="+65% BLACK MARKET SMUGGLER BONUS",accent="ff3b6b"},
- coffeeExchange={name="Aster Coffee Exchange",center={400,1700,-60},bonus=1.25,bonusLabel="+25% DIRECT ROASTERY BONUS"},
+ coffeeExchange={name="Aster Coffee Exchange",center={400,1700,-60},bonus=1.25,bonusLabel="+25% COFFEE EXCHANGE BONUS"},
+ PLAYER_CARGO_CAP_KG=25,
+ BLACK_MARKET_MAP_COST=40000,
+ CARGO_KG_KEYS={"Ore","RefinedAlloy","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee"},
+ CARGO_GRAM_KEYS={"AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CryoRaw","CryoRoasted","CryoGround","CryoInfused","PyroRaw","PyroRoasted","PyroGround","PyroInfused","AetherRaw","AetherRoasted","AetherGround","AetherInfused"},
  coffeeGrades={
   {key="AlbaRaw",name="Alba Raw Beans",origin="NOVA-9",sellPerKg=5,unit="g",color="d2a97e"},
   {key="AlbaRoasted",name="Alba Roasted",origin="NOVA-9",sellPerKg=85,unit="g",color="ffb971"},
@@ -116,6 +120,20 @@ for _,item in origins.consumables do
  consumableByKey[item.key]=item
 end
 origins.consumableByKey=consumableByKey
+function origins.calcPlayerCargoKg(p)
+ if not p or not p.GetAttribute then return 0 end
+ local kg=0
+ for _,k in ipairs(origins.CARGO_KG_KEYS) do
+  local n=tonumber(p:GetAttribute(k))
+  if n and n>0 then kg+=n end
+ end
+ local grams=0
+ for _,k in ipairs(origins.CARGO_GRAM_KEYS) do
+  local n=tonumber(p:GetAttribute(k))
+  if n and n>0 then grams+=n end
+ end
+ return kg+(grams/1000)
+end
 origins.planet=origins.planets[1]
 origins.java7=origins.planets[2]
 return origins

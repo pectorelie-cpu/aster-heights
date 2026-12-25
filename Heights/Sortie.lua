@@ -558,7 +558,7 @@ return function(pl,b,x,signal,say)
     table.insert(bins[2],{i,limit,limit})
    end
   elseif k==8 or k==92 or k==93 or (k>=116 and k<=121) or k==153 then
-   local limit=(spec and spec.cargo) or (k==92 and 12 or k==93 and 180 or k==116 and 20 or k==117 and 25 or k==118 and 90 or k==119 and 220 or k==120 and 520 or k==121 and 35 or k==153 and 1200 or 25)
+   local limit=(spec and spec.cargo) or (k==8 and 100 or k==92 and 12 or k==93 and 180 or k==116 and 20 or k==117 and 25 or k==118 and 250 or k==119 and 500 or k==120 and 1000 or k==121 and 35 or k==153 and 2000 or 100)
    table.insert(bins[3],{i,0,limit})
   end
   local eCap=(spec and spec.energy) or (k==10 and 150 or k==37 and 60 or k==38 and 420 or k==39 and 950 or k==42 and 80 or k==43 and 220 or k==44 and 500 or k==45 and 1800 or k==58 and 150 or k==154 and 1200 or k==162 and 2400 or 0)
@@ -599,6 +599,46 @@ return function(pl,b,x,signal,say)
   local cur=totals(bins[3])
   local diff=kg-cur
   if math.abs(diff)>0.001 then adjust(bins[3],diff) end
+ end
+ local function wipeShipCargo()
+  local lostKg=calcShipCargoKg()
+  b.shipCargo={}
+  for _,row in bins[3] do row[2]=0 end
+  pcall(function() pl:SetAttribute("ShipCargoKg",0) end)
+  if b.build and b.build.SetAttribute then
+   pcall(function() b.build:SetAttribute("ShipCargoKg",0) end)
+  end
+  return lostKg
+ end
+ local function trimShipCargoToMax()
+  if type(b.shipCargo)~="table" then return end
+  local _,maxKg=totals(bins[3])
+  local usedKg=calcShipCargoKg()
+  if usedKg<=maxKg+0.001 then return end
+  local excessKg=usedKg-maxKg
+  for ck,cv in pairs(b.shipCargo) do
+   if excessKg<=0.0001 then break end
+   if type(cv)=="number" and cv>0 then
+    local isGram=string.find(ck,"Raw$") or string.find(ck,"Roasted$") or string.find(ck,"Ground$") or string.find(ck,"Infused$")
+    if isGram then
+     local dropG=math.min(cv,math.ceil(excessKg*1000))
+     local rem=cv-dropG
+     b.shipCargo[ck]=rem>0 and rem or nil
+     excessKg-=dropG/1000
+    else
+     local dropKg=math.min(cv,math.ceil(excessKg-1e-6))
+     local rem=cv-dropKg
+     b.shipCargo[ck]=rem>0 and rem or nil
+     excessKg-=dropKg
+    end
+   end
+  end
+  local newKg=math.floor(math.max(0,calcShipCargoKg())*100+0.5)/100
+  pcall(function() pl:SetAttribute("ShipCargoKg",newKg) end)
+  if b.build and b.build.SetAttribute then
+   pcall(function() b.build:SetAttribute("ShipCargoKg",newKg) end)
+  end
+  syncShipCargoBin()
  end
  if calcShipCargoKg()>0 then
   syncShipCargoBin()
@@ -932,6 +972,7 @@ return function(pl,b,x,signal,say)
     end
     if pendingBroken>0 then
      pipeGraph=computeLivePipeGraph()
+     trimShipCargoToMax()
      if swSess and SW and SW.recomputePressure then
       pcall(SW.recomputePressure,swSess,b,hp)
      end
@@ -1625,6 +1666,7 @@ return function(pl,b,x,signal,say)
        end
        if blocksBroken>0 then
         pipeGraph=computeLivePipeGraph()
+        trimShipCargoToMax()
         if swSess and SW and SW.recomputePressure then
          pcall(SW.recomputePressure,swSess,b,hp)
         end
@@ -1887,7 +1929,12 @@ return function(pl,b,x,signal,say)
    end
    b.links=newLinks
   end
-  if depleted then say(pl,"Oxygen depleted. Emergency return to bay.")
+  if depleted then
+   local lostKg=wipeShipCargo()
+   say(pl,"Oxygen depleted. Emergency return to bay."..(lostKg>0 and string.format(" Lost %.1f kg ship cargo!",lostKg) or ""))
+  elseif hp[cockpit]<=0 then
+   local lostKg=wipeShipCargo()
+   say(pl,"Ship destroyed! Emergency return to bay."..(lostKg>0 and string.format(" Lost %.1f kg ship cargo!",lostKg) or ""))
   elseif landed and departed then
    if isTitan then
     local base=math.min(TITAN_SORTIE_CAP,TITAN_SORTIE_BASE+#b.blocks*TITAN_SORTIE_PER_BLOCK)

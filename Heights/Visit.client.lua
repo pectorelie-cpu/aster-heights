@@ -121,9 +121,10 @@ local menu
 local closeInv,setEquippedTool,stopDigging,exitEVA,updateHotbar,useQuickSnack
 local lbOpen,lbFrame,lbOnline,lbFooter,closeLb,openLb,refreshLb=false
 local controlsOpen,closeControls,openControls,toggleControls=false
+local mapOpen,closeMap,toggleMap,openInformant,closeInformant=false
 local evaActive=false
 local function syncModalAttr()
- local any=(menu~=nil) or invOpen or lbOpen or controlsOpen
+ local any=(menu~=nil) or invOpen or lbOpen or controlsOpen or mapOpen or (pl:GetAttribute("InformantOpen")==true)
  pl:SetAttribute("ModalOpen",any or nil)
 end
 local shakeEnd,shakeAmp=0,0
@@ -781,7 +782,7 @@ local function spawnShipActionFX(data)
  end
 end
 local tablet=require(script.Parent:WaitForChild("Tablet"))(signal,life,freeze,function()
- return not waking and not scope and not wrist.active() and not invOpen and not menu and not lbOpen and not controlsOpen and not pl:GetAttribute("CommsOpen")
+ return not waking and not scope and not wrist.active() and not invOpen and not menu and not lbOpen and not controlsOpen and not mapOpen and not pl:GetAttribute("InformantOpen") and not pl:GetAttribute("CommsOpen")
 end)
 signal.OnClientEvent:Connect(function(txt,key,data)
  if waking then return end
@@ -816,14 +817,20 @@ signal.OnClientEvent:Connect(function(txt,key,data)
   if updateHotbar then updateHotbar() end
   return
  end
+ if key=="InformantOpen" then
+  if openInformant then openInformant() end
+  return
+ end
  if key=="Bays" then
   if invOpen and closeInv then closeInv() end
   if lbOpen and closeLb then closeLb() end
+  if mapOpen and closeMap then closeMap() end
   tablet.open(key,data)
  elseif key=="Floors" or key=="Room" then
   if not scope then
    if invOpen and closeInv then closeInv() end
    if lbOpen and closeLb then closeLb() end
+   if mapOpen and closeMap then closeMap() end
    caption.Visible=false
    tablet.open(key,data)
   end
@@ -915,7 +922,7 @@ local planetChar,planetHum,lastPlanetUpAttr=nil,nil,nil
 local planetRayParams=RaycastParams.new()
 planetRayParams.FilterType=Enum.RaycastFilterType.Exclude
 local function planetLookActive()
- return planetActive and not wrist.active() and not tablet.active() and not menu and not invOpen and not lbOpen and not controlsOpen and not scope
+ return planetActive and not wrist.active() and not tablet.active() and not menu and not invOpen and not lbOpen and not controlsOpen and not mapOpen and not scope
 end
 local function exitPlanet(keepCam)
  if not planetActive then return end
@@ -1307,6 +1314,7 @@ pl.CharacterRemoving:Connect(function()
  if closeInv then closeInv() end
  if closeLb then closeLb() end
  if closeControls then closeControls() end
+ if closeMap then closeMap() end
  if exitEVA then exitEVA() end
  wrist.close() leaveScope() tablet.close(true)
  exitPlanet(true) setNoclip(false) closeMenu()
@@ -1400,7 +1408,7 @@ local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Exclude
 local function available()
  local char=pl.Character
- return char and not menu and not invOpen and not lbOpen and not controlsOpen and not char:GetAttribute("Flying") and not pl:GetAttribute("Editing") and not waking and not scope and not tablet.active()
+ return char and not menu and not invOpen and not lbOpen and not controlsOpen and not mapOpen and not char:GetAttribute("Flying") and not pl:GetAttribute("Editing") and not waking and not scope and not tablet.active()
 end
 local AETHERIA_ZONE_CENTER=V(2260,2650,-3260)
 run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,function(dt)
@@ -1460,7 +1468,7 @@ run:BindToRenderStep("AsterPlanetGravity",Enum.RenderPriority.Camera.Value-1,fun
  local localUp=rel.Magnitude>1e-3 and rel.Unit or planetUp
  planetUp=localUp
  planetFwd=projectTangent(planetFwd,localUp)
- local modalOpen=menu~=nil or invOpen or lbOpen or controlsOpen or tablet.active() or wrist.active() or pl:GetAttribute("CommsOpen")==true
+ local modalOpen=menu~=nil or invOpen or lbOpen or controlsOpen or mapOpen or tablet.active() or wrist.active() or pl:GetAttribute("CommsOpen")==true
  local typing=input:GetFocusedTextBox()~=nil
  if not modalOpen then
   input.MouseBehavior=Enum.MouseBehavior.LockCenter
@@ -1527,7 +1535,7 @@ local function isOnFootFree()
  local char=pl.Character
  local hum=char and char:FindFirstChildOfClass("Humanoid")
  return char~=nil and hum~=nil and hum.Health>0
-  and not waking and not menu and not invOpen and not lbOpen and not controlsOpen and not scope
+  and not waking and not menu and not invOpen and not lbOpen and not controlsOpen and not mapOpen and not pl:GetAttribute("InformantOpen") and not scope
   and not wrist.active() and not tablet.active()
   and not pl:GetAttribute("Editing") and not pl:GetAttribute("CommsOpen")
   and not char:GetAttribute("Piloting") and not char:GetAttribute("Flying")
@@ -1715,6 +1723,22 @@ input.InputBegan:Connect(function(k,used)
   end
   return
  end
+ if pl:GetAttribute("InformantOpen") then
+  if k.KeyCode==Enum.KeyCode.Escape or k.KeyCode==Enum.KeyCode.X then
+   if closeInformant then closeInformant() end
+  end
+  return
+ end
+ if mapOpen then
+  if k.KeyCode==Enum.KeyCode.Escape or k.KeyCode==Enum.KeyCode.M or k.KeyCode==Enum.KeyCode.X then
+   if closeMap then closeMap() end
+  end
+  return
+ end
+ if k.KeyCode==Enum.KeyCode.M and not waking and not tablet.active() and not pl:GetAttribute("Editing") then
+  if toggleMap then toggleMap() end
+  return
+ end
  if menu then
   if k.KeyCode==Enum.KeyCode.X or k.KeyCode==Enum.KeyCode.Escape or k.KeyCode==Enum.KeyCode.J or (k.KeyCode==Enum.KeyCode.P and pl:GetAttribute("Developer")) then closeMenu() end
   return
@@ -1834,7 +1858,7 @@ do
   local char=pl.Character
   local hum=char and char:FindFirstChildOfClass("Humanoid")
   return char~=nil and hum~=nil and hum.Health>0
-   and not waking and not menu and not invOpen and not lbOpen and not controlsOpen and not scope
+   and not waking and not menu and not invOpen and not lbOpen and not controlsOpen and not mapOpen and not scope
    and not char:GetAttribute("Piloting") and not char:GetAttribute("Flying")
    and not pl:GetAttribute("Editing") and not tablet.active() and not wrist.active()
  end
@@ -1842,7 +1866,7 @@ do
   local char=pl.Character
   local hum=char and char:FindFirstChildOfClass("Humanoid")
   return char~=nil and hum~=nil and hum.Health>0
-   and not waking and not scope and not tablet.active() and not controlsOpen
+   and not waking and not scope and not tablet.active() and not controlsOpen and not mapOpen
    and not pl:GetAttribute("Editing")
    and not char:GetAttribute("Piloting") and not char:GetAttribute("Flying")
  end
@@ -1880,7 +1904,7 @@ do
  keyHintBar.TextSize=10
  keyHintBar.TextColor3=C("8aa4b6")
  keyHintBar.TextTransparency=.28
- keyHintBar.Text="[F1] Controls  •  [Shift] Sprint  •  [C] Crouch  •  [I] Bag  •  [V] View  •  [K] Wrist"
+ keyHintBar.Text="[F1] Controls  •  [M] Star Map  •  [Shift] Sprint  •  [C] Crouch  •  [I] Bag  •  [K] Wrist"
  keyHintBar.Visible=false
 
  local function makeSlot(order,text,width,onClick)
@@ -2904,19 +2928,35 @@ do
    stylePane.Visible=false
 
    -- Left Panel: Square Slot Grid (~58%)
-   local countLbl=ui(splitPane,"0 ITEMS",2,0,180,20)
+   local bagCapKg=tonumber(catalog.PLAYER_CARGO_CAP_KG) or 25
+   local countLbl=ui(splitPane,"0 ITEMS",2,0,92,20)
    countLbl.BackgroundTransparency=1 countLbl.Font=Enum.Font.GothamBold countLbl.TextSize=10
    countLbl.TextColor3=C("7f9aad") countLbl.TextXAlignment=Enum.TextXAlignment.Left
-   local shipCargoLbl=ui(splitPane,"Ship Cargo: 0.00 kg",184,0,218,20)
+   local bagKgLbl=ui(splitPane,"Bag: 0.0 / "..bagCapKg.." kg",94,0,152,20)
+   bagKgLbl.BackgroundTransparency=1 bagKgLbl.Font=Enum.Font.GothamBold bagKgLbl.TextSize=10
+   bagKgLbl.TextColor3=C("8ef0b8") bagKgLbl.TextXAlignment=Enum.TextXAlignment.Center
+   local shipCargoLbl=ui(splitPane,"Ship: 0.0 kg",248,0,154,20)
    shipCargoLbl.BackgroundTransparency=1 shipCargoLbl.Font=Enum.Font.GothamBold shipCargoLbl.TextSize=10
    shipCargoLbl.TextColor3=C("68ede7") shipCargoLbl.TextXAlignment=Enum.TextXAlignment.Right
+   local function syncBagKg()
+    local kg=catalog.calcPlayerCargoKg and catalog.calcPlayerCargoKg(pl) or 0
+    bagKgLbl.Text=string.format("Bag: %.1f / %d kg",kg,bagCapKg)
+    bagKgLbl.TextColor3=C(kg>=bagCapKg-0.01 and "ff6758" or (kg>=bagCapKg*0.8 and "ffb971" or "8ef0b8"))
+   end
    local function syncShipCargo()
     local kg=tonumber(pl:GetAttribute("ShipCargoKg")) or 0
-    shipCargoLbl.Text=string.format("Ship Cargo: %.2f kg",kg)
+    shipCargoLbl.Text=string.format("Ship: %.1f kg",kg)
     shipCargoLbl.TextColor3=C(kg>0 and "68ede7" or "7f9aad")
    end
+   syncBagKg()
    syncShipCargo()
    table.insert(hooks,pl:GetAttributeChangedSignal("ShipCargoKg"):Connect(syncShipCargo))
+   for _,ck in ipairs(catalog.CARGO_KG_KEYS or {"Ore","RefinedAlloy","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee"}) do
+    table.insert(hooks,pl:GetAttributeChangedSignal(ck):Connect(syncBagKg))
+   end
+   for _,gk in ipairs(catalog.CARGO_GRAM_KEYS or {}) do
+    table.insert(hooks,pl:GetAttributeChangedSignal(gk):Connect(syncBagKg))
+   end
 
    local gridScroll=Instance.new("ScrollingFrame",splitPane)
    gridScroll.Position=UDim2.fromOffset(0,24)
@@ -3816,7 +3856,7 @@ do
   if lookFlat.Magnitude>1e-3 then
    evaAlign.CFrame=CFrame.lookAt(V(),lookFlat.Unit,V(0,1,0))
   end
-  local modalOpen=menu~=nil or invOpen or lbOpen or controlsOpen or tablet.active() or wrist.active() or pl:GetAttribute("CommsOpen")==true
+  local modalOpen=menu~=nil or invOpen or lbOpen or controlsOpen or mapOpen or tablet.active() or wrist.active() or pl:GetAttribute("CommsOpen")==true
   local typing=input:GetFocusedTextBox()~=nil
   local curVel=root.AssemblyLinearVelocity
   if not modalOpen and not typing then
@@ -4023,8 +4063,9 @@ do
   {"1 / 2 / 3","Hands  •  Pickaxe/Drill  •  Quick Snack"},
   {"LEFT CLICK","Mine ore (when Pickaxe/Drill equipped)"},
   {"I","Open Inventory (Grid & Inspector)"},
+  {"M","Open Interactive Sector Star Map"},
   {"K","Open Wrist Link (Location, Clans, Space Credits, Travel)"},
-  {"N","Nav Map (in ship)"},
+  {"N","Cycle Nav Target (in ship)"},
   {"G / H","Emote Wheel (hold G & release!)  •  Sounds"},
   {"J","Quick Suit & Glove Locker"},
   {"TAB","Show Players Online"},
@@ -4249,6 +4290,7 @@ local function spawnGuest(char)
  if closeInv then closeInv() end
  if closeLb then closeLb() end
  if closeControls then closeControls() end
+ if closeMap then closeMap() end
  if exitEVA then exitEVA() end
  equippedTool="Hands"
  char:SetAttribute("EquippedTool","Hands")
@@ -4321,3 +4363,556 @@ if pl.Character then task.spawn(spawnGuest,pl.Character) end
 life.init(say) life.active(true)
 task.spawn(function()require(script.Parent:WaitForChild("CityView"))end)
 task.spawn(function()require(script.Parent:WaitForChild("TransitView"))end)
+
+-- 5. Interactive Sector Star Map ([M]) & Riven Rift Broker Modal
+do
+ local mapGui=nil
+ local mapRenderConn=nil
+ local mapAttrConns={}
+ local infFrame=nil
+ local infAttrConns={}
+ local viewMode="TOP"
+ local zoom=1
+ local panX,panY=0,0
+ local selectedId="ASTER BAY"
+ local BM_COST=tonumber(catalog.BLACK_MARKET_MAP_COST) or 40000
+
+ local function fmtComma(n)
+  n=math.floor((tonumber(n) or 0)+0.5)
+  local s=tostring(n)
+  return string.reverse((string.gsub(string.reverse(s),"(%d%d%d)","%1,")):gsub(",$",""))
+ end
+
+ local function getTargets()
+  local list={
+   {id="ASTER BAY",name="ASTER STATION",pos=V(0,1600,0),rad=500,col="84f5ed",tier="HUB",coffee="Station / Exchange / Shipyard",o2="BREATHABLE DOME",desc="Main city, Aster Hotel, Line T1/T2 & Dry Docks."},
+   {id="AETHERIA",name="AETHERIA",pos=V(2200,2650,-3200),rad=400,col="ffe47a",tier="ORBIT",coffee="Foundry / Armory / Bay 17",o2="PRESSURIZED",desc="Orbital Yard reachable by ship or Skybus Line S1."},
+  }
+  for _,p in ipairs(catalog.planets or {}) do
+   local pc=p.center
+   local vp=typeof(pc)=="Vector3" and pc or V(pc[1] or 0,pc[2] or 0,pc[3] or 0)
+   table.insert(list,{
+    id=p.name,
+    name=p.name,
+    pos=vp,
+    rad=p.radius or 500,
+    col=p.accent or "84f5ed",
+    tier="TIER "..tostring(p.minToolTier or 1),
+    coffee=p.coffeeLabel or (tostring(p.coffee or "Coffee").." Beans"),
+    o2=p.hasOxygen and "BREATHABLE O2" or "NO O2 — SUIT REQUIRED",
+    desc=p.atmoLabel or "",
+   })
+  end
+  if pl:GetAttribute("BlackMarketMap")==true then
+   local bm=catalog.blackMarket or {}
+   local bc=bm.center
+   local bp=typeof(bc)=="Vector3" and bc or (type(bc)=="table" and V(bc[1],bc[2],bc[3]) or V(-18500,28500,-135000))
+   table.insert(list,{
+    id=bm.name or "OBSIDIAN RIFT",
+    name=bm.name or "OBSIDIAN RIFT",
+    pos=bp,
+    rad=bm.padRadius or 260,
+    col=bm.accent or "ff3b6b",
+    tier="TIER V",
+    coffee="Black Market (+65% SC)",
+    o2="PRESSURIZED FORTRESS",
+    desc="Smuggler meteor fortress with exclusive Tier V gear.",
+    bm=true,
+   })
+  end
+  return list
+ end
+
+ local function getPlayerPosAndHeading()
+  local ch=pl.Character
+  local root=ch and ch.PrimaryPart
+  local pos=root and root.Position or V(0,1600,0)
+  local look=root and root.CFrame.LookVector or V(0,0,-1)
+  if ch and ch:GetAttribute("Piloting") then
+   local fleet=workspace:FindFirstChild("Ships")
+   local ship=fleet and fleet:FindFirstChild("Ship "..tostring(pl.UserId))
+   if ship then
+    local ok,pv=pcall(function() return ship:GetPivot() end)
+    if ok and pv then pos=pv.Position look=pv.LookVector end
+   end
+  end
+  return pos,look
+ end
+
+ local function disconnectMap()
+  if mapRenderConn then mapRenderConn:Disconnect() mapRenderConn=nil end
+  for _,c in ipairs(mapAttrConns) do pcall(function() c:Disconnect() end) end
+  mapAttrConns={}
+ end
+
+ local function disconnectInf()
+  for _,c in ipairs(infAttrConns) do pcall(function() c:Disconnect() end) end
+  infAttrConns={}
+ end
+
+ closeInformant=function()
+  disconnectInf()
+  pl:SetAttribute("InformantOpen",nil)
+  if infFrame then
+   setGuiModal(infFrame,false)
+   infFrame:Destroy()
+   infFrame=nil
+  end
+  syncModalAttr()
+  if not waking and not scope and not tablet.active() and not wrist.active() and not mapOpen and not invOpen and not controlsOpen and not lbOpen and not menu then
+   prompts.Enabled=true
+   applyCameraView(true)
+  end
+ end
+
+ closeMap=function()
+  if not mapOpen then return end
+  mapOpen=false
+  disconnectMap()
+  if mapGui then
+   setGuiModal(mapGui,false)
+   mapGui:Destroy()
+   mapGui=nil
+  end
+  syncModalAttr()
+  if not waking and not scope and not tablet.active() and not wrist.active() then
+   prompts.Enabled=true
+   local ch=pl.Character
+   if ch and ch:GetAttribute("Piloting") then
+    -- Keep Pilot camera untouched
+   else
+    applyCameraView(true)
+   end
+  end
+ end
+
+ local function openMap()
+  if mapOpen or waking or tablet.active() or pl:GetAttribute("Editing") then return end
+  if invOpen and closeInv then closeInv() end
+  if lbOpen and closeLb then closeLb() end
+  if controlsOpen and closeControls then closeControls() end
+  if menu then closeMenu() end
+  if infFrame then closeInformant() end
+  if wrist.active() then wrist.close() end
+  if stopDigging then stopDigging() end
+
+  mapOpen=true
+  syncModalAttr()
+  prompts.Enabled=false
+  pl.CameraMode=Enum.CameraMode.Classic
+  input.MouseBehavior=Enum.MouseBehavior.Default
+  input.MouseIconEnabled=true
+
+  local CW,CH=530,470
+  local frame=Instance.new("Frame",gui)
+  frame.Name="AsterStarMap"
+  frame.AnchorPoint=Vector2.new(.5,.5)
+  frame.Position=UDim2.fromScale(.5,.5)
+  frame.Size=UDim2.fromOffset(820,548)
+  frame.BackgroundColor3=C("060e16")
+  frame.BackgroundTransparency=.06
+  frame.BorderSizePixel=0
+  frame.ZIndex=18
+  corner(frame,8)
+  hairline(frame,"84f5ed",.34)
+  accentBar(frame,"84f5ed",.10,"top")
+  mapGui=frame
+
+  -- Header
+  local hdr=ui(frame,"ASTER SECTOR STAR MAP",18,12,260,26)
+  hdr.BackgroundTransparency=1 hdr.Font=Enum.Font.GothamBold hdr.TextSize=15
+  hdr.TextColor3=C("f4f8fc") hdr.TextXAlignment=Enum.TextXAlignment.Left hdr.ZIndex=19
+  local posLbl=ui(frame,"POS: 0, 1600, 0",270,12,210,26)
+  posLbl.BackgroundTransparency=1 posLbl.Font=Enum.Font.GothamBold posLbl.TextSize=10
+  posLbl.TextColor3=C("84f5ed") posLbl.TextXAlignment=Enum.TextXAlignment.Left posLbl.ZIndex=19
+
+  local rebuildMap
+  local viewBtn=ui(frame,"VIEW: TOP (X/Z)",486,12,118,26,function()
+   viewMode=viewMode=="TOP" and "SIDE" or "TOP"
+   if rebuildMap then rebuildMap() end
+  end)
+  viewBtn.Font=Enum.Font.GothamBold viewBtn.TextSize=10 viewBtn.ZIndex=19 corner(viewBtn,4)
+  glassBtn(viewBtn,false,"84f5ed","dceff4")
+
+  local zmOut=ui(frame,"−",610,12,30,26,function()
+   zoom=math.max(0.22,zoom*0.68) if rebuildMap then rebuildMap() end
+  end)
+  zmOut.Font=Enum.Font.GothamBold zmOut.TextSize=14 zmOut.ZIndex=19 corner(zmOut,4)
+  glassBtn(zmOut,false,"84f5ed","dceff4")
+  local zmIn=ui(frame,"+",644,12,30,26,function()
+   zoom=math.min(6,zoom*1.45) if rebuildMap then rebuildMap() end
+  end)
+  zmIn.Font=Enum.Font.GothamBold zmIn.TextSize=14 zmIn.ZIndex=19 corner(zmIn,4)
+  glassBtn(zmIn,false,"84f5ed","dceff4")
+  local zmRst=ui(frame,"RST",678,12,44,26,function()
+   zoom=1 panX=0 panY=0 if rebuildMap then rebuildMap() end
+  end)
+  zmRst.Font=Enum.Font.GothamBold zmRst.TextSize=10 zmRst.ZIndex=19 corner(zmRst,4)
+  glassBtn(zmRst,false,"ffb971","ffe0b2")
+  local clsBtn=ui(frame,"✕ M",730,12,72,26,closeMap)
+  clsBtn.Font=Enum.Font.GothamBold clsBtn.TextSize=11 clsBtn.ZIndex=19 corner(clsBtn,4)
+  glassBtn(clsBtn,false,"ff6758","ffd4ce")
+
+  -- Radar Canvas
+  local canvas=Instance.new("Frame",frame)
+  canvas.Position=UDim2.fromOffset(16,48)
+  canvas.Size=UDim2.fromOffset(CW,CH)
+  canvas.BackgroundColor3=C("03080f")
+  canvas.BackgroundTransparency=.04
+  canvas.BorderSizePixel=0
+  canvas.ClipsDescendants=true
+  canvas.ZIndex=19
+  corner(canvas,6)
+  hairline(canvas,"84f5ed",.56)
+
+  -- Compass axes & range rings
+  for _,pct in ipairs({0.25,0.5,0.75}) do
+   local d=math.floor(CW*pct)
+   local ring=Instance.new("Frame",canvas)
+   ring.AnchorPoint=Vector2.new(.5,.5)
+   ring.Position=UDim2.fromScale(.5,.5)
+   ring.Size=UDim2.fromOffset(d,d)
+   ring.BackgroundTransparency=1 ring.BorderSizePixel=0 ring.ZIndex=19
+   corner(ring,d) hairline(ring,"2c4e5e",.55)
+  end
+  local axH=Instance.new("Frame",canvas)
+  axH.Position=UDim2.fromScale(0,.5) axH.Size=UDim2.new(1,0,0,1)
+  axH.BackgroundColor3=C("2c4e5e") axH.BackgroundTransparency=.62 axH.BorderSizePixel=0 axH.ZIndex=19
+  local axV=Instance.new("Frame",canvas)
+  axV.Position=UDim2.fromScale(.5,0) axV.Size=UDim2.new(0,1,1,0)
+  axV.BackgroundColor3=C("2c4e5e") axV.BackgroundTransparency=.62 axV.BorderSizePixel=0 axV.ZIndex=19
+
+  local bmBanner=ui(canvas,"",10,CH-34,CW-20,24)
+  bmBanner.BackgroundColor3=C("1a0a12") bmBanner.BackgroundTransparency=.18
+  bmBanner.Font=Enum.Font.GothamBold bmBanner.TextSize=10 bmBanner.ZIndex=22
+  corner(bmBanner,4) hairline(bmBanner,"ff3b6b",.48)
+
+  local plotLayer=Instance.new("Frame",canvas)
+  plotLayer.Size=UDim2.fromScale(1,1) plotLayer.BackgroundTransparency=1 plotLayer.ZIndex=20
+
+  local wayLine=Instance.new("Frame",canvas)
+  wayLine.AnchorPoint=Vector2.new(.5,.5)
+  wayLine.BackgroundColor3=C("ffe47a") wayLine.BackgroundTransparency=.42
+  wayLine.BorderSizePixel=0 wayLine.Visible=false wayLine.ZIndex=20
+
+  local youDot=Instance.new("Frame",canvas)
+  youDot.AnchorPoint=Vector2.new(.5,.5)
+  youDot.Size=UDim2.fromOffset(14,14)
+  youDot.BackgroundColor3=C("ffffff")
+  youDot.BorderSizePixel=0 youDot.ZIndex=23
+  corner(youDot,7) hairline(youDot,"84f5ed",.08)
+  local youDir=Instance.new("Frame",youDot)
+  youDir.AnchorPoint=Vector2.new(.5,1)
+  youDir.Position=UDim2.fromScale(.5,.5)
+  youDir.Size=UDim2.fromOffset(3,14)
+  youDir.BackgroundColor3=C("84f5ed") youDir.BorderSizePixel=0 youDir.ZIndex=23
+  local youTag=Instance.new("TextLabel",youDot)
+  youTag.BackgroundTransparency=1 youTag.Position=UDim2.fromOffset(-18,14)
+  youTag.Size=UDim2.fromOffset(50,14) youTag.Font=Enum.Font.GothamBold
+  youTag.TextSize=9 youTag.TextColor3=C("ffffff") youTag.Text="YOU" youTag.ZIndex=24
+
+  -- Right Sidebar
+  local side=Instance.new("Frame",frame)
+  side.Position=UDim2.fromOffset(558,48)
+  side.Size=UDim2.fromOffset(246,CH)
+  side.BackgroundColor3=C("08131e") side.BackgroundTransparency=.22
+  side.BorderSizePixel=0 side.ZIndex=19
+  corner(side,6) hairline(side,"84f5ed",.60)
+
+  local listScroll=Instance.new("ScrollingFrame",side)
+  listScroll.Position=UDim2.fromOffset(8,8)
+  listScroll.Size=UDim2.fromOffset(230,242)
+  listScroll.BackgroundTransparency=1 listScroll.BorderSizePixel=0
+  listScroll.ScrollBarThickness=4 listScroll.ScrollBarImageColor3=C("84f5ed")
+  listScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+  listScroll.CanvasSize=UDim2.new(0,0,0,0) listScroll.ZIndex=20
+  local listL=Instance.new("UIListLayout",listScroll)
+  listL.Padding=UDim.new(0,5) listL.SortOrder=Enum.SortOrder.LayoutOrder
+
+  local inspBox=Instance.new("Frame",side)
+  inspBox.Position=UDim2.fromOffset(8,258)
+  inspBox.Size=UDim2.fromOffset(230,204)
+  inspBox.BackgroundColor3=C("050c14") inspBox.BackgroundTransparency=.15
+  inspBox.BorderSizePixel=0 inspBox.ZIndex=20
+  corner(inspBox,6)
+  local inspSt=hairline(inspBox,"84f5ed",.42)
+
+  local inspTitle=ui(inspBox,"SELECT TARGET",10,8,210,22)
+  inspTitle.BackgroundTransparency=1 inspTitle.Font=Enum.Font.GothamBold inspTitle.TextSize=14
+  inspTitle.TextColor3=C("f4f8fc") inspTitle.TextXAlignment=Enum.TextXAlignment.Left inspTitle.ZIndex=21
+  local inspTier=ui(inspBox,"",10,30,210,16)
+  inspTier.BackgroundTransparency=1 inspTier.Font=Enum.Font.GothamBold inspTier.TextSize=10
+  inspTier.TextColor3=C("84f5ed") inspTier.TextXAlignment=Enum.TextXAlignment.Left inspTier.ZIndex=21
+  local inspBody=ui(inspBox,"",10,50,210,96)
+  inspBody.BackgroundTransparency=1 inspBody.Font=Enum.Font.GothamMedium inspBody.TextSize=10
+  inspBody.TextColor3=C("bfd2df") inspBody.TextXAlignment=Enum.TextXAlignment.Left
+  inspBody.TextYAlignment=Enum.TextYAlignment.Top inspBody.TextWrapped=true inspBody.ZIndex=21
+
+  local wpBtn=ui(inspBox,"SET NAV WAYPOINT",10,156,210,36,function()
+   pl:SetAttribute("NavTarget",selectedId)
+   say("Nav Waypoint set → "..tostring(selectedId))
+   if rebuildMap then rebuildMap() end
+  end)
+  wpBtn.Font=Enum.Font.GothamBold wpBtn.TextSize=11 wpBtn.ZIndex=21 corner(wpBtn,5)
+  glassBtn(wpBtn,false,"ffe47a","fff6cf")
+
+  local function project(pos)
+   local hasBM=pl:GetAttribute("BlackMarketMap")==true
+   local baseSpan=hasBM and 150000 or 38000
+   local span=baseSpan/zoom
+   local u=(pos.X-panX)/span
+   local v=(viewMode=="TOP" and (pos.Z-panY) or (-(pos.Y-panY)))/span
+   local px=CW*0.5+u*(CW*0.44)
+   local py=CH*0.5+v*(CH*0.44)
+   return px,py
+  end
+
+  local dragging=false
+  local dragStart,panStart=nil,nil
+  canvas.InputBegan:Connect(function(inp)
+   if inp.UserInputType==Enum.UserInputType.MouseButton1 or inp.UserInputType==Enum.UserInputType.MouseButton2 then
+    dragging=true dragStart=inp.Position panStart=Vector2.new(panX,panY)
+   end
+  end)
+  canvas.InputEnded:Connect(function(inp)
+   if inp.UserInputType==Enum.UserInputType.MouseButton1 or inp.UserInputType==Enum.UserInputType.MouseButton2 then
+    dragging=false
+   end
+  end)
+  canvas.InputChanged:Connect(function(inp)
+   if inp.UserInputType==Enum.UserInputType.MouseWheel then
+    zoom=math.clamp(zoom*(inp.Position.Z>0 and 1.25 or 0.8),0.22,6)
+    if rebuildMap then rebuildMap() end
+   elseif dragging and dragStart and inp.UserInputType==Enum.UserInputType.MouseMovement then
+    local hasBM=pl:GetAttribute("BlackMarketMap")==true
+    local span=(hasBM and 150000 or 38000)/zoom
+    local dx=inp.Position.X-dragStart.X
+    local dy=inp.Position.Y-dragStart.Y
+    panX=panStart.X-dx/(CW*0.44)*span
+    panY=panStart.Y-(viewMode=="TOP" and dy or -dy)/(CH*0.44)*span
+    if rebuildMap then rebuildMap() end
+   end
+  end)
+
+  rebuildMap=function()
+   if not mapGui then return end
+   local hasBM=pl:GetAttribute("BlackMarketMap")==true
+   viewBtn.Text=viewMode=="TOP" and "VIEW: TOP (X/Z)" or "VIEW: SIDE (X/Y)"
+   if hasBM then
+    bmBanner.Text="● OBSIDIAN RIFT DECRYPTED  •  Scroll to Zoom • Drag to Pan"
+    bmBanner.TextColor3=C("ff6b93")
+   else
+    bmBanner.Text="🔒 UNCHARTED SIGNAL — Pay Riven in Aster Hotel Courtyard (40,000 SC)"
+    bmBanner.TextColor3=C("ffb971")
+   end
+
+   for _,c in ipairs(plotLayer:GetChildren()) do c:Destroy() end
+   for _,c in ipairs(listScroll:GetChildren()) do
+    if not c:IsA("UIListLayout") then c:Destroy() end
+   end
+
+   local targets=getTargets()
+   local curPos=getPlayerPosAndHeading()
+   local navPick=pl:GetAttribute("NavTarget")
+   local selObj=targets[1]
+   for i,t in ipairs(targets) do
+    if t.id==selectedId then selObj=t end
+    local px,py=project(t.pos)
+    local isSel=(t.id==selectedId)
+    local isWp=(navPick==t.id or (navPick=="ASTER BAY" and t.id=="ASTER BAY"))
+    local sz=t.bm and 18 or (t.rad>1000 and 20 or (t.rad>600 and 16 or 12))
+    if isSel then sz+=6 end
+    local dot=Instance.new("TextButton",plotLayer)
+    dot.AnchorPoint=Vector2.new(.5,.5)
+    dot.Position=UDim2.fromOffset(px,py)
+    dot.Size=UDim2.fromOffset(sz,sz)
+    dot.BackgroundColor3=C(t.col) dot.BackgroundTransparency=isSel and .05 or .22
+    dot.Text="" dot.BorderSizePixel=0 dot.ZIndex=isSel and 22 or 21 dot.Modal=true
+    corner(dot,sz)
+    if isSel or isWp then
+     hairline(dot,isWp and "ffe47a" or "ffffff",.05)
+    end
+    dot.Activated:Connect(function()
+     selectedId=t.id rebuildMap()
+    end)
+    local lbl=Instance.new("TextLabel",plotLayer)
+    lbl.BackgroundTransparency=1
+    lbl.Position=UDim2.fromOffset(px+sz*0.5+4,py-9)
+    lbl.Size=UDim2.fromOffset(130,18)
+    lbl.Font=Enum.Font.GothamBold lbl.TextSize=9
+    lbl.TextColor3=C(t.col) lbl.TextXAlignment=Enum.TextXAlignment.Left
+    lbl.Text=string.format("%s  (Y:%d)",t.name,math.floor(t.pos.Y))
+    lbl.ZIndex=21
+
+    local row=Instance.new("TextButton",listScroll)
+    row.LayoutOrder=i row.Size=UDim2.new(1,-6,0,32)
+    row.BackgroundColor3=C(isSel and "142c3b" or "0c1a26")
+    row.BackgroundTransparency=isSel and .08 or .32
+    row.BorderSizePixel=0 row.Text="" row.ZIndex=20 row.Modal=true
+    corner(row,4)
+    hairline(row,isSel and t.col or "2c4e5e",isSel and .15 or .65)
+    local distSU=(curPos-t.pos).Magnitude
+    local rNm=ui(row,(isWp and "★ " or "")..t.name,8,2,140,16)
+    rNm.BackgroundTransparency=1 rNm.Font=Enum.Font.GothamBold rNm.TextSize=10
+    rNm.TextColor3=C(t.col) rNm.TextXAlignment=Enum.TextXAlignment.Left rNm.ZIndex=21
+    local rSub=ui(row,t.tier,8,16,120,13)
+    rSub.BackgroundTransparency=1 rSub.Font=Enum.Font.GothamMedium rSub.TextSize=8
+    rSub.TextColor3=C("8fa8b8") rSub.TextXAlignment=Enum.TextXAlignment.Left rSub.ZIndex=21
+    local rD=ui(row,distSU>=1000 and string.format("%.1fk",distSU/1000) or string.format("%d",distSU),146,8,72,16)
+    rD.BackgroundTransparency=1 rD.Font=Enum.Font.GothamBold rD.TextSize=10
+    rD.TextColor3=C("dce8f0") rD.TextXAlignment=Enum.TextXAlignment.Right rD.ZIndex=21
+    row.Activated:Connect(function()
+     selectedId=t.id rebuildMap()
+    end)
+   end
+
+   if selObj then
+    local dSU=(curPos-selObj.pos).Magnitude
+    inspSt.Color=C(selObj.col)
+    inspTitle.Text=selObj.name
+    inspTitle.TextColor3=C(selObj.col)
+    inspTier.Text=selObj.tier.."  •  "..selObj.o2
+    inspBody.Text=string.format("Distance: %s SU\nCoords: (%d, %d, %d)\n%s\n%s",
+     fmtComma(dSU),math.floor(selObj.pos.X),math.floor(selObj.pos.Y),math.floor(selObj.pos.Z),
+     selObj.coffee,selObj.desc)
+    wpBtn.Text=(pl:GetAttribute("NavTarget")==selObj.id) and "★ WAYPOINT ACTIVE" or "SET NAV WAYPOINT"
+   end
+  end
+
+  local function updateYou()
+   if not mapGui then return end
+   local pos,look=getPlayerPosAndHeading()
+   posLbl.Text=string.format("POS: %d, %d, %d",math.floor(pos.X),math.floor(pos.Y),math.floor(pos.Z))
+   local px,py=project(pos)
+   youDot.Position=UDim2.fromOffset(px,py)
+   local lx=look.X
+   local ly=viewMode=="TOP" and look.Z or -look.Y
+   if lx*lx+ly*ly>0.001 then
+    youDot.Rotation=math.deg(math.atan2(lx,-ly))
+   end
+   local navPick=pl:GetAttribute("NavTarget")
+   if navPick then
+    local wpPos=nil
+    for _,t in ipairs(getTargets()) do
+     if t.id==navPick then wpPos=t.pos break end
+    end
+    if wpPos then
+     local tx,ty=project(wpPos)
+     local dx,dy=tx-px,ty-py
+     local len=math.sqrt(dx*dx+dy*dy)
+     wayLine.Visible=len>6
+     wayLine.Position=UDim2.fromOffset((px+tx)*0.5,(py+ty)*0.5)
+     wayLine.Size=UDim2.fromOffset(len,2)
+     wayLine.Rotation=math.deg(math.atan2(dy,dx))
+    else
+     wayLine.Visible=false
+    end
+   else
+    wayLine.Visible=false
+   end
+  end
+
+  rebuildMap()
+  updateYou()
+  setGuiModal(frame,true)
+  mapRenderConn=run.RenderStepped:Connect(updateYou)
+  table.insert(mapAttrConns,pl:GetAttributeChangedSignal("BlackMarketMap"):Connect(rebuildMap))
+  table.insert(mapAttrConns,pl:GetAttributeChangedSignal("NavTarget"):Connect(rebuildMap))
+ end
+
+ toggleMap=function()
+  if mapOpen then closeMap() else openMap() end
+ end
+
+ openInformant=function()
+  if infFrame then closeInformant() return end
+  if invOpen and closeInv then closeInv() end
+  if mapOpen and closeMap then closeMap() end
+  if controlsOpen and closeControls then closeControls() end
+  if lbOpen and closeLb then closeLb() end
+  if menu then closeMenu() end
+  if wrist.active() then wrist.close() end
+  if stopDigging then stopDigging() end
+
+  pl:SetAttribute("InformantOpen",true)
+  syncModalAttr()
+  prompts.Enabled=false
+  pl.CameraMode=Enum.CameraMode.Classic
+  input.MouseBehavior=Enum.MouseBehavior.Default
+  input.MouseIconEnabled=true
+
+  local f=Instance.new("Frame",gui)
+  f.Name="AsterInformantModal"
+  f.AnchorPoint=Vector2.new(.5,.5)
+  f.Position=UDim2.fromScale(.5,.5)
+  f.Size=UDim2.fromOffset(460,308)
+  f.BackgroundColor3=C("0a060f")
+  f.BackgroundTransparency=.06
+  f.BorderSizePixel=0 f.ZIndex=22
+  corner(f,8) hairline(f,"ff3b6b",.28) accentBar(f,"ff3b6b",.08,"top")
+  infFrame=f
+
+  local t1=ui(f,"RIVEN  •  RIFT BROKER",20,16,380,26)
+  t1.BackgroundTransparency=1 t1.Font=Enum.Font.GothamBold t1.TextSize=16
+  t1.TextColor3=C("ff6b93") t1.TextXAlignment=Enum.TextXAlignment.Left t1.ZIndex=23
+  local cls=ui(f,"✕",412,14,32,28,closeInformant)
+  cls.Font=Enum.Font.GothamBold cls.TextSize=14 cls.ZIndex=23 corner(cls,4)
+  glassBtn(cls,false,"ff6758","ffd4ce")
+
+  local quote=ui(f,"\"Want the real buyers? Obsidian Rift sits beyond the outer sectors — encrypted off every public chart. Pay once and I'll upload the coordinates straight to your [M] Star Map.\"",20,52,420,66)
+  quote.BackgroundColor3=C("170b1d") quote.BackgroundTransparency=.22
+  quote.Font=Enum.Font.GothamMedium quote.TextSize=11 quote.TextColor3=C("e8dce6")
+  quote.TextWrapped=true quote.ZIndex=23 corner(quote,6) hairline(quote,"c84bff",.52)
+
+  local balLbl=ui(f,"",20,130,420,24)
+  balLbl.BackgroundTransparency=1 balLbl.Font=Enum.Font.GothamBold balLbl.TextSize=12
+  balLbl.TextColor3=C("ffe47a") balLbl.ZIndex=23
+
+  local statusLbl=ui(f,"",20,158,420,42)
+  statusLbl.BackgroundTransparency=1 statusLbl.Font=Enum.Font.GothamBold statusLbl.TextSize=11
+  statusLbl.TextColor3=C("84f5ed") statusLbl.TextWrapped=true statusLbl.ZIndex=23
+
+  local actBtn=ui(f,"",20,214,420,44,function()
+   if pl:GetAttribute("BlackMarketMap")==true then
+    closeInformant()
+    openMap()
+   else
+    account:FireServer("BuyBlackMarketMap")
+   end
+  end)
+  actBtn.Font=Enum.Font.GothamBold actBtn.TextSize=13 actBtn.ZIndex=23 corner(actBtn,6)
+
+  local foot=ui(f,"Bank balance is used automatically if wallet is short.",20,268,420,22)
+  foot.BackgroundTransparency=1 foot.Font=Enum.Font.GothamMedium foot.TextSize=10
+  foot.TextColor3=C("8fa8b8") foot.ZIndex=23
+
+  local function refreshInf()
+   if not infFrame then return end
+   local cash=math.floor(tonumber(pl:GetAttribute("Credits")) or 0)
+   local bank=math.floor(tonumber(pl:GetAttribute("Bank")) or 0)
+   local unlocked=pl:GetAttribute("BlackMarketMap")==true
+   balLbl.Text=string.format("Wallet: %s SC   •   Bank: %s SC   •   Price: %s SC",fmtComma(cash),fmtComma(bank),fmtComma(BM_COST))
+   if unlocked then
+    statusLbl.Text="● OBSIDIAN RIFT DECRYPTED!\nThe Black Market is permanently unlocked on your [M] Star Map and [N] Ship Nav."
+    statusLbl.TextColor3=C("66e896")
+    actBtn.Text="OPEN STAR MAP  [M]"
+    glassBtn(actBtn,false,"66e896","c4ffd9")
+   elseif cash+bank>=BM_COST then
+    statusLbl.Text="Ready to decrypt Tier V Smuggler Fortress coordinates (+65% coffee sell bonus)."
+    statusLbl.TextColor3=C("84f5ed")
+    actBtn.Text="BUY BLACK MARKET COORDINATES  ("..fmtComma(BM_COST).." SC)"
+    glassBtn(actBtn,false,"ff3b6b","ffd0dc")
+   else
+    statusLbl.Text=string.format("Need %s more Space Credits to unlock Black Market coordinates.",fmtComma(BM_COST-(cash+bank)))
+    statusLbl.TextColor3=C("ffb971")
+    actBtn.Text="NOT ENOUGH SPACE CREDITS ("..fmtComma(BM_COST).." SC)"
+    glassBtn(actBtn,false,"7a8a98","cfd8e0")
+   end
+  end
+  refreshInf()
+  setGuiModal(f,true)
+  table.insert(infAttrConns,pl:GetAttributeChangedSignal("Credits"):Connect(refreshInf))
+  table.insert(infAttrConns,pl:GetAttributeChangedSignal("Bank"):Connect(refreshInf))
+  table.insert(infAttrConns,pl:GetAttributeChangedSignal("BlackMarketMap"):Connect(refreshInf))
+ end
+end

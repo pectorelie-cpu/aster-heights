@@ -77,7 +77,7 @@ function D.parked(parts,coffee)
    limits[2]+=limit
    table.insert(bins[2],{i,limit,limit})
   elseif kind==8 or kind==92 or kind==93 or (kind>=116 and kind<=121) or kind==153 or (spec and spec.role=="cargo") then
-   local fallback=(kind==153 and 1200 or kind==92 and 12 or kind==93 and 180 or kind==116 and 20 or kind==117 and 25 or kind==118 and 90 or kind==119 and 220 or kind==120 and 520 or kind==121 and 35 or 25)
+   local fallback=(kind==153 and 2000 or kind==92 and 12 or kind==93 and 180 or kind==116 and 20 or kind==117 and 25 or kind==118 and 250 or kind==119 and 500 or kind==120 and 1000 or kind==121 and 35 or 100)
    local limit=(spec and spec.cargo) or fallback
    limits[3]+=limit
    table.insert(bins[3],{i,0,limit})
@@ -610,11 +610,11 @@ function D.new(canopy)
   local navPick=pl and pl.GetAttribute and pl:GetAttribute("NavTarget") or nil
   local lockedCenter,lockedName,lockedDist,lockedBM=nil,nil,nil,false
   if type(navPick)=="string" and navPick~="" then
-   if navPick==BM_NAME then
+   if navPick==BM_NAME and pl and pl.GetAttribute and pl:GetAttribute("BlackMarketMap")==true then
     lockedCenter,lockedName,lockedDist,lockedBM=BM_CENTER,BM_NAME,bmDist,true
    elseif navPick==A_NAME then
     lockedCenter,lockedName,lockedDist=A_CENTER,A_NAME,aDist
-   elseif navPick=="ASTER BAY" then
+   elseif navPick=="ASTER BAY" or navPick=="ASTER STATION" then
     lockedCenter,lockedName,lockedDist=BAY_CENTER,"ASTER BAY",(pos-BAY_CENTER).Magnitude
    else
     for _,p in DEST_PLANETS do

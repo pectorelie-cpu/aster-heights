@@ -1361,9 +1361,11 @@ if not server then
 
  task.spawn(discoverVendorBots)
  table.insert(residents,stepVendorBots)
- -- Gentle idle animation for Black Market Meteor smugglers (safe no-op if absent)
+ -- Gentle idle animation for Black Market Meteor smugglers & Hotel Courtyard Informant Riven
  local bmVendors={}
  local bmSearchDone=false
+ local infEntry=nil
+ local infSearchDone=false
  local function stepBlackMarketVendors(root)
   if not bmSearchDone then
    local map=workspace:FindFirstChild("Map")
@@ -1379,7 +1381,21 @@ if not server then
     if #bmVendors>0 then bmSearchDone=true end
    end
   end
-  if #bmVendors==0 then return end
+  if not infSearchDone then
+   local npc=workspace:FindFirstChild("Informant_BlackMarket",true)
+   if npc and npc:IsA("Model") then
+    local head=npc:FindFirstChild("RivenHead") or npc:FindFirstChild("Head")
+    local pad=npc:FindFirstChild("DatapadGlow")
+    infEntry={
+     model=npc,
+     base=npc:GetPivot(),
+     head=head,
+     headBase=head and head.CFrame or nil,
+     pad=pad,
+    }
+    infSearchDone=true
+   end
+  end
   local now=os.clock()
   local rPos=root.Position
   for _,v in ipairs(bmVendors) do
@@ -1387,6 +1403,14 @@ if not server then
     local bob=math.sin(now*1.9+v.phase)*.22
     local yaw=math.sin(now*.75+v.phase)*.09
     v.model:PivotTo(v.base*CFrame.new(0,bob,0)*CFrame.Angles(0,yaw,0))
+   end
+  end
+  if infEntry and infEntry.model and infEntry.model.Parent and (infEntry.base.Position-rPos).Magnitude<=120 then
+   local bob=math.sin(now*1.8)*.05
+   local yaw=math.sin(now*0.65)*.08
+   infEntry.model:PivotTo(infEntry.base*CFrame.new(0,bob,0)*CFrame.Angles(0,yaw,0))
+   if infEntry.pad and infEntry.pad.Parent then
+    infEntry.pad.Transparency=0.12+0.18*(0.5+0.5*math.sin(now*3.4))
    end
   end
  end

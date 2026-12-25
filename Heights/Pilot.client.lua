@@ -319,8 +319,16 @@ do
  table.insert(navTargets,"ASTER BAY")
 end
 local function cycleNavTarget()
- navTargetIdx=(navTargetIdx%#navTargets)+1
- local chosen=navTargets[navTargetIdx]
+ local hasBM=pl:GetAttribute("BlackMarketMap")==true
+ local chosen="AUTO"
+ for _=1,#navTargets do
+  navTargetIdx=(navTargetIdx%#navTargets)+1
+  local cand=navTargets[navTargetIdx]
+  if cand~=BM_NAME or hasBM then
+   chosen=cand
+   break
+  end
+ end
  pl:SetAttribute("NavTarget",chosen=="AUTO" and nil or chosen)
  gearHintText="NAV: "..chosen
  gearHintUntil=os.clock()+2.2

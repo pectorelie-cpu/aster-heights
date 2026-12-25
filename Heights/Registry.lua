@@ -54,6 +54,24 @@ local bmCfg=catalog.blackMarket or {}
 local BM_CENTER=bmCfg.center and Vector3.new(bmCfg.center[1],bmCfg.center[2],bmCfg.center[3]) or Vector3.new(-18500,28500,-135000)
 local BM_SAFE_RAD=bmCfg.safeRadius or 240
 local BM_BONUS=bmCfg.bonus or 1.65
+local PLAYER_CARGO_CAP_KG=tonumber(catalog.PLAYER_CARGO_CAP_KG) or 25
+local BM_MAP_COST=tonumber(catalog.BLACK_MARKET_MAP_COST) or 40000
+local INFORMANT_CENTER=Vector3.new(-36,1600,-36)
+local function playerCargoKg(p)
+ if catalog.calcPlayerCargoKg then
+  local ok,v=pcall(catalog.calcPlayerCargoKg,p)
+  if ok and type(v)=="number" then return v end
+ end
+ local kg=0
+ for _,k in VAULT_KEYS do
+  local n=number(p:GetAttribute(k))
+  if n>0 then kg+=GRAM_KEYS[k] and (n/1000) or n end
+ end
+ return kg
+end
+local function fmtKgShort(kg)
+ return string.format("%.2f",math.max(0,kg or 0))
+end
 local ROAST_STAGES={
  Roast={{"Coffee","RoastedCoffee"},{"AlbaRaw","AlbaRoasted"},{"JavaRaw","JavaRoasted"},{"CryoRaw","CryoRoasted"},{"PyroRaw","PyroRoasted"},{"AetherRaw","AetherRoasted"}},
  Grind={{"RoastedCoffee","GroundCoffee"},{"AlbaRoasted","AlbaGround"},{"JavaRoasted","JavaGround"},{"CryoRoasted","CryoGround"},{"PyroRoasted","PyroGround"},{"AetherRoasted","AetherGround"}},
@@ -361,6 +379,7 @@ local function restore(p,r,v)
  end
  apply(p,r)
  p:SetAttribute("TitanLeased",v.titanLeased==true or nil)
+ p:SetAttribute("BlackMarketMap",v.blackMarketMap==true or nil)
  syncSlotCounts(p,r)
  syncVaultAttrs(p,r)
  for i,count in {2+p:GetAttribute("Plates"),1+p:GetAttribute("Cockpits"),1+p:GetAttribute("Reactors"),1+p:GetAttribute("Gyros"),2+p:GetAttribute("Retro"),p:GetAttribute("OxygenTanks"),p:GetAttribute("FuelTanks"),p:GetAttribute("CargoPods"),p:GetAttribute("MiningDrills"),1+p:GetAttribute("Batteries"),p:GetAttribute("Generators"),p:GetAttribute("CrewSeats"),p:GetAttribute("Roasters"),p:GetAttribute("Infusers"),p:GetAttribute("Spotlights"),p:GetAttribute("Wings"),p:GetAttribute("ShieldCaps")} do
@@ -414,6 +433,7 @@ local function save(p,reset)
   end
   row.vault=vaultOut
   row.titanLeased=p:GetAttribute("TitanLeased")==true or nil
+  row.blackMarketMap=p:GetAttribute("BlackMarketMap")==true or nil
   if r.clanId then
    row.clanId=r.clanId row.clanName=r.clanName row.clanTag=r.clanTag row.clanColor=r.clanColor row.clanRole=r.clanRole
   end
@@ -608,101 +628,36 @@ function api.sellBlackMarketItem(p,key,amountOrAll)
  return sellItemWithBonus(p,key,amountOrAll,BM_BONUS,true)
 end
 function api.roastVault(p,stage)
+ return 0,"Coffee can only be roasted, ground & infused aboard your ship (use Roaster / Infuser blocks)!"
+end
+function api.onPlayerDeath(p)
  local r=profiles[p]
- if not r then return 0,"Profile unavailable" end
- r.vault=r.vault or {}
- local order
- local pulled=0
- if stage=="ProcessAll" then
-  order={"Roast","Grind","Infuse"}
-  -- One-click upgrade: pull raw/roasted/ground coffee from personal backpack into vault first.
-  -- Only pull multiples of 10g for raw planet beans so <10g never vanishes.
-  for _,k in PROCESS_ALL_PERSONAL_KEYS do
-   local have=number(p:GetAttribute(k))
-   if RAW_BEAN_KEYS[k] then
-    have=math.floor(have/10)*10
-   end
-   if have>0 then
-    local cur=number(r.vault[k])
-    local add=math.min(have,1000000000-cur)
-    if RAW_BEAN_KEYS[k] then
-     add=math.floor(add/10)*10
-    end
-    if add>0 then
-     r.vault[k]=cur+add
-     p:SetAttribute(k,number(p:GetAttribute(k))-add)
-     pulled+=add
-    end
-   end
-  end
- elseif ROAST_STAGES[stage] then
-  order={stage}
- else
-  return 0,"Unknown roastery stage"
- end
- local countConverted=0
- local convertedKg,convertedG=0,0
- local infusedAdded=0
- local infusedKg,infusedG=0,0
- for _,st in order do
-  for _,pair in ROAST_STAGES[st] do
-   local src,dst=pair[1],pair[2]
-   local qty=number(r.vault[src])
-   if qty>0 then
-    local cur=number(r.vault[dst])
-    if st=="Roast" and GRAM_KEYS[src] then
-     -- Realistic 10:1 roasting compression (1000g raw -> 100g roasted) matching ShipWeapons.lua
-     local outQty=math.min(math.floor(qty/10),1000000000-cur)
-     if outQty>0 then
-      r.vault[src]=qty-outQty*10
-      r.vault[dst]=cur+outQty
-      countConverted+=outQty
-      convertedG+=outQty
-     end
-    else
-     local add=math.min(qty,1000000000-cur)
-     if add>0 then
-      r.vault[src]=qty-add
-      r.vault[dst]=cur+add
-      countConverted+=add
-      if GRAM_KEYS[dst] then convertedG+=add else convertedKg+=add end
-      if st=="Infuse" then
-       infusedAdded+=add
-       if GRAM_KEYS[dst] then infusedG+=add else infusedKg+=add end
-      end
-     end
-    end
-   end
+ if not r or r.reset or p:GetAttribute("Resetting")==true then return 0,0,0 end
+ local cash=number(p:GetAttribute("Credits"))
+ local keep=math.floor(cash/2)
+ local lostSC=cash-keep
+ p:SetAttribute("Credits",keep)
+ local lostBagKg=0
+ for _,k in VAULT_KEYS do
+  local have=number(p:GetAttribute(k))
+  if have>0 then
+   lostBagKg+=GRAM_KEYS[k] and (have/1000) or have
+   p:SetAttribute(k,0)
   end
  end
- syncVaultAttrs(p,r)
- if countConverted>0 or pulled>0 then queueSave(p,r) end
- local function fmtQty(kg,g)
-  if kg>0 and g>0 then return kg.." kg and "..g.." g"
-  elseif kg>0 then return kg.." kg"
-  elseif g>0 then return g.." g"
-  else return "" end
+ local lostShipKg=0
+ if api.clearShipCargo then
+  local okC,v=pcall(api.clearShipCargo,p)
+  if okC and type(v)=="number" then lostShipKg=v end
  end
- local msg
- if stage=="ProcessAll" then
-  local amt=fmtQty(infusedKg,infusedG)
-  if amt~="" then
-   msg="Made "..amt.." Super Coffee! Ready to sell!"
-  elseif countConverted>0 then
-   msg="Upgraded your coffee beans! Ready to sell!"
-  else
-   msg="Need at least 10g of planet beans (or 1 kg raw coffee) to roast!"
-  end
- else
-  local verb=stage=="Roast" and "Roasted" or (stage=="Grind" and "Ground" or "Infused")
-  local amt=fmtQty(convertedKg,convertedG)
-  if amt~="" then
-   msg=verb.." "..amt.." of coffee!"
-  else
-   msg="No beans ready to "..string.lower(stage).." right now!"
-  end
- end
- return stage=="ProcessAll" and infusedAdded or countConverted,msg
+ if r.online then save(p) end
+ local parts={}
+ if lostSC>0 then table.insert(parts,"-"..lostSC.." SC") end
+ if lostBagKg>0 then table.insert(parts,fmtKgShort(lostBagKg).." kg bag cargo") end
+ if lostShipKg>0 then table.insert(parts,fmtKgShort(lostShipKg).." kg ship cargo") end
+ local summary=#parts>0 and ("YOU DIED! Lost "..table.concat(parts,", ")..". Tools, Bank & Coffee Vault are safe!") or "YOU DIED! Tools, Bank & Coffee Vault are safe!"
+ if event and event.FireClient then event:FireClient(p,summary) end
+ return lostSC,lostBagKg,lostShipKg
 end
 function api.blueprint(p,plan,links,slot)
  local r=profiles[p]
@@ -837,6 +792,20 @@ local function nearExchange(p)
  if c:GetAttribute("Flying") then return false end
  return dist(root.Position,EXCHANGE_CENTER)<=150
 end
+local function nearInformant(p)
+ local c=p.Character
+ local root=c and c.PrimaryPart
+ if not root then return studio end
+ if c:GetAttribute("Flying") then return false end
+ local npc=workspace:FindFirstChild("Informant_BlackMarket",true)
+ local pos=INFORMANT_CENTER
+ if npc and npc.Position then pos=npc.Position
+ elseif npc and npc.GetPivot then
+  local okP,pv=pcall(function() return npc:GetPivot().Position end)
+  if okP and pv then pos=pv end
+ end
+ return dist(root.Position,pos)<=26 or dist(root.Position,INFORMANT_CENTER)<=26
+end
 local PARTS_SHOP_SET={PartsTerminal=true,CapitalFoundry=true,ArmoryTerminal=true,BlackMarketTerminal=true}
 local function nearPartsShop(p)
  return nearSet(p,PARTS_SHOP_SET)
@@ -887,6 +856,9 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
   local price=action=="Buy" and item[2] or 0
   local qty=p:GetAttribute(item[3]) or 0
   if qty>=item[4] then tell(p,"Capacity reached") return end
+  if item[3]=="Coffee" and playerCargoKg(p)+1>PLAYER_CARGO_CAP_KG+1e-6 then
+   tell(p,"Backpack full ("..fmtKgShort(playerCargoKg(p)).." / "..PLAYER_CARGO_CAP_KG.." kg max)! Store cargo in Ship Hold or Coffee Vault.") return
+  end
   local fromBank=0
   if action=="Buy" then
    local okPaid
@@ -1302,12 +1274,125 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
   tell(p,summary)
   return
  elseif action=="RoastExchangeVault" then
+  tell(p,"Coffee can only be roasted, ground & infused aboard your ship (use Roaster / Infuser blocks)!")
+  return
+ elseif action=="VaultDepositAll" then
   if not nearExchange(p) then
-   tell(p,"Visit the Industrial Roastery at Aster Coffee Exchange!") return
+   tell(p,"Visit Aster Coffee Exchange (Line T2 East) to access the Coffee Vault!") return
   end
-  local stage=(n=="Roast" or n=="Grind" or n=="Infuse" or n=="ProcessAll") and n or "ProcessAll"
-  local _,msg=api.roastVault(p,stage)
-  tell(p,msg)
+  r.vault=r.vault or {}
+  local movedKg=0
+  for _,k in VAULT_KEYS do
+   local have=number(p:GetAttribute(k))
+   if have>0 then
+    local cur=number(r.vault[k])
+    local add=math.min(have,1000000000-cur)
+    if add>0 then
+     r.vault[k]=cur+add
+     p:SetAttribute(k,have-add)
+     movedKg+=GRAM_KEYS[k] and (add/1000) or add
+    end
+   end
+  end
+  syncVaultAttrs(p,r)
+  if movedKg>0 then
+   queueSave(p,r)
+   tell(p,"Stored "..fmtKgShort(movedKg).." kg safely in Coffee Vault!")
+  else
+   tell(p,"Your backpack has no coffee or ore to store.")
+  end
+  return
+ elseif action=="VaultDepositItem" then
+  if not nearExchange(p) then
+   tell(p,"Visit Aster Coffee Exchange (Line T2 East) to access the Coffee Vault!") return
+  end
+  if type(n)~="string" or not VAULT_KEY_SET[n] then return end
+  local have=number(p:GetAttribute(n))
+  if have<=0 then tell(p,"You don't have any "..(FRIENDLY_VAULT_NAMES[n] or n).." in your bag.") return end
+  local want=(s=="All" or s==nil) and have or (valid(s,have) and s or nil)
+  if not want then tell(p,"Invalid amount") return end
+  r.vault=r.vault or {}
+  local cur=number(r.vault[n])
+  local add=math.min(want,1000000000-cur)
+  if add<=0 then return end
+  r.vault[n]=cur+add
+  p:SetAttribute(n,have-add)
+  syncVaultAttrs(p,r)
+  queueSave(p,r)
+  local unitTxt=GRAM_KEYS[n] and (add.."g ") or (add.." kg ")
+  tell(p,"Stored "..unitTxt..(FRIENDLY_VAULT_NAMES[n] or n).." safely in Coffee Vault!")
+  return
+ elseif action=="VaultWithdrawItem" then
+  if not nearExchange(p) then
+   tell(p,"Visit Aster Coffee Exchange (Line T2 East) to access the Coffee Vault!") return
+  end
+  if type(n)~="string" or not VAULT_KEY_SET[n] then return end
+  r.vault=r.vault or {}
+  local vHave=number(r.vault[n])
+  if vHave<=0 then tell(p,"No "..(FRIENDLY_VAULT_NAMES[n] or n).." in Coffee Vault.") return end
+  local freeKg=math.max(0,PLAYER_CARGO_CAP_KG-playerCargoKg(p))
+  local maxUnits=GRAM_KEYS[n] and math.floor(freeKg*1000+1e-6) or math.floor(freeKg+1e-9)
+  local want=(s=="All" or s==nil) and vHave or (valid(s,vHave) and s or nil)
+  if not want then tell(p,"Invalid amount") return end
+  local move=math.min(want,math.max(0,maxUnits))
+  if move<=0 then
+   tell(p,"Backpack full ("..fmtKgShort(playerCargoKg(p)).." / "..PLAYER_CARGO_CAP_KG.." kg max)!") return
+  end
+  r.vault[n]=vHave-move
+  p:SetAttribute(n,number(p:GetAttribute(n))+move)
+  syncVaultAttrs(p,r)
+  queueSave(p,r)
+  local unitTxt=GRAM_KEYS[n] and (move.."g ") or (move.." kg ")
+  tell(p,"Took "..unitTxt..(FRIENDLY_VAULT_NAMES[n] or n).." into your bag!")
+  return
+ elseif action=="VaultWithdrawAll" then
+  if not nearExchange(p) then
+   tell(p,"Visit Aster Coffee Exchange (Line T2 East) to access the Coffee Vault!") return
+  end
+  r.vault=r.vault or {}
+  local usedKg=playerCargoKg(p)
+  local movedKg=0
+  local leftSome=false
+  for _,k in VAULT_KEYS do
+   local vHave=number(r.vault[k])
+   if vHave>0 then
+    local freeKg=math.max(0,PLAYER_CARGO_CAP_KG-usedKg)
+    local maxUnits=GRAM_KEYS[k] and math.floor(freeKg*1000+1e-6) or math.floor(freeKg+1e-9)
+    local move=math.min(vHave,math.max(0,maxUnits))
+    if move>0 then
+     r.vault[k]=vHave-move
+     p:SetAttribute(k,number(p:GetAttribute(k))+move)
+     local deltaKg=GRAM_KEYS[k] and (move/1000) or move
+     usedKg+=deltaKg
+     movedKg+=deltaKg
+    end
+    if r.vault[k]>0 then leftSome=true end
+   end
+  end
+  syncVaultAttrs(p,r)
+  if movedKg>0 then
+   queueSave(p,r)
+   local extra=leftSome and (" (bag full at "..PLAYER_CARGO_CAP_KG.." kg, rest kept safe in Vault)") or ""
+   tell(p,"Took "..fmtKgShort(movedKg).." kg into your bag!"..extra)
+  else
+   tell(p,leftSome and ("Backpack full ("..fmtKgShort(usedKg).." / "..PLAYER_CARGO_CAP_KG.." kg max)!") or "Coffee Vault is empty.")
+  end
+  return
+ elseif action=="BuyBlackMarketMap" then
+  if not nearInformant(p) then
+   tell(p,"Speak with Riven in the Aster Hotel Courtyard!") return
+  end
+  if p:GetAttribute("BlackMarketMap")==true then
+   tell(p,"OBSIDIAN RIFT is already on your [M] Star Map!") return
+  end
+  local okPaid,fromBank=spendCoins(p,BM_MAP_COST)
+  if not okPaid then
+   tell(p,"Need "..BM_MAP_COST.." Space Credits for Obsidian Rift coordinates!") return
+  end
+  p:SetAttribute("BlackMarketMap",true)
+  if r.online then save(p) end
+  tell(p,"OBSIDIAN RIFT decrypted! Press [M] to view the Black Market on your Star Map."..bankNote(fromBank))
+  return
  elseif action=="SellBlackMarketItem" then
   if not nearBlackMarket(p) then
    tell(p,"Black Market exclusive! Fly to Obsidian Rift.") return
@@ -1323,11 +1408,8 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
   tell(p,summary)
   return
  elseif action=="RoastBlackMarket" then
-  if not nearBlackMarket(p) then
-   tell(p,"Black Market exclusive! Fly to Obsidian Rift.") return
-  end
-  local _,msg=api.roastVault(p,"ProcessAll")
-  tell(p,msg)
+  tell(p,"Coffee can only be roasted, ground & infused aboard your ship (use Roaster / Infuser blocks)!")
+  return
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
@@ -1404,6 +1486,7 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
   if api.release then api.release(p) end
   restore(p,r,{})
   p:SetAttribute("TitanLeased",nil)
+  p:SetAttribute("BlackMarketMap",nil)
   p:SetAttribute("ClanInvite",nil)
   r.reset=false p:SetAttribute("Resetting",nil)
   if p.Parent then p:LoadCharacterAsync() end

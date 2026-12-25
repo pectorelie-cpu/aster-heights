@@ -785,6 +785,14 @@ signal.OnServerEvent:Connect(function(pl,key,on)
    return
   end
   if hitNode then
+   local bagCap=tonumber(catalog.PLAYER_CARGO_CAP_KG) or 25
+   local usedKg=catalog.calcPlayerCargoKg and catalog.calcPlayerCargoKg(pl) or 0
+   local freeKg=math.max(0,bagCap-usedKg)
+   if freeKg<0.001 then
+    lastDig[pl]=now
+    Hotel.message(pl,"Backpack full (25.0 / 25 kg)! Store cargo in your Ship Hold or Coffee Vault.","Chime")
+    return
+   end
    lastDig[pl]=now
    hitNode.depleted=true
    hitNode.regenToken+=1
@@ -814,11 +822,16 @@ signal.OnServerEvent:Connect(function(pl,key,on)
      end
     end
    end)
-   local yield=math.random(tool.minYield,tool.maxYield)+1
+   local rawYield=math.random(tool.minYield,tool.maxYield)+1
+   local yield=math.min(rawYield,math.floor(freeKg+1e-6))
    local total=(pl:GetAttribute("Ore") or 0)+yield
-   pl:SetAttribute("Ore",total)
-   local albaGain=math.random(70,130)*tier
-   pl:SetAttribute("AlbaRaw",(pl:GetAttribute("AlbaRaw") or 0)+albaGain)
+   if yield>0 then pl:SetAttribute("Ore",total) end
+   local freeG=math.max(0,math.floor((bagCap-(usedKg+yield))*1000+1e-6))
+   local albaGain=math.min(math.random(70,130)*tier,freeG)
+   if albaGain>0 then pl:SetAttribute("AlbaRaw",(pl:GetAttribute("AlbaRaw") or 0)+albaGain) end
+   if usedKg+yield+albaGain/1000>=bagCap-0.001 then
+    Hotel.message(pl,"Backpack full (25 / 25 kg)! Store cargo in Ship Hold or Coffee Vault.","Chime")
+   end
    signal:FireClient(pl,"","DigHit",{on,yield,total,"Alba",albaGain})
    return
   end
@@ -872,25 +885,41 @@ signal.OnServerEvent:Connect(function(pl,key,on)
    end
   end
   if not terrainHit then return end
+  local bagCap=tonumber(catalog.PLAYER_CARGO_CAP_KG) or 25
+  local usedKg=catalog.calcPlayerCargoKg and catalog.calcPlayerCargoKg(pl) or 0
+  local freeKg=math.max(0,bagCap-usedKg)
+  if freeKg<0.001 then
+   lastDig[pl]=now
+   Hotel.message(pl,"Backpack full (25.0 / 25 kg)! Store cargo in your Ship Hold or Coffee Vault.","Chime")
+   return
+  end
   lastDig[pl]=now
   workspace.Terrain:FillBall(on,tool.radius,Enum.Material.Air)
-  local yield=math.random(tool.minYield,tool.maxYield)
+  local rawYield=math.random(tool.minYield,tool.maxYield)
+  local yield=math.min(rawYield,math.floor(freeKg+1e-6))
   local total=(pl:GetAttribute("Ore") or 0)+yield
-  pl:SetAttribute("Ore",total)
+  if yield>0 then pl:SetAttribute("Ore",total) end
   local beanName,beanGrams
-  if hitPlanet and hitPlanet.coffee then
+  local freeG=math.max(0,math.floor((bagCap-(usedKg+yield))*1000+1e-6))
+  if hitPlanet and hitPlanet.coffee and freeG>0 then
    local cName=tostring(hitPlanet.coffee)
    local lo,hi=200,360
    if cName=="Cryo" then lo,hi=240,420
    elseif cName=="Pyro" then lo,hi=280,480
    elseif cName=="Aether" then lo,hi=320,540 end
-   beanGrams=math.random(lo,hi)*tier
+   local rawBeans=math.random(lo,hi)*tier
    if type(tool.beanBonus)=="number" and tool.beanBonus>1 then
-    beanGrams=math.floor(beanGrams*tool.beanBonus+0.5)
+    rawBeans=math.floor(rawBeans*tool.beanBonus+0.5)
    end
-   beanName=cName
-   local attrKey=cName.."Raw"
-   pl:SetAttribute(attrKey,(pl:GetAttribute(attrKey) or 0)+beanGrams)
+   beanGrams=math.min(rawBeans,freeG)
+   if beanGrams>0 then
+    beanName=cName
+    local attrKey=cName.."Raw"
+    pl:SetAttribute(attrKey,(pl:GetAttribute(attrKey) or 0)+beanGrams)
+   end
+  end
+  if usedKg+yield+(beanGrams or 0)/1000>=bagCap-0.001 then
+   Hotel.message(pl,"Backpack full (25 / 25 kg)! Store cargo in Ship Hold or Coffee Vault.","Chime")
   end
   signal:FireClient(pl,"","DigHit",{on,yield,total,beanName,beanGrams})
   return
@@ -952,7 +981,14 @@ local function join(pl)
   root.AssemblyLinearVelocity=Vector3.zero
   char:PivotTo(Hotel.start(pl))
   char:SetAttribute("CheckedIn",true)
+  local diedHandled=false
   h.Died:Connect(function()
+   if not diedHandled then
+    diedHandled=true
+    if register and register.onPlayerDeath then
+     pcall(register.onPlayerDeath,pl)
+    end
+   end
    task.delay(2.4,function()
     if active[pl] and (not pl.Character or pl.Character==char) then pl:LoadCharacterAsync() end
    end)
@@ -1018,6 +1054,55 @@ task.spawn(function()
    break
   end
   task.wait(1)
+ end
+end)
+task.spawn(function()
+ -- Wire Riven (Informant_BlackMarket) prompt in Aster Hotel Courtyard
+ local mapCost=tonumber(catalog.BLACK_MARKET_MAP_COST) or 40000
+ local costTxt=tostring(mapCost)
+ if mapCost>=1000 then
+  costTxt=string.format("%d,%03d",math.floor(mapCost/1000),mapCost%1000)
+ end
+ local function hookInformant(npc)
+  if not npc then return false end
+  local target=npc:IsA("BasePart") and npc or (npc.PrimaryPart or npc:FindFirstChildWhichIsA("BasePart",true))
+  if not target then return false end
+  local q=target:FindFirstChild("InformantPrompt") or target:FindFirstChildOfClass("ProximityPrompt")
+  if not q then
+   q=Instance.new("ProximityPrompt")
+   q.Name="InformantPrompt"
+   q.ObjectText="RIVEN • RIFT BROKER"
+   q.ActionText="Buy Rift Coordinates ("..costTxt.." SC)"
+   q.KeyboardKeyCode=Enum.KeyCode.F
+   q.MaxActivationDistance=12
+   q.HoldDuration=0
+   q.RequiresLineOfSight=false
+   q.Parent=target
+  end
+  if not q:GetAttribute("Wired") then
+   q:SetAttribute("Wired",true)
+   q.Triggered:Connect(function(who)
+    if who then signal:FireClient(who,"","InformantOpen",true) end
+   end)
+  end
+  return true
+ end
+ local found=false
+ for _=1,10 do
+  local npc=workspace:FindFirstChild("Informant_BlackMarket",true)
+  if hookInformant(npc) then found=true break end
+  task.wait(1)
+ end
+ if not found then
+  local curMap=workspace:FindFirstChild("Map")
+  local park=(curMap and curMap:FindFirstChild("Park and promenade")) or workspace
+  local anchor=Instance.new("Part")
+  anchor.Name="Informant_BlackMarket"
+  anchor.Size=Vector3.new(2,5,2)
+  anchor.CFrame=CFrame.new(-36,1602.5,-36)
+  anchor.Anchored=true anchor.CanCollide=false anchor.Transparency=1
+  anchor.Parent=park
+  hookInformant(anchor)
  end
 end)
 local lastO2Tick=os.clock()

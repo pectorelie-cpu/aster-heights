@@ -488,13 +488,19 @@ return function(signal)
    if spec and type(spec.cargo)=="number" then
     maxKg+=spec.cargo
    elseif kind==8 then
-    maxKg+=25
+    maxKg+=100
    elseif kind==92 then
     maxKg+=12
    elseif kind==93 then
     maxKg+=180
+   elseif kind==118 then
+    maxKg+=250
+   elseif kind==119 then
+    maxKg+=500
+   elseif kind==120 then
+    maxKg+=1000
    elseif kind==153 then
-    maxKg+=1200
+    maxKg+=2000
    end
   end
   return maxKg
@@ -1706,6 +1712,16 @@ return function(signal)
    end
   end
  end
+ profiles.clearShipCargo=function(pl)
+  local i=owned[pl]
+  if not i then return 0 end
+  local b=bays[i]
+  if not b then return 0 end
+  local lostKg=calcCargoUsedKg(b.shipCargo)
+  b.shipCargo={}
+  setShipCargoKg(pl,b,0)
+  return lostKg
+ end
  game.Players.PlayerRemoving:Connect(profiles.release)
  signal.OnServerEvent:Connect(function(pl,key,action,n,v)
   if busy[pl] or pl:GetAttribute("Resetting") or not pl:GetAttribute("RegistryReady") then return end
@@ -2156,14 +2172,46 @@ return function(signal)
     setShipCargoKg(pl,b,used)
     say(pl,"Deposited cargo to ship holds ("..string.format("%.1f",used).." / "..maxKg.." kg).")
    elseif v=="WithdrawAll" then
-    for k,amt in b.shipCargo do
-     if type(amt)=="number" and amt>0 then
-      pl:SetAttribute(k,(pl:GetAttribute(k) or 0)+amt)
+    local cat=getOriginsCatalog()
+    local bagCap=(cat and tonumber(cat.PLAYER_CARGO_CAP_KG)) or 25
+    local usedBagKg=0
+    if cat and cat.calcPlayerCargoKg then
+     local okU,resU=pcall(cat.calcPlayerCargoKg,pl)
+     if okU and type(resU)=="number" then usedBagKg=resU end
+    else
+     for _,k in DEPOSIT_ITEMS do
+      local have=tonumber(pl:GetAttribute(k)) or 0
+      if have>0 then usedBagKg+=GRAM_ITEM_SET[k] and (have/1000) or have end
      end
     end
-    b.shipCargo={}
-    setShipCargoKg(pl,b,0)
-    say(pl,"Withdrew all ship cargo to personal inventory.")
+    local movedAny=false
+    local leftOnShip=false
+    for _,k in DEPOSIT_ITEMS do
+     local amt=b.shipCargo[k]
+     if type(amt)=="number" and amt>0 then
+      local isGram=GRAM_ITEM_SET[k]==true
+      local freeKg=math.max(0,bagCap-usedBagKg)
+      local freeUnits=isGram and math.floor(freeKg*1000+1e-6) or math.floor(freeKg+1e-9)
+      local move=math.min(amt,math.max(0,freeUnits))
+      if move>0 then
+       pl:SetAttribute(k,(pl:GetAttribute(k) or 0)+move)
+       local rem=amt-move
+       b.shipCargo[k]=rem>0 and rem or nil
+       usedBagKg+=isGram and (move/1000) or move
+       movedAny=true
+      end
+      if b.shipCargo[k] and b.shipCargo[k]>0 then leftOnShip=true end
+     end
+    end
+    local remShipKg=calcCargoUsedKg(b.shipCargo)
+    setShipCargoKg(pl,b,remShipKg)
+    if not movedAny and leftOnShip then
+     say(pl,"Backpack full ("..string.format("%.1f",usedBagKg).." / "..bagCap.." kg max)! Store in Coffee Vault or sell first.")
+    elseif leftOnShip then
+     say(pl,string.format("Withdrew to backpack (%.1f / %d kg). Remaining %.1f kg kept on ship.",usedBagKg,bagCap,remShipKg))
+    else
+     say(pl,"Withdrew all ship cargo to personal inventory ("..string.format("%.1f",usedBagKg).." / "..bagCap.." kg).")
+    end
    end
    return
   end

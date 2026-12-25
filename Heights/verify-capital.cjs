@@ -79,6 +79,8 @@ assert(origins.planets[1].minToolTier==1 and origins.planets[2].minToolTier==1 a
 assert(type(origins.suitUpgrades)=="table" and #origins.suitUpgrades==5 and origins.suitUpgrades[5].maxO2==550,"suitUpgrades I-V mismatch")
 assert(#origins.handTools==5 and origins.handTools[5].blackMarketOnly==true,"handTools I-V mismatch")
 assert(CB.get(143).miningTier==1 and CB.get(144).miningTier==2 and CB.get(145).miningTier==3 and CB.get(147).miningTier==4 and CB.get(152).miningTier==5,"drill miningTier I-V mismatch")
+assert(CB.get(8).cargo==100 and CB.get(118).cargo==250 and CB.get(119).cargo==500 and CB.get(120).cargo==1000 and CB.get(153).cargo==2000,"cargo tier capacities mismatch")
+assert(origins.PLAYER_CARGO_CAP_KG==25 and origins.BLACK_MARKET_MAP_COST==40000,"player cap or BM map cost mismatch")
 -- Verify all 169 blocks conveyorPort grid-cell center alignment
 do
  local portCount,badPorts=0,0

@@ -653,11 +653,11 @@ return function(signal,life,freeze,canResume)
    return
   end
   if part.Name=="BlackMarketFence" then
-   drawDiamondScreen("ff3b6b",gold,"SMUGGLER FENCE","+65% BLACK MARKET SC  •  OVER-ROAST","F  /  SELL CONTRABAND","NO QUESTIONS")
+   drawDiamondScreen("ff3b6b",gold,"SMUGGLER FENCE","+65% BLACK MARKET SC  •  SELL ONLY","F  /  SELL CONTRABAND","NO QUESTIONS")
    return
   end
   if EXCHANGE_TERMS[part.Name] then
-   drawDiamondScreen(gold,emerald,"COFFEE SHOP","+25% EXTRA SC  •  EASY STEPS","F  /  OPEN COFFEE SHOP")
+   drawDiamondScreen(gold,emerald,"COFFEE EXCHANGE","SELL (+25% SC)  •  SAFE VAULT","F  /  SELL & VAULT")
    return
   end
   if KIOSK_TERMS[part.Name] then
@@ -1437,59 +1437,63 @@ return function(signal,life,freeze,canResume)
  end
 
  local function buildExchange(ctx)
-  local s,remote,catalog,state=ctx.s,ctx.remote,ctx.catalog,ctx.state
+  local s,remote,catalog=ctx.s,ctx.remote,ctx.catalog
   local exMult=(catalog.coffeeExchange and catalog.coffeeExchange.bonus) or 1.25
   local exPct=math.floor((exMult-1)*100+0.5)
+  local bagCap=tonumber(catalog.PLAYER_CARGO_CAP_KG) or 25
   local titanMult=getTitanPct(catalog)
 
-  local exHdr=tile(s,32,94,322,34,"COFFEE SHOP  •  +"..exPct.."% EXTRA SC",12,emerald,"0b221a",nil,.14,Enum.Font.GothamBold,8)
+  local exHdr=tile(s,32,94,322,34,"COFFEE EXCHANGE  •  +"..exPct.."% SC",12,emerald,"0b221a",nil,.14,Enum.Font.GothamBold,8)
   stroke(exHdr,emerald,.28)
   accent(exHdr,0,4,3,26,emerald,.08)
   local coinPill=tile(s,362,94,206,34,"Space Credits: 0",14,gold,"261d0f",nil,.12,Enum.Font.GothamBold,8)
   stroke(coinPill,gold,.26)
 
-  -- 3-step visual header
-  local st1=tile(s,32,134,128,30,"1. MINE BEANS",10,ivory,"0e1e2a",nil,.16,Enum.Font.GothamBold,6)
-  stroke(st1,ice,.40)
-  tile(s,161,134,16,30,"→",14,gold,nil,nil,nil,Enum.Font.GothamBold)
-  local st2=tile(s,178,134,198,30,"2. MAKE SUPER COFFEE (FREE)",9,gold,"261d0a",nil,.16,Enum.Font.GothamBold,6)
-  stroke(st2,gold,.36)
-  tile(s,377,134,16,30,"→",14,gold,nil,nil,nil,Enum.Font.GothamBold)
-  local st3=tile(s,394,134,174,30,"3. SELL (+"..exPct.."% EXTRA SC)",9,emerald,"0a261a",nil,.14,Enum.Font.GothamBold,6)
-  stroke(st3,emerald,.30)
+  -- Two tabs: SELL COFFEE (+25%) and COFFEE VAULT (SAFE)
+  local activeTab="sell"
+  local showAllPrices=false
+  local showAllVault=false
+  local sellPage=Instance.new("Frame",s)
+  sellPage.Position=UDim2.fromOffset(0,174) sellPage.Size=UDim2.fromOffset(598,444)
+  sellPage.BackgroundTransparency=1 sellPage.BorderSizePixel=0
+  local vaultPage=Instance.new("Frame",s)
+  vaultPage.Position=UDim2.fromOffset(0,174) vaultPage.Size=UDim2.fromOffset(598,444)
+  vaultPage.BackgroundTransparency=1 vaultPage.BorderSizePixel=0 vaultPage.Visible=false
 
-  -- Big action buttons: live roast profit preview + sell all
-  local step1Btn=tile(s,32,172,262,50,"NO BEANS TO UPGRADE YET",11,gold,"2b1e0a",function()
-   remote:FireServer("RoastExchangeVault","ProcessAll")
+  local refreshExchange
+  local sellTabBtn=tile(s,32,134,262,34,"SELL COFFEE (+"..exPct.."% SC)",12,emerald,"0a2e1e",function()
+   activeTab="sell" sellPage.Visible=true vaultPage.Visible=false
+   if refreshExchange then refreshExchange() end
   end,.10,Enum.Font.GothamBold,8)
-  step1Btn:SetAttribute("DynamicStyle",true)
-  step1Btn.TextWrapped=true
-  local s1St=stroke(step1Btn,gold,.16)
-  s1St.Thickness=1.5
-  accent(step1Btn,0,6,4,38,gold,.06)
+  sellTabBtn:SetAttribute("DynamicStyle",true)
+  local sellTabSt=stroke(sellTabBtn,emerald,.18)
 
-  local step2Btn=tile(s,306,172,262,50,"NOTHING TO SELL YET",13,emerald,"0a2e1e",function()
+  local vaultTabBtn=tile(s,306,134,262,34,"COFFEE VAULT (SAFE)",12,gold,"261d0f",function()
+   activeTab="vault" sellPage.Visible=false vaultPage.Visible=true
+   if refreshExchange then refreshExchange() end
+  end,.16,Enum.Font.GothamBold,8)
+  vaultTabBtn:SetAttribute("DynamicStyle",true)
+  local vaultTabSt=stroke(vaultTabBtn,gold,.40)
+
+  -- === SELL TAB ===
+  local sellAllBtn=tile(sellPage,32,0,536,48,"NOTHING TO SELL YET",14,emerald,"0a2e1e",function()
    remote:FireServer("SellExchangeVault","All")
   end,.08,Enum.Font.GothamBold,8)
-  step2Btn:SetAttribute("DynamicStyle",true)
-  step2Btn.TextWrapped=true
-  local s2St=stroke(step2Btn,emerald,.12)
-  s2St.Thickness=1.7
-  accent(step2Btn,0,6,4,38,emerald,.04)
+  sellAllBtn:SetAttribute("DynamicStyle",true)
+  stroke(sellAllBtn,emerald,.12).Thickness=1.7
+  accent(sellAllBtn,0,6,4,36,emerald,.04)
 
-  local showAllPrices=false
-  local tipLbl=tile(s,32,228,378,26,"Sell ONE item below, or tap SELL ALL!",11,ice,nil,nil,nil,Enum.Font.GothamBold)
+  local tipLbl=tile(sellPage,32,54,378,24,"Process beans on your SHIP, then sell any form here!",10,ice,nil,nil,nil,Enum.Font.GothamBold)
   tipLbl.TextXAlignment=Enum.TextXAlignment.Left
   tipLbl.TextTruncate=Enum.TextTruncate.AtEnd
-  local refreshExchange
-  local showAllBtn=tile(s,416,228,152,26,"Show All Prices",11,ivory,glass,function()
+  local showAllBtn=tile(sellPage,416,54,152,24,"Show All Prices",11,ivory,glass,function()
    showAllPrices=not showAllPrices
    if refreshExchange then refreshExchange() end
   end,.32,Enum.Font.GothamBold,6)
   showAllBtn:SetAttribute("DynamicStyle",true)
 
-  local exScroll=Instance.new("ScrollingFrame",s)
-  exScroll.Position=UDim2.fromOffset(28,259) exScroll.Size=UDim2.fromOffset(548,353)
+  local exScroll=Instance.new("ScrollingFrame",sellPage)
+  exScroll.Position=UDim2.fromOffset(28,84) exScroll.Size=UDim2.fromOffset(548,354)
   exScroll.ScrollBarThickness=5 exScroll.ScrollBarImageColor3=C(emerald) exScroll.ScrollBarImageTransparency=.28
   exScroll.BackgroundTransparency=1 exScroll.BorderSizePixel=0
   addScrollPadding(exScroll,4)
@@ -1497,20 +1501,57 @@ return function(signal,life,freeze,canResume)
   exListLayout.SortOrder=Enum.SortOrder.LayoutOrder
   exListLayout.Padding=UDim.new(0,6)
 
-  local emptyHint=tile(exScroll,0,0,530,96,"No beans or ore to sell yet!\nTap 'Show All Prices' to check payouts,\nor mine coffee on NOVA-9 & JAVA-7!",14,ivory,"0b1b26",nil,.20,Enum.Font.GothamBold,8)
+  local emptyHint=tile(exScroll,0,0,530,96,"No beans or ore to sell yet!\nRoast, grind & infuse coffee aboard your SHIP,\nthen bring it here for +"..exPct.."% Space Credits!",13,ivory,"0b1b26",nil,.20,Enum.Font.GothamBold,8)
   emptyHint.LayoutOrder=0
   emptyHint.TextWrapped=true
   stroke(emptyHint,ice,.52)
 
+  -- === VAULT TAB ===
+  local bagStat=tile(vaultPage,32,0,262,28,"BAG: 0.0 / "..bagCap.." kg",11,ice,"0d1e2b",nil,.14,Enum.Font.GothamBold,6)
+  stroke(bagStat,ice,.38)
+  local vaultStat=tile(vaultPage,306,0,262,28,"VAULT: 0.00 kg (SAFE ON DEATH)",10,gold,"261d0f",nil,.14,Enum.Font.GothamBold,6)
+  stroke(vaultStat,gold,.32)
+
+  local depAllBtn=tile(vaultPage,32,34,262,42,"STORE ALL BAG → VAULT",11,gold,"2b1e0a",function()
+   remote:FireServer("VaultDepositAll")
+  end,.10,Enum.Font.GothamBold,8)
+  depAllBtn:SetAttribute("DynamicStyle",true)
+  stroke(depAllBtn,gold,.20)
+
+  local wdAllBtn=tile(vaultPage,306,34,262,42,"TAKE VAULT → BAG (MAX "..bagCap.." kg)",10,ice,"0f2b38",function()
+   remote:FireServer("VaultWithdrawAll")
+  end,.10,Enum.Font.GothamBold,8)
+  wdAllBtn:SetAttribute("DynamicStyle",true)
+  stroke(wdAllBtn,ice,.20)
+
+  local vTipLbl=tile(vaultPage,32,80,378,22,"Coffee Vault works like Orbit Bank — 100% safe on death!",10,emerald,nil,nil,nil,Enum.Font.GothamBold)
+  vTipLbl.TextXAlignment=Enum.TextXAlignment.Left
+  local vShowBtn=tile(vaultPage,416,80,152,22,"Show Empty (0)",10,ivory,glass,function()
+   showAllVault=not showAllVault
+   if refreshExchange then refreshExchange() end
+  end,.32,Enum.Font.GothamBold,6)
+  vShowBtn:SetAttribute("DynamicStyle",true)
+
+  local vScroll=Instance.new("ScrollingFrame",vaultPage)
+  vScroll.Position=UDim2.fromOffset(28,106) vScroll.Size=UDim2.fromOffset(548,332)
+  vScroll.ScrollBarThickness=5 vScroll.ScrollBarImageColor3=C(gold) vScroll.ScrollBarImageTransparency=.28
+  vScroll.BackgroundTransparency=1 vScroll.BorderSizePixel=0
+  addScrollPadding(vScroll,4)
+  local vListLayout=Instance.new("UIListLayout",vScroll)
+  vListLayout.SortOrder=Enum.SortOrder.LayoutOrder
+  vListLayout.Padding=UDim.new(0,6)
+
+  local vEmptyHint=tile(vScroll,0,0,530,86,"Nothing in your bag or Coffee Vault yet.\nMine ore & coffee beans, then store them safely here!",13,ivory,"0b1b26",nil,.20,Enum.Font.GothamBold,8)
+  vEmptyHint.LayoutOrder=0
+  vEmptyHint.TextWrapped=true
+  stroke(vEmptyHint,gold,.44)
+
   local exItems={}
-  local baseByKey={}
   for _,comm in ipairs(catalog.commodities or {}) do
    table.insert(exItems,{key=comm.key,unit=comm.unit,base=comm.sell,isGrade=false})
-   baseByKey[comm.key]={base=comm.sell,isGrade=false}
   end
   for _,grade in ipairs(catalog.coffeeGrades or {}) do
    table.insert(exItems,{key=grade.key,unit="g",base=grade.sellPerKg,isGrade=true})
-   baseByKey[grade.key]={base=grade.sellPerKg,isGrade=true}
   end
 
   local function combinedQty(key)
@@ -1522,33 +1563,12 @@ return function(signal,life,freeze,canResume)
    if tMult~=1 then earned=math.ceil(earned*tMult) end
    return earned
   end
-  local function itemVal(key,qty,tMult)
-   local info=baseByKey[key]
-   if not info or qty<=0 then return 0 end
-   return linePayout(info.isGrade and ((qty/1000)*info.base) or (qty*info.base),tMult)
-  end
-  local function calcRoastProfit(tMult)
-   local before,after,convertible=0,0,0
-   for _,chain in ipairs(ROAST_CHAINS) do
-    local k1,k2,k3,k4=chain.keys[1],chain.keys[2],chain.keys[3],chain.keys[4]
-    local q1,q2,q3=combinedQty(k1),combinedQty(k2),combinedQty(k3)
-    if q1>0 or q2>0 or q3>0 then
-     before+=itemVal(k1,q1,tMult)+itemVal(k2,q2,tMult)+itemVal(k3,q3,tMult)
-     local roastedOut=chain.gram and math.floor(q1/10) or q1
-     local leftoverRaw=chain.gram and (q1-roastedOut*10) or 0
-     local infusedTotal=roastedOut+q2+q3
-     convertible+=q1+q2+q3
-     after+=itemVal(k1,leftoverRaw,tMult)+itemVal(k4,infusedTotal,tMult)
-    end
-   end
-   return math.max(0,after-before),convertible
-  end
 
-  local exCards,exJobs={},{}
+  local exCards,vCards,exJobs={},{},{}
   for idx,entry in ipairs(exItems) do
    local meta=FRIENDLY_EX[entry.key] or {name=entry.key,origin="SHOP",col=amber}
    local card=Instance.new("Frame",exScroll)
-   card.LayoutOrder=idx -- Stable order so cards never jump mid-click
+   card.LayoutOrder=idx
    card.Size=UDim2.fromOffset(530,64)
    card.BackgroundColor3=C("0d1d29") card.BackgroundTransparency=.14 card.BorderSizePixel=0
    Instance.new("UICorner",card).CornerRadius=UDim.new(0,10)
@@ -1569,13 +1589,38 @@ return function(signal,life,freeze,canResume)
    sellOneBtn:SetAttribute("DynamicStyle",true)
    local sellSt=stroke(sellOneBtn,emerald,.28)
    table.insert(exCards,{entry=entry,meta=meta,card=card,stroke=cst,info=infoLbl,btn=sellOneBtn,btnStroke=sellSt})
+
+   local vc=Instance.new("Frame",vScroll)
+   vc.LayoutOrder=idx
+   vc.Size=UDim2.fromOffset(530,58)
+   vc.BackgroundColor3=C("0d1d29") vc.BackgroundTransparency=.14 vc.BorderSizePixel=0
+   Instance.new("UICorner",vc).CornerRadius=UDim.new(0,10)
+   local vst=stroke(vc,meta.col,.42)
+   accent(vc,0,8,4,42,meta.col,.10)
+   local vnm=tile(vc,14,7,270,21,meta.name,13,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   vnm.TextXAlignment=Enum.TextXAlignment.Left vnm.TextTruncate=Enum.TextTruncate.AtEnd
+   local vInfo=tile(vc,14,31,326,18,"",10,ice,nil,nil,nil,Enum.Font.GothamMedium)
+   vInfo.TextXAlignment=Enum.TextXAlignment.Left vInfo.TextTruncate=Enum.TextTruncate.AtEnd
+   local stBtn=tile(vc,348,11,82,36,"STORE",11,gold,"2b1e0a",function()
+    if (tonumber(player:GetAttribute(entry.key)) or 0)<=0 then return end
+    remote:FireServer("VaultDepositItem",entry.key,"All")
+   end,.10,Enum.Font.GothamBold,6)
+   stBtn:SetAttribute("DynamicStyle",true)
+   local stBSt=stroke(stBtn,gold,.26)
+   local tkBtn=tile(vc,438,11,82,36,"TAKE",11,ice,"0f2b38",function()
+    if (tonumber(player:GetAttribute("Vault_"..entry.key)) or 0)<=0 then return end
+    remote:FireServer("VaultWithdrawItem",entry.key,"All")
+   end,.10,Enum.Font.GothamBold,6)
+   tkBtn:SetAttribute("DynamicStyle",true)
+   local tkBSt=stroke(tkBtn,ice,.26)
+   table.insert(vCards,{entry=entry,meta=meta,card=vc,stroke=vst,info=vInfo,storeBtn=stBtn,storeSt=stBSt,takeBtn=tkBtn,takeSt=tkBSt})
   end
   ctx.queuePreviews(exJobs,ctx.bumpGen())
 
-  local exStatusCard=tile(s,32,620,536,56,"",13,ivory,"081620",nil,.14,Enum.Font.GothamBold,8)
+  local exStatusCard=tile(s,32,624,536,52,"",13,ivory,"081620",nil,.14,Enum.Font.GothamBold,8)
   stroke(exStatusCard,ice,.44)
-  accent(exStatusCard,0,8,4,40,ice,.18)
-  local exStatusLbl=tile(exStatusCard,16,4,504,48,"Tap MAKE SUPER COFFEE, then tap SELL!",14,gold,nil,nil,nil,Enum.Font.GothamBold)
+  accent(exStatusCard,0,8,4,36,ice,.18)
+  local exStatusLbl=tile(exStatusCard,16,4,504,44,"Sell processed coffee from your ship, or store safely in Vault!",12,gold,nil,nil,nil,Enum.Font.GothamBold)
   exStatusLbl.TextWrapped=true
   local customMsgUntil=0
 
@@ -1583,7 +1628,7 @@ return function(signal,life,freeze,canResume)
    if type(msg)~="string" or msg=="" then return end
    local low=string.lower(msg)
    local isHardErr=string.find(low,"invalid",1,true) or string.find(low,"unavailable",1,true) or string.find(low,"error",1,true) or string.find(low,"fail",1,true)
-   local isWarn=string.find(low,"don't",1,true) or string.find(low,"no coffee",1,true) or string.find(low,"nothing",1,true) or string.find(low,"visit",1,true) or string.find(low,"need ",1,true) or string.find(low,"insufficient",1,true)
+   local isWarn=string.find(low,"don't",1,true) or string.find(low,"full",1,true) or string.find(low,"nothing",1,true) or string.find(low,"visit",1,true) or string.find(low,"only be roasted",1,true) or string.find(low,"no ",1,true)
    local col=isHardErr and crimson or (isWarn and amber or emerald)
    customMsgUntil=os.clock()+4.5
    exStatusLbl.Text=msg
@@ -1596,20 +1641,32 @@ return function(signal,life,freeze,canResume)
   refreshExchange=function()
    local coins=math.floor(tonumber(player:GetAttribute("Credits")) or 0)
    coinPill.Text="Space Credits: "..tostring(coins)
+   sellTabBtn.BackgroundTransparency=activeTab=="sell" and .06 or .45
+   sellTabSt.Transparency=activeTab=="sell" and .08 or .62
+   vaultTabBtn.BackgroundTransparency=activeTab=="vault" and .06 or .45
+   vaultTabSt.Transparency=activeTab=="vault" and .08 or .62
+
    local titanOn=isTitanBonusActive()
    local tMult=titanOn and titanMult or 1
    local totalPayout,ownedRows,visibleCount=0,0,0
-   for _,c in ipairs(exCards) do
+   local bagTotalKg,vaultTotalKg,vVisibleCount=0,0,0
+
+   for i,c in ipairs(exCards) do
     local e=c.entry
-    local tot=combinedQty(e.key)
+    local bagQ=tonumber(player:GetAttribute(e.key)) or 0
+    local vaultQ=tonumber(player:GetAttribute("Vault_"..e.key)) or 0
+    local tot=bagQ+vaultQ
+    bagTotalKg+=e.isGrade and (bagQ/1000) or bagQ
+    vaultTotalKg+=e.isGrade and (vaultQ/1000) or vaultQ
+
     local val=0
     local unitPrice=linePayout(e.base,tMult)
     if e.isGrade then
      if tot>0 then val=linePayout((tot/1000)*e.base,tMult) end
-     c.info.Text=tot>0 and string.format("HAVE: %s • %d SC/kg",fmtGrams(tot),unitPrice) or string.format("%d SC/kg (+%d%%)",unitPrice,exPct)
+     c.info.Text=tot>0 and string.format("BAG %s + VAULT %s • %d SC/kg",fmtGrams(bagQ),fmtGrams(vaultQ),unitPrice) or string.format("%d SC/kg (+%d%%)",unitPrice,exPct)
     else
      if tot>0 then val=linePayout(tot*e.base,tMult) end
-     c.info.Text=tot>0 and string.format("HAVE: %d %s • %d SC/%s",tot,e.unit,unitPrice,e.unit) or string.format("%d SC/%s (+%d%%)",unitPrice,e.unit,exPct)
+     c.info.Text=tot>0 and string.format("BAG %d + VAULT %d %s • %d SC/%s",bagQ,vaultQ,e.unit,unitPrice,e.unit) or string.format("%d SC/%s (+%d%%)",unitPrice,e.unit,exPct)
     end
     totalPayout+=val
     local show=(tot>0) or showAllPrices
@@ -1618,26 +1675,38 @@ return function(signal,life,freeze,canResume)
     if tot>0 then
      ownedRows+=1
      c.card.BackgroundColor3=C("0e2530")
-     c.stroke.Color=C(c.meta.col)
-     c.stroke.Transparency=.20
+     c.stroke.Color=C(c.meta.col) c.stroke.Transparency=.20
      c.info.TextColor3=C(emerald)
-     c.btn.Text=string.format("SELL (+%d Space Credits)",val)
-     c.btn.TextSize=val>=10000 and 10 or 11
+     c.btn.Text=string.format("SELL (+%d SC)",val)
+     c.btn.TextSize=val>=10000 and 10 or 12
      c.btn.TextColor3=C(emerald)
      c.btn.BackgroundColor3=C("0f3b26")
      c.btnStroke.Color=C(emerald) c.btnStroke.Transparency=.14
     else
      c.card.BackgroundColor3=C("0a151e")
-     c.stroke.Color=C("384e5e")
-     c.stroke.Transparency=.68
+     c.stroke.Color=C("384e5e") c.stroke.Transparency=.68
      c.info.TextColor3=C("76909e")
-     c.btn.Text="NONE"
-     c.btn.TextSize=12
+     c.btn.Text="NONE" c.btn.TextSize=12
      c.btn.TextColor3=C("6a8290")
      c.btn.BackgroundColor3=C("0a141c")
      c.btnStroke.Color=C("3a4e5c") c.btnStroke.Transparency=.70
     end
+
+    local vc=vCards[i]
+    local vShow=(tot>0) or showAllVault
+    vc.card.Visible=vShow
+    if vShow then vVisibleCount+=1 end
+    local bagTxt=e.isGrade and fmtGrams(bagQ) or (tostring(bagQ).." "..e.unit)
+    local vaultTxt=e.isGrade and fmtGrams(vaultQ) or (tostring(vaultQ).." "..e.unit)
+    vc.info.Text=string.format("BAG: %s   •   VAULT: %s",bagTxt,vaultTxt)
+    vc.storeBtn.TextColor3=C(bagQ>0 and gold or "6a8290")
+    vc.storeSt.Color=C(bagQ>0 and gold or "3a4e5c")
+    vc.storeSt.Transparency=bagQ>0 and .18 or .72
+    vc.takeBtn.TextColor3=C(vaultQ>0 and ice or "6a8290")
+    vc.takeSt.Color=C(vaultQ>0 and ice or "3a4e5c")
+    vc.takeSt.Transparency=vaultQ>0 and .18 or .72
    end
+
    local showEmpty=(not showAllPrices and ownedRows==0)
    emptyHint.Visible=showEmpty
    exScroll.CanvasSize=UDim2.fromOffset(0,(showEmpty and 106 or 0)+visibleCount*70+10)
@@ -1645,31 +1714,25 @@ return function(signal,life,freeze,canResume)
    showAllBtn.TextColor3=C(showAllPrices and gold or ivory)
    stroke(showAllBtn,showAllPrices and gold or ice,showAllPrices and .24 or .62)
 
-   local extraProfit,convertible=calcRoastProfit(tMult)
-   if extraProfit>0 then
-    step1Btn.Text=string.format("MAKE SUPER COFFEE!\n(+%d EXTRA SC)",extraProfit)
-    step1Btn.TextColor3=C(gold)
-    s1St.Color=C(gold) s1St.Transparency=.08
-   elseif convertible>0 then
-    step1Btn.Text="MAKE SUPER COFFEE! (FREE)"
-    step1Btn.TextColor3=C(gold)
-    s1St.Color=C(gold) s1St.Transparency=.22
-   else
-    step1Btn.Text="NO BEANS TO UPGRADE YET"
-    step1Btn.TextColor3=C("a89882")
-    s1St.Color=C("5c5244") s1St.Transparency=.62
-   end
-   step2Btn.Text=totalPayout>0 and string.format("SELL ALL (+%d Space Credits)",totalPayout) or "NOTHING TO SELL YET"
-   step2Btn.TextColor3=C(totalPayout>0 and emerald or "8ca0b0")
+   local vShowEmpty=(not showAllVault and vVisibleCount==0)
+   vEmptyHint.Visible=vShowEmpty
+   vScroll.CanvasSize=UDim2.fromOffset(0,(vShowEmpty and 96 or 0)+vVisibleCount*64+10)
+   vShowBtn.Text=showAllVault and "Hide Empty (0)" or "Show All Items"
+   bagStat.Text=string.format("BAG: %.1f / %d kg",bagTotalKg,bagCap)
+   bagStat.TextColor3=C(bagTotalKg>=bagCap-0.01 and crimson or (bagTotalKg>=bagCap*0.8 and amber or ice))
+   vaultStat.Text=string.format("VAULT: %.2f kg (SAFE ON DEATH)",vaultTotalKg)
+
+   sellAllBtn.Text=totalPayout>0 and string.format("SELL ALL (+%d Space Credits)",totalPayout) or "NOTHING TO SELL YET"
+   sellAllBtn.TextColor3=C(totalPayout>0 and emerald or "8ca0b0")
    if os.clock()>=customMsgUntil then
-    if extraProfit>0 then
-     exStatusLbl.Text=string.format("Tip: Tap MAKE SUPER COFFEE first for +%d extra Space Credits!",extraProfit)
+    if activeTab=="vault" then
+     exStatusLbl.Text="Items in Coffee Vault are 100% protected if you die (like Orbit Bank)."
      exStatusLbl.TextColor3=C(gold)
     elseif ownedRows>0 then
-     exStatusLbl.Text=string.format("You have %d item%s ready! Sell one or tap SELL ALL (+%d%% bonus)!",ownedRows,ownedRows==1 and "" or "s",exPct)
+     exStatusLbl.Text=string.format("Ready to sell %d item%s (+%d%% bonus)! Process beans on your SHIP for max value.",ownedRows,ownedRows==1 and "" or "s",exPct)
      exStatusLbl.TextColor3=C(emerald)
     else
-     exStatusLbl.Text="Mine coffee beans on NOVA-9 or JAVA-7, then bring them here for +"..exPct.."% extra Space Credits!"
+     exStatusLbl.Text="Roast, grind & infuse coffee aboard your SHIP, then sell it here (+25% SC)!"
      exStatusLbl.TextColor3=C(ivory)
     end
    end
@@ -2639,20 +2702,14 @@ return function(signal,life,freeze,canResume)
   local coinPill=tile(s,362,94,206,34,"Space Credits: 0",14,gold,"261d0f",nil,.12,Enum.Font.GothamBold,8)
   stroke(coinPill,gold,.26)
 
-  local roastBtn=tile(s,32,138,262,50,"ILLEGAL OVER-ROAST ALL\n(FREE • 10:1 BEANS)",11,bmAlt,"220b30",function()
-   remote:FireServer("RoastBlackMarket")
-  end,.10,Enum.Font.GothamBold,8)
-  roastBtn:SetAttribute("DynamicStyle",true) roastBtn.TextWrapped=true
-  stroke(roastBtn,bmAlt,.18)
-
-  local sellAllBtn=tile(s,306,138,262,50,"NOTHING TO SELL YET",13,emerald,"0a2e1e",function()
+  local sellAllBtn=tile(s,32,138,536,50,"NOTHING TO SELL YET",14,emerald,"0a2e1e",function()
    remote:FireServer("SellBlackMarketAll")
   end,.08,Enum.Font.GothamBold,8)
   sellAllBtn:SetAttribute("DynamicStyle",true) sellAllBtn.TextWrapped=true
   stroke(sellAllBtn,emerald,.14)
 
   local showAll=false
-  local tipLbl=tile(s,32,196,378,24,"Sells Vault + Bag for +"..bmPct.."% extra Space Credits!",11,ice,nil,nil,nil,Enum.Font.GothamBold)
+  local tipLbl=tile(s,32,196,378,24,"Process beans on your ship • +"..bmPct.."% Black Market Bonus!",11,ice,nil,nil,nil,Enum.Font.GothamBold)
   tipLbl.TextXAlignment=Enum.TextXAlignment.Left
   local refreshFence
   local toggleBtn=tile(s,416,196,152,24,"Show All Prices",11,ivory,glass,function()
