@@ -118,10 +118,11 @@ return function(yard,p,lit,sign,signal)
   box.Name="Salvage "..i
   end
   local instructions={
-   "Press B on deck to build! 1-9 picks a slot, E opens all blocks, Right-Click deletes, and R rotates!",
-   "Connect 1x1 Pipes from your Cockpit or Cargo Pod to your Roaster, Grinder, and Drills!",
-   "Mine 5 planets: NOVA-9 (Alba), JAVA-7 (Java, fresh air), CRYO-4 (Cryo), PYRO-X (Pyro), and giant AETHER-9 (Aether, fresh air)!",
-   "Rumor says smugglers built the OBSIDIAN RIFT Black Market 112,000 SU north! Press [N] in your ship to lock Nav!",
+   "Press B on deck to build! 1-9 picks a slot, E opens all blocks, Right-Click deletes, and R rotates! Hold Shift to Sprint & Ctrl/C to Crouch.",
+   "Visit the Mining Shop for personal gear (Pickaxes & Suits, Tiers I–IV) and the Parts Shop for ship parts (Tiers I–IV)!",
+   "Mine Tier I–IV planets: NOVA-9 & JAVA-7 (Tier I, JAVA-7 fresh air), CRYO-4 (Tier II), PYRO-X (Tier III), and AETHER-9 (Tier IV, fresh air)!",
+   "Rumor says smugglers built the OBSIDIAN RIFT Black Market 112,000 SU north — Tier V Void Gear & Parts (+65% SC)! Press [N] in your ship to lock Nav!",
+   "Connect 1x1 Pipes from your Cockpit or Cargo Pod to your Roaster, Grinder, and Drills — upgrade them up to Tier V!",
    "Use Slots 1-4 at your bay terminal to save 4 ships. Click UNLOCK TO EDIT anytime!",
    "Press C in Build Mode to wire buttons, seats, and sensors to Doors, Ramps, and Lights!",
    "Visit Aetheria Orbital Yard for big 15x11x21 bays and Titan Bay 17 (25x15x35 +25% sales)!",

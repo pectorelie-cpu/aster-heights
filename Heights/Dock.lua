@@ -116,15 +116,29 @@ local FALLBACK_BLOCKS={
  {id=147,name="Quantum Singularity Extractor",cat="Industry",sx=2,sy=2,sz=3,role="drill",conveyor=true,mass=22.0,accent="c6a4ff"},
  {id=148,name="Hyper-Ion Drive",cat="Propulsion",sx=2,sy=2,sz=2,role="engine",maxSpeed=450,mass=10.0,accent="84f5ed"},
  {id=149,name="Nova Antimatter Thruster",cat="Propulsion",sx=3,sy=3,sz=3,role="engine",maxSpeed=520,mass=24.0,accent="c6a4ff"},
- {id=150,name="Phantom Smuggler Drive",cat="Propulsion",sx=2,sy=2,sz=2,role="engine",conveyor=true,maxSpeed=680,mass=14.0,accent="c6a4ff"},
- {id=151,name="Rift Warp Core",cat="Propulsion",sx=3,sy=2,sz=3,role="engine",conveyor=true,maxSpeed=960,mass=28.0,accent="ff4d6d"},
- {id=152,name="Contraband Void Drill",cat="Industry",sx=2,sy=2,sz=3,role="drill",conveyor=true,mass=24.0,accent="ff4d6d"},
- {id=153,name="Smuggler Stealth Hold",cat="Industry",sx=3,sy=2,sz=3,role="cargo",conveyor=true,isStorage=true,cargo=900,mass=18.0,accent="c6a4ff"},
- {id=154,name="Overclocked Void Reactor",cat="Power",sx=2,sy=2,sz=2,role="generator",conveyor=true,mass=16.0,accent="ff4d6d"},
- {id=155,name="Black-Market Railcannon",cat="Weapons",sx=2,sy=2,sz=3,role="weapon",conveyor=true,mass=20.0,accent="ff4d6d"},
+ {id=150,name="Phantom Smuggler Drive",cat="Propulsion",sx=2,sy=2,sz=2,role="engine",conveyor=true,maxSpeed=680,mass=14.0,tier=4,price=95000,blackMarketOnly=true,accent="c6a4ff"},
+ {id=151,name="Rift Warp Core",cat="Propulsion",sx=3,sy=2,sz=3,role="engine",conveyor=true,maxSpeed=960,mass=28.0,tier=5,price=220000,blackMarketOnly=true,accent="ff4d6d"},
+ {id=152,name="Contraband Void Drill",cat="Industry",sx=2,sy=2,sz=3,role="drill",conveyor=true,drillYield=18,miningTier=5,beanBonus=2.25,mass=16.0,tier=5,price=125000,blackMarketOnly=true,accent="ff4d6d"},
+ {id=153,name="Smuggler Stealth Hold",cat="Industry",sx=3,sy=2,sz=3,role="cargo",conveyor=true,isStorage=true,cargo=1200,mass=24.0,tier=5,price=85000,blackMarketOnly=true,accent="c6a4ff"},
+ {id=154,name="Overclocked Void Reactor",cat="Power",sx=2,sy=2,sz=2,role="generator",conveyor=true,energy=1200,genRate=800,powerGen=800,mass=14.0,tier=5,price=90000,blackMarketOnly=true,accent="ff4d6d"},
+ {id=155,name="Black-Market Railcannon",cat="Weapons",sx=2,sy=2,sz=3,role="weapon",conveyor=true,damage=280,mass=18.0,tier=5,price=140000,blackMarketOnly=true,accent="ff4d6d"},
+ {id=156,name="Roaster III",cat="Industry",sx=2,sy=2,sz=1,role="roaster",conveyor=true,batch=6,mass=8.0,tier=3,price=28000,accent="ffb971"},
+ {id=157,name="Roaster IV",cat="Industry",sx=2,sy=2,sz=2,role="roaster",conveyor=true,batch=12,mass=10.5,tier=4,price=58000,accent="ffb971"},
+ {id=158,name="Roaster V",cat="Industry",sx=3,sy=2,sz=2,role="roaster",conveyor=true,batch=25,mass=14.0,tier=5,price=120000,accent="ff6758"},
+ {id=159,name="Infuser III",cat="Industry",sx=2,sy=2,sz=1,role="infuser",conveyor=true,batch=6,mass=8.5,tier=3,price=36000,accent="c6a4ff"},
+ {id=160,name="Infuser IV",cat="Industry",sx=2,sy=2,sz=2,role="infuser",conveyor=true,batch=12,mass=11.0,tier=4,price=74000,accent="c6a4ff"},
+ {id=161,name="Infuser V",cat="Industry",sx=3,sy=2,sz=2,role="infuser",conveyor=true,batch=25,mass=15.0,tier=5,price=155000,accent="ff6758"},
+ {id=162,name="Battery IV",cat="Power",sx=2,sy=2,sz=2,role="battery",energy=2400,mass=12.0,tier=4,price=32000,accent="66e896"},
+ {id=163,name="O2 Tank III",cat="Life",sx=2,sy=2,sz=1,role="o2",conveyor=true,o2=750,mass=9.0,tier=3,price=18500,accent="7ec8e3"},
+ {id=164,name="O2 Tank IV",cat="Life",sx=2,sy=2,sz=2,role="o2",conveyor=true,o2=1500,mass=12.5,tier=4,price=42000,accent="7ec8e3"},
+ {id=165,name="Fuel Tank III",cat="Life",sx=2,sy=2,sz=1,role="fuel",conveyor=true,fuel=550,mass=9.0,tier=3,price=22000,accent="ffb967"},
+ {id=166,name="Fuel Tank IV",cat="Life",sx=2,sy=2,sz=2,role="fuel",conveyor=true,fuel=1200,mass=12.5,tier=4,price=48000,accent="ffb967"},
+ {id=167,name="Shield III",cat="Weapons",sx=2,sy=2,sz=2,role="shield",shield=0.50,mass=16.0,tier=3,price=58000,accent="c6a4ff"},
+ {id=168,name="Shield IV",cat="Weapons",sx=2,sy=2,sz=2,role="shield",shield=0.65,mass=20.0,tier=4,price=95000,accent="c6a4ff"},
+ {id=169,name="Shield V",cat="Weapons",sx=3,sy=2,sz=3,role="shield",shield=0.85,mass=26.0,tier=5,price=165000,accent="ff6758"},
 }
 
-local MAX_BLOCK_ID=155
+local MAX_BLOCK_ID=169
 
 -- 9 friendly, kid-readable category tabs for the E ship build menu (all 155 blocks)
 local ESSENTIALS_IDS={2,3,4,5,1,7,6,8,9,101,102,104,143,148,149,11,10,16,15,12,13,14,17}
@@ -311,10 +325,25 @@ local FRIENDLY_DESCS={
  -- Black Market 150..155
  [150]="Smuggled 680 SU/s drive!",
  [151]="Rogue 960 SU/s engine!",
- [152]="Deep-core abyss drill!",
- [153]="Huge stealth cargo hold!",
- [154]="Dark-matter power core!",
+ [152]="Tier V void drill (18x)!",
+ [153]="Stealth hold (1200 kg)!",
+ [154]="Void core (+800/s, 1200)!",
  [155]="Heavy obsidian cannon!",
+ -- Tier III–V Industry, Power, Life & Shields 156..169
+ [156]="Roasts 6 batches/tick!",
+ [157]="Roasts 12 batches/tick!",
+ [158]="Apex 25-batch roaster!",
+ [159]="Brews 6 batches/tick!",
+ [160]="Brews 12 batches/tick!",
+ [161]="Apex 25-batch infuser!",
+ [162]="Huge 2400 kWh bank!",
+ [163]="Big 750s O2 tank!",
+ [164]="Mega 1500s O2 vault!",
+ [165]="Big 550u fuel tank!",
+ [166]="Mega 1200u fuel vault!",
+ [167]="Blocks 50% hit DMG!",
+ [168]="Blocks 65% hit DMG!",
+ [169]="Blocks 85% hit DMG!",
 }
 
 local function friendlyDesc(spec)
@@ -705,6 +734,38 @@ local function buildNewBlockPreview(wm,kind)
   pvCyl(wm,3.6,1.1,0,0,-1.2,steel,M.Metal,"Z")
   pvCyl(wm,.22,1.6,0,0,-1.4,crimson,M.Neon,"Z")
   pvCyl(wm,.22,1.6,0,0,-2.2,violet,M.Neon,"Z")
+ elseif kind>=156 and kind<=158 then
+  pvPart(wm,3.4,2.4,2.4,0,-.1,0,dark,M.Metal)
+  pvCyl(wm,2.6,2.1,0,.1,0,copper,M.Metal,"Z")
+  pvCyl(wm,.24,2.3,0,.1,-.55,amber,M.Neon,"Z")
+  pvCyl(wm,.24,2.3,0,.1,.55,kind==158 and crimson or brass,M.Neon,"Z")
+ elseif kind>=159 and kind<=161 then
+  pvPart(wm,3.4,2.4,2.4,0,-.1,0,dark,M.Metal)
+  pvCyl(wm,2.4,1.2,-.75,.1,0,copper,M.Metal,"Y")
+  pvCyl(wm,2.4,1.2,.75,.1,0,copper,M.Metal,"Y")
+  pvCyl(wm,2.2,.65,0,.2,-.75,kind==161 and crimson or violet,M.Neon,"Y")
+ elseif kind==162 then
+  pvPart(wm,3.4,2.6,2.8,0,0,0,dark,M.Metal)
+  for _,sx in {-.95,0,.95} do
+   pvCyl(wm,2.1,.72,sx,0,0,emerald,M.Neon,"Y")
+  end
+ elseif kind==163 or kind==164 then
+  pvPart(wm,3.2,.3,2.4,0,-1.2,0,dark,M.Metal)
+  for _,sx in {-.8,.8} do
+   pvCyl(wm,2.5,1.25,sx,0,0,cyan,M.Metal,"Y")
+   pvCyl(wm,.24,1.34,sx,.2,0,"f0fbff",M.Neon,"Y")
+  end
+ elseif kind==165 or kind==166 then
+  pvPart(wm,3.2,.3,2.4,0,-1.2,0,dark,M.Metal)
+  for _,sx in {-.8,.8} do
+   pvCyl(wm,2.5,1.25,sx,0,0,amber,M.Metal,"Y")
+   pvCyl(wm,.24,1.34,sx,.2,0,dark,M.Metal,"Y")
+  end
+ elseif kind>=167 and kind<=169 then
+  pvCyl(wm,.45,2.8,0,-1.05,0,slate,M.Metal,"Y")
+  pvCyl(wm,.45,2.8,0,1.05,0,slate,M.Metal,"Y")
+  pvBall(wm,1.45,0,0,0,kind==169 and crimson or violet,M.Neon)
+  pvCyl(wm,.2,2.4,0,0,0,cyan,M.Neon,"Y")
  end
 end
 
@@ -723,7 +784,7 @@ local function buildBlockPreview(vp,kind,spec)
  wm.Name="PreviewModel"
  local accent=(spec and spec.accent) or ice
 
- if kind>=143 and kind<=155 then
+ if kind>=143 and kind<=169 then
   if CB and CB.renderPreview then
    local okP=pcall(CB.renderPreview,vp,kind)
    if okP and #vp:GetChildren()>0 then return end
@@ -868,6 +929,20 @@ local SHORT_NAMES={
  [153]="BM Vault",
  [154]="Sing. Gen",
  [155]="Obs. Rail",
+ [156]="Roaster III",
+ [157]="Roaster IV",
+ [158]="Roaster V",
+ [159]="Infuser III",
+ [160]="Infuser IV",
+ [161]="Infuser V",
+ [162]="Battery IV",
+ [163]="O2 Tank III",
+ [164]="O2 Tank IV",
+ [165]="Fuel III",
+ [166]="Fuel IV",
+ [167]="Shield III",
+ [168]="Shield IV",
+ [169]="Shield V",
 }
 
 local function shortName(spec)
@@ -926,6 +1001,7 @@ local function isControllable(mKind)
   or mKind==114 or mKind==122 or mKind==123 or mKind==124 or mKind==125
   or mKind==136 or mKind==138 or mKind==141 or mKind==142
   or (mKind>=143 and mKind<=147) or mKind==150 or mKind==151 or mKind==152 or mKind==154 or mKind==155
+  or (mKind>=156 and mKind<=161) or (mKind>=167 and mKind<=169)
 end
 
 local FALLBACK_ACTION_LABELS={
@@ -934,6 +1010,11 @@ local FALLBACK_ACTION_LABELS={
  [141]="DROP RAMP",[142]="MEGA RAMP",
  [143]="DRILL",[144]="DRILL",[145]="DRILL",[146]="DRILL",[147]="DRILL",
  [150]="DRIVE",[151]="DRIVE",[152]="DRILL",[154]="POWER",[155]="WEAPON",
+ [156]="ROASTER",[157]="ROASTER",[158]="ROASTER",
+ [159]="INFUSER",[160]="INFUSER",[161]="INFUSER",
+ [162]="BATTERY",[163]="O2 TANK",[164]="O2 TANK",
+ [165]="FUEL TANK",[166]="FUEL TANK",
+ [167]="SHIELD",[168]="SHIELD",[169]="SHIELD",
  [32]="AIRLOCK",[33]="HANGAR GATE",[82]="AIR VENT",[81]="GRAVITY",
  [9]="DRILL",[89]="DRILL",[90]="DRILL",[13]="ROASTER",[94]="ROASTER",
  [14]="INFUSER",[95]="INFUSER",[15]="LIGHTS",[17]="SHIELD",[100]="SIREN",
@@ -989,7 +1070,7 @@ local function bayMeta(i)
    minDist=13,
    maxDist=34,
    maxH=34,
-   nearDist={24,28,39},
+   nearDist={28,32,54},
   }
  end
  if i==17 then
@@ -1019,7 +1100,7 @@ local function bayMeta(i)
    minDist=20,
    maxDist=135,
    maxH=72,
-   nearDist={64,60,82},
+   nearDist={72,64,92},
   }
  end
  local c=V(2200+(i-14.5)*90,2652,-3375)
@@ -1048,9 +1129,78 @@ local function bayMeta(i)
   minDist=16,
   maxDist=78,
   maxH=44,
-  nearDist={42,42,56},
+  nearDist={48,48,66},
  }
 end
+
+local TIER_ROMAN={"I","II","III","IV","V"}
+local FALLBACK_TIER={
+ [143]=1,[144]=2,[145]=3,[146]=4,[147]=4,[152]=5,
+ [3]=1,[48]=2,[50]=3,[52]=4,[148]=4,[149]=4,[150]=4,[151]=5,
+ [13]=1,[94]=2,[156]=3,[157]=4,[158]=5,
+ [14]=1,[95]=2,[159]=3,[160]=4,[161]=5,
+ [10]=1,[38]=2,[39]=3,[162]=4,[154]=5,
+ [6]=1,[84]=1,[85]=2,[163]=3,[164]=4,
+ [7]=1,[86]=1,[87]=2,[165]=3,[166]=4,
+ [8]=1,[92]=1,[93]=2,[120]=4,[153]=5,
+ [17]=1,[80]=2,[167]=3,[168]=4,[169]=5,
+ [155]=5,
+}
+local function getBlockTier(spec)
+ if not spec then return 1 end
+ local t=tonumber(spec.tier or spec.miningTier)
+ if t and t>=1 then return math.clamp(math.floor(t),1,5) end
+ return FALLBACK_TIER[spec.id] or 1
+end
+local function fmtWeight(mass)
+ local m=tonumber(mass) or 0
+ if m<=0 then return "0 kg" end
+ if m<1 then return string.format("%d kg",math.round(m*1000)) end
+ return string.format("%.1f t",m)
+end
+local function blockKeyStat(spec)
+ if not spec then return "" end
+ local id,role=spec.id,spec.role
+ if role=="engine" then
+  local spd=spec.maxSpeed or (id==151 and 960 or id==150 and 680 or id==149 and 520 or id==52 and 500 or id==148 and 450 or (id==50 or id==51) and 400 or (id==48 or id==49) and 340 or 300)
+  return string.format("SPD %d SU/s",spd)
+ elseif role=="drill" then
+  local y=spec.drillYield or (id==152 and 18 or id==147 and 10 or id==146 and 7 or id==90 and 5 or id==145 and 4 or (id==144 or id==89) and 3 or 1)
+  return string.format("YIELD %dx",y)
+ elseif role=="roaster" or role=="infuser" then
+  local b=spec.batch or (id==158 or id==161) and 25 or (id==157 or id==160) and 12 or (id==156 or id==159) and 6 or (id==94 or id==95) and 5 or 1
+  return string.format("BATCH %d",b)
+ elseif role=="cargo" then
+  local c=spec.cargo or (id==153 and 1200 or id==120 and 520 or id==119 and 220 or id==93 and 180 or id==118 and 90 or id==121 and 35 or id==117 and 25 or id==116 and 20 or id==92 and 12 or 25)
+  return string.format("CARGO %d kg",c)
+ elseif role=="o2" then
+  local o=spec.o2 or (id==164 and 1500 or id==163 and 750 or id==85 and 450 or id==84 and 60 or 120)
+  return string.format("O2 %ds",o)
+ elseif role=="fuel" then
+  local f=spec.fuel or (id==166 and 1200 or id==165 and 550 or id==87 and 340 or id==86 and 45 or 80)
+  return string.format("FUEL %du",f)
+ elseif role=="battery" then
+  local e=spec.energy or (id==162 and 2400 or id==39 and 950 or id==38 and 420 or id==37 and 60 or 150)
+  return string.format("ENERGY %d kWh",e)
+ elseif role=="generator" then
+  local g=spec.genRate or spec.powerGen or (id==154 and 800 or id==45 and 750 or id==44 and 280 or id==43 and 140 or id==42 and 45 or id==40 and 32 or id==41 and 28 or 18)
+  local e=spec.energy or (id==154 and 1200 or 0)
+  return e>0 and string.format("GEN +%d/s • %d kWh",g,e) or string.format("GEN +%d/s",g)
+ elseif role=="shield" then
+  local s=spec.shield or (id==169 and 0.85 or id==168 and 0.65 or id==167 and 0.50 or id==80 and 0.45 or 0.25)
+  return string.format("SHIELD %d%%",math.round(s*100))
+ elseif role=="weapon" or role=="turret" then
+  local dmg=spec.damage or (id==155 and 280 or 20)
+  return string.format("DMG %d",dmg)
+ elseif role=="retro" then
+  return string.format("BRAKE %.1fx",spec.brake or 1)
+ elseif role=="gyro" then
+  return string.format("TORQUE %.1fx",spec.torque or 1)
+ end
+ return ""
+end
+
+D.enterBuild=D.enterBuild or function() return false end
 
 local FLOOR_THIN={[18]=true,[26]=true,[30]=true}
 local WALL_THIN={[24]=true,[31]=true}
@@ -1367,6 +1517,9 @@ function D.panel(s,part,tile,tablet,signal)
 
   local editDraftBtn=tile(shipPage,306,190,136,48,"BUILD NOW (B)",13,gold,"261d0f",function()
    tablet.close(false)
+   task.defer(function()
+    if D.enterBuild then D.enterBuild() end
+   end)
   end,.14,Enum.Font.GothamBold,8)
   editDraftBtn:SetAttribute("DynamicStyle",true)
   setStroke(editDraftBtn,gold,.22,1.4)
@@ -1762,16 +1915,17 @@ function D.init(signal,freeze,canResume)
    table.insert(byTab.ENGINES,spec)
   end
   -- MINING & FARM
-  if role=="drill" or role=="roaster" or role=="infuser" or role=="cargo" or role=="refinery" or (id>=143 and id<=147) or id==152 or id==153 then
+  if role=="drill" or role=="roaster" or role=="infuser" or role=="cargo" or role=="refinery" or (id>=143 and id<=147) or id==152 or id==153 or (id>=156 and id<=161) then
    table.insert(byTab.MINING,spec)
   end
   -- WEAPONS & TOOLS
-  if cat=="Weapons" or role=="drill" or role=="gunnerSeat" or (id>=143 and id<=147) or id==152 or id==155 then
+  if cat=="Weapons" or role=="drill" or role=="gunnerSeat" or role=="shield" or (id>=143 and id<=147) or id==152 or id==155 or (id>=167 and id<=169) then
    table.insert(byTab.WEAPONS,spec)
   end
   -- POWER & PIPES
   if cat=="Power" or spec.isPipe==true or isStorageSpec(spec) or role=="o2" or role=="fuel" or role=="o2Gen"
-   or role=="roaster" or role=="infuser" or role=="refinery" or role=="dockConnector" or role=="engineerSeat" then
+   or role=="roaster" or role=="infuser" or role=="refinery" or role=="dockConnector" or role=="engineerSeat"
+   or (id>=156 and id<=166) then
    table.insert(byTab.POWER,spec)
   end
   -- ROOMS & DOORS
@@ -2393,7 +2547,7 @@ function D.init(signal,freeze,canResume)
 
  -- Scrolling Grid of Block Cards (with Real 3D ViewportFrame Previews)
  local invGrid=Instance.new("ScrollingFrame",invModal)
- invGrid.Position=UDim2.fromOffset(16,98) invGrid.Size=UDim2.new(1,-32,1,-114)
+ invGrid.Position=UDim2.fromOffset(16,98) invGrid.Size=UDim2.new(1,-32,1,-148)
  invGrid.ScrollBarThickness=7 invGrid.ScrollBarImageColor3=C("5de2e7") invGrid.ScrollBarImageTransparency=.25
  invGrid.BorderSizePixel=0 invGrid.CanvasSize=UDim2.fromOffset(0,0)
  invGrid.AutomaticCanvasSize=Enum.AutomaticSize.Y
@@ -2410,6 +2564,69 @@ function D.init(signal,freeze,canResume)
  gridLayout.CellSize=UDim2.fromOffset(158,172)
  gridLayout.CellPadding=UDim2.fromOffset(10,10)
  gridLayout.SortOrder=Enum.SortOrder.LayoutOrder
+
+ -- Bottom Hovered / Selected Block Stats Bar (Tier I..V, Weight, Price SC, Key Stat)
+ local invStatsBar=Instance.new("Frame",invModal)
+ invStatsBar.Name="BlockStatsBar"
+ invStatsBar.Position=UDim2.new(0,16,1,-42)
+ invStatsBar.Size=UDim2.new(1,-32,0,32)
+ invStatsBar.BackgroundColor3=C("0a1824")
+ invStatsBar.BackgroundTransparency=.08
+ invStatsBar.BorderSizePixel=0
+ invStatsBar.ZIndex=10
+ Instance.new("UICorner",invStatsBar).CornerRadius=UDim.new(0,8)
+ local invStatsStroke=Instance.new("UIStroke",invStatsBar)
+ invStatsStroke.Thickness=1.2 invStatsStroke.Color=C("5de2e7") invStatsStroke.Transparency=.42
+ invStatsStroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+
+ local invStatsTier=Instance.new("TextLabel",invStatsBar)
+ invStatsTier.Position=UDim2.fromOffset(8,5) invStatsTier.Size=UDim2.fromOffset(62,22)
+ invStatsTier.Font=Enum.Font.GothamBlack invStatsTier.TextSize=11
+ invStatsTier.TextColor3=C("0b1622") invStatsTier.BackgroundColor3=C(ice)
+ invStatsTier.BorderSizePixel=0 invStatsTier.Text="TIER I" invStatsTier.ZIndex=11
+ Instance.new("UICorner",invStatsTier).CornerRadius=UDim.new(0,5)
+
+ local invStatsName=Instance.new("TextLabel",invStatsBar)
+ invStatsName.BackgroundTransparency=1 invStatsName.Position=UDim2.fromOffset(80,0)
+ invStatsName.Size=UDim2.fromOffset(220,32) invStatsName.Font=Enum.Font.GothamBold
+ invStatsName.TextSize=12 invStatsName.TextXAlignment=Enum.TextXAlignment.Left
+ invStatsName.TextTruncate=Enum.TextTruncate.AtEnd invStatsName.TextColor3=C(white)
+ invStatsName.Text="Select or hover a block" invStatsName.ZIndex=11
+
+ local invStatsDetail=Instance.new("TextLabel",invStatsBar)
+ invStatsDetail.BackgroundTransparency=1 invStatsDetail.Position=UDim2.fromOffset(308,0)
+ invStatsDetail.Size=UDim2.new(1,-320,1,0) invStatsDetail.Font=Enum.Font.GothamBold
+ invStatsDetail.TextSize=12 invStatsDetail.TextXAlignment=Enum.TextXAlignment.Right
+ invStatsDetail.TextTruncate=Enum.TextTruncate.AtEnd invStatsDetail.TextColor3=C(gold)
+ invStatsDetail.Text="" invStatsDetail.ZIndex=11
+
+ local TIER_COLORS={ice,green,amber,"c6a4ff","ff6758"}
+ local function updateInvStatsBar(spec)
+  spec=spec or getSpec(hotbar[activeSlot])
+  if not spec then
+   invStatsTier.Text="—"
+   invStatsName.Text="Select or hover a block"
+   invStatsDetail.Text=""
+   return
+  end
+  local t=getBlockTier(spec)
+  local tCol=TIER_COLORS[t] or ice
+  invStatsTier.Text="TIER "..(TIER_ROMAN[t] or tostring(t))
+  invStatsTier.BackgroundColor3=C(tCol)
+  invStatsStroke.Color=C(tCol)
+  invStatsName.Text=spec.name or ("Block #"..tostring(spec.id))
+  local parts={}
+  local keyStat=blockKeyStat(spec)
+  if keyStat~="" then table.insert(parts,keyStat) end
+  local mass=spec.mass or (CB and CB.mass and CB.mass(spec.id)) or 1.8
+  table.insert(parts,"WT "..fmtWeight(mass))
+  local price=tonumber(spec.price) or 0
+  if price>0 then
+   table.insert(parts,fmtCoins(price).." SC")
+  end
+  if spec.blackMarketOnly then table.insert(parts,"BLACK MARKET") end
+  invStatsDetail.Text=table.concat(parts,"   •   ")
+ end
 
  local emptySearchLbl=Instance.new("TextLabel",invModal)
  emptySearchLbl.BackgroundTransparency=1 emptySearchLbl.AnchorPoint=Vector2.new(.5,.5)
@@ -2630,6 +2847,7 @@ function D.init(signal,freeze,canResume)
    else
     refreshModalCards()
    end
+   updateInvStatsBar(getSpec(hotbar[activeSlot]))
   else
    ux.hoveredId=nil
    previewGen+=1
@@ -2668,7 +2886,7 @@ function D.init(signal,freeze,canResume)
    local count=pl:GetAttribute("Stock"..spec.id) or 0
    if count>0 then
     table.insert(ownedList,spec)
-   elseif not ux.ownedOnly then
+   elseif spec.deprecated~=true and not ux.ownedOnly then
     table.insert(unownedList,spec)
    end
   end
@@ -2778,8 +2996,16 @@ function D.init(signal,freeze,canResume)
    pill.ZIndex=11
    Instance.new("UICorner",pill).CornerRadius=UDim.new(0,6)
 
-   card.MouseEnter:Connect(function() ux.hoveredId=spec.id end)
-   card.MouseLeave:Connect(function() if ux.hoveredId==spec.id then ux.hoveredId=nil end end)
+   card.MouseEnter:Connect(function()
+    ux.hoveredId=spec.id
+    updateInvStatsBar(spec)
+   end)
+   card.MouseLeave:Connect(function()
+    if ux.hoveredId==spec.id then
+     ux.hoveredId=nil
+     updateInvStatsBar(getSpec(hotbar[activeSlot]))
+    end
+   end)
    card.Activated:Connect(function()
     hotbar[activeSlot]=spec.id
     activeKind=spec.id
@@ -3147,6 +3373,103 @@ function D.init(signal,freeze,canResume)
   end
  end
 
+ local toastTok=0
+ local function showBuildToast(msg,hexCol)
+  toastTok+=1
+  local tok=toastTok
+  pl:SetAttribute("BuildNotice",msg)
+  if edit then return end
+  hint.Text=msg
+  hint.TextColor3=C(hexCol or amber)
+  hint.Visible=true
+  task.delay(2.8,function()
+   if toastTok==tok and not edit then
+    hint.Visible=false
+   end
+  end)
+ end
+
+ local function enterBuild()
+  if edit then return true end
+  if travel then return false end
+  local ch=pl.Character
+  local r=ch and ch.PrimaryPart
+  if not r or r.Anchored then
+   showBuildToast("Can't enter Build Mode right now — leave your seat first!",amber)
+   return false
+  end
+  if ch:GetAttribute("Flying") or ch:GetAttribute("Piloting") then
+   showBuildToast("Can't enter Build Mode while flying!",amber)
+   return false
+  end
+  local myBay=pl:GetAttribute("Bay")
+  if myBay and pl:GetAttribute("Assembled")==true then
+   local bm=bayMeta(myBay)
+   if bm then
+    local c,nd=bm.center,bm.nearDist
+    if math.abs(r.Position.X-c.X)<nd[1] and math.abs(r.Position.Y-bm.checkY)<nd[2] and math.abs(r.Position.Z-c.Z)<nd[3] then
+     showBuildToast("Unlock ship first (tap UNLOCK & EDIT)!",amber)
+     return false
+    end
+   end
+  end
+  local m=nearby()
+  if not m then
+   showBuildToast(myBay and "Walk onto your bay deck to build!" or "Claim a shipyard bay first to build!",amber)
+   return false
+  end
+  local cam=workspace.CurrentCamera
+  oldFov=cam.FieldOfView oldIcon=input.MouseIconEnabled
+  editMeta=m
+  camDist=m.titan and 72 or (m.capital and 42 or 20)
+  camHeight=m.titan and 38 or (m.capital and 24 or 16)
+  edit=true
+  wireMode=false wireSrc=nil wireHit=nil lastWireHoverKey=nil deleteMode=false invOpen=false
+  outOfStockPreview=false lastConvWarn=nil lastConvOk=nil lastStatsSig=""
+  activeKind=hotbar[activeSlot]
+  pl:SetAttribute("Editing",true)
+  prompts.Enabled=false
+  hud.Visible=true hint.Visible=true hotbarDock.Visible=true statsBar.Visible=true
+  hint.TextColor3=C(ice)
+  applyCameraMode()
+  refreshHotbar()
+  updateBanners()
+  return true
+ end
+ D.enterBuild=enterBuild
+
+ cas:BindActionAtPriority("AsterBuildToggle",function(_,state)
+  if state~=Enum.UserInputState.Begin then return Enum.ContextActionResult.Pass end
+  if input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+  if edit then
+   stop()
+   return Enum.ContextActionResult.Sink
+  end
+  if travel or pl:GetAttribute("TabletOpen")==true or pl:GetAttribute("ShopOpen")==true then
+   return Enum.ContextActionResult.Pass
+  end
+  if pl.Character and (pl.Character:GetAttribute("Flying") or pl.Character:GetAttribute("Piloting")) then
+   return Enum.ContextActionResult.Pass
+  end
+  if not canResume() then
+   return Enum.ContextActionResult.Pass
+  end
+  local entered=enterBuild()
+  if entered then return Enum.ContextActionResult.Sink end
+  local myBay=pl:GetAttribute("Bay")
+  if myBay and pl:GetAttribute("Assembled")==true then
+   local bm=bayMeta(myBay)
+   local r=pl.Character and pl.Character.PrimaryPart
+   if bm and r then
+    local c,nd=bm.center,bm.nearDist
+    if math.abs(r.Position.X-c.X)<nd[1] and math.abs(r.Position.Y-bm.checkY)<nd[2] and math.abs(r.Position.Z-c.Z)<nd[3] then
+     return Enum.ContextActionResult.Sink
+    end
+   end
+  end
+  return Enum.ContextActionResult.Pass
+ end,false,6500,Enum.KeyCode.B)
+
  input.InputBegan:Connect(function(k,used)
   if travel or not canResume() then return end
   if input:GetFocusedTextBox() then return end
@@ -3168,6 +3491,7 @@ function D.init(signal,freeze,canResume)
     refreshModalTabs()
     refreshModalCards()
     refreshHotbar()
+    updateInvStatsBar(getSpec(ux.hoveredId))
     return
    end
    return
@@ -3175,28 +3499,7 @@ function D.init(signal,freeze,canResume)
 
   if used then return end
 
-  if k.KeyCode==Enum.KeyCode.B then
-   if edit then stop() elseif prompts.Enabled then
-    local m=nearby()
-    if m then
-     local cam=workspace.CurrentCamera
-     oldFov=cam.FieldOfView oldIcon=input.MouseIconEnabled
-     editMeta=m
-     camDist=m.titan and 72 or (m.capital and 42 or 20)
-     camHeight=m.titan and 38 or (m.capital and 24 or 16)
-     edit=true
-     wireMode=false wireSrc=nil wireHit=nil lastWireHoverKey=nil deleteMode=false invOpen=false
-     outOfStockPreview=false lastConvWarn=nil lastConvOk=nil lastStatsSig=""
-     activeKind=hotbar[activeSlot]
-     pl:SetAttribute("Editing",true)
-     prompts.Enabled=false
-     hud.Visible=true hint.Visible=true hotbarDock.Visible=true statsBar.Visible=true
-     applyCameraMode()
-     refreshHotbar()
-     updateBanners()
-    end
-   end
-  elseif edit then
+  if edit then
    if k.KeyCode==Enum.KeyCode.E then
     setInvOpen(true)
     return

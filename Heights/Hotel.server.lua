@@ -8,10 +8,11 @@ local signal=Instance.new("RemoteEvent",game.ReplicatedStorage)
 signal.Name="AsterSignal"
 local Hotel=require(script.Parent.Suites)
 local FALLBACK_HAND_TOOLS={
- {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.68,minYield=1,maxYield=1,range=16},
- {name="Mk-I Core Drill",price=2200,radius=4.6,cooldown=0.48,minYield=1,maxYield=2,range=18},
- {name="Mk-II Plasma Bore",price=7800,radius=6.0,cooldown=0.35,minYield=2,maxYield=4,range=20},
- {name="Mk-III Quantum Extractor",price=24000,radius=7.6,cooldown=0.25,minYield=4,maxYield=6,range=22,unlocksShipDrill=true},
+ {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.65,minYield=1,maxYield=1,range=16},
+ {name="Mk-I Core Drill",price=2500,radius=4.6,cooldown=0.48,minYield=2,maxYield=3,range=18},
+ {name="Mk-II Plasma Bore",price=9500,radius=6.0,cooldown=0.35,minYield=3,maxYield=5,range=20},
+ {name="Mk-III Quantum Extractor",price=28000,radius=7.6,cooldown=0.25,minYield=5,maxYield=8,range=22,unlocksShipDrill=true},
+ {name="Void Rift Pickaxe",price=165000,radius=9.2,cooldown=0.17,minYield=10,maxYield=14,range=26,unlocksShipDrill=true,beanBonus=1.6,blackMarketOnly=true},
 }
 local FALLBACK_PLANETS={
  {name="NOVA-9",center={0,2200,-10000},radius=560,atmo=720,coffee="Alba",hasOxygen=false,o2Drain=4.5,o2RefillRate=0,minToolTier=1},
@@ -22,10 +23,11 @@ local FALLBACK_PLANETS={
 }
 local FALLBACK_BM={name="OBSIDIAN RIFT",center={-18500,28500,-135000},padRadius=260,safeRadius=240}
 local FALLBACK_SUITS={
- {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14},
- {tier=2,name="Reinforced Survey Suit",price=3500,maxO2=160,maxHP=130,drainMult=0.80,refillMult=1.15,walkSpeed=16},
- {tier=3,name="Cryo-Thermal Deep Suit",price=11500,maxO2=240,maxHP=170,drainMult=0.60,refillMult=1.25,walkSpeed=18},
- {tier=4,name="Aether Apex Exo-Suit",price=32000,maxO2=350,maxHP=220,drainMult=0.40,refillMult=1.40,walkSpeed=20},
+ {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14,sprintSpeed=21},
+ {tier=2,name="Reinforced Survey Suit",price=3500,maxO2=160,maxHP=130,drainMult=0.80,refillMult=1.15,walkSpeed=15.5,sprintSpeed=23},
+ {tier=3,name="Cryo-Thermal Deep Suit",price=11500,maxO2=240,maxHP=170,drainMult=0.60,refillMult=1.25,walkSpeed=17,sprintSpeed=25.5},
+ {tier=4,name="Aether Apex Exo-Suit",price=32000,maxO2=350,maxHP=220,drainMult=0.40,refillMult=1.40,walkSpeed=18.5,sprintSpeed=28},
+ {tier=5,name="Obsidian Void Exo-Suit",price=195000,maxO2=550,maxHP=320,drainMult=0.15,refillMult=1.50,walkSpeed=21,sprintSpeed=32,blackMarketOnly=true},
 }
 local catalog={handTools=FALLBACK_HAND_TOOLS,planets=FALLBACK_PLANETS,blackMarket=FALLBACK_BM,suitUpgrades=FALLBACK_SUITS}
 local function getSuitSpec(pl)
@@ -134,7 +136,14 @@ local function applyBuff(pl,hum,stat,value,duration)
   tokens[stat]=nil
   if hum.Parent and hum.Health>0 then
    if stat=="JumpHeight" then hum.UseJumpPower=false end
-   hum[stat]=(stat=="WalkSpeed") and (getSuitSpec(pl).walkSpeed or 14) or DEFAULT_STATS[stat]
+   if stat=="WalkSpeed" then
+    local sp=getSuitSpec(pl)
+    local bw=sp.walkSpeed or 14
+    local st=hum.Parent:GetAttribute("Stance")
+    hum[stat]=(st=="Sprint" and (sp.sprintSpeed or math.floor(bw*1.5))) or (st=="Crouch" and math.floor(bw*0.55)) or bw
+   else
+    hum[stat]=DEFAULT_STATS[stat]
+   end
   end
  end)
 end
@@ -586,6 +595,26 @@ task.spawn(setupCoffeeExchange)
 local orbitalStation
 signal.OnServerEvent:Connect(function(pl,key,on)
  if key=="DoorToggle" then return end
+ if key=="Stance" then
+  if on~="Walk" and on~="Sprint" and on~="Crouch" then return end
+  local c=pl.Character
+  local h=c and c:FindFirstChildOfClass("Humanoid")
+  if not c or not h or h.Health<=0 or c:GetAttribute("Piloting") then return end
+  c:SetAttribute("Stance",on)
+  local sp=getSuitSpec(pl)
+  local baseWalk=sp.walkSpeed or 14
+  local targetSpeed=baseWalk
+  if on=="Sprint" then
+   targetSpeed=sp.sprintSpeed or math.floor(baseWalk*1.5)
+  elseif on=="Crouch" then
+   targetSpeed=math.floor(baseWalk*0.55)
+  end
+  local hasSpeedBuff=buffTokens[pl] and buffTokens[pl].WalkSpeed
+  if not hasSpeedBuff or targetSpeed>h.WalkSpeed then
+   h.WalkSpeed=targetSpeed
+  end
+  return
+ end
  if key=="ShuttleQuick" then
   local c=pl.Character
   if c and (c:GetAttribute("Piloting") or c:GetAttribute("Flying")) then return end
@@ -685,7 +714,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   elseif kind=="Telescope" then
    signal:FireClient(pl,"","Scope")
   elseif kind=="StarChart" then
-   Hotel.message(pl,"Star Chart  •  5 Planets: NOVA-9 (Alba), JAVA-7 (Java, fresh air), CRYO-4 (Cryo), PYRO-X (Pyro), AETHER-9 (Aether, fresh air)  •  OBSIDIAN RIFT Black Market 112k SU North.","Chime")
+   Hotel.message(pl,"Star Chart  •  Tier I: NOVA-9 (Alba) & JAVA-7 (Java, fresh air)  •  Tier II: CRYO-4 (Cryo)  •  Tier III: PYRO-X (Pyro)  •  Tier IV: AETHER-9 (Aether, fresh air)  •  Tier V Black Market: OBSIDIAN RIFT (112k SU N).","Chime")
   elseif kind=="Ticket" then
    local stIdx=tonumber(prop.meta) or 1
    local okT1,T1=pcall(function() return require(game.ReplicatedStorage:WaitForChild("LineT1",5)) end)
@@ -716,7 +745,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   elseif kind=="FireCab" then
    Hotel.message(pl,"Fire safety kit ready! Pressure looks good.","Chime")
   elseif kind=="HoloTable" then
-   Hotel.message(pl,"Station Map  •  Hotel, Line T1, Line T2 Coffee Exchange, Skybus S1 to Aetheria, 5 Planets (JAVA-7 & AETHER-9 fresh air), OBSIDIAN RIFT Black Market (112k SU N)!","Chime")
+   Hotel.message(pl,"Station Map  •  Hotel, Line T1, Line T2 Coffee Exchange, Skybus S1 to Aetheria  •  Tier I–IV Planets (JAVA-7 & AETHER-9 fresh air)  •  Tier V Black Market: OBSIDIAN RIFT (112k SU N)!","Chime")
   elseif kind=="Pedestal" then
    Hotel.message(pl,tostring(prop.meta or "Shipyard module showcase."),"Chime")
   end
@@ -809,9 +838,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
    local reqTier=tonumber(hitPlanet.minToolTier) or 1
    if tier<reqTier then
     lastDig[pl]=now
-    local reqTool=catalog.handTools[reqTier]
-    local reqName=reqTool and reqTool.name or ("Tier "..reqTier.." Tool")
-    Hotel.message(pl,"Your tool is too weak for "..(hitPlanet.name or "this planet").."! Upgrade to "..reqName.." (Tier "..reqTier..") at the Mining Shop.","Chime")
+    Hotel.message(pl,"Need Pickaxe Tier "..reqTier.." to mine "..(hitPlanet.name or "this planet").."! Visit the Mining Shop.","Chime")
     return
    end
   end
@@ -858,6 +885,9 @@ signal.OnServerEvent:Connect(function(pl,key,on)
    elseif cName=="Pyro" then lo,hi=280,480
    elseif cName=="Aether" then lo,hi=320,540 end
    beanGrams=math.random(lo,hi)*tier
+   if type(tool.beanBonus)=="number" and tool.beanBonus>1 then
+    beanGrams=math.floor(beanGrams*tool.beanBonus+0.5)
+   end
    beanName=cName
    local attrKey=cName.."Raw"
    pl:SetAttribute(attrKey,(pl:GetAttribute(attrKey) or 0)+beanGrams)
@@ -1014,12 +1044,12 @@ while task.wait(.5) do
     if (dxA*dxA+dzA*dzA)<450*450 and p.Y<2560 then
      root.AssemblyLinearVelocity=Vector3.zero
      char:PivotTo(CFrame.new(aethCenter.X-2,aethCenter.Y+3.6,aethCenter.Z+136))
-     char:SetAttribute("SuitO2",100)
+     char:SetAttribute("SuitO2",getSuitSpec(pl).maxO2 or 100)
      Hotel.message(pl,"Rescue beacon active! You are back on Aetheria.","Chime")
     elseif (dxB*dxB+dzB*dzB)<(bmSafeRad+180)*(bmSafeRad+180) and p.Y<bmPos.Y-90 and p.Y>bmPos.Y-520 then
      root.AssemblyLinearVelocity=Vector3.zero
      char:PivotTo(CFrame.new(bmPos.X,bmPos.Y+22,bmPos.Z+60))
-     char:SetAttribute("SuitO2",100)
+     char:SetAttribute("SuitO2",getSuitSpec(pl).maxO2 or 100)
      Hotel.message(pl,"Smuggler drone fished you out! Back on Obsidian Rift pad.","Chime")
     end
    end

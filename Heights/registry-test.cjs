@@ -56,12 +56,12 @@ assert(dev.Bank==1000 and dev.Credits==96900 and dev.Stock6==1 and dev.Stock8==1
 handler(dev,"Buy",7) assert(dev.Credits==92400 and dev.CompanionBots==1)
 -- Mining drill (product 8) MUST be blocked until ToolTier >= 4
 handler(dev,"Buy",8) assert(dev.MiningDrills==0 and dev.Stock9==0 and dev.Credits==92400)
--- Upgrade hand tool 1->2->3->4 (2200 + 7800 + 24000 = 34000 Coins)
-handler(dev,"UpgradeTool") assert(dev.ToolTier==2 and dev.Credits==90200)
-handler(dev,"UpgradeTool") assert(dev.ToolTier==3 and dev.Credits==82400)
-handler(dev,"UpgradeTool") assert(dev.ToolTier==4 and dev.Credits==58400)
--- Now Mining drill purchase succeeds (5500 Coins)!
-handler(dev,"Buy",8) assert(dev.Credits==52900 and dev.MiningDrills==1 and dev.Stock9==1)
+-- Upgrade hand tool 1->2->3->4 (2500 + 9500 + 28000 = 40000 SC)
+handler(dev,"UpgradeTool") assert(dev.ToolTier==2 and dev.Credits==89900)
+handler(dev,"UpgradeTool") assert(dev.ToolTier==3 and dev.Credits==80400)
+handler(dev,"UpgradeTool") assert(dev.ToolTier==4 and dev.Credits==52400)
+-- Now Mining drill purchase succeeds (5500 SC)!
+handler(dev,"Buy",8) assert(dev.Credits==46900 and dev.MiningDrills==1 and dev.Stock9==1)
 -- Buy all 8 new ship blocks (products 9..16 -> Stock10..Stock17)
 local expectedSpend=0
 for i=9,16 do
@@ -71,7 +71,7 @@ for i=9,16 do
  assert(dev[prod[3]]==1,"expected "..prod[3].."==1")
  assert(dev["Stock"..prod[5]]==(prod[5]==10 and 2 or 1),"expected Stock"..prod[5])
 end
-assert(dev.Credits==52900-expectedSpend)
+assert(dev.Credits==46900-expectedSpend)
 -- Grant & Buy devParts (indices 17..19)
 for i=17,19 do handler(dev,"Buy",i) assert(dev["Stock"..(i-15)]==1) handler(dev,"Grant",i) assert(dev["Stock"..(i-15)]==2) end
 -- Test Sell Market for Ore + Coffee grades (base rates before approaching OrbitalExchange)
@@ -122,7 +122,7 @@ handler(back,"Sell","JavaRoasted",100)
 assert(back.JavaRoasted==0 and back.Credits==jb+math.ceil(0.1*155*1.15),"JavaRoasted 100g orbital sell failed")
 atOrbital=false
 handler(back,"DevTool","AllBlocks9999")
-assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.Stock141==9999 and back.Stock142==9999 and back.Stock143==9999 and back.Stock149==9999 and back.Stock150==9999 and back.Stock155==9999 and back.ToolTier==4,"AllBlocks9999 failed")
+assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.Stock141==9999 and back.Stock142==9999 and back.Stock143==9999 and back.Stock149==9999 and back.Stock150==9999 and back.Stock155==9999 and back.Stock156==9999 and back.Stock169==9999 and back.ToolTier==5 and back.SuitTier==5,"AllBlocks9999 failed")
 -- Test ExchangeVault deposit, persistence, industrial roast/grind/infuse & +25% bonus sale
 do
  local vp=guest(123) register(vp)
@@ -203,37 +203,70 @@ handler(buyer,"BuyCart",{
  {type="item",id="CoffeePizza",qty=1},
 })
 assert(buyer.Credits==beforeCred and (buyer.Stock106 or 0)==0 and (buyer.Stock111 or 0)==0 and (buyer.CoffeePizza or 0)==0,"BuyCart should roll back atomically when underfunded")
--- Fund and commit BuyCart (includes 120 Titan Freight Hold, 122 Shower, 123 Toilet, 128 Fern)
-buyer:SetAttribute("Credits",buyer.Credits+25000)
+-- Fund and commit BuyCart (decor + food at SelfOrderKiosk; Cargo Hold Tier IV #120 requires PartsTerminal)
+buyer:SetAttribute("Credits",buyer.Credits+70000)
 local preCartCred=buyer.Credits
 handler(buyer,"BuyCart",{
  {type="block",id=106,qty=1},
  {type="block",id=111,qty=1},
- {type="block",id=120,qty=1},
  {type="block",id=122,qty=1},
  {type="block",id=123,qty=1},
  {type="block",id=128,qty=1},
  {type="item",id="CoffeePizza",qty=2},
  {type="item",id="CyberEspresso",qty=1},
 })
-local expectedCost=530+2450+16000+900+720+570+2*45+20
-assert(buyer.Credits==preCartCred-expectedCost and buyer.Stock106==1 and buyer.Stock111==1 and buyer.Stock120==1 and buyer.Stock122==1 and buyer.Stock123==1 and buyer.Stock128==1 and buyer.CoffeePizza==2 and buyer.CyberEspresso==3,"BuyCart atomic commit failed")
+local expectedCost=530+2450+900+720+570+2*45+20
+assert(buyer.Credits==preCartCred-expectedCost and buyer.Stock106==1 and buyer.Stock111==1 and buyer.Stock122==1 and buyer.Stock123==1 and buyer.Stock128==1 and buyer.CoffeePizza==2 and buyer.CyberEspresso==3,"BuyCart atomic commit failed")
 -- Titan +25% Sell Market bonus + TitanLeased persistence across reconnect
 buyer:SetAttribute("TitanLeased",true)
 buyer:SetAttribute("Ore",10)
 local tb=buyer.Credits
 handler(buyer,"Sell","Ore",10)
 assert(buyer.Ore==0 and buyer.Credits==tb+math.ceil(10*5*1.25),"Titan +25% sell bonus failed")
+-- Test Shop Separation: ship parts blocked at MiningTerminal, allowed at PartsTerminal
+do
+ local _origFFC3=workspace.FindFirstChild
+ local onlyMining=true
+ workspace.FindFirstChild=function(self,name)
+  if name=="MiningTerminal" then return {Position=location} end
+  if name=="PartsTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="SelfOrderKiosk" then
+   return (not onlyMining) and {Position=location} or nil
+  end
+  return _origFFC3(self,name)
+ end
+ local sp=guest(444) register(sp) handler(sp,1,1,1)
+ sp:SetAttribute("Credits",20000)
+ local preStock=sp.Stock32 or 0
+ handler(sp,"BuyBlock",32,1)
+ assert((sp.Stock32 or 0)==preStock,"BuyBlock must be blocked at MiningTerminal")
+ onlyMining=false
+ handler(sp,"BuyBlock",32,1)
+ assert((sp.Stock32 or 0)==preStock+1,"BuyBlock must succeed at PartsTerminal")
+ workspace.FindFirstChild=_origFFC3
+end
+-- Test Tier V Black Market equipment (UpgradeTool/UpgradeSuit Tier5)
+do
+ local bm5=guest(445) register(bm5) handler(bm5,1,1,1)
+ bm5:SetAttribute("Credits",500000)
+ bm5.Character.PrimaryPart.Position=location
+ handler(bm5,"UpgradeTool","Tier5")
+ handler(bm5,"UpgradeSuit","Tier5")
+ assert(bm5.ToolTier==1 and bm5.SuitTier==1,"Tier V upgrades must be blocked away from Black Market")
+ bm5.Character.PrimaryPart.Position=vector.create(-18500,28500,-135000)
+ handler(bm5,"UpgradeTool","Tier5")
+ handler(bm5,"UpgradeSuit","Tier5")
+ assert(bm5.ToolTier==5 and bm5.SuitTier==5 and bm5.Credits==500000-165000-190000,"Tier V Black Market upgrades failed")
+end
 -- Test SuitUpgrades (T1->T4) + persistence
 do
  local su=guest(555) register(su)
  handler(su,1,1,1)
  assert(su.SuitTier==1,"new player should start with SuitTier==1")
- su:SetAttribute("Credits",50000)
- handler(su,"UpgradeSuit") assert(su.SuitTier==2 and su.Credits==50000-3500,"UpgradeSuit T2 failed")
- handler(su,"UpgradeSuit") assert(su.SuitTier==3 and su.Credits==50000-3500-11500,"UpgradeSuit T3 failed")
- handler(su,"UpgradeSuit") assert(su.SuitTier==4 and su.Credits==50000-3500-11500-32000,"UpgradeSuit T4 failed")
- handler(su,"UpgradeSuit") assert(su.SuitTier==4,"UpgradeSuit beyond max should stay 4")
+ su:SetAttribute("Credits",60000)
+ handler(su,"UpgradeSuit") assert(su.SuitTier==2 and su.Credits==60000-3500,"UpgradeSuit T2 failed")
+ handler(su,"UpgradeSuit") assert(su.SuitTier==3 and su.Credits==60000-3500-12000,"UpgradeSuit T3 failed")
+ handler(su,"UpgradeSuit") assert(su.SuitTier==4 and su.Credits==60000-3500-12000-34000,"UpgradeSuit T4 failed")
+ handler(su,"UpgradeSuit") assert(su.SuitTier==4,"UpgradeSuit beyond T4 must stay 4 outside Black Market")
  close(su)
  local suBack=guest(555) register(suBack)
  assert(suBack.SuitTier==4,"SuitTier must persist across reconnect")

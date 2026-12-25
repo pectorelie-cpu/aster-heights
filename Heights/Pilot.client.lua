@@ -205,7 +205,7 @@ local function updateHoloBadges(s18)
    o2Badge.TextColor3=Color3.fromHex("66e896")
    o2Stroke.Color=Color3.fromHex("66e896")
   elseif code=="OBSIDIAN RIFT" or code=="BLACK MARKET" then
-   o2Badge.Text="BLACK MARKET: AIR OK"
+   o2Badge.Text="BLACK MARKET (TIER V): AIR OK"
    o2Badge.TextColor3=Color3.fromHex("ff3b6b")
    o2Stroke.Color=Color3.fromHex("ff3b6b")
   elseif code=="NO_O2" or code=="NOVA-9" or code=="CRYO-4" or code=="PYRO-X" or code=="TOXIC_NO_O2" then
@@ -1423,7 +1423,7 @@ signal.OnClientEvent:Connect(function(_,key,data)
  end
  local aDist=(data[1].Position-A_CENTER).Magnitude
  local bmDist=(data[1].Position-BM_CENTER).Magnitude
- local aTxt=aDist<=1500 and string.format("  AETHERIA %d SU",math.round(aDist)) or (bmDist<=2200 and string.format("  %s %d SU",BM_NAME,math.round(bmDist)) or "")
+ local aTxt=aDist<=1500 and string.format("  AETHERIA %d SU",math.round(aDist)) or (bmDist<=2200 and string.format("  %s [TIER V] %d SU",BM_NAME,math.round(bmDist)) or "")
  local nearP,nearDist,nearAlt=nil,math.huge,0
  for _,p in P_LIST do
   local d=(data[1].Position-p.center).Magnitude

@@ -140,10 +140,10 @@ local function isGyro(k)
  return k==4 or (k>=55 and k<=57)
 end
 local function isFuelTank(k)
- return k==7 or k==86 or k==87
+ return k==7 or k==86 or k==87 or k==165 or k==166
 end
 local function isO2Tank(k)
- return k==6 or k==84 or k==85
+ return k==6 or k==84 or k==85 or k==163 or k==164
 end
 local ENGINE_PIPE_MIN_BLOCKS=(CB and CB.ENGINE_PIPE_MIN_BLOCKS) or 8
 local function blockSpec(k)
@@ -153,7 +153,10 @@ local FALLBACK_MASS={
  [1]=2.5,[2]=3.0,[3]=1.5,[4]=1.0,[5]=1.0,[6]=2.0,[7]=2.0,[8]=2.5,
  [9]=3.0,[10]=2.0,[11]=1.2,[12]=1.2,[13]=3.0,[14]=3.0,[15]=0.6,[16]=1.4,[17]=3.2,
  [143]=2.2,[144]=6.5,[145]=5.0,[146]=15.0,[147]=22.0,[148]=10.0,[149]=24.0,
- [150]=14.0,[151]=28.0,[152]=16.0,[153]=24.0,[154]=14.0,[155]=18.0
+ [150]=14.0,[151]=28.0,[152]=16.0,[153]=24.0,[154]=14.0,[155]=18.0,
+ [156]=8.0,[157]=10.5,[158]=14.0,[159]=8.5,[160]=11.0,[161]=15.0,
+ [162]=12.0,[163]=9.0,[164]=12.5,[165]=9.0,[166]=12.5,
+ [167]=16.0,[168]=20.0,[169]=26.0
 }
 local function blockMass(k)
  if CB and CB.mass then
@@ -165,7 +168,7 @@ local function blockMass(k)
  return FALLBACK_MASS[k] or 2.0
 end
 local FALLBACK_MAX_SPEED={
- [48]=340,[49]=400,[50]=400,[51]=450,[52]=500,[148]=450,[149]=520,[150]=680,[151]=960
+ [3]=300,[48]=380,[49]=400,[50]=480,[51]=450,[52]=600,[148]=450,[149]=520,[150]=680,[151]=960
 }
 local function engineMaxSpeed(k)
  if CB and CB.maxSpeed then
@@ -181,11 +184,11 @@ local FALLBACK_DRILL={
  [89]={yield=3,range=95,bore=9,bean=1,tier=3},
  [90]={yield=5,range=160,bore=9,bean=1,tier=4},
  [143]={yield=1,range=85,bore=7,bean=1,tier=1},
- [144]={yield=3,range=105,bore=10,bean=1.35,tier=2},
- [145]={yield=4,range=185,bore=8,bean=1,tier=3},
+ [144]={yield=3,range=105,bore=10,bean=1.25,tier=2},
+ [145]={yield=6,range=185,bore=8,bean=1.5,tier=3},
  [146]={yield=7,range=125,bore=14,bean=1,tier=4},
- [147]={yield=10,range=240,bore=16,bean=1.6,tier=4},
- [152]={yield=15,range=280,bore=18,bean=2.0,tier=4},
+ [147]={yield=10,range=240,bore=16,bean=1.75,tier=4},
+ [152]={yield=18,range=280,bore=18,bean=2.25,tier=5},
 }
 local function drillProps(k)
  local s=blockSpec(k)
@@ -543,22 +546,22 @@ return function(pl,b,x,signal,say)
  for i,v in b.blocks do
   local k=v[4]
   local spec=blockSpec(k)
-  if k==6 or k==84 or k==85 then
+  if isO2Tank(k) then
    if not pipeGraph or not pipeGraph.o2TankFed or pipeGraph.o2TankFed[i]~=false then
-    local limit=(spec and spec.o2) or (k==84 and 60 or k==85 and 450 or 120)
+    local limit=(spec and spec.o2) or (k==84 and 60 or k==85 and 450 or k==163 and 750 or k==164 and 1500 or 120)
     table.insert(bins[1],{i,limit,limit})
    end
-  elseif k==7 or k==86 or k==87 then
+  elseif isFuelTank(k) then
    hasExtFuel=true
    if not pipeGraph or not pipeGraph.fuelTankFed or pipeGraph.fuelTankFed[i]~=false then
-    local limit=(spec and spec.fuel) or (k==86 and 45 or k==87 and 340 or 80)
+    local limit=(spec and spec.fuel) or (k==86 and 45 or k==87 and 340 or k==165 and 550 or k==166 and 1200 or 80)
     table.insert(bins[2],{i,limit,limit})
    end
   elseif k==8 or k==92 or k==93 or (k>=116 and k<=121) or k==153 then
-   local limit=(spec and spec.cargo) or (k==92 and 12 or k==93 and 180 or k==116 and 20 or k==117 and 25 or k==118 and 90 or k==119 and 220 or k==120 and 520 or k==121 and 35 or k==153 and 900 or 25)
+   local limit=(spec and spec.cargo) or (k==92 and 12 or k==93 and 180 or k==116 and 20 or k==117 and 25 or k==118 and 90 or k==119 and 220 or k==120 and 520 or k==121 and 35 or k==153 and 1200 or 25)
    table.insert(bins[3],{i,0,limit})
   end
-  local eCap=(spec and spec.energy) or (k==10 and 150 or k==37 and 60 or k==38 and 420 or k==39 and 950 or k==42 and 80 or k==43 and 220 or k==44 and 500 or k==45 and 1800 or k==58 and 150 or k==154 and 500 or 0)
+  local eCap=(spec and spec.energy) or (k==10 and 150 or k==37 and 60 or k==38 and 420 or k==39 and 950 or k==42 and 80 or k==43 and 220 or k==44 and 500 or k==45 and 1800 or k==58 and 150 or k==154 and 1200 or k==162 and 2400 or 0)
   if eCap>0 then
    table.insert(bins[4],{i,eCap,eCap})
   end
@@ -667,17 +670,20 @@ return function(pl,b,x,signal,say)
  local function absorbWithShield(dmg)
   local activeShieldPow=0
   local hasCapShield=false
+  local hasApexShield=false
   for i,v in b.blocks do
    local k=v[4]
-   if hp[i]>0 and (k==17 or k==80) and moduleActive(i,k) then
+   if hp[i]>0 and (k==17 or k==80 or (k>=167 and k<=169)) and moduleActive(i,k) then
     local spec=blockSpec(k)
-    activeShieldPow+=(spec and spec.shield) or (k==80 and 0.45 or 0.25)
-    if k==80 then hasCapShield=true end
+    activeShieldPow+=(spec and spec.shield) or (k==169 and 0.85 or k==168 and 0.65 or k==167 and 0.50 or k==80 and 0.45 or 0.25)
+    if k==80 or k==167 then hasCapShield=true end
+    if k==168 or k==169 then hasApexShield=true end
    end
   end
   local shieldEnergy=totals(bins[4])
   if activeShieldPow>0 and shieldEnergy>0 then
-   local absorbFrac=math.min(hasCapShield and 0.75 or 0.55,activeShieldPow)
+   local maxAbsorb=hasApexShield and 0.90 or (hasCapShield and 0.75 or 0.55)
+   local absorbFrac=math.min(maxAbsorb,activeShieldPow)
    local wanted=dmg*absorbFrac
    local affordable=math.min(wanted,shieldEnergy/1.4)
    if affordable>0 then
@@ -755,10 +761,10 @@ return function(pl,b,x,signal,say)
   if hasTarget then return false end
   if isDrill(kind) then return st.drill or hasBit(st.chMask,1)
   elseif kind==91 then return hasBit(st.chMask,1)
-  elseif kind==13 or kind==14 or kind==94 or kind==95 or kind==67 then return hasBit(st.chMask,2)
+  elseif kind==13 or kind==14 or kind==94 or kind==95 or kind==67 or (kind>=156 and kind<=161) then return hasBit(st.chMask,2)
   elseif kind==15 or kind==32 or kind==33 or kind==34 or kind==35 or kind==68 then return hasBit(st.chMask,3)
   elseif (kind>=69 and kind<=77) or kind==83 then return true
-  elseif kind==17 or kind==80 or kind==58 or kind==88 or kind==96 or kind==100 then return hasBit(st.chMask,4) end
+  elseif kind==17 or kind==80 or (kind>=167 and kind<=169) or kind==58 or kind==88 or kind==96 or kind==100 then return hasBit(st.chMask,4) end
   return false
  end
  local function updateSpotlights(dt)
@@ -788,10 +794,10 @@ return function(pl,b,x,signal,say)
   for i,v in b.blocks do
    if hp[i]<=0 then continue end
    local k=v[4]
-   if k==13 or k==94 then roasters+=1
-   elseif k==14 or k==95 then infusers+=1
+   if k==13 or k==94 or (k>=156 and k<=158) then roasters+=1
+   elseif k==14 or k==95 or (k>=159 and k<=161) then infusers+=1
    elseif k==15 then lights+=1
-   elseif k==17 or k==80 then shields+=1 end
+   elseif k==17 or k==80 or (k>=167 and k<=169) then shields+=1 end
   end
   if type(b.crewSeats)=="table" then
    for _,cs in b.crewSeats do
@@ -948,12 +954,12 @@ return function(pl,b,x,signal,say)
     local k=v[4]
     local spec=blockSpec(k)
     totalMass+=blockMass(k)
-    if k==6 or k==84 or k==85 then
+    if isO2Tank(k) then
      if pipeGraph and pipeGraph.o2TankFed and pipeGraph.o2TankFed[i]==false then
       o2PipeOkNow=false
       if livePipeWarn=="" then livePipeWarn="O2 TANK NOT PIPED TO COCKPIT" end
      end
-    elseif k==7 or k==86 or k==87 then
+    elseif isFuelTank(k) then
      if pipeGraph and pipeGraph.fuelTankFed and pipeGraph.fuelTankFed[i]==false then
       fuelPipeOkNow=false
       if livePipeWarn=="" then livePipeWarn="FUEL TANK NOT PIPED TO COCKPIT" end
@@ -1013,8 +1019,8 @@ return function(pl,b,x,signal,say)
     elseif k==11 or k==40 then
      solars+=1
      solarGen+=(spec and spec.genRate) or (k==40 and 32 or 18)
-    elseif k>=41 and k<=45 then
-     reactorGen+=(spec and spec.genRate) or (k==41 and 28 or k==42 and 45 or k==43 and 140 or k==44 and 280 or k==45 and 750 or 0)
+    elseif (k>=41 and k<=45) or k==154 then
+     reactorGen+=(spec and (spec.genRate or spec.powerGen)) or (k==41 and 28 or k==42 and 45 or k==43 and 140 or k==44 and 280 or k==45 and 750 or k==154 and 800 or 0)
     end
    end
    if type(b.crewSeats)=="table" then
@@ -1238,7 +1244,7 @@ return function(pl,b,x,signal,say)
           for ci,cv in b.blocks do
            if hp[ci]>0 then
             local ck=cv[4]
-            if ck==8 or ck==92 or ck==93 or (ck>=116 and ck<=121) then hasCargoPod=true break end
+            if ck==8 or ck==92 or ck==93 or (ck>=116 and ck<=121) or ck==153 then hasCargoPod=true break end
            end
           end
           local POCKET_CAP_G=50000

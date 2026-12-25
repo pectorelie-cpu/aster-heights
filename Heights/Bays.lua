@@ -67,7 +67,7 @@ wall(44,9,-370,52,21,.5) wall(23,9,-416,10,21,.5) wall(55,9,-416,32,21,.5)
 end
 local bays,owned,panels,busy={},{},{},{}
 local boundPrompts={}
-local MAX_BLOCK_ID=155
+local MAX_BLOCK_ID=169
 local TITAN_FEE=25000
 local TITAN_BONUS_PCT=25
 do
@@ -494,7 +494,7 @@ return function(signal)
    elseif kind==93 then
     maxKg+=180
    elseif kind==153 then
-    maxKg+=900
+    maxKg+=1200
    end
   end
   return maxKg
@@ -695,7 +695,7 @@ return function(signal)
    or kind==97 or kind==98 or kind==99
  end
  local function isControllable(kind)
-  if kind>=143 and kind<=155 and kind~=153 then return true end
+  if (kind>=143 and kind<=155 and kind~=153) or (kind>=156 and kind<=169) then return true end
   local cb=getCB()
   if cb and cb.isControllable then return cb.isControllable(kind) end
   return kind==3 or kind==5 or kind==9 or kind==13 or kind==14 or kind==15 or kind==17
@@ -708,7 +708,9 @@ return function(signal)
  end
  local function defaultChannel(kind)
   if (kind>=143 and kind<=147) or kind==152 then return 1
-  elseif kind==148 or kind==149 or kind==150 or kind==151 or kind==154 or kind==155 then return 4
+  elseif kind>=156 and kind<=161 then return 2
+  elseif kind>=163 and kind<=166 then return 3
+  elseif kind==148 or kind==149 or kind==150 or kind==151 or kind==154 or kind==155 or kind==162 or (kind>=167 and kind<=169) then return 4
   end
   local cb=getCB()
   if cb and cb.defaultChannel then return cb.defaultChannel(kind) end

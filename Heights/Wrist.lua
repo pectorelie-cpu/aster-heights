@@ -62,7 +62,7 @@ function W.toggle(remote,freeze)
 end
 local function location(pos)
  if (pos-Vector3.new(-18500,28500,-135000)).Magnitude<=420 then
-  return "OBSIDIAN RIFT","BLACK MARKET  •  +65% BONUS SC"
+  return "OBSIDIAN RIFT","BLACK MARKET TIER V  •  +65% SC"
  end
  if (pos-Vector3.new(0,2200,-10000)).Magnitude<=1500 then
   return "NOVA-9 PLANET","NO AIR  •  USE SUIT O2"
@@ -89,7 +89,7 @@ local function location(pos)
   return "COFFEE EXCHANGE","+25% BONUS SC FOR BEANS"
  end
  if (pos-Vector3.new(-384,1700,-48)).Magnitude<=28 or (pos-Vector3.new(60,1600,-396)).Magnitude<=28 then
-  return "MINING SHOP","TOOLS  •  SELL ORE & COFFEE"
+  return "MINING SHOP","PERSONAL GEAR (PICKAXES & SUITS)"
  end
  local x,y,z=pos.X,pos.Y-1600,pos.Z
  local deck=12+(workspace:GetAttribute("SuiteLevels") or 5)*14

@@ -20,10 +20,11 @@ local origins={
  {"Shield capacitor",7800,"ShieldCaps",4,17}
 },
 handTools={
- {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.68,minYield=1,maxYield=1,range=16,style="pickaxe",accent="ffb971"},
- {name="Mk-I Core Drill",price=2200,radius=4.6,cooldown=0.48,minYield=1,maxYield=2,range=18,style="drill1",accent="68ede7"},
- {name="Mk-II Plasma Bore",price=7800,radius=6.0,cooldown=0.35,minYield=2,maxYield=4,range=20,style="drill2",accent="ffb95c"},
- {name="Mk-III Quantum Extractor",price=24000,radius=7.6,cooldown=0.25,minYield=4,maxYield=6,range=22,style="drill3",accent="c6a4ff",unlocksShipDrill=true}
+ {name="Pickaxe Tier I",price=0,radius=3.4,cooldown=0.65,minYield=1,maxYield=1,range=16,style="pickaxe",accent="ffb971",tier=1,planetHint="Tier I planets (NOVA-9, JAVA-7) + Aster"},
+ {name="Pickaxe Tier II",price=2500,radius=4.6,cooldown=0.48,minYield=2,maxYield=3,range=18,style="drill1",accent="68ede7",tier=2,planetHint="Unlocks Tier II planet (CRYO-4)"},
+ {name="Pickaxe Tier III",price=9500,radius=6.0,cooldown=0.35,minYield=3,maxYield=5,range=20,style="drill2",accent="ff7c4d",tier=3,planetHint="Unlocks Tier III planet (PYRO-X)"},
+ {name="Pickaxe Tier IV",price=28000,radius=7.6,cooldown=0.25,minYield=5,maxYield=8,range=22,style="drill3",accent="c6a4ff",tier=4,unlocksShipDrill=true,planetHint="Unlocks Tier IV planet (AETHER-9)"},
+ {name="Pickaxe Tier V (Void)",price=165000,radius=9.2,cooldown=0.17,minYield=10,maxYield=14,range=26,beanBonus=1.6,style="drill3",accent="ff3b6b",tier=5,blackMarketOnly=true,unlocksShipDrill=true,planetHint="Black Market Tier V • +60% Beans"}
 },
 commodities={
  {key="Ore",name="Mined Asteroid Ore",sell=5,unit="kg",color="8ef0b8"},
@@ -53,10 +54,11 @@ channels={
   {name="AETHER-9",center={21500,11800,28000},radius=1450,soi=3500,atmo=1820,gravity=205,coffee="Aether",coffeeLabel="Aether Star Beans",accent="48f5a8",hasOxygen=true,atmoLabel="HYPER-O2 CANOPY — BREATHABLE",o2RefillRate=24,o2Drain=0,minToolTier=4}
  },
  suitUpgrades={
-  {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14,accent="84f5ed",desc="Basic pressurized station suit."},
-  {tier=2,name="Reinforced Survey Suit",price=3500,maxO2=160,maxHP=130,drainMult=0.80,refillMult=1.15,walkSpeed=16,accent="66e896",desc="+60% O2 tank • -20% drain • +30 HP"},
-  {tier=3,name="Cryo-Thermal Deep Suit",price=11500,maxO2=240,maxHP=170,drainMult=0.60,refillMult=1.25,walkSpeed=18,accent="ffb971",desc="240 O2 • -40% drain • +70 HP • Faster"},
-  {tier=4,name="Aether Apex Exo-Suit",price=32000,maxO2=350,maxHP=220,drainMult=0.40,refillMult=1.40,walkSpeed=20,accent="c6a4ff",desc="350 O2 • -60% drain • +120 HP • Max Speed"}
+  {tier=1,name="Spacesuit Tier I",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14,sprintSpeed=21,accent="84f5ed",desc="Basic pressurized station suit."},
+  {tier=2,name="Spacesuit Tier II",price=3500,maxO2=160,maxHP=130,drainMult=0.80,refillMult=1.15,walkSpeed=15.5,sprintSpeed=23,accent="66e896",desc="+60% O2 • -20% drain • +30 HP"},
+  {tier=3,name="Spacesuit Tier III",price=12000,maxO2=240,maxHP=170,drainMult=0.60,refillMult=1.25,walkSpeed=17,sprintSpeed=25.5,accent="ffb971",desc="240 O2 • -40% drain • +70 HP • Faster"},
+  {tier=4,name="Spacesuit Tier IV",price=34000,maxO2=350,maxHP=220,drainMult=0.40,refillMult=1.40,walkSpeed=18.5,sprintSpeed=28,accent="c6a4ff",desc="350 O2 • -60% drain • +120 HP • Fast"},
+  {tier=5,name="Spacesuit Tier V (Void)",price=190000,maxO2=550,maxHP=320,drainMult=0.15,refillMult=1.50,walkSpeed=21,sprintSpeed=32,accent="ff3b6b",blackMarketOnly=true,desc="Black Market Tier V • 550 O2 • 320 HP • -85% Drain"}
  },
  clanConfig={
   createCost=10000,

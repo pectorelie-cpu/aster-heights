@@ -23,6 +23,7 @@ function D.parked(parts,coffee)
  local totalMass,totalThrust,shipMaxSpeed,propCount=0,0,0,0
  local hasDrill,hasFuel,hasO2,hasPipe=false,false,false,false
  local hasExtFuel=false
+ local hasRoaster,hasInfuser,hasShield=false,false,false
  local cockpitPos=nil
  local modPos={}
  for _,part in parts do
@@ -42,42 +43,51 @@ function D.parked(parts,coffee)
    totalThrust+=(spec and type(spec.thrust)=="number") and spec.thrust or 47
    local spd=(CB and type(CB.maxSpeed)=="function" and CB.maxSpeed(kind)) or (spec and spec.maxSpeed)
    if not spd then
-    spd=(kind==151 and 960) or (kind==150 and 680) or (kind==149 and 520) or (kind==52 and 500) or (kind==148 and 450)
-     or ((kind==50 or kind==51) and 400) or ((kind==48 or kind==49) and 340) or 300
+    spd=(kind==151 and 960) or (kind==150 and 680) or (kind==149 and 520) or (kind==52 and 600) or (kind==148 and 450)
+     or ((kind==50 or kind==51) and 480) or ((kind==48 or kind==49) and 380) or 300
    end
    if spd>shipMaxSpeed then shipMaxSpeed=spd end
   end
   if kind==9 or kind==89 or kind==90 or (kind>=143 and kind<=147) or kind==152 or (spec and spec.role=="drill") then
    hasDrill=true
   end
+  if kind==13 or (kind>=156 and kind<=158) or (spec and spec.role=="roaster") then
+   hasRoaster=true
+  end
+  if kind==14 or (kind>=159 and kind<=161) or (spec and spec.role=="infuser") then
+   hasInfuser=true
+  end
+  if kind==17 or (kind>=167 and kind<=169) or (spec and spec.role=="shield") then
+   hasShield=true
+  end
   if spec and spec.isPipe==true or (kind>=101 and kind<=105) then
    hasPipe=true
   end
   if kind==2 or kind==59 or kind==60 then
    for _,bank in bins do bank[1][1]=i end
-  elseif kind==6 or kind==84 or kind==85 then
+  elseif kind==6 or kind==84 or kind==85 or kind==163 or kind==164 or (spec and spec.o2) then
    hasO2=true
-   local limit=(spec and spec.o2) or (kind==84 and 60 or kind==85 and 450 or 120)
+   local limit=(spec and spec.o2) or (kind==164 and 1500 or kind==163 and 750 or kind==85 and 450 or kind==84 and 60 or 120)
    limits[1]+=limit
    table.insert(bins[1],{i,limit,limit})
-  elseif kind==7 or kind==86 or kind==87 then
+  elseif kind==7 or kind==86 or kind==87 or kind==165 or kind==166 or (spec and spec.fuel) then
    hasFuel=true
    hasExtFuel=true
-   local limit=(spec and spec.fuel) or (kind==86 and 45 or kind==87 and 340 or 80)
+   local limit=(spec and spec.fuel) or (kind==166 and 1200 or kind==165 and 550 or kind==87 and 340 or kind==86 and 45 or 80)
    limits[2]+=limit
    table.insert(bins[2],{i,limit,limit})
   elseif kind==8 or kind==92 or kind==93 or (kind>=116 and kind<=121) or kind==153 or (spec and spec.role=="cargo") then
-   local fallback=(kind==153 and 900 or kind==92 and 12 or kind==93 and 180 or kind==116 and 20 or kind==117 and 25 or kind==118 and 90 or kind==119 and 220 or kind==120 and 520 or kind==121 and 35 or 25)
+   local fallback=(kind==153 and 1200 or kind==92 and 12 or kind==93 and 180 or kind==116 and 20 or kind==117 and 25 or kind==118 and 90 or kind==119 and 220 or kind==120 and 520 or kind==121 and 35 or 25)
    local limit=(spec and spec.cargo) or fallback
    limits[3]+=limit
    table.insert(bins[3],{i,0,limit})
   end
-  local eCap=(spec and spec.energy) or (kind==154 and 500 or kind==10 and 150 or kind==37 and 60 or kind==38 and 420 or kind==39 and 950 or kind==42 and 80 or kind==43 and 220 or kind==44 and 500 or kind==45 and 1800 or kind==58 and 150 or 0)
+  local eCap=(spec and spec.energy) or (kind==162 and 2400 or kind==154 and 1200 or kind==10 and 150 or kind==37 and 60 or kind==38 and 420 or kind==39 and 950 or kind==42 and 80 or kind==43 and 220 or kind==44 and 500 or kind==45 and 1800 or kind==58 and 150 or 0)
   if eCap>0 then
    energyMax+=eCap
    table.insert(bins[4],{i,eCap,eCap})
   end
-  local gRate=(spec and spec.genRate) or (kind==154 and 75 or kind==11 and 18 or kind==40 and 32 or kind==41 and 28 or kind==42 and 45 or kind==43 and 140 or kind==44 and 280 or kind==45 and 750 or 0)
+  local gRate=(spec and spec.genRate) or (kind==154 and 800 or kind==11 and 18 or kind==40 and 32 or kind==41 and 28 or kind==42 and 45 or kind==43 and 140 or kind==44 and 280 or kind==45 and 750 or 0)
   if gRate>0 then
    genRate+=gRate
   end
@@ -106,9 +116,9 @@ function D.parked(parts,coffee)
      local k=kinds[i]
      if ni then
       if (k==9 or k==89 or k==90 or (k>=143 and k<=147) or k==152) and g.drillFed and g.drillFed[ni]==false then dOk=false end
-      if (k==7 or k==86 or k==87) and g.fuelTankFed and g.fuelTankFed[ni]==false then fOk=false end
+      if (k==7 or k==86 or k==87 or k==165 or k==166) and g.fuelTankFed and g.fuelTankFed[ni]==false then fOk=false end
       if (k==3 or (k>=47 and k<=52) or k==148 or k==149 or k==150 or k==151) and g.engineFuelFed and g.engineFuelFed[ni]==false and (hasExtFuel or #blkList>enginePipeMin) then fOk=false end
-      if (k==6 or k==84 or k==85) and g.o2TankFed and g.o2TankFed[ni]==false then oOk=false end
+      if (k==6 or k==84 or k==85 or k==163 or k==164) and g.o2TankFed and g.o2TankFed[ni]==false then oOk=false end
      end
     end
    end

@@ -56,28 +56,28 @@ CB.categories = {
  {id = "Logic", label = "LOGIC & ALARMS", short = "LOG", color = "c6a4ff"},
 }
 
--- Complete 155-block catalog (IDs 1..155, unique, no gaps).
+-- Complete 169-block catalog (IDs 1..169, unique, no gaps).
 -- IDs 1..17 preserve 100% backward compatibility with original Bays/Origins/Dock IDs.
--- IDs 150..155 are exclusive Black Market contraband blocks (blackMarketOnly=true).
+-- IDs 150..155, 158, 161, 169 are exclusive Black Market contraband blocks (blackMarketOnly=true).
 CB.blocks = {
  -- === 1..17 ORIGINAL CORE BLOCKS ===
  {id=1,  name="Hull plate",             cat="Structure",  sx=1,sy=1,sz=1, hp=110, price=380,   mass=2.5, airtight=true, scale="standard", starter=2, accent=P.cyan},
  {id=2,  name="Cockpit",                cat="Command",    sx=1,sy=2,sz=1, hp=100, price=4200,  mass=3.0, role="helm", airtight=true, enclosed=true, conveyor=true, starter=1, accent=P.cyan},
- {id=3,  name="Reactor",                cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=3200,  mass=1.5, role="engine", thrust=47, maxSpeed=300, conveyor=true, starter=1, accent=P.cyan},
+ {id=3,  name="Thruster Tier I",        cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=2400,  mass=1.5, tier=1, role="engine", thrust=47, maxSpeed=300, conveyor=true, starter=1, accent=P.cyan},
  {id=4,  name="Gyroscope",              cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=2400,  mass=1.0, role="gyro", torque=1, starter=1, accent=P.cyan},
  {id=5,  name="Retro thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=100, price=1400,  mass=1.0, role="retro", brake=1, starter=2, accent=P.amber},
- {id=6,  name="O2 tank",                cat="Life",       sx=1,sy=1,sz=1, hp=100, price=2100,  mass=2.0, role="o2", o2=120, conveyor=true, accent=P.o2},
- {id=7,  name="Fuel tank",              cat="Life",       sx=1,sy=1,sz=1, hp=100, price=2600,  mass=2.0, role="fuel", fuel=80, conveyor=true, accent=P.amber},
- {id=8,  name="Cargo pod",              cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=3800,  mass=2.5, role="cargo", cargo=25, airtight=true, conveyor=true, accent=P.cargo},
- {id=9,  name="Mining drill",           cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=5500,  mass=3.0, role="drill", drillYield=1, miningTier=4, requiresTool=4, conveyor=true, accent=P.cyan},
- {id=10, name="Battery pack",           cat="Power",      sx=1,sy=1,sz=1, hp=100, price=1650,  mass=2.0, role="battery", energy=150, starter=1, accent=P.green},
- {id=11, name="Solar generator",        cat="Power",      sx=1,sy=1,sz=1, hp=100, price=4400,  mass=1.2, role="generator", genRate=18, accent=P.green},
+ {id=6,  name="O2 Tank Tier I",         cat="Life",       sx=1,sy=1,sz=1, hp=100, price=2100,  mass=2.0, tier=1, role="o2", o2=120, conveyor=true, accent=P.o2},
+ {id=7,  name="Fuel Tank Tier I",       cat="Life",       sx=1,sy=1,sz=1, hp=100, price=2600,  mass=2.0, tier=1, role="fuel", fuel=80, conveyor=true, accent=P.amber},
+ {id=8,  name="Cargo Hold Tier I",      cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=3200,  mass=2.5, tier=1, role="cargo", cargo=25, airtight=true, conveyor=true, accent=P.cargo},
+ {id=9,  name="Mining drill",           cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=5500,  mass=3.0, deprecated=true, role="drill", drillYield=1, miningTier=4, requiresTool=4, conveyor=true, accent=P.cyan},
+ {id=10, name="Battery Tier I",         cat="Power",      sx=1,sy=1,sz=1, hp=100, price=1650,  mass=2.0, tier=1, role="battery", energy=150, starter=1, accent=P.green},
+ {id=11, name="Power Generator Tier I", cat="Power",      sx=1,sy=1,sz=1, hp=100, price=3800,  mass=1.2, tier=1, role="generator", genRate=18, accent=P.green},
  {id=12, name="Crew seat",              cat="Command",    sx=1,sy=1,sz=1, hp=100, price=2000,  mass=1.2, role="crewSeat", accent=P.cyan},
- {id=13, name="Coffee roaster",         cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=5800,  mass=3.0, role="roaster", batch=1, conveyor=true, accent=P.amber},
- {id=14, name="Grinder & infuser",      cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=8500,  mass=3.0, role="infuser", batch=1, conveyor=true, accent=P.violet},
+ {id=13, name="Coffee Roaster Tier I",  cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=4800,  mass=3.0, tier=1, role="roaster", batch=1, conveyor=true, accent=P.amber},
+ {id=14, name="Coffee Infuser Tier I",  cat="Industry",   sx=1,sy=1,sz=1, hp=100, price=6500,  mass=3.0, tier=1, role="infuser", batch=1, conveyor=true, accent=P.violet},
  {id=15, name="Spotlight array",        cat="Logic",      sx=1,sy=1,sz=1, hp=100, price=1200,  mass=0.6, role="spotlight", accent=P.white},
  {id=16, name="Armor wing",             cat="Structure",  sx=1,sy=1,sz=1, hp=220, price=1150,  mass=1.4, airtight=true, accent=P.cyan},
- {id=17, name="Shield capacitor",       cat="Weapons",    sx=1,sy=1,sz=1, hp=120, price=7800,  mass=3.2, role="shield", shield=0.25, accent=P.violet},
+ {id=17, name="Shield Tier I",          cat="Weapons",    sx=1,sy=1,sz=1, hp=120, price=7500,  mass=3.2, tier=1, role="shield", shield=0.20, accent=P.violet},
 
  -- === 18..36 STRUCTURE (19 new -> 21 total) ===
  {id=18, name="Micro Hull Tile",            cat="Structure", sx=1,sy=1,sz=1, hp=85,  price=210,   mass=1.2, scale="micro", airtight=true, starter=2, accent=P.cyan},
@@ -101,27 +101,27 @@ CB.blocks = {
  {id=36, name="Structural Truss Beam",      cat="Structure", sx=1,sy=1,sz=1, hp=110, price=500,  mass=1.4, accent=P.brass},
 
  -- === 37..46 POWER (10 new -> 12 total) ===
- {id=37, name="Micro Battery Cell",         cat="Power", sx=1,sy=1,sz=1, hp=80,  price=900,   mass=1.0,  scale="micro", role="battery", energy=60, accent=P.green},
- {id=38, name="Heavy Battery Bank",         cat="Power", sx=2,sy=1,sz=1, hp=180, price=5250,  mass=4.2,  role="battery", energy=420, accent=P.green},
- {id=39, name="Capital Capacitor Bank",     cat="Power", sx=2,sy=2,sz=1, hp=260, price=11500,  mass=7.5,  role="battery", energy=950, accent=P.green},
- {id=40, name="Folding Solar Wing",         cat="Power", sx=2,sy=1,sz=1, hp=100, price=7300,  mass=2.0,  role="generator", genRate=32, accent=P.cyan},
- {id=41, name="Hydrogen Generator",         cat="Power", sx=1,sy=1,sz=1, hp=130, price=5450,  mass=3.2,  role="generator", genRate=28, usesFuel=true, conveyor=true, accent=P.amber},
- {id=42, name="Small Fission Core",         cat="Power", sx=1,sy=1,sz=1, hp=160, price=8250,  mass=3.5,  role="generator", genRate=45, energy=80, accent=P.green},
- {id=43, name="Medium Fission Reactor",     cat="Power", sx=2,sy=2,sz=2, hp=300, price=20500,  mass=8.5,  role="generator", genRate=140, energy=220, airtight=true, accent=P.green},
- {id=44, name="Large Fusion Reactor",       cat="Power", sx=2,sy=2,sz=2, hp=360, price=37000,  mass=12.0, role="generator", genRate=280, energy=500, airtight=true, accent=P.cyan},
- {id=45, name="Antimatter Core XL",         cat="Power", sx=3,sy=3,sz=3, hp=500, price=90000, mass=16.0, role="generator", genRate=750, energy=1800, airtight=true, accent=P.violet},
+ {id=37, name="Micro Battery Cell",         cat="Power", sx=1,sy=1,sz=1, hp=80,  price=900,   mass=1.0,  deprecated=true, scale="micro", role="battery", energy=60, accent=P.green},
+ {id=38, name="Battery Tier II",            cat="Power", sx=2,sy=1,sz=1, hp=180, price=5400,  mass=4.2,  tier=2, role="battery", energy=450, accent=P.green},
+ {id=39, name="Battery Tier III",           cat="Power", sx=2,sy=2,sz=1, hp=260, price=13500, mass=7.5,  tier=3, role="battery", energy=1000, accent=P.green},
+ {id=40, name="Folding Solar Wing",         cat="Power", sx=2,sy=1,sz=1, hp=100, price=7300,  mass=2.0,  deprecated=true, role="generator", genRate=32, accent=P.cyan},
+ {id=41, name="Hydrogen Generator",         cat="Power", sx=1,sy=1,sz=1, hp=130, price=5450,  mass=3.2,  deprecated=true, role="generator", genRate=28, usesFuel=true, conveyor=true, accent=P.amber},
+ {id=42, name="Power Generator Tier II",    cat="Power", sx=1,sy=1,sz=1, hp=160, price=11000, mass=3.5,  tier=2, role="generator", genRate=50, energy=100, accent=P.green},
+ {id=43, name="Power Generator Tier III",   cat="Power", sx=2,sy=2,sz=2, hp=300, price=28000, mass=8.5,  tier=3, role="generator", genRate=150, energy=260, airtight=true, accent=P.green},
+ {id=44, name="Power Generator Tier IV",    cat="Power", sx=2,sy=2,sz=2, hp=360, price=65000, mass=12.0, tier=4, role="generator", genRate=320, energy=600, airtight=true, accent=P.cyan},
+ {id=45, name="Antimatter Core XL",         cat="Power", sx=3,sy=3,sz=3, hp=500, price=90000, mass=16.0, deprecated=true, role="generator", genRate=750, energy=1800, airtight=true, accent=P.violet},
  {id=46, name="Power Bus Breaker",          cat="Power", sx=1,sy=1,sz=1, hp=100, price=980,   mass=1.0,  scale="micro", role="breaker", accent=P.amber},
 
  -- === 47..58 PROPULSION (12 new -> 15 total) ===
- {id=47, name="Micro Ion Thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=1450,   mass=1.0,  scale="micro", role="engine", thrust=26, maxSpeed=300, conveyor=true, accent=P.cyan},
- {id=48, name="Standard Ion Thruster",      cat="Propulsion", sx=1,sy=1,sz=1, hp=110, price=2700,   mass=2.2,  role="engine", thrust=58, maxSpeed=340, conveyor=true, accent=P.cyan},
- {id=49, name="Large Ion Engine",           cat="Propulsion", sx=2,sy=2,sz=2, hp=240, price=13000,  mass=8.5,  role="engine", thrust=160, maxSpeed=400, conveyor=true, accent=P.cyan},
- {id=50, name="Medium Plasma Drive",        cat="Propulsion", sx=1,sy=1,sz=2, hp=180, price=9750,  mass=4.5,  role="engine", thrust=125, maxSpeed=400, conveyor=true, accent=P.amber},
- {id=51, name="Large Plasma Thruster",      cat="Propulsion", sx=2,sy=2,sz=2, hp=300, price=24000,  mass=11.0, role="engine", thrust=250, maxSpeed=450, conveyor=true, accent=P.amber},
- {id=52, name="Capital Plasma Drive XL",    cat="Propulsion", sx=3,sy=3,sz=3, hp=460, price=63000, mass=22.0, role="engine", thrust=520, maxSpeed=500, conveyor=true, accent=P.amber},
- {id=53, name="Micro Retro Nozzle",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=980,   mass=0.8,  scale="micro", role="retro", brake=0.7, accent=P.amber},
- {id=54, name="Heavy Retro Thruster",       cat="Propulsion", sx=2,sy=1,sz=1, hp=200, price=4450,  mass=2.8,  role="retro", brake=2.5, accent=P.amber},
- {id=55, name="Lateral RCS Thruster",       cat="Propulsion", sx=1,sy=1,sz=1, hp=90,  price=1950,   mass=0.9,  scale="micro", role="gyro", torque=0.8, accent=P.cyan},
+ {id=47, name="Micro Ion Thruster",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=1450,   mass=1.0,  deprecated=true, scale="micro", role="engine", thrust=26, maxSpeed=300, conveyor=true, accent=P.cyan},
+ {id=48, name="Thruster Tier II",           cat="Propulsion", sx=1,sy=1,sz=1, hp=110, price=8500,   mass=2.2,  tier=2, role="engine", thrust=110, maxSpeed=380, conveyor=true, accent=P.cyan},
+ {id=49, name="Large Ion Engine",           cat="Propulsion", sx=2,sy=2,sz=2, hp=240, price=13000,  mass=8.5,  deprecated=true, role="engine", thrust=160, maxSpeed=400, conveyor=true, accent=P.cyan},
+ {id=50, name="Thruster Tier III",          cat="Propulsion", sx=1,sy=1,sz=2, hp=180, price=24000,  mass=4.5,  tier=3, role="engine", thrust=220, maxSpeed=480, conveyor=true, accent=P.amber},
+ {id=51, name="Large Plasma Thruster",      cat="Propulsion", sx=2,sy=2,sz=2, hp=300, price=24000,  mass=11.0, deprecated=true, role="engine", thrust=250, maxSpeed=450, conveyor=true, accent=P.amber},
+ {id=52, name="Thruster Tier IV",           cat="Propulsion", sx=3,sy=3,sz=3, hp=460, price=62000,  mass=22.0, tier=4, role="engine", thrust=420, maxSpeed=600, conveyor=true, accent=P.amber},
+ {id=53, name="Micro Retro Nozzle",         cat="Propulsion", sx=1,sy=1,sz=1, hp=75,  price=980,    mass=0.8,  deprecated=true, scale="micro", role="retro", brake=0.7, accent=P.amber},
+ {id=54, name="Heavy Retro Thruster",       cat="Propulsion", sx=2,sy=1,sz=1, hp=200, price=4450,   mass=2.8,  role="retro", brake=2.5, accent=P.amber},
+ {id=55, name="Lateral RCS Thruster",       cat="Propulsion", sx=1,sy=1,sz=1, hp=90,  price=1950,   mass=0.9,  deprecated=true, scale="micro", role="gyro", torque=0.8, accent=P.cyan},
  {id=56, name="Heavy Gyroscope",            cat="Propulsion", sx=2,sy=1,sz=1, hp=210, price=7150,  mass=3.0,  role="gyro", torque=3, accent=P.cyan},
  {id=57, name="Capital Gyro Array",         cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=17500,  mass=6.8,  role="gyro", torque=7, accent=P.cyan},
  {id=58, name="Warp Jump Capacitor",        cat="Propulsion", sx=2,sy=2,sz=1, hp=260, price=27000,  mass=10.0, role="warp", energy=150, accent=P.violet},
@@ -139,37 +139,37 @@ CB.blocks = {
  {id=68, name="EVA Locker & Cabin Light",   cat="Command", sx=1,sy=1,sz=1, hp=110, price=1750,  mass=1.2, role="cabinLight", accent=P.white},
 
  -- === 69..80 WEAPONS (12 new -> 13 total) ===
- {id=69, name="Fixed Gatling Cannon",       cat="Weapons", sx=1,sy=1,sz=1, hp=120, price=4150,  mass=2.2,  role="weapon", wpnType="gatling", damage=14, cooldown=0.14, range=450, energyCost=1.2, conveyor=true, accent=P.amber},
- {id=70, name="Fixed Autocannon",           cat="Weapons", sx=1,sy=1,sz=1, hp=160, price=6950,  mass=3.0,  role="weapon", wpnType="autocannon", damage=38, cooldown=0.45, range=650, energyCost=4, conveyor=true, accent=P.red},
- {id=71, name="Heavy Railgun",              cat="Weapons", sx=1,sy=1,sz=3, hp=240, price=21000,  mass=6.8,  role="weapon", wpnType="railgun", damage=145, cooldown=1.6, range=1200, energyCost=22, conveyor=true, accent=P.cyan},
- {id=72, name="Plasma Cannon",              cat="Weapons", sx=1,sy=1,sz=2, hp=200, price=15500,  mass=5.2,  role="weapon", wpnType="plasma", damage=85, cooldown=0.9, range=750, energyCost=14, conveyor=true, accent=P.violet},
- {id=73, name="Guided Missile Pod",         cat="Weapons", sx=1,sy=1,sz=2, hp=180, price=18000,  mass=5.5,  role="weapon", wpnType="missile", damage=110, cooldown=1.8, range=950, energyCost=10, conveyor=true, accent=P.red},
- {id=74, name="Gatling Ball Turret",        cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=7900,  mass=3.2,  role="turret", wpnType="gatling", damage=16, cooldown=0.15, range=500, energyCost=1.8, conveyor=true, accent=P.amber},
- {id=75, name="Twin Autocannon Turret",     cat="Weapons", sx=2,sy=1,sz=2, hp=260, price=18500,  mass=6.4,  role="turret", wpnType="autocannon", damage=46, cooldown=0.42, range=720, energyCost=5.5, conveyor=true, accent=P.red},
- {id=76, name="Capital Railgun Turret",     cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=42000, mass=14.5, role="turret", wpnType="railgun", damage=190, cooldown=1.85, range=1400, energyCost=30, conveyor=true, accent=P.cyan},
- {id=77, name="Point-Defense Laser",        cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=9750,  mass=2.4,  role="turret", wpnType="laser", damage=24, cooldown=0.28, range=620, energyCost=4.5, conveyor=true, accent=P.red},
+ {id=69, name="Cannon Tier I",              cat="Weapons", sx=1,sy=1,sz=1, hp=120, price=4150,  mass=2.2,  tier=1, role="weapon", wpnType="gatling", damage=14, cooldown=0.14, range=450, energyCost=1.2, conveyor=true, accent=P.amber},
+ {id=70, name="Cannon Tier II",             cat="Weapons", sx=1,sy=1,sz=1, hp=160, price=6950,  mass=3.0,  tier=2, role="weapon", wpnType="autocannon", damage=38, cooldown=0.45, range=650, energyCost=4, conveyor=true, accent=P.red},
+ {id=71, name="Cannon Tier IV",             cat="Weapons", sx=1,sy=1,sz=3, hp=240, price=21000, mass=6.8,  tier=4, role="weapon", wpnType="railgun", damage=145, cooldown=1.6, range=1200, energyCost=22, conveyor=true, accent=P.cyan},
+ {id=72, name="Cannon Tier III",            cat="Weapons", sx=1,sy=1,sz=2, hp=200, price=15500, mass=5.2,  tier=3, role="weapon", wpnType="plasma", damage=85, cooldown=0.9, range=750, energyCost=14, conveyor=true, accent=P.violet},
+ {id=73, name="Guided Missile Pod",         cat="Weapons", sx=1,sy=1,sz=2, hp=180, price=18000, mass=5.5,  role="weapon", wpnType="missile", damage=110, cooldown=1.8, range=950, energyCost=10, conveyor=true, accent=P.red},
+ {id=74, name="Gatling Ball Turret",        cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=7900,  mass=3.2,  tier=1, role="turret", wpnType="gatling", damage=16, cooldown=0.15, range=500, energyCost=1.8, conveyor=true, accent=P.amber},
+ {id=75, name="Twin Autocannon Turret",     cat="Weapons", sx=2,sy=1,sz=2, hp=260, price=18500, mass=6.4,  tier=3, role="turret", wpnType="autocannon", damage=46, cooldown=0.42, range=720, energyCost=5.5, conveyor=true, accent=P.red},
+ {id=76, name="Capital Railgun Turret",     cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=42000, mass=14.5, tier=4, role="turret", wpnType="railgun", damage=190, cooldown=1.85, range=1400, energyCost=30, conveyor=true, accent=P.cyan},
+ {id=77, name="Point-Defense Laser",        cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=9750,  mass=2.4,  tier=2, role="turret", wpnType="laser", damage=24, cooldown=0.28, range=620, energyCost=4.5, conveyor=true, accent=P.red},
  {id=78, name="Munitions Bay",              cat="Weapons", sx=1,sy=1,sz=1, hp=150, price=5250,  mass=2.8,  role="ammo", ammo=250, airtight=true, conveyor=true, accent=P.amber},
  {id=79, name="Targeting Radar & Flares",   cat="Weapons", sx=1,sy=1,sz=1, hp=130, price=6550,  mass=1.8,  role="radar", accent=P.green},
- {id=80, name="Capital Shield Dome Gen",    cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=47000, mass=18.0, role="shield", shield=0.45, airtight=true, accent=P.violet},
+ {id=80, name="Shield Tier II",             cat="Weapons", sx=2,sy=2,sz=2, hp=380, price=22000, mass=18.0, tier=2, role="shield", shield=0.35, airtight=true, accent=P.violet},
 
  -- === 81..88 LIFE (8 new -> 10 total) ===
  {id=81, name="Artificial Gravity Gen",     cat="Life", sx=1,sy=1,sz=1, hp=180, price=12000, mass=4.2, role="gravity", airtight=false, accent=P.cyan},
  {id=82, name="Pressurization Air Vent",    cat="Life", sx=1,sy=1,sz=1, hp=120, price=4150, mass=0.8, scale="micro", role="airVent", conveyor=true, accent=P.o2},
  {id=83, name="O2/H2 Ice Generator",        cat="Life", sx=1,sy=1,sz=1, hp=170, price=9000, mass=3.6, role="o2Gen", airtight=true, conveyor=true, accent=P.o2},
- {id=84, name="Compact O2 Canister",        cat="Life", sx=1,sy=1,sz=1, hp=80,  price=1350,  mass=0.9, scale="micro", role="o2", o2=60, conveyor=true, accent=P.o2},
- {id=85, name="Large O2 Tank",              cat="Life", sx=2,sy=2,sz=1, hp=240, price=8050, mass=7.5, role="o2", o2=450, airtight=true, conveyor=true, accent=P.o2},
- {id=86, name="Compact Fuel Cell",          cat="Life", sx=1,sy=1,sz=1, hp=80,  price=1600,  mass=0.9, scale="micro", role="fuel", fuel=45, conveyor=true, accent=P.amber},
- {id=87, name="Large Fuel Tank",            cat="Life", sx=2,sy=2,sz=1, hp=240, price=9950, mass=7.5, role="fuel", fuel=340, airtight=true, conveyor=true, accent=P.amber},
- {id=88, name="Breach Alarm Sensor",        cat="Life", sx=1,sy=1,sz=1, hp=90,  price=2450,  mass=0.7, scale="micro", role="breachSensor", accent=P.red},
+ {id=84, name="Compact O2 Canister",        cat="Life", sx=1,sy=1,sz=1, hp=80,  price=1350, mass=0.9, deprecated=true, scale="micro", role="o2", o2=60, conveyor=true, accent=P.o2},
+ {id=85, name="O2 Tank Tier II",            cat="Life", sx=2,sy=2,sz=1, hp=240, price=7200, mass=7.5, tier=2, role="o2", o2=350, airtight=true, conveyor=true, accent=P.o2},
+ {id=86, name="Compact Fuel Cell",          cat="Life", sx=1,sy=1,sz=1, hp=80,  price=1600, mass=0.9, deprecated=true, scale="micro", role="fuel", fuel=45, conveyor=true, accent=P.amber},
+ {id=87, name="Fuel Tank Tier II",          cat="Life", sx=2,sy=2,sz=1, hp=240, price=8800, mass=7.5, tier=2, role="fuel", fuel=250, airtight=true, conveyor=true, accent=P.amber},
+ {id=88, name="Breach Alarm Sensor",        cat="Life", sx=1,sy=1,sz=1, hp=90,  price=2450, mass=0.7, scale="micro", role="breachSensor", accent=P.red},
 
  -- === 89..96 INDUSTRY (8 new -> 12 total) ===
- {id=89, name="Heavy Mining Drill",         cat="Industry", sx=2,sy=1,sz=2, hp=260, price=13000, mass=6.8,  role="drill", drillYield=3, miningTier=3, requiresTool=4, conveyor=true, accent=P.cyan},
- {id=90, name="Orbital Extraction Laser",   cat="Industry", sx=2,sy=2,sz=2, hp=300, price=29500, mass=12.5, role="drill", drillYield=5, miningTier=4, range=160, requiresTool=4, conveyor=true, accent=P.violet},
+ {id=89, name="Heavy Mining Drill",         cat="Industry", sx=2,sy=1,sz=2, hp=260, price=13000, mass=6.8,  deprecated=true, role="drill", drillYield=3, miningTier=3, requiresTool=4, conveyor=true, accent=P.cyan},
+ {id=90, name="Orbital Extraction Laser",   cat="Industry", sx=2,sy=2,sz=2, hp=300, price=29500, mass=12.5, deprecated=true, role="drill", drillYield=5, miningTier=4, range=160, requiresTool=4, conveyor=true, accent=P.violet},
  {id=91, name="Ore Refinery",               cat="Industry", sx=2,sy=2,sz=1, hp=280, price=17500, mass=8.5,  role="refinery", airtight=true, conveyor=true, accent=P.ore},
- {id=92, name="Compact Cargo Box",          cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=1800,  mass=1.5,  scale="micro", role="cargo", cargo=12, airtight=true, conveyor=true, accent=P.cargo},
- {id=93, name="Capital Cargo Container XL", cat="Industry", sx=2,sy=2,sz=2, hp=320, price=18500, mass=14.0, role="cargo", cargo=180, airtight=true, conveyor=true, accent=P.cargo},
- {id=94, name="Industrial Coffee Roaster L",cat="Industry", sx=2,sy=2,sz=1, hp=220, price=16000, mass=7.2,  role="roaster", batch=5, conveyor=true, accent=P.amber},
- {id=95, name="Capital Grinder & Infuser XL",cat="Industry",sx=2,sy=2,sz=1, hp=220, price=22000, mass=8.0,  role="infuser", batch=5, conveyor=true, accent=P.violet},
+ {id=92, name="Compact Cargo Box",          cat="Industry", sx=1,sy=1,sz=1, hp=90,  price=1800,  mass=1.5,  deprecated=true, scale="micro", role="cargo", cargo=12, airtight=true, conveyor=true, accent=P.cargo},
+ {id=93, name="Capital Cargo Container XL", cat="Industry", sx=2,sy=2,sz=2, hp=320, price=18500, mass=14.0, deprecated=true, role="cargo", cargo=180, airtight=true, conveyor=true, accent=P.cargo},
+ {id=94, name="Coffee Roaster Tier II",     cat="Industry", sx=2,sy=2,sz=1, hp=220, price=14500, mass=7.2,  tier=2, role="roaster", batch=3, conveyor=true, accent=P.amber},
+ {id=95, name="Coffee Infuser Tier II",     cat="Industry", sx=2,sy=2,sz=1, hp=220, price=18500, mass=8.0,  tier=2, role="infuser", batch=3, conveyor=true, accent=P.violet},
  {id=96, name="Ship Docking Connector",     cat="Industry", sx=1,sy=1,sz=1, hp=200, price=7900, mass=2.8,  role="dockConnector", airtight=true, conveyor=true, accent=P.amber},
 
  -- === 97..100 LOGIC (4 new -> 5 total) ===
@@ -200,12 +200,12 @@ CB.blocks = {
  {id=115, name="Starlight Deck Rug",        cat="Command",  sx=2,sy=1,sz=2, hp=140, price=2050,  mass=1.8, max=9999, scale="micro",    role="decor", isDecor=true, decorSize="2×2", accent=P.violet, desc="2×2 illuminated lounge carpet & recessed deck lighting."},
 
  -- === 116..121 STORAGE & CARGO (Industry + isStorage=true) ===
- {id=116, name="Modular Storage Crate",     cat="Industry", sx=1,sy=1,sz=1, hp=120, price=600,  mass=1.8,  max=9999, scale="standard", role="cargo", cargo=20,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.cargo, desc="1×1 industrial stackable storage crate (+20 kg cargo, pipe-ready)."},
- {id=117, name="Overhead Cargo Rack",       cat="Industry", sx=1,sy=1,sz=1, hp=110, price=830,  mass=2.0,  max=9999, scale="standard", role="cargo", cargo=25,  airtight=false, conveyor=true, isStorage=true, decorSize="1×1", accent=P.amber, desc="1×1 illuminated cargo shelving rack (+25 kg cargo, pipe-ready)."},
- {id=118, name="Heavy Vault Container",     cat="Industry", sx=2,sy=1,sz=2, hp=240, price=2950,  mass=5.5,  max=9999, scale="large",    role="cargo", cargo=90,  airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.amber, desc="2×2 armored titanium cargo vault (+90 kg cargo, pipe-ready)."},
- {id=119, name="Mega Bulk Cargo Silo",      cat="Industry", sx=2,sy=2,sz=2, hp=340, price=6950, mass=11.5, max=9999, scale="large",    role="cargo", cargo=220, airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.cargo, desc="2×2×2 tall pressurized bulk freight silo (+220 kg cargo)."},
- {id=120, name="Titan Freight Hold",        cat="Industry", sx=3,sy=2,sz=3, hp=480, price=16000, mass=22.0, max=9999, scale="large",    role="cargo", cargo=520, airtight=true,  conveyor=true, isStorage=true, decorSize="3×3", accent=P.cyan,  desc="3×2×3 colossal Titan-class freight bay (+520 kg cargo)."},
- {id=121, name="Cryo Coffee Vault",         cat="Industry", sx=1,sy=1,sz=1, hp=140, price=1300,  mass=2.4,  max=9999, scale="standard", role="cargo", cargo=35,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.o2,    desc="1×1 climate-sealed Alba/Java bean vault (+35 kg cargo)."},
+ {id=116, name="Modular Storage Crate",     cat="Industry", sx=1,sy=1,sz=1, hp=120, price=600,   mass=1.8,  max=9999, deprecated=true, scale="standard", role="cargo", cargo=20,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.cargo, desc="1×1 industrial stackable storage crate (+20 kg cargo, pipe-ready)."},
+ {id=117, name="Overhead Cargo Rack",       cat="Industry", sx=1,sy=1,sz=1, hp=110, price=830,   mass=2.0,  max=9999, deprecated=true, scale="standard", role="cargo", cargo=25,  airtight=false, conveyor=true, isStorage=true, decorSize="1×1", accent=P.amber, desc="1×1 illuminated cargo shelving rack (+25 kg cargo, pipe-ready)."},
+ {id=118, name="Cargo Hold Tier II",        cat="Industry", sx=2,sy=1,sz=2, hp=240, price=9800,  mass=5.5,  max=9999, tier=2, scale="large", role="cargo", cargo=100, airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.amber, desc="2×2 armored cargo vault (+100 kg cargo, pipe-ready)."},
+ {id=119, name="Cargo Hold Tier III",       cat="Industry", sx=2,sy=2,sz=2, hp=340, price=24000, mass=11.5, max=9999, tier=3, scale="large", role="cargo", cargo=260, airtight=true,  conveyor=true, isStorage=true, decorSize="2×2", accent=P.cargo, desc="2×2×2 pressurized bulk freight silo (+260 kg cargo)."},
+ {id=120, name="Cargo Hold Tier IV",        cat="Industry", sx=3,sy=2,sz=3, hp=480, price=58000, mass=22.0, max=9999, tier=4, scale="large", role="cargo", cargo=550, airtight=true,  conveyor=true, isStorage=true, decorSize="3×3", accent=P.cyan,  desc="3×2×3 colossal Titan freight bay (+550 kg cargo)."},
+ {id=121, name="Cryo Coffee Vault",         cat="Industry", sx=1,sy=1,sz=1, hp=140, price=1300,  mass=2.4,  max=9999, deprecated=true, scale="standard", role="cargo", cargo=35,  airtight=true,  conveyor=true, isStorage=true, decorSize="1×1", accent=P.o2,    desc="1×1 climate-sealed Alba/Java bean vault (+35 kg cargo)."},
 
  -- === 122..127 BATHROOMS & CREW QUARTERS (Command + isDecor=true) ===
  {id=122, name="Space Shower Cabin",        cat="Command",  sx=1,sy=1,sz=1, hp=100, price=900,  mass=1.1, max=9999, scale="standard", role="decor", isDecor=true, decorSize="1×1", accent=P.glass,  desc="1×1 glass shipboard shower stall with rainfall emitter & drain."},
@@ -237,21 +237,37 @@ CB.blocks = {
  {id=142, name="Heavy Hangar Ramp Gate",    cat="Structure", sx=3,sy=2,sz=1, hp=440, price=4300, mass=8.5, max=9999, scale="large",    role="rampDoor", airtight=true, decorSize="3×2", accent="ffb967", desc="3×2×1 capital boarding ramp gate that folds downward for crew & freight."},
 
  -- === 143..149 TIERED DRILLS & HIGH-SPEED ENGINES ===
- {id=143, name="Rotary Auger Drill",            cat="Industry",   sx=1,sy=1,sz=2, hp=140, price=2400,  mass=2.2,  role="drill",  drillYield=1, miningTier=1, range=85,  boreRadius=7,  conveyor=true, accent=P.amber,  desc="Starter-friendly 1×1×2 rotary auger drill with no tool gate."},
- {id=144, name="Twin-Bore Industrial Drill",    cat="Industry",   sx=2,sy=1,sz=2, hp=240, price=8700,  mass=6.5,  role="drill",  drillYield=3, miningTier=2, beanBonus=1.35, range=105, boreRadius=10, requiresTool=2, conveyor=true, accent=P.cyan, desc="2×1×2 twin-bore mining drill (+35% coffee bean yield)."},
- {id=145, name="Thermal Plasma Lance",          cat="Industry",   sx=1,sy=1,sz=3, hp=220, price=17500, mass=5.0,  role="drill",  drillYield=4, miningTier=3, range=185, boreRadius=8,  requiresTool=3, conveyor=true, accent=P.red,    desc="1×1×3 long-range thermal plasma mining lance."},
- {id=146, name="Seismic Core Excavator",        cat="Industry",   sx=2,sy=2,sz=2, hp=340, price=33000, mass=15.0, role="drill",  drillYield=7, miningTier=4, range=125, boreRadius=14, requiresTool=4, conveyor=true, accent=P.amber,  desc="2×2×2 wide-bore seismic excavator for capital mining rigs."},
- {id=147, name="Quantum Singularity Extractor", cat="Industry",   sx=2,sy=2,sz=3, hp=420, price=68000, mass=22.0, role="drill",  drillYield=10, miningTier=4, beanBonus=1.6, range=240, boreRadius=16, requiresTool=4, conveyor=true, accent=P.violet, desc="2×2×3 apex extractor with +60% coffee bean yield and 240 stud reach."},
- {id=148, name="Hyper-Ion Drive",               cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=36000, mass=10.0, role="engine", thrust=320, maxSpeed=450, conveyor=true, accent=P.cyan,   desc="2×2×2 high-efficiency hyper-ion capital drive (450 SU/s max)."},
- {id=149, name="Nova Antimatter Thruster",      cat="Propulsion", sx=3,sy=3,sz=3, hp=520, price=98000, mass=24.0, role="engine", thrust=680, maxSpeed=520, conveyor=true, accent=P.violet, desc="3×3×3 apex antimatter thruster (520 SU/s max)."},
+ {id=143, name="Mining Drill Tier I",           cat="Industry",   sx=1,sy=1,sz=2, hp=140, price=2400,  mass=2.2,  tier=1, role="drill",  drillYield=1, miningTier=1, range=85,  boreRadius=7,  conveyor=true, accent=P.amber,  desc="Starter-friendly 1×1×2 rotary auger drill with no tool gate."},
+ {id=144, name="Mining Drill Tier II",          cat="Industry",   sx=2,sy=1,sz=2, hp=240, price=9500,  mass=6.5,  tier=2, role="drill",  drillYield=3, miningTier=2, beanBonus=1.25, range=110, boreRadius=10, requiresTool=2, conveyor=true, accent=P.cyan, desc="2×1×2 twin-bore mining drill (+25% coffee bean yield)."},
+ {id=145, name="Mining Drill Tier III",         cat="Industry",   sx=1,sy=1,sz=3, hp=220, price=26000, mass=5.0,  tier=3, role="drill",  drillYield=6, miningTier=3, beanBonus=1.5, range=160, boreRadius=12, requiresTool=3, conveyor=true, accent=P.red,    desc="1×1×3 long-range thermal plasma mining lance (+50% beans)."},
+ {id=146, name="Seismic Core Excavator",        cat="Industry",   sx=2,sy=2,sz=2, hp=340, price=33000, mass=15.0, deprecated=true, role="drill",  drillYield=7, miningTier=4, range=125, boreRadius=14, requiresTool=4, conveyor=true, accent=P.amber,  desc="2×2×2 wide-bore seismic excavator for capital mining rigs."},
+ {id=147, name="Mining Drill Tier IV",          cat="Industry",   sx=2,sy=2,sz=3, hp=420, price=68000, mass=22.0, tier=4, role="drill",  drillYield=10, miningTier=4, beanBonus=1.75, range=220, boreRadius=15, requiresTool=4, conveyor=true, accent=P.violet, desc="2×2×3 apex extractor with +75% coffee bean yield and 220 stud reach."},
+ {id=148, name="Hyper-Ion Drive",               cat="Propulsion", sx=2,sy=2,sz=2, hp=320, price=36000, mass=10.0, deprecated=true, role="engine", thrust=320, maxSpeed=450, conveyor=true, accent=P.cyan,   desc="2×2×2 high-efficiency hyper-ion capital drive (450 SU/s max)."},
+ {id=149, name="Nova Antimatter Thruster",      cat="Propulsion", sx=3,sy=3,sz=3, hp=520, price=98000, mass=24.0, deprecated=true, role="engine", thrust=680, maxSpeed=520, conveyor=true, accent=P.violet, desc="3×3×3 apex antimatter thruster (520 SU/s max)."},
 
  -- === 150..155 BLACK MARKET CONTRABAND (Obsidian Rift exclusive!) ===
- {id=150, name="Phantom Smuggler Drive",        cat="Propulsion", sx=2,sy=2,sz=2, hp=420, price=95000,  mass=14.0, role="engine",    thrust=480, maxSpeed=680, usesFuel=true, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Smuggled high-speed void drive (680 SU/s max)."},
- {id=151, name="Rift Warp Core",                cat="Propulsion", sx=3,sy=2,sz=3, hp=680, price=220000, mass=28.0, role="engine",    thrust=920, maxSpeed=960, usesFuel=true, conveyor=true, blackMarketOnly=true, accent="c84bff", desc="Contraband capital warp core (960 SU/s max!)."},
- {id=152, name="Contraband Void Drill",         cat="Industry",   sx=2,sy=2,sz=3, hp=520, price=125000, mass=16.0, role="drill",     drillYield=15, miningTier=4, beanBonus=2.0, range=280, boreRadius=18, requiresTool=4, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Illegal void bore (+100% coffee beans, 280 reach)."},
- {id=153, name="Smuggler Stealth Hold",         cat="Industry",   sx=3,sy=2,sz=3, hp=620, price=85000,  mass=24.0, role="cargo",     cargo=900, airtight=true, conveyor=true, isStorage=true, blackMarketOnly=true, accent="c84bff", desc="Cloaked Titan contraband hold (+900 kg cargo)."},
- {id=154, name="Overclocked Void Reactor",      cat="Power",      sx=2,sy=2,sz=2, hp=460, price=90000,  mass=14.0, role="generator", energy=500, genRate=75, powerGen=75, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Overclocked rift reactor (+500 kWh, +75/s)."},
- {id=155, name="Black-Market Railcannon",       cat="Weapons",    sx=2,sy=2,sz=3, hp=560, price=140000, mass=18.0, role="weapon",    wpnType="railgun", damage=280, cooldown=1.15, range=1600, energyCost=24, magSize=18, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Contraband railcannon (280 DMG, 18-round mag)."},
+ {id=150, name="Phantom Smuggler Drive",        cat="Propulsion", sx=2,sy=2,sz=2, hp=420, price=95000,  mass=14.0, deprecated=true, role="engine",    thrust=480, maxSpeed=680, usesFuel=true, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Smuggled high-speed void drive (680 SU/s max)."},
+ {id=151, name="Thruster Tier V (Void)",        cat="Propulsion", sx=3,sy=2,sz=3, hp=680, price=260000, mass=28.0, tier=5, role="engine",    thrust=920, maxSpeed=960, usesFuel=true, conveyor=true, blackMarketOnly=true, accent="c84bff", desc="Contraband capital warp core (960 SU/s max!)."},
+ {id=152, name="Mining Drill Tier V (Void)",    cat="Industry",   sx=2,sy=2,sz=3, hp=520, price=220000, mass=16.0, tier=5, role="drill",     drillYield=18, miningTier=5, beanBonus=2.25, range=280, boreRadius=18, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Illegal void bore (+125% coffee beans, 280 reach)."},
+ {id=153, name="Cargo Hold Tier V (Void)",      cat="Industry",   sx=3,sy=2,sz=3, hp=620, price=165000, mass=24.0, tier=5, role="cargo",     cargo=1200, airtight=true, conveyor=true, isStorage=true, blackMarketOnly=true, accent="c84bff", desc="Cloaked Titan contraband hold (+1200 kg cargo)."},
+ {id=154, name="Power Reactor Tier V (Void)",   cat="Power",      sx=2,sy=2,sz=2, hp=460, price=240000, mass=14.0, tier=5, role="generator", energy=1200, genRate=800, powerGen=800, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Overclocked rift reactor (+1200 kWh, +800/s)."},
+ {id=155, name="Railcannon Tier V (Void)",      cat="Weapons",    sx=2,sy=2,sz=3, hp=560, price=250000, mass=18.0, tier=5, role="weapon",    wpnType="railgun", damage=320, cooldown=1.15, range=1600, energyCost=24, magSize=18, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Contraband railcannon (320 DMG, 18-round mag)."},
+
+ -- === 156..169 TIER III–V EXPANSION (Roasters, Infusers, Battery, O2, Fuel, Shields) ===
+ {id=156, name="Coffee Roaster Tier III",       cat="Industry",   sx=2,sy=2,sz=1, hp=280, price=34000,  mass=9.5,  tier=3, role="roaster", batch=6,  conveyor=true, accent=P.amber,  desc="2×2×1 high-output roaster drum (x6 batch)."},
+ {id=157, name="Coffee Roaster Tier IV",        cat="Industry",   sx=2,sy=2,sz=2, hp=360, price=74000,  mass=13.0, tier=4, role="roaster", batch=12, conveyor=true, accent=P.violet, desc="2×2×2 capital industrial roaster (x12 batch)."},
+ {id=158, name="Coffee Roaster Tier V (Void)",  cat="Industry",   sx=2,sy=2,sz=2, hp=480, price=180000, mass=15.0, tier=5, role="roaster", batch=25, conveyor=true, blackMarketOnly=true, accent="ff3b6b", desc="Contraband void-heated roaster (x25 batch!)."},
+ {id=159, name="Coffee Infuser Tier III",       cat="Industry",   sx=2,sy=2,sz=1, hp=280, price=42000,  mass=9.8,  tier=3, role="infuser", batch=6,  conveyor=true, accent=P.cyan,   desc="2×2×1 precision espresso infuser (x6 batch)."},
+ {id=160, name="Coffee Infuser Tier IV",        cat="Industry",   sx=2,sy=2,sz=2, hp=360, price=86000,  mass=13.5, tier=4, role="infuser", batch=12, conveyor=true, accent=P.violet, desc="2×2×2 capital reserve infuser (x12 batch)."},
+ {id=161, name="Coffee Infuser Tier V (Void)",  cat="Industry",   sx=2,sy=2,sz=2, hp=480, price=210000, mass=15.5, tier=5, role="infuser", batch=25, conveyor=true, blackMarketOnly=true, accent="c84bff", desc="Contraband rift infuser chamber (x25 batch!)."},
+ {id=162, name="Battery Tier IV",               cat="Power",      sx=2,sy=2,sz=2, hp=340, price=34000,  mass=11.0, tier=4, role="battery", energy=2400, accent=P.green, desc="2×2×2 capital solid-state battery vault (2400 kWh)."},
+ {id=163, name="O2 Tank Tier III",              cat="Life",       sx=2,sy=2,sz=1, hp=280, price=18000,  mass=9.0,  tier=3, role="o2", o2=750,  airtight=true, conveyor=true, accent=P.o2, desc="2×2×1 pressurized deep-space O2 bank (+750 O2)."},
+ {id=164, name="O2 Tank Tier IV",               cat="Life",       sx=2,sy=2,sz=2, hp=360, price=42000,  mass=13.0, tier=4, role="o2", o2=1500, airtight=true, conveyor=true, accent=P.o2, desc="2×2×2 capital atmospheric O2 vault (+1500 O2)."},
+ {id=165, name="Fuel Tank Tier III",            cat="Life",       sx=2,sy=2,sz=1, hp=280, price=21000,  mass=9.0,  tier=3, role="fuel", fuel=550,  airtight=true, conveyor=true, accent=P.amber, desc="2×2×1 reinforced propellant tank (+550 Fuel)."},
+ {id=166, name="Fuel Tank Tier IV",             cat="Life",       sx=2,sy=2,sz=2, hp=360, price=48000,  mass=13.0, tier=4, role="fuel", fuel=1200, airtight=true, conveyor=true, accent=P.amber, desc="2×2×2 capital fusion fuel vault (+1200 Fuel)."},
+ {id=167, name="Shield Tier III",               cat="Weapons",    sx=2,sy=2,sz=2, hp=420, price=52000,  mass=19.0, tier=3, role="shield", shield=0.50, airtight=true, accent=P.violet, desc="2×2×2 harmonic barrier generator (50% shield)."},
+ {id=168, name="Shield Tier IV",                cat="Weapons",    sx=2,sy=2,sz=2, hp=520, price=110000, mass=22.0, tier=4, role="shield", shield=0.65, airtight=true, accent=P.cyan,   desc="2×2×2 aegis capital shield core (65% shield)."},
+ {id=169, name="Shield Tier V (Void)",          cat="Weapons",    sx=2,sy=2,sz=2, hp=680, price=280000, mass=24.0, tier=5, role="shield", shield=0.85, airtight=true, blackMarketOnly=true, accent="ff3b6b", desc="Contraband rift phase shield (85% shield!)."},
 }
 
 -- Fast lookup map by block ID
@@ -262,6 +278,37 @@ end
 
 function CB.get(kind)
  return byId[kind]
+end
+
+function CB.tier(id)
+ local spec = byId[id]
+ return (spec and spec.tier) or 0
+end
+
+function CB.statsLines(id)
+ local spec = byId[id]
+ if not spec then return {} end
+ local out = {}
+ if spec.tier then
+  out[#out + 1] = "TIER: " .. (spec.blackMarketOnly and "V (VOID)" or tostring(spec.tier))
+ end
+ if spec.hp then out[#out + 1] = "HP: " .. tostring(spec.hp) end
+ if spec.mass then out[#out + 1] = "MASS: " .. tostring(spec.mass) .. " t" end
+ if spec.maxSpeed then out[#out + 1] = "SPEED: " .. tostring(spec.maxSpeed) .. " SU/s" end
+ if spec.thrust then out[#out + 1] = "THRUST: " .. tostring(spec.thrust) end
+ if spec.drillYield then out[#out + 1] = "YIELD: " .. tostring(spec.drillYield) end
+ if spec.beanBonus then out[#out + 1] = "BEANS: +" .. tostring(math.floor((spec.beanBonus - 1) * 100 + 0.5)) .. "%" end
+ if spec.batch then out[#out + 1] = "BATCH: x" .. tostring(spec.batch) end
+ if spec.cargo then out[#out + 1] = "CARGO: +" .. tostring(spec.cargo) .. " kg" end
+ if spec.o2 then out[#out + 1] = "O2: +" .. tostring(spec.o2) end
+ if spec.fuel then out[#out + 1] = "FUEL: +" .. tostring(spec.fuel) end
+ if spec.energy then out[#out + 1] = "ENERGY: " .. tostring(spec.energy) .. " kWh" end
+ if spec.genRate then out[#out + 1] = "GEN: +" .. tostring(spec.genRate) .. "/s" end
+ if spec.shield then out[#out + 1] = "SHIELD: " .. tostring(math.floor(spec.shield * 100 + 0.5)) .. "%" end
+ if spec.damage then out[#out + 1] = "DMG: " .. tostring(spec.damage) end
+ if spec.range then out[#out + 1] = "RANGE: " .. tostring(spec.range) end
+ if spec.price then out[#out + 1] = "PRICE: " .. tostring(spec.price) .. " SC" end
+ return out
 end
 
 function CB.mass(kind)
@@ -416,11 +463,20 @@ local ACTION_LABELS = {
  [155] = "RAILCANNON",
  [13]  = "ROASTER",
  [94]  = "ROASTER",
+ [156] = "ROASTER",
+ [157] = "ROASTER",
+ [158] = "VOID ROASTER",
  [14]  = "INFUSER",
  [95]  = "INFUSER",
+ [159] = "INFUSER",
+ [160] = "INFUSER",
+ [161] = "VOID INFUSER",
  [15]  = "LIGHTS",
  [17]  = "SHIELD",
  [80]  = "SHIELD DOME",
+ [167] = "SHIELD",
+ [168] = "SHIELD",
+ [169] = "VOID SHIELD",
  [34]  = "LANDING GEAR",
  [35]  = "LANDING GEAR",
  [58]  = "WARP DRIVE",
@@ -451,9 +507,9 @@ function CB.defaultChannel(kind)
  if kind == 141 or kind == 142 or kind == 32 or kind == 33 or kind == 34 or kind == 35 or kind == 15 or kind == 82 then
   return 3
  elseif kind == 122 or kind == 123 or kind == 124 or kind == 125 or kind == 114 or kind == 136 or kind == 138
-  or kind == 13 or kind == 14 or kind == 94 or kind == 95 then
+  or kind == 13 or kind == 14 or kind == 94 or kind == 95 or (kind >= 156 and kind <= 161) then
   return 2
- elseif (kind >= 69 and kind <= 77) or kind == 17 or kind == 100 then
+ elseif (kind >= 69 and kind <= 77) or kind == 17 or kind == 100 or (kind >= 167 and kind <= 169) then
   return 4
  elseif kind == 9 or kind == 89 or kind == 90 or (kind >= 143 and kind <= 147) or kind == 152 then
   return 1
@@ -3549,6 +3605,228 @@ function CB.sculpt(kind, rot, cx, cy, cz, partFn, ctx)
   conveyorPort(-1.5, -1.5, 4.44, "+Z", 0.92)
   conveyorPort(1.5, -1.5, 4.44, "+Z", 0.92)
 
+ -- === 156..169 TIER III–V EXPANSION ===
+ elseif kind == 156 then -- Coffee Roaster Tier III (2x2x1)
+  basePad(5.76, 2.76, -2.72, 0.52, hull)
+  for _, sx in ipairs({-1.38, 1.38}) do
+   cyl(sx, -0.22, -0.06, 3.88, 2.24, P.copper, M.Metal, "Y", true)
+   cyl(sx, -1.18, -0.06, 0.24, 2.42, P.brass, M.Metal, "Y", false)
+   cyl(sx, 0.72, -0.06, 0.24, 2.42, P.brass, M.Metal, "Y", false)
+   neon(sx, -0.22, -1.24, 1.12, 0.22, 0.12, P.amber)
+  end
+  p(0, 2.04, -0.06, 5.42, 0.56, 2.48, P.slate, M.Metal, true)
+  neon(0, 2.38, -0.06, 4.62, 0.12, 0.36, P.amber)
+  conveyorPort(-1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(2.94, -1.5, 0, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 0, "-X", 0.88)
+
+ elseif kind == 157 then -- Coffee Roaster Tier IV (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.52, hull)
+  for _, sx in ipairs({-1.45, 1.45}) do
+   cyl(sx, -0.18, 0, 4.02, 2.38, P.slate, M.Metal, "Y", true)
+   cyl(sx, 0.92, 0, 0.26, 2.58, P.brass, M.Metal, "Y", false)
+   cyl(sx, -1.18, 0, 0.26, 2.58, P.brass, M.Metal, "Y", false)
+   neon(sx, -0.18, -1.28, 1.24, 0.28, 0.14, P.violet)
+  end
+  p(0, -0.18, 1.82, 4.82, 3.68, 1.56, P.ink, M.Metal, true)
+  p(0, 2.12, 0, 5.62, 0.62, 5.62, hull, M.Metal, true)
+  neon(0, 2.48, -2.28, 4.42, 0.14, 0.26, P.violet)
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(-1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(2.94, -1.5, 1.5, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 1.5, "-X", 0.88)
+
+ elseif kind == 158 then -- Coffee Roaster Tier V (Void) (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.52, P.ink)
+  for _, sx in ipairs({-1.45, 1.45}) do
+   cyl(sx, -0.12, 0, 4.18, 2.44, P.ink, M.Metal, "Y", true)
+   cyl(sx, 0.86, 0, 0.24, 2.68, "ff3b6b", M.Neon, "Y", false)
+   cyl(sx, -1.10, 0, 0.24, 2.68, "c84bff", M.Neon, "Y", false)
+  end
+  ball(0, 0.12, 0, 1.86, "ff3b6b", M.Neon, false)
+  p(0, 2.22, 0, 5.68, 0.58, 5.68, P.slate, M.Metal, true)
+  neon(0, 2.56, 0, 4.82, 0.12, 0.42, "ff3b6b")
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(-1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(2.94, -1.5, -1.5, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, -1.5, "-X", 0.88)
+
+ elseif kind == 159 then -- Coffee Infuser Tier III (2x2x1)
+  basePad(5.76, 2.76, -2.72, 0.52, hull)
+  for _, sx in ipairs({-1.36, 1.36}) do
+   glassBox(sx, -0.18, -0.06, 2.02, 3.62, 1.92, P.glass, 0.46, true)
+   cyl(sx, -0.18, -0.06, 2.62, 1.34, P.cyan, M.Neon, "Y", false)
+   cyl(sx, 1.72, -0.06, 0.34, 2.24, P.brass, M.Metal, "Y", true)
+  end
+  p(0, 2.18, -0.06, 5.42, 0.48, 2.48, hull, M.Metal, true)
+  neon(0, 2.46, -0.06, 4.42, 0.10, 0.34, P.cyan)
+  conveyorPort(-1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(2.94, -1.5, 0, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 0, "-X", 0.88)
+
+ elseif kind == 160 then -- Coffee Infuser Tier IV (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.52, hull)
+  for _, sx in ipairs({-1.45, 1.45}) do
+   glassBox(sx, -0.12, 0, 2.18, 3.92, 4.18, P.glass, 0.48, true)
+   cyl(sx, -0.12, 0, 3.04, 1.56, P.violet, M.Neon, "Y", false)
+   cyl(sx, 1.88, 0, 0.36, 2.38, P.brass, M.Metal, "Y", true)
+  end
+  p(0, 2.24, 0, 5.62, 0.58, 5.62, hull, M.Metal, true)
+  neon(0, 2.58, -2.28, 4.42, 0.12, 0.28, P.violet)
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(-1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(2.94, -1.5, 1.5, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 1.5, "-X", 0.88)
+
+ elseif kind == 161 then -- Coffee Infuser Tier V (Void) (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.52, P.ink)
+  for _, sx in ipairs({-1.45, 1.45}) do
+   glassBox(sx, -0.12, 0, 2.18, 4.02, 4.18, "2e1848", 0.38, true)
+   cyl(sx, -0.12, 0, 3.12, 1.52, "c84bff", M.Neon, "Y", false)
+   cyl(sx, 0.42, 0, 0.22, 2.18, "ff3b6b", M.Neon, "Y", false)
+  end
+  ball(0, 0.24, 0, 1.92, "c84bff", M.Neon, false)
+  p(0, 2.28, 0, 5.68, 0.56, 5.68, P.slate, M.Metal, true)
+  neon(0, 2.60, 0, 4.82, 0.12, 0.42, "c84bff")
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(-1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(2.94, -1.5, -1.5, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, -1.5, "-X", 0.88)
+
+ elseif kind == 162 then -- Battery Tier IV (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.56, hull)
+  p(0, 2.48, 0, 5.56, 0.52, 5.56, P.ink, M.Metal, true)
+  for _, sx in ipairs({-1.45, 1.45}) do
+   for _, sz in ipairs({-1.45, 1.45}) do
+    p(sx, -0.06, sz, 2.24, 4.62, 2.24, P.ink, M.Metal, true)
+    setName(neon(sx, -0.06, sz > 0 and sz + 1.14 or sz - 1.14, 0.44, 3.68, 0.12, P.green), "BatteryGlow")
+    setName(neon(sx > 0 and sx + 1.14 or sx - 1.14, -0.06, sz, 0.12, 3.68, 0.44, P.green), "BatteryGlow")
+   end
+  end
+  p(0, 2.82, 0, 4.62, 0.14, 0.42, P.brass, M.Metal, false)
+  setName(neon(0, 2.82, 0, 3.62, 0.10, 0.18, P.green), "BatteryGlow")
+
+ elseif kind == 163 then -- O2 Tank Tier III (2x2x1)
+  basePad(5.76, 2.76, -2.72, 0.52, hull)
+  for _, sx in ipairs({-1.42, 1.42}) do
+   cyl(sx, -0.04, 0, 4.48, 2.28, P.ivory, M.Metal, "Y", true)
+   for _, gy in ipairs({-1.48, 0, 1.48}) do
+    cyl(sx, gy, 0, 0.24, 2.42, P.o2, M.Neon, "Y", false)
+   end
+   cyl(sx, 2.34, 0, 0.34, 1.72, P.brass, M.Metal, "Y", true)
+  end
+  p(0, 0, 0, 5.42, 0.92, 1.88, P.slate, M.Metal, true)
+  conveyorPort(-1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(-1.5, -1.5, -1.44, "-Z", 0.90)
+  conveyorPort(1.5, -1.5, -1.44, "-Z", 0.90)
+  conveyorPort(2.94, -1.5, 0, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 0, "-X", 0.88)
+
+ elseif kind == 164 then -- O2 Tank Tier IV (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.52, hull)
+  p(0, 2.48, 0, 5.56, 0.52, 5.56, hull, M.Metal, true)
+  for _, sx in ipairs({-1.45, 1.45}) do
+   for _, sz in ipairs({-1.45, 1.45}) do
+    cyl(sx, -0.04, sz, 4.62, 2.18, P.ivory, M.Metal, "Y", true)
+    cyl(sx, -1.18, sz, 0.26, 2.32, P.o2, M.Neon, "Y", false)
+    cyl(sx, 1.12, sz, 0.26, 2.32, P.o2, M.Neon, "Y", false)
+   end
+  end
+  neon(0, 2.78, 0, 4.42, 0.12, 0.36, P.o2)
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(-1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(2.94, -1.5, 1.5, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 1.5, "-X", 0.88)
+
+ elseif kind == 165 then -- Fuel Tank Tier III (2x2x1)
+  basePad(5.76, 2.76, -2.72, 0.52, hull)
+  for _, sx in ipairs({-1.42, 1.42}) do
+   cyl(sx, -0.04, 0, 4.48, 2.28, P.slate, M.Metal, "Y", true)
+   for _, gy in ipairs({-1.48, 0, 1.48}) do
+    cyl(sx, gy, 0, 0.24, 2.42, P.amber, M.Neon, "Y", false)
+   end
+   cyl(sx, 2.34, 0, 0.34, 1.72, P.brass, M.Metal, "Y", true)
+  end
+  p(0, 0, 0, 5.42, 0.92, 1.88, P.ink, M.Metal, true)
+  conveyorPort(-1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(1.5, -1.5, 1.44, "+Z", 0.90)
+  conveyorPort(-1.5, -1.5, -1.44, "-Z", 0.90)
+  conveyorPort(1.5, -1.5, -1.44, "-Z", 0.90)
+  conveyorPort(2.94, -1.5, 0, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 0, "-X", 0.88)
+
+ elseif kind == 166 then -- Fuel Tank Tier IV (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.52, hull)
+  p(0, 2.48, 0, 5.56, 0.52, 5.56, hull, M.Metal, true)
+  for _, sx in ipairs({-1.45, 1.45}) do
+   for _, sz in ipairs({-1.45, 1.45}) do
+    cyl(sx, -0.04, sz, 4.62, 2.18, P.slate, M.Metal, "Y", true)
+    cyl(sx, -1.18, sz, 0.26, 2.32, P.amber, M.Neon, "Y", false)
+    cyl(sx, 1.12, sz, 0.26, 2.32, P.amber, M.Neon, "Y", false)
+   end
+  end
+  neon(0, 2.78, 0, 4.42, 0.12, 0.36, P.amber)
+  conveyorPort(-1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(1.5, -1.5, 2.94, "+Z", 0.92)
+  conveyorPort(-1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(1.5, -1.5, -2.94, "-Z", 0.92)
+  conveyorPort(2.94, -1.5, 1.5, "+X", 0.88)
+  conveyorPort(-2.94, -1.5, 1.5, "-X", 0.88)
+
+ elseif kind == 167 then -- Shield Tier III (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.62, hull)
+  p(0, 2.48, 0, 5.36, 0.48, 5.36, P.ink, M.Metal, true)
+  for _, sx in ipairs({-1.95, 1.95}) do
+   for _, sz in ipairs({-1.95, 1.95}) do
+    p(sx, -0.10, sz, 0.86, 4.68, 0.86, P.slate, M.Metal, true)
+    neon(sx * 1.12, -0.10, sz * 1.12, 0.18, 3.62, 0.18, P.violet)
+   end
+  end
+  cyl(0, -1.12, 0, 0.34, 4.18, P.brass, M.Metal, "Y", false)
+  cyl(0, 0.86, 0, 0.34, 4.18, P.violet, M.Neon, "Y", false)
+  ball(0, -0.06, 0, 2.52, P.violet, M.Neon, false)
+
+ elseif kind == 168 then -- Shield Tier IV (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.62, hull)
+  p(0, 2.48, 0, 5.46, 0.48, 5.46, P.ink, M.Metal, true)
+  for _, sx in ipairs({-2.05, 2.05}) do
+   for _, sz in ipairs({-2.05, 2.05}) do
+    p(sx, -0.10, sz, 0.92, 4.72, 0.92, P.slate, M.Metal, true)
+    neon(sx * 1.10, -0.10, sz * 1.10, 0.22, 3.92, 0.22, P.cyan)
+   end
+  end
+  cyl(0, -1.24, 0, 0.36, 4.48, P.cyan, M.Neon, "Y", false)
+  cyl(0, 0, 0, 0.36, 4.82, P.brass, M.Metal, "Y", false)
+  cyl(0, 1.24, 0, 0.36, 4.48, P.cyan, M.Neon, "Y", false)
+  ball(0, 0, 0, 2.86, P.cyan, M.Neon, false)
+
+ elseif kind == 169 then -- Shield Tier V (Void) (2x2x2)
+  basePad(5.76, 5.76, -2.72, 0.62, P.ink)
+  p(0, 2.48, 0, 5.56, 0.52, 5.56, P.ink, M.Metal, true)
+  for _, sx in ipairs({-2.05, 2.05}) do
+   for _, sz in ipairs({-2.05, 2.05}) do
+    p(sx, -0.10, sz, 0.96, 4.76, 0.96, P.slate, M.Metal, true)
+    neon(sx * 1.10, -0.10, sz * 1.10, 0.24, 4.02, 0.24, "ff3b6b")
+   end
+  end
+  cyl(0, -1.16, 0, 0.42, 4.72, "ff3b6b", M.Neon, "Y", false)
+  cyl(0, 0.04, 0, 0.42, 5.04, "c84bff", M.Neon, "Y", false)
+  cyl(0, 1.22, 0, 0.42, 4.72, "ff3b6b", M.Neon, "Y", false)
+  ball(0, 0, 0, 3.12, "ff3b6b", M.Neon, false)
+
  else
   -- Safe fallback for any unexpected ID
   p(0, 0, 0, 2.8, 2.8, 2.8, hull, M.Metal, true)
@@ -3557,37 +3835,37 @@ end
 
 -- Kid-friendly plain-English 1-line descriptions for ALL 149 blocks
 local FRIENDLY_DESC_MAP = {
- [1] = "Strong ship wall!", [2] = "Pilot cockpit seat!", [3] = "Starter ship engine!",
- [4] = "Helps your ship turn!", [5] = "Helps your ship brake!", [6] = "Air tank for space trips!",
- [7] = "Rocket fuel tank!", [8] = "Holds ore & coffee beans!", [9] = "Mines rocks & planets!",
- [10] = "Stores extra power!", [11] = "Free sunlight power!", [12] = "Seat for a friend!",
- [13] = "Roasts raw coffee beans!", [14] = "Makes Super Coffee!", [15] = "Bright ship spotlight!",
- [16] = "Extra-tough ship wing!", [17] = "Blocks crash damage!",
+ [1] = "Strong ship wall!", [2] = "Pilot cockpit seat!", [3] = "Tier I thruster (300 speed)!",
+ [4] = "Helps your ship turn!", [5] = "Helps your ship brake!", [6] = "Tier I air tank (+120 O2)!",
+ [7] = "Tier I fuel tank (+80 Fuel)!", [8] = "Tier I cargo hold (+25 kg)!", [9] = "Legacy mining drill!",
+ [10] = "Tier I battery (150 kWh)!", [11] = "Tier I power generator (+18/s)!", [12] = "Seat for a friend!",
+ [13] = "Tier I roaster (x1 batch)!", [14] = "Tier I infuser (x1 batch)!", [15] = "Bright ship spotlight!",
+ [16] = "Extra-tough ship wing!", [17] = "Tier I shield (20% shield)!",
  [18] = "Light hull block!", [19] = "Sloped hull block!", [20] = "Corner hull block!",
  [21] = "Super-strong armor wall!", [22] = "Strong sloped armor!", [23] = "Strong corner armor!",
  [24] = "Clear ship window!", [25] = "Strong glass roof!", [26] = "Walkable metal floor!",
  [27] = "Walk-through hallway!", [28] = "Stairs to go up!", [29] = "Ladder to climb!",
  [30] = "Skywalk floor!", [31] = "Inner room wall!", [32] = "Air-tight ship door!",
  [33] = "Giant hangar gate!", [34] = "Small landing foot!", [35] = "Heavy landing leg!",
- [36] = "Light metal frame!", [37] = "Tiny battery cell!", [38] = "Big battery bank!",
- [39] = "Huge power vault!", [40] = "Big solar wing!", [41] = "Burns fuel for power!",
- [42] = "Mini power core!", [43] = "Strong reactor core!", [44] = "Super fusion core!",
+ [36] = "Light metal frame!", [37] = "Tiny battery cell!", [38] = "Tier II battery (450 kWh)!",
+ [39] = "Tier III battery (1000 kWh)!", [40] = "Big solar wing!", [41] = "Burns fuel for power!",
+ [42] = "Tier II generator (+50/s)!", [43] = "Tier III generator (+150/s)!", [44] = "Tier IV generator (+320/s)!",
  [45] = "Mega antimatter core!", [46] = "Power switch box!",
- [47] = "Tiny ion engine (300 speed)", [48] = "Ion thruster (340 speed)",
- [49] = "Big ion engine (400 speed)", [50] = "Plasma drive (400 speed)",
- [51] = "Big plasma drive (450 speed)", [52] = "Giant plasma drive (500 speed)",
+ [47] = "Tiny ion engine (300 speed)", [48] = "Tier II thruster (380 speed)!",
+ [49] = "Big ion engine (400 speed)", [50] = "Tier III thruster (480 speed)!",
+ [51] = "Big plasma drive (450 speed)", [52] = "Tier IV thruster (600 speed)!",
  [53] = "Tiny brake jet!", [54] = "Strong brake jet!",
  [55] = "Side turn jet!", [56] = "Strong turn gyro!", [57] = "Mega turn gyro!", [58] = "Space jump drive!",
  [59] = "Open captain chair!", [60] = "Armored bridge cockpit!", [61] = "Gunner turret seat!",
  [62] = "Engineer seat!", [63] = "Crew bench seat!", [64] = "Sleep & heal bed!",
  [65] = "3D star map desk!", [66] = "Big bridge table!", [67] = "Onboard espresso bar!", [68] = "Suit & cabin light!",
- [69] = "Fast mini gun!", [70] = "Heavy ship cannon!", [71] = "Super rail cannon!", [72] = "Plasma blaster!",
- [73] = "Homing missile pod!", [74] = "Spinning gun turret!", [75] = "Twin cannon turret!", [76] = "Giant rail turret!",
- [77] = "Laser defense turret!", [78] = "Stores extra ammo!", [79] = "Finds nearby ships!", [80] = "Huge shield dome!",
+ [69] = "Tier I cannon!", [70] = "Tier II cannon!", [71] = "Tier IV railgun cannon!", [72] = "Tier III plasma cannon!",
+ [73] = "Homing missile pod!", [74] = "Tier I ball turret!", [75] = "Tier III twin turret!", [76] = "Tier IV rail turret!",
+ [77] = "Tier II laser turret!", [78] = "Stores extra ammo!", [79] = "Finds nearby ships!", [80] = "Tier II shield (35% shield)!",
  [81] = "Walk on ship floor!", [82] = "Fills room with air!", [83] = "Makes fresh air!",
- [84] = "Small air bottle!", [85] = "Giant air tank!", [86] = "Small fuel cell!", [87] = "Giant fuel tank!",
+ [84] = "Small air bottle!", [85] = "Tier II O2 tank (+350 O2)!", [86] = "Small fuel cell!", [87] = "Tier II fuel tank (+250 Fuel)!",
  [88] = "Spots air leaks!", [89] = "Big ore drill!", [90] = "Mining laser beam!", [91] = "Turns ore to metal bars!",
- [92] = "Small cargo box!", [93] = "Giant cargo box!", [94] = "Big coffee roaster!", [95] = "Big coffee brewer!",
+ [92] = "Small cargo box!", [93] = "Giant cargo box!", [94] = "Tier II roaster (x3 batch)!", [95] = "Tier II infuser (x3 batch)!",
  [96] = "Links two ships!", [97] = "Click button trigger!", [98] = "Motion sensor!", [99] = "Auto timer gate!", [100] = "Flashing alert siren!",
  [101] = "Connects pipes straight!", [102] = "Turns pipes 90 degrees!", [103] = "Splits pipe 3 ways!",
  [104] = "Connects 6 pipes!", [105] = "Sorts pipe items!",
@@ -3595,8 +3873,8 @@ local FRIENDLY_DESC_MAP = {
  [109] = "Comfy ship armchair!", [110] = "Locker for suits & mugs!",
  [111] = "Big cozy corner sofa!", [112] = "Glowing 3D star table!", [113] = "Big indoor blossom dome!",
  [114] = "Fancy coffee shop bar!", [115] = "Soft glowing floor rug!",
- [116] = "Small box (+20 kg cargo)!", [117] = "Storage shelf (+25 kg cargo)!", [118] = "Strong vault (+90 kg cargo)!",
- [119] = "Tall silo (+220 kg cargo)!", [120] = "Giant hold (+520 kg cargo)!", [121] = "Chilled bean vault (+35 kg)!",
+ [116] = "Small box (+20 kg cargo)!", [117] = "Storage shelf (+25 kg cargo)!", [118] = "Tier II cargo hold (+100 kg)!",
+ [119] = "Tier III cargo hold (+260 kg)!", [120] = "Tier IV cargo hold (+550 kg)!", [121] = "Chilled bean vault (+35 kg)!",
  [122] = "Warm ship shower stall!", [123] = "Flushable space toilet!", [124] = "Light-up sink & mirror!",
  [125] = "Bubbly space hot tub!", [126] = "Double-decker crew bed!", [127] = "Big cozy captain bed!",
  [128] = "Potted green fern plant!", [129] = "Wall of fresh green herbs!", [130] = "Bamboo stalks & lantern!",
@@ -3605,16 +3883,30 @@ local FRIENDLY_DESC_MAP = {
  [137] = "Fun space arcade game!", [138] = "Glowing healing bed pod!", [139] = "Tall airtight glass wall!",
  [140] = "Wide stairs between decks!",
  [141] = "Drop-down ship door!", [142] = "Giant drop-down ramp!",
- [143] = "Starter drill (no tool needed!)", [144] = "Twin drill (+35% coffee beans!)",
- [145] = "Long-range plasma drill!", [146] = "Giant crater excavator!",
- [147] = "Best drill (+60% coffee beans!)", [148] = "Hyper-Ion drive (450 speed!)",
+ [143] = "Tier I drill (no tool needed!)", [144] = "Tier II twin drill (+25% beans!)",
+ [145] = "Tier III plasma lance (+50% beans!)", [146] = "Giant crater excavator!",
+ [147] = "Tier IV extractor (+75% beans!)", [148] = "Hyper-Ion drive (450 speed!)",
  [149] = "Fastest drive (520 speed!)",
  [150] = "Smuggled void drive (680 speed!)",
- [151] = "Rift warp engine (960 speed!)",
- [152] = "Illegal bore (+100% beans!)",
- [153] = "Cloaked hold (+900 kg cargo!)",
- [154] = "Void reactor (+500 kWh, +75/s!)",
- [155] = "Contraband railcannon (280 DMG!)",
+ [151] = "Tier V Void warp core (960 speed!)",
+ [152] = "Tier V Void drill (+125% beans!)",
+ [153] = "Tier V Void hold (+1200 kg cargo!)",
+ [154] = "Tier V Void reactor (+1200 kWh, +800/s!)",
+ [155] = "Tier V Void railcannon (320 DMG!)",
+ [156] = "Tier III roaster (x6 batch!)",
+ [157] = "Tier IV roaster (x12 batch!)",
+ [158] = "Tier V Void roaster (x25 batch!)",
+ [159] = "Tier III infuser (x6 batch!)",
+ [160] = "Tier IV infuser (x12 batch!)",
+ [161] = "Tier V Void infuser (x25 batch!)",
+ [162] = "Tier IV battery vault (2400 kWh!)",
+ [163] = "Tier III O2 tank (+750 O2!)",
+ [164] = "Tier IV O2 vault (+1500 O2!)",
+ [165] = "Tier III fuel tank (+550 Fuel!)",
+ [166] = "Tier IV fuel vault (+1200 Fuel!)",
+ [167] = "Tier III shield gen (50% shield!)",
+ [168] = "Tier IV shield core (65% shield!)",
+ [169] = "Tier V Void shield (85% shield!)",
 }
 
 function CB.friendlyDesc(kind)

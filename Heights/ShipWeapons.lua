@@ -404,6 +404,44 @@ local AMMO_STORAGE_BONUS = {
  [119] = 650,
  [120] = 1200,
  [121] = 200,
+ [153] = 1200,
+}
+
+local ROASTER_BATCH_FALLBACK = {
+ [13] = 1,
+ [94] = 5,
+ [156] = 6,
+ [157] = 12,
+ [158] = 25,
+}
+
+local INFUSER_BATCH_FALLBACK = {
+ [14] = 1,
+ [95] = 5,
+ [159] = 6,
+ [160] = 12,
+ [161] = 25,
+}
+
+local SHIELD_POWER_FALLBACK = {
+ [17] = 0.25,
+ [80] = 0.45,
+ [167] = 0.50,
+ [168] = 0.65,
+ [169] = 0.85,
+}
+
+local CARGO_CAP_FALLBACK = {
+ [8] = 25,
+ [92] = 12,
+ [93] = 180,
+ [116] = 20,
+ [117] = 25,
+ [118] = 90,
+ [119] = 220,
+ [120] = 520,
+ [121] = 35,
+ [153] = 1200,
 }
 
 local ACTION_KINDS = {
@@ -503,7 +541,7 @@ end
 
 local function isDrillKind(kind)
  if CB and CB.isDrill then return CB.isDrill(kind) end
- return kind == 9 or kind == 89 or kind == 90 or (kind >= 143 and kind <= 147)
+ return kind == 9 or kind == 89 or kind == 90 or (kind >= 143 and kind <= 147) or kind == 152
 end
 
 local function updateConveyorTelemetry(sess)
@@ -718,6 +756,7 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
   infusers = {},
   xlRoasters = {},
   xlInfusers = {},
+  shields = {},
   dockConnectors = {},
   actions = {},
   buildRef = b,
@@ -1018,16 +1057,19 @@ function SW.newSession(pl, b, cockpitIdx, signal, notify)
    sess.drills[i] = {kind = kind, localPos = localPos}
 
   elseif kind == 13 then
-   sess.roasters[i] = {kind = kind, localPos = localPos}
+   sess.roasters[i] = {kind = kind, batch = (spec and spec.batch) or ROASTER_BATCH_FALLBACK[kind] or 1, localPos = localPos}
 
   elseif kind == 14 then
-   sess.infusers[i] = {kind = kind, localPos = localPos}
+   sess.infusers[i] = {kind = kind, batch = (spec and spec.batch) or INFUSER_BATCH_FALLBACK[kind] or 1, localPos = localPos}
 
-  elseif kind == 94 then
-   sess.xlRoasters[i] = {kind = kind, localPos = localPos}
+  elseif kind == 94 or (kind >= 156 and kind <= 158) then
+   sess.xlRoasters[i] = {kind = kind, batch = (spec and spec.batch) or ROASTER_BATCH_FALLBACK[kind] or 5, localPos = localPos}
 
-  elseif kind == 95 then
-   sess.xlInfusers[i] = {kind = kind, localPos = localPos}
+  elseif kind == 95 or (kind >= 159 and kind <= 161) then
+   sess.xlInfusers[i] = {kind = kind, batch = (spec and spec.batch) or INFUSER_BATCH_FALLBACK[kind] or 5, localPos = localPos}
+
+  elseif kind == 17 or kind == 80 or (kind >= 167 and kind <= 169) then
+   sess.shields[i] = {kind = kind, shield = (spec and spec.shield) or SHIELD_POWER_FALLBACK[kind] or 0.25, localPos = localPos}
 
   elseif kind == 96 then
    sess.dockConnectors[i] = {kind = kind, localPos = localPos}
@@ -2011,15 +2053,15 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
     end
    end
   end
-  for idx in pairs(sess.roasters or {}) do
-   processRoaster(idx, 13, 1)
+  for idx, entry in pairs(sess.roasters or {}) do
+   processRoaster(idx, entry.kind or 13, entry.batch or 1)
   end
-  for idx in pairs(sess.xlRoasters or {}) do
-   processRoaster(idx, 94, 5)
+  for idx, entry in pairs(sess.xlRoasters or {}) do
+   processRoaster(idx, entry.kind or 94, entry.batch or ROASTER_BATCH_FALLBACK[entry.kind] or 5)
   end
  end
 
- -- Multi-Origin Grinders & Infusers (14: 1 batch, 95: up to 5 batches):
+ -- Multi-Origin Grinders & Infusers (14: 1, 95: 5, 159: 6, 160: 12, 161: 25 batches):
  -- Priority: JavaRoasted (100g -> 100g JavaInfused w/ 1 Ore & 24 kWh, else JavaGround @ 16 kWh)
  --        -> AlbaRoasted (100g -> 100g AlbaInfused w/ 1 Ore & 24 kWh, else AlbaGround @ 16 kWh)
  --        -> legacy RoastedCoffee (1 kg -> InfusedCoffee w/ 1 Ore & 20 kWh, else GroundCoffee @ 14 kWh)
@@ -2088,11 +2130,11 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
     end
    end
   end
-  for idx in pairs(sess.infusers or {}) do
-   processInfuser(idx, 14, 1)
+  for idx, entry in pairs(sess.infusers or {}) do
+   processInfuser(idx, entry.kind or 14, entry.batch or 1)
   end
-  for idx in pairs(sess.xlInfusers or {}) do
-   processInfuser(idx, 95, 5)
+  for idx, entry in pairs(sess.xlInfusers or {}) do
+   processInfuser(idx, entry.kind or 95, entry.batch or INFUSER_BATCH_FALLBACK[entry.kind] or 5)
   end
  end
 
@@ -2139,6 +2181,39 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
    for _, beacon in ipairs(sr.beacons) do setColorHex(beacon, hex) end
   end
  end
+end
+
+function SW.getShieldReduction(sess, hp, moduleActive)
+ if not (sess and sess.shields) then return 0 end
+ local total = 0
+ local hasCap = false
+ local hasApex = false
+ for idx, entry in pairs(sess.shields) do
+  if isAlive(hp, idx) and (type(moduleActive) ~= "function" or moduleActive(idx, entry.kind) == true) then
+   local k = entry.kind
+   total += entry.shield or SHIELD_POWER_FALLBACK[k] or 0.25
+   if k == 80 or k == 167 then hasCap = true end
+   if k == 168 or k == 169 then hasApex = true end
+  end
+ end
+ local cap = hasApex and 0.90 or (hasCap and 0.75 or 0.55)
+ return math.min(cap, total)
+end
+
+function SW.getCargoCapacity(blocks, hp)
+ local maxKg = 5
+ for i, blk in ipairs(blocks or {}) do
+  if isAlive(hp, i) then
+   local _, _, _, kind = unpackBlock(blk)
+   local spec = CB and CB.get and CB.get(kind) or nil
+   if spec and type(spec.cargo) == "number" then
+    maxKg += spec.cargo
+   elseif CARGO_CAP_FALLBACK[kind] then
+    maxKg += CARGO_CAP_FALLBACK[kind]
+   end
+  end
+ end
+ return maxKg
 end
 
 return SW

@@ -1095,7 +1095,7 @@ local function profileMenu(dev)
      local b=ui(body,q[1],q[2],32,q[3],28,q[6])
      b.Font=Enum.Font.GothamBold b.TextSize=10 corner(b,2) glassBtn(b,q[5],q[4],q[5] and "fff1d6" or nil)
     end
-    local all9999Btn=ui(body,"ALL 155 BLOCKS → 9999 + CONSUMABLES",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
+    local all9999Btn=ui(body,"ALL 169 BLOCKS → 9999 + T5 GEAR",0,64,348,28,function()account:FireServer("DevTool","AllBlocks9999")end)
     all9999Btn.Font=Enum.Font.GothamBold all9999Btn.TextSize=10 corner(all9999Btn,2)
     glassBtn(all9999Btn,true,"ffd46a","fff4d4")
     all9999Btn.BackgroundColor3=C("2c220a") all9999Btn.BackgroundTransparency=.12
@@ -1880,7 +1880,7 @@ do
  keyHintBar.TextSize=10
  keyHintBar.TextColor3=C("8aa4b6")
  keyHintBar.TextTransparency=.28
- keyHintBar.Text="[F1] Controls  •  [V] View  •  [I] Bag  •  [K] Wrist  •  [G] Emotes"
+ keyHintBar.Text="[F1] Controls  •  [Shift] Sprint  •  [C] Crouch  •  [I] Bag  •  [V] View  •  [K] Wrist"
  keyHintBar.Visible=false
 
  local function makeSlot(order,text,width,onClick)
@@ -2211,7 +2211,7 @@ do
  end
 
  local function rebuildHandTool(tier)
-  tier=math.clamp(math.floor(tonumber(tier) or 1),1,4)
+  tier=math.clamp(math.floor(tonumber(tier) or 1),1,5)
   if currentToolTier==tier and #staticParts>0 then return end
   drillModel:ClearAllChildren()
   table.clear(staticParts)
@@ -2354,13 +2354,46 @@ do
  toolApi.setSwing=function(p,a,h) swingPhase=p swingActive=a swingDidHit=h end
 end
 
- -- 3. Clean 3-Tab Bag & Loadout Drawer (BAG & CARGO, SHIP PARTS [owned first!], SUIT & STYLE)
+ -- 3. Minecraft-Style Slot Grid Inventory ([I]) + Right-Hand Inspector Panel
 do
  local getToolTier=toolApi.getToolTier
  local getToolSpec=toolApi.getToolSpec
  local getToolShort=toolApi.getToolShort
  local canOpenInv=toolApi.canOpenInv
  local invTab=1
+ local selectedKey=nil
+
+ local TIER_ROMAN={"I","II","III","IV","V"}
+ local TIER_NAMES={"TIER I","TIER II","TIER III","TIER IV","TIER V VOID"}
+ local TIER_COLORS={"8fa8b8","66e896","ffb971","c6a4ff","ff3b6b"}
+ local PLANET_UNLOCKS={
+  "NOVA-9 & JAVA-7",
+  "NOVA-9, JAVA-7, CRYO-4",
+  "+ PYRO-X Volcanic",
+  "+ AETHER-9 Hyper-O2",
+  "ALL PLANETS + VOID RIFT",
+ }
+ local ORIGIN_MAP={
+  Ore="Asteroid Belt",
+  RefinedAlloy="Refinery / Foundry",
+  Coffee="Station / Belt",
+  RoastedCoffee="Ship Roaster",
+  GroundCoffee="Ship Grinder",
+  InfusedCoffee="Ship Infuser",
+ }
+ local SHORT_NAMES={
+  Ore="ORE",
+  RefinedAlloy="ALLOY",
+  Coffee="COFFEE",
+  RoastedCoffee="ROASTED",
+  GroundCoffee="GROUND",
+  InfusedCoffee="RESERVE",
+  AlbaRaw="ALBA RAW",AlbaRoasted="ALBA RST",AlbaGround="ALBA GRD",AlbaInfused="ALBA SUP",
+  JavaRaw="JAVA RAW",JavaRoasted="JAVA RST",JavaGround="JAVA GRD",JavaInfused="JAVA SUP",
+  CryoRaw="CRYO RAW",CryoRoasted="CRYO RST",CryoGround="CRYO GRD",CryoInfused="CRYO SUP",
+  PyroRaw="PYRO RAW",PyroRoasted="PYRO RST",PyroGround="PYRO GRD",PyroInfused="PYRO SUP",
+  AetherRaw="AETH RAW",AetherRoasted="AETH RST",AetherGround="AETH GRD",AetherInfused="AETH SUP",
+ }
  local MODULES={
   {"Hull","Stock1"},{"Cockpit","Stock2"},{"Reactor","Stock3"},
   {"Gyro","Stock4"},{"Retro","Stock5"},{"O2 Tank","Stock6"},
@@ -2369,14 +2402,412 @@ do
   {"Roaster","Stock13"},{"Infuser","Stock14"},{"Spotlight","Stock15"},
   {"Armor Wing","Stock16"},{"Shield Cap","Stock17"},
  }
- local COMM_LABELS={
-  Ore="ORE",
-  Coffee="RAW COFFEE",
-  RoastedCoffee="ROASTED",
-  GroundCoffee="GROUND",
-  InfusedCoffee="SUPER COFFEE",
-  RefinedAlloy="METAL BARS",
- }
+
+ local function fmtTrim(n,dec)
+  local s=string.format("%."..dec.."f",n)
+  s=string.gsub(s,"%.?0+$","")
+  return s
+ end
+ local function fmtKg(kg)
+  kg=tonumber(kg) or 0
+  if kg>0 and kg<1 then
+   return string.format("%d g",math.floor(kg*1000+.5))
+  end
+  return fmtTrim(kg,2).." kg"
+ end
+ local function fmtGramsBadge(g)
+  g=tonumber(g) or 0
+  if g>=1000 then return fmtTrim(g/1000,1).." kg" end
+  return string.format("%d g",math.floor(g+.5))
+ end
+ local function fmtGramsExact(g)
+  g=tonumber(g) or 0
+  if g>=1000 then return fmtTrim(g/1000,2).." kg" end
+  return string.format("%d g",math.floor(g+.5))
+ end
+ local function fmtSC(n)
+  n=math.floor((tonumber(n) or 0)+.5)
+  local s=tostring(n)
+  local rev=string.reverse(s)
+  rev=string.gsub(rev,"(%d%d%d)","%1,")
+  rev=string.gsub(rev,",$","")
+  return string.reverse(rev).." SC"
+ end
+ local function getSuitTier()
+  local list=catalog.suitUpgrades
+  local n=math.floor(tonumber(pl:GetAttribute("SuitTier")) or 1)
+  local maxT=(list and #list>0) and math.max(#list,5) or 5
+  return math.clamp(n,1,maxT)
+ end
+ local function getSuitSpec(tier)
+  local list=catalog.suitUpgrades
+  local t=tier or getSuitTier()
+  if list and list[t] then return list[t] end
+  if t>=5 then
+   return {tier=5,name="Void Sovereign Exo-Suit",price=95000,maxO2=550,maxHP=300,drainMult=0.25,walkSpeed=22,sprintSpeed=32,accent="ff3b6b",desc="Max O2 (550) • -75% drain • Apex speed"}
+  end
+  return {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,walkSpeed=14,accent="84f5ed",desc="Basic pressurized station suit."}
+ end
+ local function getPartTier(id,spec)
+  local t=nil
+  if capitalBlocks and type(capitalBlocks.getTier)=="function" then
+   local ok,val=pcall(capitalBlocks.getTier,id)
+   if ok and type(val)=="number" then t=val end
+  end
+  if not t and spec then
+   if type(spec.tier)=="number" then t=spec.tier
+   elseif spec.blackMarketOnly==true then t=5
+   elseif type(spec.requiresTool)=="number" then t=spec.requiresTool
+   elseif type(spec.miningTier)=="number" then t=spec.miningTier end
+  end
+  if not t and id>=150 and id<=155 then t=5 end
+  if type(t)=="number" then return math.clamp(math.floor(t),1,5) end
+  return nil
+ end
+ local function gradeListData()
+  return catalog.coffeeGrades or {
+   {key="AlbaRaw",name="Alba Raw Beans",origin="NOVA-9",sellPerKg=5,color="d2a97e"},
+   {key="AlbaRoasted",name="Alba Roasted",origin="NOVA-9",sellPerKg=85,color="ffb971"},
+   {key="AlbaGround",name="Alba Ground Espresso",origin="NOVA-9",sellPerKg=170,color="68ede7"},
+   {key="AlbaInfused",name="Alba Volcanic Reserve",origin="NOVA-9",sellPerKg=340,color="ff8a5b"},
+   {key="JavaRaw",name="Java Raw Beans",origin="JAVA-7",sellPerKg=9,color="a4d4a2"},
+   {key="JavaRoasted",name="Java Roasted",origin="JAVA-7",sellPerKg=155,color="66e896"},
+   {key="JavaGround",name="Java Ground Espresso",origin="JAVA-7",sellPerKg=310,color="66f5d5"},
+   {key="JavaInfused",name="Java Bio-Crystal Reserve",origin="JAVA-7",sellPerKg=620,color="c6a4ff"},
+   {key="CryoRaw",name="Cryo Raw Beans",origin="CRYO-4",sellPerKg=18,color="8cc8e6"},
+   {key="CryoRoasted",name="Cryo Roasted",origin="CRYO-4",sellPerKg=320,color="6ce4ff"},
+   {key="CryoGround",name="Cryo Ground Espresso",origin="CRYO-4",sellPerKg=640,color="a8f3ff"},
+   {key="CryoInfused",name="Cryo Frost Reserve",origin="CRYO-4",sellPerKg=1280,color="c6f9ff"},
+   {key="PyroRaw",name="Pyro Raw Beans",origin="PYRO-X",sellPerKg=32,color="c97a63"},
+   {key="PyroRoasted",name="Pyro Roasted",origin="PYRO-X",sellPerKg=560,color="ff7c4d"},
+   {key="PyroGround",name="Pyro Ground Espresso",origin="PYRO-X",sellPerKg=1120,color="ff5c38"},
+   {key="PyroInfused",name="Pyro Ember Reserve",origin="PYRO-X",sellPerKg=2240,color="ffaa55"},
+   {key="AetherRaw",name="Aether Raw Beans",origin="AETHER-9",sellPerKg=55,color="7be3b8"},
+   {key="AetherRoasted",name="Aether Roasted",origin="AETHER-9",sellPerKg=950,color="48f5a8"},
+   {key="AetherGround",name="Aether Ground Espresso",origin="AETHER-9",sellPerKg=1900,color="98ffcf"},
+   {key="AetherInfused",name="Aether Star Reserve",origin="AETHER-9",sellPerKg=3800,color="ffe47a"},
+  }
+ end
+ local function buildItemList(filterTag)
+  local items={}
+  local wantGear=(filterTag=="ALL" or filterTag=="GEAR")
+  local wantCargo=(filterTag=="ALL" or filterTag=="CARGO")
+  local wantParts=(filterTag=="ALL" or filterTag=="PARTS")
+  if wantGear then
+   local tTier=getToolTier()
+   local tSpec=getToolSpec(tTier)
+   table.insert(items,{
+    key="gear:pickaxe",kind="pickaxe",cat="GEAR",catLabel="PICKAXE",
+    name=tSpec.name or ("Pickaxe T"..tTier),
+    tier=math.clamp(tTier,1,5),
+    topBadge=TIER_ROMAN[math.clamp(tTier,1,5)] or ("I"),
+    botBadge="T"..tTier,
+    accent=tSpec.accent or TIER_COLORS[math.clamp(tTier,1,5)] or "ffb971",
+    itemType="tool",itemKey=tSpec.style or "pickaxe",
+    spec=tSpec,
+   })
+   local sTier=getSuitTier()
+   local sSpec=getSuitSpec(sTier)
+   table.insert(items,{
+    key="gear:suit",kind="suit",cat="GEAR",catLabel="SPACESUIT",
+    name=sSpec.name or ("Spacesuit MK"..sTier),
+    tier=math.clamp(sTier,1,5),
+    topBadge=TIER_ROMAN[math.clamp(sTier,1,5)] or "I",
+    botBadge="MK"..sTier,
+    accent=sSpec.accent or TIER_COLORS[math.clamp(sTier,1,5)] or "84f5ed",
+    itemType="suit",itemKey=sTier,
+    spec=sSpec,
+   })
+  end
+  if wantCargo then
+   for _,comm in ipairs(catalog.commodities or {}) do
+    local qty=tonumber(pl:GetAttribute(comm.key)) or 0
+    if qty>0 then
+     table.insert(items,{
+      key="cargo:"..comm.key,kind="cargo",cat="CARGO",catLabel="CARGO",
+      name=comm.name or comm.key,
+      shortName=SHORT_NAMES[comm.key] or string.upper(comm.key),
+      qty=qty,isGrams=false,
+      botBadge=fmtKg(qty),
+      sellPerKg=tonumber(comm.sell) or 0,
+      origin=ORIGIN_MAP[comm.key] or "Asteroid Belt",
+      accent=comm.color or "84f5ed",
+      itemType="commodity",itemKey=comm.key,
+     })
+    end
+   end
+   for _,gr in ipairs(gradeListData()) do
+    local g=tonumber(pl:GetAttribute(gr.key)) or 0
+    if g>0 then
+     table.insert(items,{
+      key="coffee:"..gr.key,kind="coffee",cat="CARGO",catLabel="COFFEE",
+      name=gr.name or gr.key,
+      shortName=SHORT_NAMES[gr.key] or string.upper(gr.key),
+      qty=g,isGrams=true,
+      botBadge=fmtGramsBadge(g),
+      sellPerKg=tonumber(gr.sellPerKg) or 0,
+      origin=gr.origin or "Planet",
+      accent=gr.color or "d2a97e",
+      itemType="commodity",itemKey=gr.key,
+     })
+    end
+   end
+   for _,cons in ipairs(catalog.consumables or {}) do
+    local n=math.floor(tonumber(pl:GetAttribute(cons.key)) or 0)
+    if n>0 then
+     table.insert(items,{
+      key="cons:"..cons.key,kind="consumable",cat="CARGO",catLabel="CONSUMABLE",
+      name=cons.name or cons.key,
+      qty=n,
+      botBadge="×"..n,
+      accent=cons.accent or "ff9ed2",
+      itemType="consumable",itemKey=cons.key,
+      spec=cons,
+     })
+    end
+   end
+  end
+  if wantParts then
+   for k=1,169 do
+    local n=math.floor(tonumber(pl:GetAttribute("Stock"..k)) or 0)
+    if n>0 then
+     local spec=getBlockSpec(k)
+     local name=(spec and spec.name) or (MODULES[k] and MODULES[k][1]) or ("Part #"..k)
+     local tier=getPartTier(k,spec)
+     local isBM=(spec and spec.blackMarketOnly==true) or (k>=150 and k<=155)
+     local acc=isBM and "ff3b6b" or ((spec and spec.accent) or (tier and TIER_COLORS[tier]) or "84f5ed")
+     table.insert(items,{
+      key="part:"..k,kind="part",cat="PARTS",catLabel=isBM and "VOID PART" or "SHIP PART",
+      name=name,blockId=k,qty=n,
+      tier=tier,
+      topBadge=tier and TIER_ROMAN[tier] or nil,
+      botBadge="×"..n,
+      accent=acc,
+      spec=spec,
+     })
+    end
+   end
+  end
+  return items
+ end
+ local function addStatRow(parent,order,label,val,valHex)
+  local row=Instance.new("Frame",parent)
+  row.LayoutOrder=order
+  row.Size=UDim2.new(1,-6,0,20)
+  row.BackgroundColor3=C("0d1c29")
+  row.BackgroundTransparency=.45
+  row.BorderSizePixel=0
+  corner(row,3)
+  local kLbl=Instance.new("TextLabel",row)
+  kLbl.BackgroundTransparency=1
+  kLbl.Position=UDim2.fromOffset(8,0)
+  kLbl.Size=UDim2.new(.48,-8,1,0)
+  kLbl.Font=Enum.Font.GothamBold kLbl.TextSize=9
+  kLbl.TextColor3=C("7f9aad") kLbl.TextXAlignment=Enum.TextXAlignment.Left
+  kLbl.Text=label
+  local vLbl=Instance.new("TextLabel",row)
+  vLbl.BackgroundTransparency=1
+  vLbl.Position=UDim2.new(.44,0,0,0)
+  vLbl.Size=UDim2.new(.56,-8,1,0)
+  vLbl.Font=Enum.Font.GothamBold vLbl.TextSize=10
+  vLbl.TextColor3=C(valHex or "f2f6fa") vLbl.TextXAlignment=Enum.TextXAlignment.Right
+  vLbl.TextTruncate=Enum.TextTruncate.AtEnd
+  vLbl.Text=val
+  return row
+ end
+ local function addDescLine(parent,order,text,hex)
+  local lbl=Instance.new("TextLabel",parent)
+  lbl.LayoutOrder=order
+  lbl.Size=UDim2.new(1,-6,0,0)
+  lbl.AutomaticSize=Enum.AutomaticSize.Y
+  lbl.BackgroundColor3=C("0c1925")
+  lbl.BackgroundTransparency=.55
+  lbl.BorderSizePixel=0
+  lbl.Font=Enum.Font.GothamMedium lbl.TextSize=10
+  lbl.TextColor3=C(hex or "b8cddb")
+  lbl.TextXAlignment=Enum.TextXAlignment.Left
+  lbl.TextWrapped=true
+  lbl.Text=text
+  corner(lbl,3)
+  local pd=Instance.new("UIPadding",lbl)
+  pd.PaddingLeft=UDim.new(0,8) pd.PaddingRight=UDim.new(0,8)
+  pd.PaddingTop=UDim.new(0,5) pd.PaddingBottom=UDim.new(0,5)
+  return lbl
+ end
+ local function renderInspector(uiState,item)
+  for _,c in ipairs(uiState.statsScroll:GetChildren()) do
+   if not c:IsA("UIListLayout") and not c:IsA("UIPadding") then c:Destroy() end
+  end
+  for _,c in ipairs(uiState.inspPreview:GetChildren()) do c:Destroy() end
+  uiState.actionBtn.Visible=false
+  uiState.actionBtn.Active=false
+  uiState.actionHint.Visible=false
+  uiState.actionFn=nil
+  if not item then
+   uiState.inspName.Text="NOTHING SELECTED"
+   uiState.inspTierPill.Visible=false
+   uiState.inspCatPill.Visible=false
+   uiState.inspTopBar.BackgroundColor3=C("84f5ed")
+   uiState.inspStroke.Color=C("84f5ed")
+   uiState.inspPreviewStroke.Color=C("84f5ed")
+   addDescLine(uiState.statsScroll,1,"Click any slot on the left to inspect its value, mass, and stats.","7f9aad")
+   return
+  end
+  local acc=item.accent or "84f5ed"
+  uiState.inspTopBar.BackgroundColor3=C(acc)
+  uiState.inspStroke.Color=C(acc)
+  uiState.inspPreviewStroke.Color=C(acc)
+  uiState.inspName.Text=item.name
+  uiState.inspName.TextColor3=C(acc):Lerp(C("f4f8fc"),.48)
+  if item.tier then
+   local tCol=TIER_COLORS[item.tier] or acc
+   uiState.inspTierPill.Visible=true
+   uiState.inspTierPill.Text=TIER_NAMES[item.tier] or ("TIER "..item.tier)
+   uiState.inspTierPill.TextColor3=C(tCol)
+   uiState.inspTierPill.BackgroundColor3=C(tCol):Lerp(C("060d14"),.76)
+   local ts=uiState.inspTierPill:FindFirstChildOfClass("UIStroke")
+   if ts then ts.Color=C(tCol) end
+  else
+   uiState.inspTierPill.Visible=false
+  end
+  uiState.inspCatPill.Visible=true
+  uiState.inspCatPill.Text=item.catLabel or item.cat
+  if capitalBlocks then
+   if item.blockId and capitalBlocks.renderPreview then
+    pcall(capitalBlocks.renderPreview,uiState.inspPreview,item.blockId)
+   elseif item.itemType and capitalBlocks.renderItemPreview then
+    pcall(capitalBlocks.renderItemPreview,uiState.inspPreview,item.itemType,item.itemKey)
+   end
+  end
+  local ord=0
+  local function nextO() ord+=1 return ord end
+  if item.kind=="cargo" or item.kind=="coffee" then
+   local qtyKg=item.isGrams and (item.qty/1000) or item.qty
+   local qtyStr=item.isGrams and fmtGramsExact(item.qty) or fmtKg(item.qty)
+   local basePerKg=item.sellPerKg or 0
+   local baseTot=math.floor(basePerKg*qtyKg+.5)
+   local exchTot=math.floor(baseTot*1.25+.5)
+   local bmTot=math.floor(baseTot*1.65+.5)
+   addStatRow(uiState.statsScroll,nextO(),"QUANTITY",qtyStr,"f2f6fa")
+   addStatRow(uiState.statsScroll,nextO(),"BASE VALUE",fmtSC(baseTot).." ("..fmtTrim(basePerKg,0).."/kg)","dce6ef")
+   addStatRow(uiState.statsScroll,nextO(),"EXCHANGE +25%",fmtSC(exchTot),"66e896")
+   addStatRow(uiState.statsScroll,nextO(),"BLACK MARKET +65%",fmtSC(bmTot),"ff3b6b")
+   addStatRow(uiState.statsScroll,nextO(),"ORIGIN PLANET",string.upper(item.origin or "UNKNOWN"),acc)
+   addDescLine(uiState.statsScroll,nextO(),"Sell at Aster Coffee Exchange (+25%) or Obsidian Rift (+65%).","9ab0c0")
+   uiState.actionHint.Visible=true
+   uiState.actionHint.Text="Trade at Exchange (+25%) or Rift (+65%)"
+  elseif item.kind=="part" then
+   local sp=item.spec
+   local mass=(sp and sp.mass) or 1
+   local price=(sp and sp.price) or 0
+   local hp=(sp and sp.hp) or nil
+   local szTxt
+   if capitalBlocks and capitalBlocks.sizeLabel then
+    local ok,lbl=pcall(capitalBlocks.sizeLabel,sp or item.blockId)
+    if ok and lbl then szTxt=lbl end
+   end
+   if not szTxt and sp then
+    local sx,sy,sz=sp.sx or 1,sp.sy or 1,sp.sz or 1
+    szTxt=(sx==sy and sy==sz) and (sx.."×"..sz) or (sx.."×"..sy.."×"..sz)
+   end
+   addStatRow(uiState.statsScroll,nextO(),"OWNED","×"..tostring(item.qty),acc)
+   addStatRow(uiState.statsScroll,nextO(),"MASS",fmtTrim(mass,1).." kg","dce6ef")
+   addStatRow(uiState.statsScroll,nextO(),"BUY PRICE",price>0 and fmtSC(price) or "STARTER","8ef0b8")
+   if szTxt or hp then
+    addStatRow(uiState.statsScroll,nextO(),"SIZE / HP",(szTxt or "1×1")..(hp and ("  •  "..hp.." HP") or ""),"9cc4d8")
+   end
+   local lines=nil
+   if capitalBlocks and type(capitalBlocks.statsLines)=="function" then
+    local ok,res=pcall(capitalBlocks.statsLines,item.blockId)
+    if ok and type(res)=="table" and #res>0 then lines=res end
+   end
+   if lines then
+    for _,ln in ipairs(lines) do
+     addDescLine(uiState.statsScroll,nextO(),tostring(ln),"c8e6f2")
+    end
+   else
+    local desc=nil
+    if capitalBlocks and type(capitalBlocks.friendlyDesc)=="function" then
+     local ok,res=pcall(capitalBlocks.friendlyDesc,item.blockId)
+     if ok and type(res)=="string" and res~="" then desc=res end
+    end
+    if not desc and sp and type(sp.desc)=="string" then desc=sp.desc end
+    addDescLine(uiState.statsScroll,nextO(),desc or "Modular ship construction block.","b8cddb")
+   end
+   uiState.actionHint.Visible=true
+   uiState.actionHint.Text="Install on ships inside the Dry Dock"
+  elseif item.kind=="consumable" then
+   local sp=item.spec or {}
+   local heal=tonumber(sp.heal) or 0
+   local spd=tonumber(sp.speed) or 0
+   local jmp=tonumber(sp.jump) or 0
+   local dur=tonumber(sp.dur) or 0
+   local price=tonumber(sp.price) or 0
+   addStatRow(uiState.statsScroll,nextO(),"OWNED","×"..tostring(item.qty),acc)
+   addStatRow(uiState.statsScroll,nextO(),"HEAL HP",heal>0 and ("+"..heal.." HP") or "None","66e896")
+   if spd>0 or jmp>0 then
+    local buff={}
+    if spd>0 then table.insert(buff,spd.." SPD") end
+    if jmp>0 then table.insert(buff,fmtTrim(jmp,1).." JMP") end
+    addStatRow(uiState.statsScroll,nextO(),"BUFF",table.concat(buff," • "),"84f5ed")
+    addStatRow(uiState.statsScroll,nextO(),"DURATION",dur>0 and (dur.."s") or "Instant","ffb971")
+   else
+    addStatRow(uiState.statsScroll,nextO(),"DURATION","Instant","ffb971")
+   end
+   addStatRow(uiState.statsScroll,nextO(),"BUY PRICE",fmtSC(price),"8ef0b8")
+   if sp.desc and sp.desc~="" then
+    addDescLine(uiState.statsScroll,nextO(),sp.desc,"c8e6f2")
+   end
+   uiState.actionBtn.Visible=true
+   uiState.actionBtn.Active=true
+   uiState.actionBtn.Modal=invOpen
+   uiState.actionBtn.Text="USE NOW"
+   glassBtn(uiState.actionBtn,true,acc,"f2f6fa")
+   uiState.actionBtn.BackgroundColor3=C(acc):Lerp(C("08131c"),.52)
+   uiState.actionFn=function()
+    if (tonumber(pl:GetAttribute(sp.key)) or 0)<=0 then return end
+    signal:FireServer("UseConsumable",sp.key)
+    if life and life.sound then life.sound("Cup") end
+    say("Used "..(sp.name or sp.key).."!")
+   end
+  elseif item.kind=="pickaxe" then
+   local sp=item.spec or {}
+   local t=item.tier or 1
+   addStatRow(uiState.statsScroll,nextO(),"TIER",(TIER_NAMES[t] or ("TIER "..t)),TIER_COLORS[t] or acc)
+   addStatRow(uiState.statsScroll,nextO(),"YIELD",(sp.minYield or 1).."–"..(sp.maxYield or 1).." kg / hit","8ef0b8")
+   addStatRow(uiState.statsScroll,nextO(),"SPEED",string.format("%.2fs / swing",tonumber(sp.cooldown) or .48),"84f5ed")
+   addStatRow(uiState.statsScroll,nextO(),"REACH",(sp.range or 16).." studs","dce6ef")
+   addStatRow(uiState.statsScroll,nextO(),"PLANET TIER",PLANET_UNLOCKS[t] or "ALL",TIER_COLORS[t] or "ffb971")
+   if t>=4 or sp.unlocksShipDrill then
+    addDescLine(uiState.statsScroll,nextO(),"Unlocks high-tier ship mining drills!","c6a4ff")
+   else
+    addDescLine(uiState.statsScroll,nextO(),"Upgrade at Mining Shops to harvest rarer planet coffee beans.","9ab0c0")
+   end
+   local eq=equippedTool=="HandDrill"
+   uiState.actionBtn.Visible=true
+   uiState.actionBtn.Active=true
+   uiState.actionBtn.Modal=invOpen
+   uiState.actionBtn.Text=eq and "PUT AWAY" or "EQUIP PICKAXE"
+   glassBtn(uiState.actionBtn,eq,acc,"f2f6fa")
+   uiState.actionFn=function()
+    setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill")
+   end
+  elseif item.kind=="suit" then
+   local sp=item.spec or {}
+   local t=item.tier or 1
+   local drainPct=math.floor(((tonumber(sp.drainMult) or 1)*100)+.5)
+   local walkSpd=tonumber(sp.walkSpeed) or 14
+   local sprintSpd=tonumber(sp.sprintSpeed) or math.floor(walkSpd*1.45+.5)
+   addStatRow(uiState.statsScroll,nextO(),"MAX O2",tostring(sp.maxO2 or 100).." O2","84f5ed")
+   addStatRow(uiState.statsScroll,nextO(),"MAX HP",tostring(sp.maxHP or 100).." HP","66e896")
+   addStatRow(uiState.statsScroll,nextO(),"O2 DRAIN",drainPct.."%"..(drainPct<100 and (" (-"..(100-drainPct).."%)") or ""),drainPct<100 and "ffb971" or "dce6ef")
+   addStatRow(uiState.statsScroll,nextO(),"WALK / SPRINT",walkSpd.." / "..sprintSpd,"c6a4ff")
+   addDescLine(uiState.statsScroll,nextO(),sp.desc or "Pressurized EVA spacesuit.","b8cddb")
+   uiState.actionHint.Visible=true
+   uiState.actionHint.Text="Always equipped • Upgrade at Shops"
+  end
+ end
+
  closeInv=function()
   if not invOpen then return end
   invOpen=false
@@ -2408,502 +2839,330 @@ do
   local ok,err=pcall(function()
    local frame=Instance.new("Frame",gui)
    frame.Name="InventoryDrawer"
-   frame.Size=UDim2.fromOffset(660,596)
+   frame.Size=UDim2.fromOffset(740,600)
    frame.AnchorPoint=Vector2.new(.5,.5)
    frame.Position=UDim2.fromScale(.5,.5)
    frame.BackgroundColor3=C("060d14")
-   frame.BackgroundTransparency=.18
+   frame.BackgroundTransparency=.16
    frame.BorderSizePixel=0
    corner(frame,4)
-   hairline(frame,"84f5ed",.65)
-   accentBar(frame,"84f5ed",.1,"top")
+   hairline(frame,"84f5ed",.62)
+   accentBar(frame,"84f5ed",.08,"top")
    local sc=Instance.new("UIScale",frame)
    local curCam=workspace.CurrentCamera
    local vp=curCam and curCam.ViewportSize or Vector2.new(1280,720)
-   sc.Scale=math.min(1.12,vp.X/700,vp.Y/640)
+   sc.Scale=math.min(1.12,vp.X/780,vp.Y/640)
    invFrame=frame
    frame.Destroying:Connect(function()
     for _,h in hooks do h:Disconnect() end
     table.clear(hooks)
    end)
 
-   local title=ui(frame,"MY BAG & LOADOUT",24,14,340,34)
+   local title=ui(frame,"INVENTORY",20,12,240,34)
    title.BackgroundTransparency=1 title.TextXAlignment=Enum.TextXAlignment.Left
-   title.TextColor3=C("84f5ed") title.Font=Enum.Font.GothamBold title.TextSize=15
-   local fundsTop=ui(frame,"",360,14,228,34)
+   title.TextColor3=C("84f5ed") title.Font=Enum.Font.GothamBold title.TextSize=16
+   local fundsTop=ui(frame,"",260,12,412,34)
    fundsTop.BackgroundTransparency=1 fundsTop.TextXAlignment=Enum.TextXAlignment.Right
    fundsTop.TextColor3=C("8ef0b8") fundsTop.Font=Enum.Font.GothamBold fundsTop.TextSize=11
    local function syncFunds()
-    fundsTop.Text=string.format("%s Space Credits  •  Bank %s",fmtVal(pl:GetAttribute("Credits") or 0),fmtVal(pl:GetAttribute("Bank") or 0))
+    fundsTop.Text=string.format("%s  •  Bank %s",fmtSC(pl:GetAttribute("Credits") or 0),fmtSC(pl:GetAttribute("Bank") or 0))
    end
    syncFunds()
    table.insert(hooks,pl:GetAttributeChangedSignal("Credits"):Connect(syncFunds))
    table.insert(hooks,pl:GetAttributeChangedSignal("Bank"):Connect(syncFunds))
 
-   local xBtn=ui(frame,"X",600,15,36,32,closeInv)
-   xBtn.Modal=false xBtn.Font=Enum.Font.GothamBold xBtn.TextSize=13
-   xBtn.TextColor3=C("dce6ef") xBtn.BackgroundColor3=C("0f1d29") xBtn.BackgroundTransparency=.28
+   local xBtn=ui(frame,"X",684,13,36,32,closeInv)
+   xBtn.Modal=invOpen xBtn.Font=Enum.Font.GothamBold xBtn.TextSize=13
+   xBtn.TextColor3=C("dce6ef") xBtn.BackgroundColor3=C("0f1d29") xBtn.BackgroundTransparency=.24
    corner(xBtn,2) hairline(xBtn,"84f5ed",.7)
 
-   local tabBarY=54
    local TAB_DEFS={
-    {name="BAG & CARGO",accent="84f5ed"},
-    {name="SHIP PARTS",accent="ffb971"},
-    {name="SUIT & STYLE",accent="c6a4ff"},
+    {name="ALL",tag="ALL",accent="84f5ed",w=132},
+    {name="CARGO",tag="CARGO",accent="66e896",w=132},
+    {name="PARTS",tag="PARTS",accent="ffb971",w=132},
+    {name="GEAR",tag="GEAR",accent="c6a4ff",w=132},
+    {name="SUIT & STYLE",tag="STYLE",accent="ff9ed2",w=140},
    }
    local tabBtns={}
-   local tabPages={}
-
-   local function secHead(parent,txt,x,y,w,align)
-    local l=ui(parent,txt,x,y,w,16)
-    l.BackgroundTransparency=1 l.Font=Enum.Font.GothamBold l.TextSize=10
-    l.TextColor3=C("7f9aad") l.TextXAlignment=align or Enum.TextXAlignment.Left
-    return l
+   local tabX=20
+   for i,td in ipairs(TAB_DEFS) do
+    local b=ui(frame,td.name,tabX,52,td.w,32)
+    b.Modal=invOpen b.Font=Enum.Font.GothamBold b.TextSize=11 corner(b,2)
+    tabBtns[i]=b
+    tabX+=td.w+8
    end
 
-   local footer=ui(frame,"[I / X] Close   •   [1] Hands   •   [2] Pickaxe/Drill   •   [3] Quick Snack",24,568,612,18)
+   local splitPane=Instance.new("Frame",frame)
+   splitPane.Position=UDim2.fromOffset(20,94)
+   splitPane.Size=UDim2.fromOffset(700,468)
+   splitPane.BackgroundTransparency=1
+
+   local stylePane=Instance.new("Frame",frame)
+   stylePane.Position=UDim2.fromOffset(20,94)
+   stylePane.Size=UDim2.fromOffset(700,468)
+   stylePane.BackgroundTransparency=1
+   stylePane.Visible=false
+
+   -- Left Panel: Square Slot Grid (~58%)
+   local countLbl=ui(splitPane,"0 ITEMS",2,0,180,20)
+   countLbl.BackgroundTransparency=1 countLbl.Font=Enum.Font.GothamBold countLbl.TextSize=10
+   countLbl.TextColor3=C("7f9aad") countLbl.TextXAlignment=Enum.TextXAlignment.Left
+   local shipCargoLbl=ui(splitPane,"Ship Cargo: 0.00 kg",184,0,218,20)
+   shipCargoLbl.BackgroundTransparency=1 shipCargoLbl.Font=Enum.Font.GothamBold shipCargoLbl.TextSize=10
+   shipCargoLbl.TextColor3=C("68ede7") shipCargoLbl.TextXAlignment=Enum.TextXAlignment.Right
+   local function syncShipCargo()
+    local kg=tonumber(pl:GetAttribute("ShipCargoKg")) or 0
+    shipCargoLbl.Text=string.format("Ship Cargo: %.2f kg",kg)
+    shipCargoLbl.TextColor3=C(kg>0 and "68ede7" or "7f9aad")
+   end
+   syncShipCargo()
+   table.insert(hooks,pl:GetAttributeChangedSignal("ShipCargoKg"):Connect(syncShipCargo))
+
+   local gridScroll=Instance.new("ScrollingFrame",splitPane)
+   gridScroll.Position=UDim2.fromOffset(0,24)
+   gridScroll.Size=UDim2.fromOffset(404,408)
+   gridScroll.CanvasSize=UDim2.new(0,0,0,0)
+   gridScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+   gridScroll.ScrollBarThickness=4
+   gridScroll.ScrollBarImageColor3=C("84f5ed")
+   gridScroll.BackgroundColor3=C("0a1520")
+   gridScroll.BackgroundTransparency=.42
+   gridScroll.BorderSizePixel=0
+   corner(gridScroll,3) hairline(gridScroll,"84f5ed",.82)
+   local gridLayout=Instance.new("UIGridLayout",gridScroll)
+   gridLayout.CellSize=UDim2.fromOffset(70,70)
+   gridLayout.CellPadding=UDim2.fromOffset(8,8)
+   gridLayout.SortOrder=Enum.SortOrder.LayoutOrder
+   local gridPad=Instance.new("UIPadding",gridScroll)
+   gridPad.PaddingLeft=UDim.new(0,8) gridPad.PaddingTop=UDim.new(0,8)
+   gridPad.PaddingRight=UDim.new(0,12) gridPad.PaddingBottom=UDim.new(0,8)
+
+   local emptyLbl=ui(splitPane,"No owned items in this tab yet.",0,24,404,408)
+   emptyLbl.BackgroundTransparency=1 emptyLbl.Font=Enum.Font.GothamMedium
+   emptyLbl.TextSize=12 emptyLbl.TextColor3=C("6a8394") emptyLbl.Visible=false emptyLbl.ZIndex=3
+
+   local depBtn=ui(splitPane,"PUT ALL ON SHIP",0,438,198,30,function()
+    signal:FireServer("Dock","TransferCargo",0,"DepositAll")
+   end)
+   depBtn.Modal=invOpen depBtn.Font=Enum.Font.GothamBold depBtn.TextSize=10 corner(depBtn,2)
+   glassBtn(depBtn,false,"66e896","a8f5c4")
+   local wdBtn=ui(splitPane,"TAKE ALL OFF SHIP",206,438,198,30,function()
+    signal:FireServer("Dock","TransferCargo",0,"WithdrawAll")
+   end)
+   wdBtn.Modal=invOpen wdBtn.Font=Enum.Font.GothamBold wdBtn.TextSize=10 corner(wdBtn,2)
+   glassBtn(wdBtn,false,"ffb971","ffe0b2")
+
+   -- Right Panel: Inspector (~41%)
+   local insp=Instance.new("Frame",splitPane)
+   insp.Position=UDim2.fromOffset(416,0)
+   insp.Size=UDim2.fromOffset(284,468)
+   insp.BackgroundColor3=C("091420")
+   insp.BackgroundTransparency=.22
+   insp.BorderSizePixel=0
+   corner(insp,4)
+   local inspStroke=hairline(insp,"84f5ed",.66)
+   local inspTopBar=accentBar(insp,"84f5ed",.08,"top")
+
+   local prevBox=Instance.new("Frame",insp)
+   prevBox.Position=UDim2.fromOffset(84,14)
+   prevBox.Size=UDim2.fromOffset(116,116)
+   prevBox.BackgroundColor3=C("0d1b28")
+   prevBox.BackgroundTransparency=.12
+   prevBox.BorderSizePixel=0
+   corner(prevBox,6)
+   local inspPreviewStroke=hairline(prevBox,"84f5ed",.45)
+   local inspPreview=Instance.new("ViewportFrame",prevBox)
+   inspPreview.Size=UDim2.fromScale(1,1)
+   inspPreview.BackgroundTransparency=1
+   inspPreview.BorderSizePixel=0
+
+   local inspName=ui(insp,"",14,136,256,24)
+   inspName.BackgroundTransparency=1 inspName.Font=Enum.Font.GothamBold inspName.TextSize=13
+   inspName.TextColor3=C("f2f6fa") inspName.TextTruncate=Enum.TextTruncate.AtEnd
+
+   local badgeRow=Instance.new("Frame",insp)
+   badgeRow.Position=UDim2.fromOffset(14,162)
+   badgeRow.Size=UDim2.fromOffset(256,20)
+   badgeRow.BackgroundTransparency=1
+   local brLayout=Instance.new("UIListLayout",badgeRow)
+   brLayout.FillDirection=Enum.FillDirection.Horizontal
+   brLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
+   brLayout.VerticalAlignment=Enum.VerticalAlignment.Center
+   brLayout.Padding=UDim.new(0,6)
+
+   local inspTierPill=Instance.new("TextLabel",badgeRow)
+   inspTierPill.Size=UDim2.fromOffset(0,18) inspTierPill.AutomaticSize=Enum.AutomaticSize.X
+   inspTierPill.BackgroundColor3=C("1a2834") inspTierPill.BackgroundTransparency=.12
+   inspTierPill.BorderSizePixel=0 inspTierPill.Font=Enum.Font.GothamBold inspTierPill.TextSize=9
+   inspTierPill.TextColor3=C("ffb971") inspTierPill.Text="TIER I" inspTierPill.Visible=false
+   corner(inspTierPill,3) hairline(inspTierPill,"ffb971",.35)
+   local tpPad=Instance.new("UIPadding",inspTierPill)
+   tpPad.PaddingLeft=UDim.new(0,7) tpPad.PaddingRight=UDim.new(0,7)
+
+   local inspCatPill=Instance.new("TextLabel",badgeRow)
+   inspCatPill.Size=UDim2.fromOffset(0,18) inspCatPill.AutomaticSize=Enum.AutomaticSize.X
+   inspCatPill.BackgroundColor3=C("0f2232") inspCatPill.BackgroundTransparency=.18
+   inspCatPill.BorderSizePixel=0 inspCatPill.Font=Enum.Font.GothamBold inspCatPill.TextSize=9
+   inspCatPill.TextColor3=C("9cc4d8") inspCatPill.Text="ITEM" inspCatPill.Visible=false
+   corner(inspCatPill,3) hairline(inspCatPill,"84f5ed",.55)
+   local cpPad=Instance.new("UIPadding",inspCatPill)
+   cpPad.PaddingLeft=UDim.new(0,7) cpPad.PaddingRight=UDim.new(0,7)
+
+   local statsScroll=Instance.new("ScrollingFrame",insp)
+   statsScroll.Position=UDim2.fromOffset(14,190)
+   statsScroll.Size=UDim2.fromOffset(256,210)
+   statsScroll.CanvasSize=UDim2.new(0,0,0,0)
+   statsScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
+   statsScroll.ScrollBarThickness=3
+   statsScroll.ScrollBarImageColor3=C("84f5ed")
+   statsScroll.BackgroundColor3=C("071019")
+   statsScroll.BackgroundTransparency=.45
+   statsScroll.BorderSizePixel=0
+   corner(statsScroll,3) hairline(statsScroll,"84f5ed",.84)
+   local stLayout=Instance.new("UIListLayout",statsScroll)
+   stLayout.FillDirection=Enum.FillDirection.Vertical
+   stLayout.SortOrder=Enum.SortOrder.LayoutOrder
+   stLayout.Padding=UDim.new(0,4)
+   local stPad=Instance.new("UIPadding",statsScroll)
+   stPad.PaddingLeft=UDim.new(0,5) stPad.PaddingTop=UDim.new(0,5)
+   stPad.PaddingRight=UDim.new(0,5) stPad.PaddingBottom=UDim.new(0,5)
+
+   local uiState={
+    inspTopBar=inspTopBar,inspStroke=inspStroke,inspPreviewStroke=inspPreviewStroke,
+    inspPreview=inspPreview,inspName=inspName,inspTierPill=inspTierPill,inspCatPill=inspCatPill,
+    statsScroll=statsScroll,actionFn=nil,slots={},itemsByKey={},
+   }
+   local actionBtn=ui(insp,"USE NOW",14,410,256,42,function()
+    if uiState.actionFn then uiState.actionFn() end
+   end)
+   actionBtn.Modal=invOpen actionBtn.Font=Enum.Font.GothamBold actionBtn.TextSize=12
+   actionBtn.Visible=false corner(actionBtn,3)
+   uiState.actionBtn=actionBtn
+   local actionHint=ui(insp,"",14,410,256,42)
+   actionHint.BackgroundTransparency=1 actionHint.Font=Enum.Font.GothamMedium actionHint.TextSize=10
+   actionHint.TextColor3=C("6f8ea1") actionHint.TextWrapped=true actionHint.Visible=false
+   uiState.actionHint=actionHint
+
+   local footer=ui(frame,"",20,572,700,18)
    footer.BackgroundTransparency=1 footer.Font=Enum.Font.GothamMedium footer.TextSize=10
    footer.TextColor3=C("7a94a6")
+   local function updateFooter()
+    local spec=getToolSpec()
+    footer.Text=string.format("[I / X] Close   •   [1] Hands   •   [2] %s   •   [3] Quick Snack   •   Click any slot to inspect",getToolShort(spec))
+   end
+   updateFooter()
 
-   vState.invGen+=1
-   local myInvGen=vState.invGen
-   local function queueInvPreviews(jobs)
-    if not jobs or #jobs==0 then return end
-    task.spawn(function()
-     for i,job in ipairs(jobs) do
-      if not invOpen or vState.invGen~=myInvGen then return end
-      if job.vp and job.vp.Parent and capitalBlocks then
-       if job.blockId and capitalBlocks.renderPreview then
-        pcall(capitalBlocks.renderPreview,job.vp,job.blockId)
-       elseif job.itemType and capitalBlocks.renderItemPreview then
-        pcall(capitalBlocks.renderItemPreview,job.vp,job.itemType,job.itemKey)
-       end
-      end
-      if i%6==0 then task.wait() end
+   local function selectKey(key)
+    selectedKey=key
+    for k,rec in pairs(uiState.slots) do
+     local active=(k==key)
+     rec.st.Color=C(active and "f2f6fa" or rec.acc)
+     rec.st.Thickness=active and 2 or 1
+     rec.st.Transparency=active and .05 or .56
+     rec.btn.BackgroundColor3=C(active and "152b3d" or "0c1a27")
+    end
+    renderInspector(uiState,key and uiState.itemsByKey[key] or nil)
+   end
+
+   local function rebuildGrid()
+    vState.invGen+=1
+    local myGen=vState.invGen
+    local tag=TAB_DEFS[invTab].tag
+    if tag=="STYLE" then return end
+    for _,c in ipairs(gridScroll:GetChildren()) do
+     if c:IsA("TextButton") then c:Destroy() end
+    end
+    table.clear(uiState.slots)
+    table.clear(uiState.itemsByKey)
+    local items=buildItemList(tag)
+    countLbl.Text=string.format("%d %s",#items,#items==1 and "ITEM" or "ITEMS")
+    emptyLbl.Visible=(#items==0)
+    local jobs={}
+    local hasSelected=false
+    for idx,item in ipairs(items) do
+     uiState.itemsByKey[item.key]=item
+     if item.key==selectedKey then hasSelected=true end
+     local acc=item.accent or "84f5ed"
+     local slot=Instance.new("TextButton",gridScroll)
+     slot.LayoutOrder=idx
+     slot.Size=UDim2.fromOffset(70,70)
+     slot.Text=""
+     slot.AutoButtonColor=false
+     slot.Modal=invOpen
+     slot.Active=true
+     slot.BackgroundColor3=C("0c1a27")
+     slot.BackgroundTransparency=.18
+     slot.BorderSizePixel=0
+     corner(slot,5)
+     local st=hairline(slot,acc,.56)
+     local vpFrame=Instance.new("ViewportFrame",slot)
+     vpFrame.Position=UDim2.fromOffset(5,5)
+     vpFrame.Size=UDim2.fromOffset(60,60)
+     vpFrame.BackgroundTransparency=1
+     vpFrame.BorderSizePixel=0
+     if item.blockId then
+      table.insert(jobs,{vp=vpFrame,blockId=item.blockId})
+     elseif item.itemType then
+      table.insert(jobs,{vp=vpFrame,itemType=item.itemType,itemKey=item.itemKey})
      end
-    end)
-   end
-   local function makeInvThumb(parent,accHex,sz,px,py)
-    local box=Instance.new("Frame",parent)
-    box.Position=UDim2.fromOffset(px,py) box.Size=UDim2.fromOffset(sz,sz)
-    box.BackgroundColor3=C("0d1924") box.BackgroundTransparency=.12 box.BorderSizePixel=0
-    corner(box,6) hairline(box,accHex or "84f5ed",.45)
-    local vp=Instance.new("ViewportFrame",box)
-    vp.Size=UDim2.fromScale(1,1) vp.BackgroundTransparency=1 vp.BorderSizePixel=0
-    return vp
-   end
-
-   for i,td in ipairs(TAB_DEFS) do
-    local b=ui(frame,td.name,24+(i-1)*206,tabBarY,198,34)
-    b.Modal=false b.Font=Enum.Font.GothamBold b.TextSize=12 corner(b,2)
-    tabBtns[i]=b
-    local pg=Instance.new("Frame",frame)
-    pg.Position=UDim2.fromOffset(24,96) pg.Size=UDim2.fromOffset(612,464)
-    pg.BackgroundTransparency=1 pg.Visible=false
-    tabPages[i]=pg
-   end
-
-   local function setTab(idx)
-    invTab=idx
-    for i,pg in ipairs(tabPages) do
-     pg.Visible=(i==idx)
-     glassBtn(tabBtns[i],i==idx,TAB_DEFS[i].accent,"f2f6fa")
-    end
-   end
-   for i,b in ipairs(tabBtns) do
-    b.Activated:Connect(function() setTab(i) end)
-   end
-
-   -- === TAB 1: BAG & CARGO ===
-   do
-    local pg=tabPages[1]
-    secHead(pg,"MINING TOOL",0,0,240)
-    local toolCard=Instance.new("Frame",pg)
-    toolCard.Position=UDim2.fromOffset(0,18) toolCard.Size=UDim2.fromOffset(612,56)
-    toolCard.BackgroundColor3=C("0a1520") toolCard.BackgroundTransparency=.28 toolCard.BorderSizePixel=0
-    corner(toolCard,2)
-    local tcStroke=hairline(toolCard,"84f5ed",.72)
-    local tcBar=accentBar(toolCard,"84f5ed",.15,"left")
-    local tName=ui(toolCard,"",16,7,320,22)
-    tName.BackgroundTransparency=1 tName.Font=Enum.Font.GothamBold tName.TextSize=14
-    tName.TextColor3=C("f2f6fa") tName.TextXAlignment=Enum.TextXAlignment.Left
-    local unlockBadge=ui(toolCard,"SHIP DRILL READY",332,9,136,18)
-    unlockBadge.BackgroundColor3=C("241a38") unlockBadge.BackgroundTransparency=.15
-    unlockBadge.Font=Enum.Font.GothamBold unlockBadge.TextSize=9 unlockBadge.TextColor3=C("c6a4ff")
-    unlockBadge.Visible=false
-    corner(unlockBadge,2) hairline(unlockBadge,"c6a4ff",.45)
-    local tDesc=ui(toolCard,"",16,30,450,18)
-    tDesc.BackgroundTransparency=1 tDesc.Font=Enum.Font.GothamMedium tDesc.TextSize=11
-    tDesc.TextColor3=C("8fa8b8") tDesc.TextXAlignment=Enum.TextXAlignment.Left
-    local eqBtn=ui(toolCard,"EQUIP",486,10,110,36,function()
-     setEquippedTool(equippedTool=="HandDrill" and "Hands" or "HandDrill")
-    end)
-    eqBtn.Modal=false eqBtn.Font=Enum.Font.GothamBold eqBtn.TextSize=12 corner(eqBtn,2)
-
-    invRefreshTools=function()
-     local tier=getToolTier()
-     local spec=getToolSpec(tier)
-     local acc=spec.accent or "84f5ed"
-     local eq=equippedTool=="HandDrill"
-     tName.Text=string.format("Tier %d  •  %s",tier,spec.name)
-     tName.TextColor3=C(acc):Lerp(C("f2f6fa"),.45)
-     tDesc.Text=string.format("Range %d  •  %d-%d kg ore per hit  •  %.2fs speed",spec.range,spec.minYield,spec.maxYield,spec.cooldown)
-     unlockBadge.Visible=(tier>=4 or spec.unlocksShipDrill==true)
-     eqBtn.Text=eq and "PUT AWAY" or "EQUIP"
-     glassBtn(eqBtn,eq,acc,"f2f6fa")
-     tcStroke.Color=C(acc)
-     tcStroke.Transparency=eq and .32 or .68
-     tcBar.BackgroundColor3=C(eq and acc or "4a6170")
-     tcBar.BackgroundTransparency=eq and .06 or .45
-     footer.Text=string.format("[I / X] Close   •   [1] Hands   •   [2] %s   •   [3] Quick Snack",getToolShort(spec))
-    end
-    invRefreshTools()
-
-    secHead(pg,"ORE & COFFEE",0,84,240)
-    local cargoReadout=secHead(pg,"Ship Cargo: 0.00 kg",276,84,336,Enum.TextXAlignment.Right)
-    cargoReadout.TextColor3=C("68ede7")
-    local function syncShipCargo()
-     local kg=tonumber(pl:GetAttribute("ShipCargoKg")) or 0
-     cargoReadout.Text=string.format("Ship Cargo: %.2f kg",kg)
-     cargoReadout.TextColor3=C(kg>0 and "68ede7" or "7f9aad")
-    end
-    syncShipCargo()
-    table.insert(hooks,pl:GetAttributeChangedSignal("ShipCargoKg"):Connect(syncShipCargo))
-
-    local commList=catalog.commodities or {}
-    local nComm=math.max(1,#commList)
-    local commGap=nComm>5 and 6 or 8
-    local commW=math.floor((612-commGap*(nComm-1))/nComm)
-    for i,comm in ipairs(commList) do
-     local acc=comm.color or "84f5ed"
-     local tile=Instance.new("Frame",pg)
-     tile.Position=UDim2.fromOffset((i-1)*(commW+commGap),102)
-     tile.Size=UDim2.fromOffset(commW,58)
-     tile.BackgroundColor3=C("0a1520") tile.BackgroundTransparency=.30 tile.BorderSizePixel=0
-     corner(tile,2) hairline(tile,acc,.72) accentBar(tile,acc,.14,"top")
-     local lbl=ui(tile,COMM_LABELS[comm.key] or string.upper(comm.key),6,7,commW-12,13)
-     lbl.BackgroundTransparency=1 lbl.Font=Enum.Font.GothamBold lbl.TextSize=nComm>5 and 8 or 9
-     lbl.TextTruncate=Enum.TextTruncate.AtEnd lbl.TextColor3=C("8fa8b8") lbl.TextXAlignment=Enum.TextXAlignment.Left
-     local val=ui(tile,"0",6,21,commW-12,20)
-     val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=14
-     val.TextColor3=C("f2f6fa") val.TextXAlignment=Enum.TextXAlignment.Left
-     local priceLbl=ui(tile,tostring(comm.sell).." Space Credits/"..(comm.unit or "kg"),6,41,commW-12,12)
-     priceLbl.BackgroundTransparency=1 priceLbl.Font=Enum.Font.GothamMedium priceLbl.TextSize=8
-     priceLbl.TextColor3=C(acc) priceLbl.TextXAlignment=Enum.TextXAlignment.Left
-     local function sync() val.Text=fmtVal(pl:GetAttribute(comm.key) or 0).." "..(comm.unit or "kg") end
-     sync()
-     table.insert(hooks,pl:GetAttributeChangedSignal(comm.key):Connect(sync))
-    end
-
-    local function fmtGrams(g)
-     g=tonumber(g) or 0
-     if g>=1000 then return string.format("%.2f kg",g/1000) end
-     return string.format("%d g",math.floor(g+.5))
-    end
-    secHead(pg,"PLANET COFFEE BEANS (OWNED)",0,170,360)
-    local GRADE_SHORT={
-     AlbaRaw="ALBA RAW",AlbaRoasted="ALBA RST",AlbaGround="ALBA GRD",AlbaInfused="ALBA SUP",
-     JavaRaw="JAVA RAW",JavaRoasted="JAVA RST",JavaGround="JAVA GRD",JavaInfused="JAVA SUP",
-     CryoRaw="CRYO RAW",CryoRoasted="CRYO RST",CryoGround="CRYO GRD",CryoInfused="CRYO SUP",
-     PyroRaw="PYRO RAW",PyroRoasted="PYRO RST",PyroGround="PYRO GRD",PyroInfused="PYRO SUP",
-     AetherRaw="AETH RAW",AetherRoasted="AETH RST",AetherGround="AETH GRD",AetherInfused="AETH SUP",
-    }
-    local gradeList=catalog.coffeeGrades or {
-     {key="AlbaRaw",color="d2a97e"},{key="AlbaRoasted",color="ffb971"},
-     {key="AlbaGround",color="68ede7"},{key="AlbaInfused",color="ff8a5b"},
-     {key="JavaRaw",color="a4d4a2"},{key="JavaRoasted",color="66e896"},
-     {key="JavaGround",color="66f5d5"},{key="JavaInfused",color="c6a4ff"},
-     {key="CryoRaw",color="82dcf5"},{key="CryoRoasted",color="68ede7"},
-     {key="CryoGround",color="78c2ff"},{key="CryoInfused",color="b89dff"},
-     {key="PyroRaw",color="ff9d7a"},{key="PyroRoasted",color="ff6758"},
-     {key="PyroGround",color="ff4870"},{key="PyroInfused",color="ffd46a"},
-     {key="AetherRaw",color="9df5c8"},{key="AetherRoasted",color="72ffaf"},
-     {key="AetherGround",color="8cf5ff"},{key="AetherInfused",color="e0b8ff"},
-    }
-    local gradeScroll=Instance.new("ScrollingFrame",pg)
-    gradeScroll.Position=UDim2.fromOffset(0,188)
-    gradeScroll.Size=UDim2.fromOffset(612,44)
-    gradeScroll.CanvasSize=UDim2.new(0,0,0,0)
-    gradeScroll.AutomaticCanvasSize=Enum.AutomaticSize.X
-    gradeScroll.ScrollBarThickness=3
-    gradeScroll.ScrollingDirection=Enum.ScrollingDirection.X
-    gradeScroll.ScrollBarImageColor3=C("68ede7")
-    gradeScroll.BackgroundColor3=C("0a1520") gradeScroll.BackgroundTransparency=.45 gradeScroll.BorderSizePixel=0
-    corner(gradeScroll,2) hairline(gradeScroll,"84f5ed",.84)
-    local gradeListLayout=Instance.new("UIListLayout",gradeScroll)
-    gradeListLayout.FillDirection=Enum.FillDirection.Horizontal
-    gradeListLayout.Padding=UDim.new(0,5)
-    gradeListLayout.VerticalAlignment=Enum.VerticalAlignment.Center
-    gradeListLayout.SortOrder=Enum.SortOrder.LayoutOrder
-    local gradePad=Instance.new("UIPadding",gradeScroll)
-    gradePad.PaddingLeft=UDim.new(0,4) gradePad.PaddingRight=UDim.new(0,4)
-    local gradeEmpty=ui(pg,"Mine planet beans on NOVA-9, JAVA-7, CRYO-4, PYRO-X or AETHER-9!",0,188,612,44)
-    gradeEmpty.BackgroundTransparency=1 gradeEmpty.Font=Enum.Font.GothamMedium
-    gradeEmpty.TextSize=11 gradeEmpty.TextColor3=C("6a8394") gradeEmpty.ZIndex=3
-    local gradeTiles={}
-    local function syncGrades()
-     local owned=0
-     for idx,gr in ipairs(gradeList) do
-      local g=tonumber(pl:GetAttribute(gr.key)) or 0
-      local entry=gradeTiles[gr.key]
-      if g>0 then
-       owned+=1
-       if not entry then
-        local acc=gr.color or "d2a97e"
-        local tile=Instance.new("Frame",gradeScroll)
-        tile.LayoutOrder=idx
-        tile.Size=UDim2.fromOffset(78,36)
-        tile.BackgroundColor3=C("0e1e2c") tile.BackgroundTransparency=.18 tile.BorderSizePixel=0
-        corner(tile,2) hairline(tile,acc,.64) accentBar(tile,acc,.12,"top")
-        local lbl=ui(tile,GRADE_SHORT[gr.key] or string.upper(gr.key),5,4,68,12)
-        lbl.BackgroundTransparency=1 lbl.Font=Enum.Font.GothamBold lbl.TextSize=8
-        lbl.TextTruncate=Enum.TextTruncate.AtEnd lbl.TextColor3=C("8fa8b8") lbl.TextXAlignment=Enum.TextXAlignment.Left
-        local val=ui(tile,"0 g",5,16,68,17)
-        val.BackgroundTransparency=1 val.Font=Enum.Font.GothamBold val.TextSize=10
-        val.TextColor3=C(acc):Lerp(C("f2f6fa"),.45) val.TextXAlignment=Enum.TextXAlignment.Left
-        entry={tile=tile,val=val}
-        gradeTiles[gr.key]=entry
-       end
-       entry.val.Text=fmtGrams(g)
-      elseif entry then
-       entry.tile:Destroy()
-       gradeTiles[gr.key]=nil
-      end
+     if item.topBadge then
+      local tCol=item.tier and TIER_COLORS[item.tier] or acc
+      local tb=Instance.new("TextLabel",slot)
+      tb.Position=UDim2.fromOffset(3,3) tb.Size=UDim2.fromOffset(18,13)
+      tb.BackgroundColor3=C(tCol):Lerp(C("060d14"),.70) tb.BackgroundTransparency=.06
+      tb.BorderSizePixel=0 tb.Font=Enum.Font.GothamBold tb.TextSize=8
+      tb.TextColor3=C(tCol) tb.Text=item.topBadge tb.ZIndex=3
+      corner(tb,3) hairline(tb,tCol,.38)
      end
-     gradeEmpty.Visible=(owned==0)
+     if item.botBadge then
+      local bb=Instance.new("TextLabel",slot)
+      bb.AnchorPoint=Vector2.new(1,1)
+      bb.Position=UDim2.new(1,-3,1,-3)
+      bb.Size=UDim2.fromOffset(0,14)
+      bb.AutomaticSize=Enum.AutomaticSize.X
+      bb.BackgroundColor3=C("050b12") bb.BackgroundTransparency=.14
+      bb.BorderSizePixel=0 bb.Font=Enum.Font.GothamBold bb.TextSize=8
+      bb.TextColor3=C("f2f6fa") bb.Text=item.botBadge bb.ZIndex=3
+      corner(bb,3)
+      local bPad=Instance.new("UIPadding",bb)
+      bPad.PaddingLeft=UDim.new(0,4) bPad.PaddingRight=UDim.new(0,4)
+     end
+     local myKey=item.key
+     slot.Activated:Connect(function() selectKey(myKey) end)
+     uiState.slots[myKey]={btn=slot,st=st,acc=acc}
     end
-    for _,gr in ipairs(gradeList) do
-     table.insert(hooks,pl:GetAttributeChangedSignal(gr.key):Connect(syncGrades))
+    if not hasSelected then
+     selectedKey=(#items>0) and items[1].key or nil
     end
-    syncGrades()
-
-    local depBtn=ui(pg,"PUT ALL ON SHIP",0,238,300,28,function()
-     signal:FireServer("Dock","TransferCargo",0,"DepositAll")
-    end)
-    depBtn.Modal=false depBtn.Font=Enum.Font.GothamBold depBtn.TextSize=10 corner(depBtn,2)
-    glassBtn(depBtn,false,"66e896","a8f5c4")
-    local wdBtn=ui(pg,"TAKE ALL OFF SHIP",312,238,300,28,function()
-     signal:FireServer("Dock","TransferCargo",0,"WithdrawAll")
-    end)
-    wdBtn.Modal=false wdBtn.Font=Enum.Font.GothamBold wdBtn.TextSize=10 corner(wdBtn,2)
-    glassBtn(wdBtn,false,"ffb971","ffe0b2")
-
-    secHead(pg,"SNACKS & HEALS  •  PRESS [3] OR CLICK USE",0,278,368)
-    local consReadout=secHead(pg,"0 OWNED",396,278,216,Enum.TextXAlignment.Right)
-    consReadout.TextColor3=C("ff9ed2")
-
-    local consScroll=Instance.new("ScrollingFrame",pg)
-    consScroll.Position=UDim2.fromOffset(0,296)
-    consScroll.Size=UDim2.fromOffset(612,164)
-    consScroll.CanvasSize=UDim2.new(0,0,0,0)
-    consScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
-    consScroll.ScrollBarThickness=4
-    consScroll.ScrollBarImageColor3=C("ff9ed2")
-    consScroll.BackgroundColor3=C("0a1520")
-    consScroll.BackgroundTransparency=.45
-    consScroll.BorderSizePixel=0
-    corner(consScroll,2) hairline(consScroll,"84f5ed",.84)
-    local consGrid=Instance.new("UIGridLayout",consScroll)
-    consGrid.CellSize=UDim2.fromOffset(296,46)
-    consGrid.CellPadding=UDim2.fromOffset(8,6)
-    consGrid.SortOrder=Enum.SortOrder.LayoutOrder
-    local consPad=Instance.new("UIPadding",consScroll)
-    consPad.PaddingLeft=UDim.new(0,5) consPad.PaddingRight=UDim.new(0,9)
-    consPad.PaddingTop=UDim.new(0,5) consPad.PaddingBottom=UDim.new(0,5)
-
-    local consEmpty=ui(pg,"Visit Vending or Coffee Shops to grab snacks & heals!",0,296,612,164)
-    consEmpty.BackgroundTransparency=1 consEmpty.Font=Enum.Font.GothamMedium
-    consEmpty.TextSize=12 consEmpty.TextColor3=C("6a8394") consEmpty.Visible=false consEmpty.ZIndex=3
-
-    local consList=catalog.consumables or {}
-    local consCards={}
-    local function refreshConsumables()
-     local ownedCount,totalUnits=0,0
-     for idx,item in ipairs(consList) do
-      local n=math.floor(tonumber(pl:GetAttribute(item.key)) or 0)
-      local entry=consCards[item.key]
-      if n>0 then
-       ownedCount+=1 totalUnits+=n
-       if not entry then
-        local acc=item.accent or "84f5ed"
-        local card=Instance.new("TextButton",consScroll)
-        card.LayoutOrder=idx card.Size=UDim2.fromOffset(296,46)
-        card.Text="" card.AutoButtonColor=false card.Modal=invOpen card.Active=true
-        card.BackgroundColor3=C("0f2232") card.BackgroundTransparency=.14 card.BorderSizePixel=0
-        corner(card,7) hairline(card,acc,.52) accentBar(card,acc,.06,"left")
-
-        local vp=makeInvThumb(card,acc,36,6,5)
-        queueInvPreviews({{vp=vp,itemType="consumable",itemKey=item.key}})
-
-        local iName=ui(card,item.name,48,6,158,16)
-        iName.BackgroundTransparency=1 iName.Font=Enum.Font.GothamBold iName.TextSize=11
-        iName.TextColor3=C("f2f6fa") iName.TextXAlignment=Enum.TextXAlignment.Left iName.TextTruncate=Enum.TextTruncate.AtEnd
-        local iCnt=ui(card,"×"..tostring(n),206,6,36,16)
-        iCnt.BackgroundTransparency=1 iCnt.Font=Enum.Font.GothamBold iCnt.TextSize=11
-        iCnt.TextColor3=C(acc) iCnt.TextXAlignment=Enum.TextXAlignment.Right
-        local iDesc=ui(card,item.desc or "",48,24,194,16)
-        iDesc.BackgroundTransparency=1 iDesc.Font=Enum.Font.GothamMedium iDesc.TextSize=9
-        iDesc.TextColor3=C(acc):Lerp(C("dce6ef"),.42) iDesc.TextXAlignment=Enum.TextXAlignment.Left iDesc.TextTruncate=Enum.TextTruncate.AtEnd
-
-        local function useItem()
-         if (tonumber(pl:GetAttribute(item.key)) or 0)<=0 then return end
-         signal:FireServer("UseConsumable",item.key)
-         if life and life.sound then life.sound("Cup") end
+    selectKey(selectedKey)
+    if #jobs>0 then
+     task.spawn(function()
+      for i,job in ipairs(jobs) do
+       if not invOpen or vState.invGen~=myGen then return end
+       if job.vp and job.vp.Parent and capitalBlocks then
+        if job.blockId and capitalBlocks.renderPreview then
+         pcall(capitalBlocks.renderPreview,job.vp,job.blockId)
+        elseif job.itemType and capitalBlocks.renderItemPreview then
+         pcall(capitalBlocks.renderItemPreview,job.vp,job.itemType,job.itemKey)
         end
-        card.MouseButton2Click:Connect(useItem)
-        local useBtn=Instance.new("TextButton",card)
-        useBtn.Position=UDim2.fromOffset(246,10) useBtn.Size=UDim2.fromOffset(44,26)
-        useBtn.Text="USE" useBtn.Font=Enum.Font.GothamBold useBtn.TextSize=10
-        useBtn.TextColor3=C("08131a") useBtn.BackgroundColor3=C(acc) useBtn.BackgroundTransparency=.12
-        useBtn.BorderSizePixel=0 useBtn.Modal=invOpen useBtn.AutoButtonColor=true useBtn.ZIndex=2
-        corner(useBtn,3) useBtn.Activated:Connect(useItem)
-        entry={card=card,count=iCnt}
-        consCards[item.key]=entry
        end
-       entry.count.Text="×"..tostring(n)
-      elseif entry then
-       entry.card:Destroy()
-       consCards[item.key]=nil
+       if i%6==0 then task.wait() end
       end
-     end
-     consEmpty.Visible=(ownedCount==0)
-     if ownedCount>0 then
-      consReadout.Text=string.format("%d TYPES  •  ×%d",ownedCount,totalUnits)
-      consReadout.TextColor3=C("66e896")
-     else
-      consReadout.Text="0 OWNED"
-      consReadout.TextColor3=C("7f9aad")
-     end
+     end)
     end
-    for _,item in ipairs(consList) do
-     table.insert(hooks,pl:GetAttributeChangedSignal(item.key):Connect(refreshConsumables))
-    end
-    refreshConsumables()
    end
 
-   -- === TAB 2: SHIP PARTS (owned first!) ===
+   -- === SUIT & STYLE TAB ===
    do
-    local pg=tabPages[2]
-    local modHead=secHead(pg,"SHIP PARTS  •  OWNED FIRST",0,0,420)
-    local botReadout=secHead(pg,"Helper Bots: 0/3",430,0,182,Enum.TextXAlignment.Right)
-    botReadout.TextColor3=C("9ab8c9")
-    local function syncBots()
-     local n=tonumber(pl:GetAttribute("CompanionBots")) or 0
-     botReadout.Text=string.format("Helper Bots: %d/3",n)
-     botReadout.TextColor3=C(n>0 and "84f5ed" or "7f9aad")
-    end
-    syncBots()
-    table.insert(hooks,pl:GetAttributeChangedSignal("CompanionBots"):Connect(syncBots))
-
-    local modScroll=Instance.new("ScrollingFrame",pg)
-    modScroll.Position=UDim2.fromOffset(0,22)
-    modScroll.Size=UDim2.fromOffset(612,438)
-    modScroll.CanvasSize=UDim2.new(0,0,0,0)
-    modScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
-    modScroll.ScrollBarThickness=4
-    modScroll.ScrollBarImageColor3=C("ffb971")
-    modScroll.BackgroundTransparency=1
-    modScroll.BorderSizePixel=0
-    local modGrid=Instance.new("UIGridLayout",modScroll)
-    modGrid.CellSize=UDim2.fromOffset(194,44)
-    modGrid.CellPadding=UDim2.fromOffset(8,6)
-    modGrid.SortOrder=Enum.SortOrder.LayoutOrder
-    local modPad=Instance.new("UIPadding",modScroll)
-    modPad.PaddingRight=UDim.new(0,10) modPad.PaddingBottom=UDim.new(0,6)
-
-    local function getModuleSizeBadge(k,spec)
-     local isDecor=(spec and spec.isDecor==true) or (k>=106 and k<=115) or (k>=122 and k<=140)
-     local isStorage=(spec and spec.isStorage==true) or (spec and spec.role=="cargo") or (k>=116 and k<=121)
-     local label
-     if capitalBlocks and capitalBlocks.sizeLabel then
-      label=capitalBlocks.sizeLabel(spec or k)
-     elseif spec and spec.decorSize then
-      label=spec.decorSize
-     elseif spec and spec.scale=="micro" then
-      label="MICRO"
-     elseif spec then
-      local sx,sy,sz=spec.sx or 1,spec.sy or 1,spec.sz or 1
-      label=(sx==sy and sy==sz) and (sx.."×"..sz) or (sx.."×"..sy.."×"..sz)
-     else
-      label="1×1"
-     end
-     local badgeCol=(label=="MICRO" and "68ede7") or (string.find(label,"3×") and "c6a4ff") or (string.find(label,"2×") and "ffb971") or (isDecor and "ff9ed2") or (isStorage and "d2a97e") or "84f5ed"
-     return label,badgeCol,isDecor,isStorage
-    end
-
-    local modTiles={}
-    local function updateModHeader()
-     local ownedTotal=0
-     for k=1,155 do
-      if (tonumber(pl:GetAttribute("Stock"..k)) or 0)>0 then ownedTotal+=1 end
-     end
-     modHead.Text=string.format("SHIP PARTS  •  %d OWNED  (OWNED FIRST)",ownedTotal)
-    end
-    local function ensureModTile(k,batchJobs)
-     local entry=modTiles[k]
-     local n=tonumber(pl:GetAttribute("Stock"..k)) or 0
-     if k>17 and n<=0 then
-      if entry then entry.tile:Destroy() modTiles[k]=nil end
-      return
-     end
-     if not entry then
-      local spec=getBlockSpec(k)
-      local name=(spec and spec.name) or (MODULES[k] and MODULES[k][1]) or ("Part #"..k)
-      local sizeText,badgeCol,isDecor,isStorage=getModuleSizeBadge(k,spec)
-      local acc=isDecor and "ff9ed2" or (isStorage and "d2a97e" or ((spec and spec.accent) or "84f5ed"))
-      local tile=Instance.new("Frame",modScroll)
-      tile.Size=UDim2.fromOffset(194,44)
-      tile.BackgroundColor3=C("0e1e2c") tile.BackgroundTransparency=.22 tile.BorderSizePixel=0
-      corner(tile,7)
-      local st=hairline(tile,acc,.72)
-      if isDecor then accentBar(tile,"ff9ed2",.14,"left")
-      elseif isStorage then accentBar(tile,"d2a97e",.14,"left") end
-      local vp=makeInvThumb(tile,acc,34,5,5)
-      local job={vp=vp,blockId=k}
-      if batchJobs then table.insert(batchJobs,job) else queueInvPreviews({job}) end
-      local mName=ui(tile,name,43,4,113,18)
-      mName.BackgroundTransparency=1 mName.Font=Enum.Font.GothamBold mName.TextSize=10
-      mName.TextTruncate=Enum.TextTruncate.AtEnd
-      mName.TextColor3=C(isDecor and "ffe6f3" or (isStorage and "fff0de" or "eef5fa")) mName.TextXAlignment=Enum.TextXAlignment.Left
-      local badgeW=#sizeText>=5 and 38 or 28
-      local szBadge=ui(tile,sizeText,43,24,badgeW,14)
-      szBadge.BackgroundColor3=C(badgeCol):Lerp(C("060d14"),.76) szBadge.BackgroundTransparency=.08
-      szBadge.Font=Enum.Font.GothamBold szBadge.TextSize=8 szBadge.TextColor3=C(badgeCol)
-      corner(szBadge,4) hairline(szBadge,badgeCol,.35)
-      local mCount=ui(tile,"0",156,0,32,44)
-      mCount.BackgroundTransparency=1 mCount.Font=Enum.Font.GothamBold mCount.TextSize=12
-      mCount.TextXAlignment=Enum.TextXAlignment.Right
-      entry={tile=tile,st=st,count=mCount,acc=acc}
-      modTiles[k]=entry
-     end
-     -- Owned parts sort first (LayoutOrder k), unowned core parts after (1000+k)
-     entry.tile.LayoutOrder=(n>0) and k or (1000+k)
-     entry.count.Text=tostring(n)
-     entry.count.TextColor3=C(n>0 and entry.acc or "5c7282")
-     entry.st.Transparency=n>0 and .45 or .84
-    end
-    local initJobs={}
-    for k=1,155 do
-     ensureModTile(k,initJobs)
-     table.insert(hooks,pl:GetAttributeChangedSignal("Stock"..k):Connect(function()
-      ensureModTile(k)
-      updateModHeader()
-     end))
-    end
-    updateModHeader()
-    queueInvPreviews(initJobs)
-   end
-
-   -- === TAB 3: SUIT & STYLE ===
-   do
-    local pg=tabPages[3]
     local suitIdx=pl:GetAttribute("Suit") or 1
     local gloveIdx=1
     for i,g in catalog.colors do if g[2]==pl:GetAttribute("GloveColor") then gloveIdx=i end end
-    secHead(pg,"PICK YOUR SPACESUIT",0,4,300)
-    secHead(pg,"PICK YOUR GLOVE COLOR",0,204,300)
+    local h1=ui(stylePane,"PICK YOUR SPACESUIT",0,4,300,16)
+    h1.BackgroundTransparency=1 h1.Font=Enum.Font.GothamBold h1.TextSize=10 h1.TextColor3=C("7f9aad") h1.TextXAlignment=Enum.TextXAlignment.Left
+    local h2=ui(stylePane,"PICK YOUR GLOVE COLOR",0,204,300,16)
+    h2.BackgroundTransparency=1 h2.Font=Enum.Font.GothamBold h2.TextSize=10 h2.TextColor3=C("7f9aad") h2.TextXAlignment=Enum.TextXAlignment.Left
     local suitBtns,gloveBtns={},{}
-    local styleStatus=ui(pg,"",0,340,612,34)
+    local styleStatus=ui(stylePane,"",0,340,700,34)
     styleStatus.BackgroundColor3=C("0a1520") styleStatus.BackgroundTransparency=.32
     styleStatus.Font=Enum.Font.GothamBold styleStatus.TextSize=13 styleStatus.TextColor3=C("c6a4ff")
     corner(styleStatus,3) hairline(styleStatus,"c6a4ff",.68)
@@ -2921,32 +3180,76 @@ do
      end
     end
     for i,v in catalog.suits do
-     local b=ui(pg,v[1],(i-1)%2*312,26+math.floor((i-1)/2)*84,300,72,function() suitIdx=i syncStyleUI() end)
+     local b=ui(stylePane,v[1],(i-1)%2*356,26+math.floor((i-1)/2)*84,344,72,function() suitIdx=i syncStyleUI() end)
      b.Modal=invOpen b.BackgroundColor3=C(v[2]) b.BackgroundTransparency=.06
      b.Font=Enum.Font.GothamBold b.TextSize=14 b.TextColor3=C(i<=2 and "0d1924" or "f2f6fa")
      corner(b,4) hairline(b,"c6a4ff",.76)
      suitBtns[i]=b
     end
     for i,v in catalog.colors do
-     local b=ui(pg,v[1],(i-1)*104,228,92,66,function() gloveIdx=i syncStyleUI() end)
+     local b=ui(stylePane,v[1],(i-1)*118,228,108,66,function() gloveIdx=i syncStyleUI() end)
      b.Modal=invOpen b.BackgroundColor3=C(v[2]) b.BackgroundTransparency=.06
      b.Font=Enum.Font.GothamBold b.TextSize=12 b.TextColor3=C((i==2 or i==3) and "0d1924" or "f2f6fa")
      corner(b,4) hairline(b,"c6a4ff",.76)
      gloveBtns[i]=b
     end
-    local applyBtn=ui(pg,"SAVE MY SUIT & GLOVES",0,390,390,50,function()
+    local applyBtn=ui(stylePane,"SAVE MY SUIT & GLOVES",0,390,460,50,function()
      account:FireServer("Style",gloveIdx,suitIdx)
      say("Suit & gloves updated!")
     end)
     applyBtn.Modal=invOpen applyBtn.Font=Enum.Font.GothamBold applyBtn.TextSize=13 corner(applyBtn,3)
     glassBtn(applyBtn,true,"c6a4ff","f5efff")
-    local ctrlOpenBtn=ui(pg,"CONTROLS  [F1]",406,390,206,50,function()
+    local ctrlOpenBtn=ui(stylePane,"CONTROLS  [F1]",476,390,224,50,function()
      closeInv()
      if openControls then openControls() end
     end)
     ctrlOpenBtn.Modal=invOpen ctrlOpenBtn.Font=Enum.Font.GothamBold ctrlOpenBtn.TextSize=12 corner(ctrlOpenBtn,3)
     glassBtn(ctrlOpenBtn,false,"84f5ed","e6f7ff")
     syncStyleUI()
+   end
+
+   local function setTab(idx)
+    invTab=idx
+    local isStyle=(TAB_DEFS[idx].tag=="STYLE")
+    splitPane.Visible=not isStyle
+    stylePane.Visible=isStyle
+    for i,b in ipairs(tabBtns) do
+     glassBtn(b,i==idx,TAB_DEFS[i].accent,"f2f6fa")
+    end
+    if not isStyle then rebuildGrid() end
+   end
+   for i,b in ipairs(tabBtns) do
+    b.Activated:Connect(function() setTab(i) end)
+   end
+
+   invRefreshTools=function()
+    updateFooter()
+    if TAB_DEFS[invTab].tag~="STYLE" then rebuildGrid() end
+   end
+
+   local rebuildQueued=false
+   local function scheduleRebuild()
+    if rebuildQueued or not invOpen or TAB_DEFS[invTab].tag=="STYLE" then return end
+    rebuildQueued=true
+    task.defer(function()
+     rebuildQueued=false
+     if invOpen and TAB_DEFS[invTab].tag~="STYLE" then rebuildGrid() end
+    end)
+   end
+   for _,comm in ipairs(catalog.commodities or {}) do
+    table.insert(hooks,pl:GetAttributeChangedSignal(comm.key):Connect(scheduleRebuild))
+   end
+   for _,gr in ipairs(gradeListData()) do
+    table.insert(hooks,pl:GetAttributeChangedSignal(gr.key):Connect(scheduleRebuild))
+   end
+   for _,cons in ipairs(catalog.consumables or {}) do
+    table.insert(hooks,pl:GetAttributeChangedSignal(cons.key):Connect(scheduleRebuild))
+   end
+   for _,attr in ipairs({"ToolTier","SuitTier"}) do
+    table.insert(hooks,pl:GetAttributeChangedSignal(attr):Connect(scheduleRebuild))
+   end
+   for k=1,169 do
+    table.insert(hooks,pl:GetAttributeChangedSignal("Stock"..k):Connect(scheduleRebuild))
    end
 
    setTab(invTab)
@@ -3275,9 +3578,14 @@ do
   local cabin=ch:GetAttribute("CabinO2State")
   local suitO2=ch:GetAttribute("SuitO2")
   local suitMaxO2=ch:GetAttribute("SuitMaxO2")
+  if type(suitMaxO2)~="number" or suitMaxO2<=0 then
+   local stIdx=math.floor(tonumber(pl:GetAttribute("SuitTier")) or 1)
+   local su=catalog.suitUpgrades and catalog.suitUpgrades[stIdx]
+   suitMaxO2=(su and tonumber(su.maxO2)) or (stIdx>=5 and 550) or 100
+  end
   local onGrav=ch:GetAttribute("OnShipGravity")==true
   local crewShip=ch:GetAttribute("CrewShip")~=nil
-  local maxO2=(type(suitMaxO2)=="number" and suitMaxO2>0) and math.floor(suitMaxO2+.5) or 100
+  local maxO2=math.max(100,math.floor(suitMaxO2+.5))
   local o2Num=type(suitO2)=="number" and math.clamp(math.floor(suitO2+.5),0,maxO2) or maxO2
   local o2Ratio=o2Num/math.max(1,maxO2)
   local o2Txt=maxO2>100 and string.format("%d/%d",o2Num,maxO2) or string.format("%d%%",o2Num)
@@ -3707,13 +4015,16 @@ do
  local ctrlFrame
  local CONTROLS={
   {"WASD","Move around"},
+  {"SHIFT","Sprint (uses stamina)"},
+  {"CTRL / C","Crouch (hold Ctrl / toggle C)"},
   {"SPACE","Jump  /  Skip wake cutscene"},
   {"F  (or E)","Use doors, shops, lifts & ore nodes"},
   {"V","Switch First / 3rd Person camera"},
   {"1 / 2 / 3","Hands  •  Pickaxe/Drill  •  Quick Snack"},
   {"LEFT CLICK","Mine ore (when Pickaxe/Drill equipped)"},
-  {"I","Open My Bag (Cargo, Ship Parts, Suit)"},
+  {"I","Open Inventory (Grid & Inspector)"},
   {"K","Open Wrist Link (Location, Clans, Space Credits, Travel)"},
+  {"N","Nav Map (in ship)"},
   {"G / H","Emote Wheel (hold G & release!)  •  Sounds"},
   {"J","Quick Suit & Glove Locker"},
   {"TAB","Show Players Online"},
@@ -3739,7 +4050,7 @@ do
   syncModalAttr()
   local f=Instance.new("Frame",gui)
   f.Name="ControlsOverlay"
-  f.Size=UDim2.fromOffset(520,446)
+  f.Size=UDim2.fromOffset(520,534)
   f.AnchorPoint=Vector2.new(.5,.5)
   f.Position=UDim2.fromScale(.5,.5)
   f.BackgroundColor3=C("060d14") f.BackgroundTransparency=.14 f.BorderSizePixel=0 f.ZIndex=24
@@ -3747,7 +4058,7 @@ do
   local sc=Instance.new("UIScale",f)
   local cam=workspace.CurrentCamera
   local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
-  sc.Scale=math.min(1.12,vp.X/560,vp.Y/490)
+  sc.Scale=math.min(1.08,vp.X/560,vp.Y/576)
   ctrlFrame=f
   local hdr=ui(f,"CONTROLS GUIDE",24,14,420,30)
   hdr.BackgroundTransparency=1 hdr.TextXAlignment=Enum.TextXAlignment.Left
@@ -3764,7 +4075,7 @@ do
    desc.BackgroundTransparency=1 desc.TextXAlignment=Enum.TextXAlignment.Left
    desc.Font=Enum.Font.GothamMedium desc.TextSize=12 desc.TextColor3=C("eaf2f7") desc.ZIndex=25
   end
-  local done=ui(f,"GOT IT!  [F1]",24,404,472,30,closeControls)
+  local done=ui(f,"GOT IT!  [F1]",24,492,472,30,closeControls)
   done.Modal=true done.Font=Enum.Font.GothamBold done.TextSize=12 done.ZIndex=25 corner(done,3)
   glassBtn(done,true,"84f5ed","f2f6fa")
   setGuiModal(f,true)
@@ -3776,6 +4087,130 @@ do
  end
  pl:GetAttributeChangedSignal("_ToggleControls"):Connect(function()
   if openControls then openControls() end
+ end)
+end
+
+ -- 7. Sprint (LeftShift) & Crouch (LeftControl hold / C toggle) + Minimal Stamina Bar
+do
+ local stamina=100
+ local crouchToggle=false
+ local sprintExhausted=false
+ local lastStance="Walk"
+ local lastSentStance="Walk"
+ local lastSentAt=0
+
+ local stamBg=Instance.new("Frame",gui)
+ stamBg.Name="StaminaBar"
+ stamBg.AnchorPoint=Vector2.new(.5,1)
+ stamBg.Position=UDim2.new(.5,0,1,-66)
+ stamBg.Size=UDim2.fromOffset(180,6)
+ stamBg.BackgroundColor3=C("060d14")
+ stamBg.BackgroundTransparency=.24
+ stamBg.BorderSizePixel=0
+ stamBg.Visible=false
+ corner(stamBg,3)
+ local stamStroke=hairline(stamBg,"84f5ed",.60)
+ local stamFill=Instance.new("Frame",stamBg)
+ stamFill.Size=UDim2.fromScale(1,1)
+ stamFill.BackgroundColor3=C("84f5ed")
+ stamFill.BackgroundTransparency=.08
+ stamFill.BorderSizePixel=0
+ corner(stamFill,3)
+
+ local function stanceAllowed(char)
+  if not char or not char.Parent then return false end
+  if waking or scope or invOpen or tablet.active() or noclip then return false end
+  if menu or lbOpen or controlsOpen or wrist.active() or evaActive then return false end
+  if pl:GetAttribute("CommsOpen") or pl:GetAttribute("Editing") then return false end
+  if char:GetAttribute("Piloting") or char:GetAttribute("Flying") then return false end
+  if input:GetFocusedTextBox() then return false end
+  local hum=char:FindFirstChildOfClass("Humanoid")
+  if not hum or hum.Health<=0 or hum.Sit or char:GetAttribute("TransitSeat")~=nil then return false end
+  return true,hum
+ end
+
+ input.InputBegan:Connect(function(k,used)
+  if used or input:GetFocusedTextBox() then return end
+  if k.KeyCode==Enum.KeyCode.C then
+   local ok=stanceAllowed(pl.Character)
+   if ok then crouchToggle=not crouchToggle end
+  end
+ end)
+
+ pl.CharacterAdded:Connect(function(ch)
+  stamina=100
+  crouchToggle=false
+  sprintExhausted=false
+  lastStance="Walk"
+  lastSentStance="Walk"
+  lastSentAt=0
+  ch:SetAttribute("LocalStance","Walk")
+  stamBg.Visible=false
+ end)
+
+ local function sendStance(stance)
+  local now=os.clock()
+  if stance~=lastSentStance and (now-lastSentAt)>=.12 then
+   lastSentStance=stance
+   lastSentAt=now
+   signal:FireServer("Stance",stance)
+  end
+ end
+
+ run:BindToRenderStep("AsterStance",Enum.RenderPriority.Camera.Value+14,function(dt)
+  dt=math.clamp(dt,0,.1)
+  local char=pl.Character
+  local ok,hum=stanceAllowed(char)
+  local stance="Walk"
+  if not ok then
+   stamina=math.min(100,stamina+30*dt)
+   if stamina>=15 then sprintExhausted=false end
+   if char and char:GetAttribute("LocalStance")~="Walk" then
+    char:SetAttribute("LocalStance","Walk")
+   end
+   lastStance="Walk"
+   sendStance("Walk")
+   stamBg.Visible=false
+   return
+  end
+  local moving=(hum.MoveDirection.Magnitude>.1)
+  if not moving and planetActive then
+   moving=input:IsKeyDown(Enum.KeyCode.W) or input:IsKeyDown(Enum.KeyCode.S) or input:IsKeyDown(Enum.KeyCode.A) or input:IsKeyDown(Enum.KeyCode.D)
+  end
+  local shiftDown=input:IsKeyDown(Enum.KeyCode.LeftShift)
+  local ctrlDown=input:IsKeyDown(Enum.KeyCode.LeftControl)
+  if not shiftDown and stamina>=15 then sprintExhausted=false end
+  if shiftDown and moving and not sprintExhausted and stamina>0 then
+   stance="Sprint"
+   crouchToggle=false
+   stamina=math.max(0,stamina-22*dt)
+   if stamina<=0 then
+    sprintExhausted=true
+    stance="Walk"
+   end
+  else
+   stamina=math.min(100,stamina+30*dt)
+   if stamina>=15 and not shiftDown then sprintExhausted=false end
+   if ctrlDown or crouchToggle then
+    stance="Crouch"
+   else
+    stance="Walk"
+   end
+  end
+  if stance~=lastStance then
+   lastStance=stance
+   char:SetAttribute("LocalStance",stance)
+  end
+  sendStance(stance)
+  if stamina<99.5 then
+   stamBg.Visible=true
+   stamFill.Size=UDim2.fromScale(math.clamp(stamina/100,0,1),1)
+   local col=sprintExhausted and "ff6758" or (stamina<30 and "ffb971" or "84f5ed")
+   stamFill.BackgroundColor3=C(col)
+   stamStroke.Color=C(col)
+  else
+   stamBg.Visible=false
+  end
  end)
 end
 run:BindToRenderStep("Observatory",Enum.RenderPriority.Camera.Value+10,function()

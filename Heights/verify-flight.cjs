@@ -39,7 +39,7 @@ do
  local d=origins.products[8]
  assert(type(d)=="table" and d[1]=="Mining drill" and d[2]==5500 and d[3]=="MiningDrills" and d[4]==8 and d[5]==9 and d[6]==4,"Origins.products[8] must be Mining drill requiring ToolTier 4")
  assert(#origins.products==16,"Origins.products must have 16 items")
- assert(#origins.handTools==4 and origins.handTools[1].name=="Survey Pickaxe" and origins.handTools[4].unlocksShipDrill,"Origins.handTools must have 4 tiers")
+ assert(#origins.handTools==5 and origins.handTools[1].name=="Pickaxe Tier I" and origins.handTools[4].unlocksShipDrill and origins.handTools[5].blackMarketOnly,"Origins.handTools must have 5 tiers (V = Black Market)")
  assert(#origins.commodities==6 and origins.commodities[5].sell==52 and origins.commodities[6].key=="RefinedAlloy" and origins.commodities[6].sell==20,"Origins.commodities must have 6 grades including RefinedAlloy")
  assert(type(origins.station)=="table" and origins.station.name=="AETHERIA" and origins.station.bonus==1.15,"Origins.station AETHERIA missing")
  assert(type(origins.planets)=="table" and #origins.planets==5 and origins.planets[2].name=="JAVA-7" and origins.planets[3].name=="CRYO-4" and origins.planets[4].name=="PYRO-X" and origins.planets[5].name=="AETHER-9","Origins.planets must include all 5 planets")

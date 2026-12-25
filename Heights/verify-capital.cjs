@@ -53,26 +53,33 @@ local OS=(function()
 ${load('OrbitalStation')}
 end)()
 
--- 1. Verify exact 155 unique blocks across 8 categories (incl. Pipes 101..105, Decor 106..115, Storage 116..121, Interior/Bath/Plants 122..140, Drop-Down Ramps 141..142, Drills 143..147, High-Speed Thrusters 148..149, Black Market 150..155)
+-- 1. Verify exact 169 unique blocks across 8 categories (incl. Tier I-V families 1..169)
 assert(#CB.categories==8,"expected 8 categories")
-assert(#CB.blocks==155,"expected EXACTLY 155 blocks, got "..#CB.blocks)
+assert(#CB.blocks==169,"expected EXACTLY 169 blocks, got "..#CB.blocks)
 local seenCats={}
-for i=1,155 do
+for i=1,169 do
  local sp=CB.get(i)
  assert(sp and sp.id==i and type(sp.name)=="string" and sp.price>0,"invalid block "..i)
  assert(type(CB.mass(i))=="number" and CB.mass(i)>0,"block "..i.." must have strictly positive CB.mass")
  local fd=CB.friendlyDesc(i)
  assert(type(fd)=="string" and #fd>0,"block "..i.." must have non-empty CB.friendlyDesc")
+ assert(type(CB.tier)=="function" and type(CB.statsLines)=="function","CB.tier / CB.statsLines missing")
  seenCats[sp.cat]=true
 end
+for _,depId in {9,37,40,41,45,47,49,51,53,55,84,86,89,90,92,93,116,117,121,146,148,149,150} do
+ assert(CB.get(depId).deprecated==true,"legacy block "..depId.." must be deprecated=true")
+end
+assert(CB.tier(151)==5 and CB.tier(158)==5 and CB.tier(161)==5 and CB.tier(169)==5 and CB.get(169).blackMarketOnly,"Tier V BM blocks mismatch")
+assert(#CB.statsLines(151)>=2,"CB.statsLines must return stat lines")
 assert(type(CB.renderPreview)=="function" and type(CB.renderItemPreview)=="function" and type(CB.friendlyDesc)=="function","CB universal preview helpers missing")
 assert(CB.ENGINE_PIPE_MIN_BLOCKS==6 and CB.get(41).conveyor==true and CB.get(77).conveyor==true,"CB pipe threshold or 41/77 conveyor flags missing")
 assert(origins.coffeeGrades[2].sellPerKg==85 and origins.coffeeGrades[6].sellPerKg==155,"harder coffeeGrades sellPerKg mismatch")
 assert(#origins.coffeeGrades==20 and #origins.planets==5 and origins.blackMarket.bonus==1.65,"5 planets / 20 coffee grades / Black Market +65% mismatch")
 assert(origins.planets[1].minToolTier==1 and origins.planets[2].minToolTier==1 and origins.planets[3].minToolTier==2 and origins.planets[4].minToolTier==3 and origins.planets[5].minToolTier==4,"planet minToolTier mismatch")
-assert(type(origins.suitUpgrades)=="table" and #origins.suitUpgrades==4 and origins.suitUpgrades[4].maxO2==350,"suitUpgrades mismatch")
-assert(CB.get(143).miningTier==1 and CB.get(144).miningTier==2 and CB.get(145).miningTier==3 and CB.get(146).miningTier==4,"drill miningTier mismatch")
--- Verify all 155 blocks conveyorPort grid-cell center alignment
+assert(type(origins.suitUpgrades)=="table" and #origins.suitUpgrades==5 and origins.suitUpgrades[5].maxO2==550,"suitUpgrades I-V mismatch")
+assert(#origins.handTools==5 and origins.handTools[5].blackMarketOnly==true,"handTools I-V mismatch")
+assert(CB.get(143).miningTier==1 and CB.get(144).miningTier==2 and CB.get(145).miningTier==3 and CB.get(147).miningTier==4 and CB.get(152).miningTier==5,"drill miningTier I-V mismatch")
+-- Verify all 169 blocks conveyorPort grid-cell center alignment
 do
  local portCount,badPorts=0,0
  local convPortCounts={}
@@ -83,7 +90,7 @@ do
   for _,c in list do if math.abs(val-c)<=0.001 then return true end end
   return false
  end
- for i=1,155 do
+ for i=1,169 do
   local sp=CB.get(i)
   convPortCounts[i]=0
   CB.sculpt(i,0,0,0,0,function() return Instance.new("Part") end,{
@@ -109,11 +116,10 @@ do
  end
  assert(portCount>=100 and badPorts==0,"conveyorPort grid-center audit failed: ports="..portCount.." bad="..badPorts)
 end
--- Verify engine maxSpeed progression (300 -> 340 -> 400 -> 450 -> 500 -> 520 SU/s)
-assert(CB.maxSpeed(3)==300 and CB.maxSpeed(47)==300 and CB.maxSpeed(48)==340,"starter/ion maxSpeed mismatch")
-assert(CB.maxSpeed(49)==400 and CB.maxSpeed(50)==400,"upgraded thruster 400 SU/s mismatch")
-assert(CB.maxSpeed(51)==450 and CB.maxSpeed(52)==500 and CB.maxSpeed(148)==450 and CB.maxSpeed(149)==520 and CB.maxSpeed(150)==680 and CB.maxSpeed(151)==960,"capital/black-market thruster maxSpeed mismatch")
-assert(CB.isEngine(148) and CB.isEngine(149) and CB.isEngine(150) and CB.isEngine(151) and CB.get(150).blackMarketOnly and CB.get(151).blackMarketOnly,"new engines 148..151 flags mismatch")
+-- Verify engine maxSpeed progression (Tier I-V: 300 -> 380 -> 480 -> 600 -> 960 SU/s)
+assert(CB.maxSpeed(3)==300 and CB.maxSpeed(48)==380,"Tier I/II thruster maxSpeed mismatch")
+assert(CB.maxSpeed(50)==480 and CB.maxSpeed(52)==600 and CB.maxSpeed(151)==960,"Tier III-V thruster maxSpeed mismatch")
+assert(CB.isEngine(151) and CB.get(151).blackMarketOnly and CB.get(151).tier==5,"Tier V engine 151 flags mismatch")
 -- Verify new drills 143..147 + starter-friendly 143 (no requiresTool gate) + sculpt geometry
 for i=143,149 do
  local count=0
@@ -125,8 +131,8 @@ for i=143,147 do
  assert(CB.isDrill(i) and sp.conveyor==true and sp.role=="drill","new drill "..i.." missing flags")
  assert(CB.defaultChannel(i)==1,"new drill "..i.." should default to CH 1")
 end
-assert(CB.get(143).requiresTool==nil,"Rotary Auger Drill 143 must have NO requiresTool gate")
-assert((CB.get(144).beanBonus or 1)>1.3 and (CB.get(147).beanBonus or 1)>1.5,"bonus bean drills mismatch")
+assert(CB.get(143).requiresTool==nil,"Mining Drill Tier I (143) must have NO requiresTool gate")
+assert((CB.get(144).beanBonus or 1)>=1.25 and (CB.get(147).beanBonus or 1)>=1.75 and (CB.get(152).beanBonus or 1)>=2.25,"bonus bean drills mismatch")
 -- Verify Origins O2 atmosphere & Coffee Exchange metadata
 assert(origins.planet.hasOxygen==false and origins.java7.hasOxygen==true,"planet hasOxygen flags mismatch")
 assert(origins.coffeeExchange and origins.coffeeExchange.bonus==1.25,"coffeeExchange bonus metadata missing")
@@ -408,7 +414,7 @@ do
  assert((o2Char:GetAttribute("SuitO2") or 0)>drained and o2Char:GetAttribute("CabinO2State")=="PRESSURIZED","SuitO2 should recharge in safe atmo")
 end
 
-print("Capital: 155 blocks (incl. Drills 143-147, Drives 148-149, Black Market 150-155), Mass/Speed tiers, Full Pipe Graph, Dual-Helm, Pooled Ammo (10/1920), Wired Toilet/Ramp Actions, Cabin O2, Titan Bay 17 (25k) & 5-planet coffee OK")
+print("Capital: 169 blocks (Tiers I-V, 23 deprecated), CB.tier/statsLines, Mass/Speed tiers, Full Pipe Graph, Dual-Helm, Pooled Ammo, Wired Toilet/Ramp, Titan Bay 17 (25k) & 5-planet coffee OK")
 `)
 try{
  cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})

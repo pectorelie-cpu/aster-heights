@@ -39,7 +39,7 @@ local LEGACY_STARTER={
  Batteries=1,Generators=0,CrewSeats=0,Roasters=0,
  Infusers=0,Spotlights=0,Wings=0,ShieldCaps=0
 }
-local MAX_BLOCK_ID=155
+local MAX_BLOCK_ID=169
 local MAX_CAP_STOCK=9999
 local MAX_SLOTS=4
 local VAULT_KEYS={"Ore","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CryoRaw","CryoRoasted","CryoGround","CryoInfused","PyroRaw","PyroRoasted","PyroGround","PyroInfused","AetherRaw","AetherRoasted","AetherGround","AetherInfused"}
@@ -257,7 +257,7 @@ local function suitSpecFor(tier)
  if type(list)=="table" and #list>0 then
   return list[math.clamp(math.floor(tonumber(tier) or 1),1,#list)]
  end
- return {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14}
+ return {tier=1,name="Spacesuit Tier I",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14,sprintSpeed=21}
 end
 local function applySuitAttrs(p,tier)
  local sp=suitSpecFor(tier)
@@ -273,7 +273,8 @@ local function applySuitAttrs(p,tier)
   if h and h.Health>0 then
    h.MaxHealth=sp.maxHP or 100
    h.Health=h.MaxHealth
-   h.WalkSpeed=sp.walkSpeed or 14
+   local sprinting=ch.GetAttribute and (ch:GetAttribute("Sprinting")==true or ch:GetAttribute("Stance")=="Sprint")
+   h.WalkSpeed=sprinting and (sp.sprintSpeed or sp.walkSpeed or 14) or (sp.walkSpeed or 14)
   end
  end
 end
@@ -330,7 +331,7 @@ local function restore(p,r,v)
  local toolTier=number(v.ToolTier)
  if toolTier<1 then toolTier=1 elseif toolTier>#catalog.handTools then toolTier=#catalog.handTools end
  p:SetAttribute("ToolTier",toolTier)
- local maxSuit=(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades>0) and #catalog.suitUpgrades or 4
+ local maxSuit=(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades>0) and #catalog.suitUpgrades or 5
  local suitTier=number(v.SuitTier)
  if suitTier<1 then suitTier=1 elseif suitTier>maxSuit then suitTier=maxSuit end
  applySuitAttrs(p,suitTier)
@@ -836,6 +837,15 @@ local function nearExchange(p)
  if c:GetAttribute("Flying") then return false end
  return dist(root.Position,EXCHANGE_CENTER)<=150
 end
+local PARTS_SHOP_SET={PartsTerminal=true,CapitalFoundry=true,ArmoryTerminal=true,BlackMarketTerminal=true}
+local function nearPartsShop(p)
+ return nearSet(p,PARTS_SHOP_SET)
+end
+local function isDecorBlock(kind)
+ local cb=getCB()
+ local spec=cb and cb.get(kind)
+ return spec~=nil and spec.isDecor==true
+end
 local function nearAnyKiosk(p)
  return nearSet(p,KIOSK_SET)
 end
@@ -861,9 +871,16 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
   tell(p,action.." complete   /   "..n.." Space Credits")
  elseif action=="Buy" or action=="Grant" then
   if not valid(n,#catalog.products+(action=="Grant" and #catalog.devParts or 0)) then return end
-  if action=="Grant" then if not r.dev then return end
-  elseif not nearAnyKiosk(p) then return end
   local item=catalog.products[n] or catalog.devParts[n-#catalog.products]
+  if action=="Grant" then if not r.dev then return end
+  elseif item[5]~=nil then
+   if not nearPartsShop(p) then
+    if near(p,"MiningTerminal") then
+     tell(p,"Buy ship parts at Parts Shop (Vector Parts) or Capital Foundry!")
+    end
+    return
+   end
+  elseif not nearAnyKiosk(p) then return end
   if action=="Buy" and item[6] and (p:GetAttribute("ToolTier") or 1)<item[6] then
    tell(p,"Unlock "..toolNameFor(item[6]).." (Tier "..item[6]..") first") return
   end
@@ -886,7 +903,15 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
   local isGrant=action=="GrantBlock"
   if isGrant then
    if not r.dev then return end
-  elseif not nearAnyKiosk(p) then return end
+  else
+   local decorOk=isDecorBlock(n) and near(p,"SelfOrderKiosk")
+   if not (nearPartsShop(p) or decorOk) then
+    if near(p,"MiningTerminal") then
+     tell(p,"Ship parts are sold at Parts Shop (Vector Parts)!")
+    end
+    return
+   end
+  end
   local info=blockInfo(n)
   if not info then
    if not isGrant or n<18 then tell(p,"Block unavailable") return end
@@ -987,6 +1012,15 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
   local totalCount=0
   local blockPlan={}
   for id,qty in blockReq do
+   local decorOk=isDecorBlock(id) and near(p,"SelfOrderKiosk")
+   if not (nearPartsShop(p) or decorOk) then
+    if near(p,"MiningTerminal") then
+     tell(p,"Ship parts are sold at Parts Shop (Vector Parts)!")
+    else
+     tell(p,"Buy ship parts at Parts Shop (Vector Parts) or Capital Foundry!")
+    end
+    return
+   end
    local info=blockInfo(id)
    if not info or info.devOnly or type(info.price)~="number" or info.price<0 then
     tell(p,"Invalid order item") return
@@ -1044,16 +1078,31 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
   end
   tell(p,"Order complete   /   "..totalCount.." items   •   -"..totalCost.." Space Credits"..bankNote(fromBank))
  elseif action=="UpgradeSuit" then
-  if not (near(p,"MiningTerminal") or near(p,"PartsTerminal")) then return end
   local list=catalog.suitUpgrades
   if type(list)~="table" or #list<2 then return end
   local cur=math.clamp(number(p:GetAttribute("SuitTier")),1,#list)
-  if cur>=#list then tell(p,"Max spacesuit tier reached!") return end
-  local nxt=list[cur+1]
-  local okPaid,fromBank=spendCoins(p,nxt.price)
-  if not okPaid then tell(p,"Not enough Space Credits (need "..nxt.price.." SC)") return end
-  applySuitAttrs(p,cur+1)
-  tell(p,"Upgraded to "..nxt.name.."! (Max O2: "..nxt.maxO2..", HP: "..nxt.maxHP..")"..bankNote(fromBank))
+  local wantTier5=(n=="Tier5") or (cur==4 and nearBlackMarket(p))
+  if wantTier5 then
+   if not nearBlackMarket(p) then
+    tell(p,"Tier V is Black Market exclusive! Fly to Obsidian Rift.") return
+   end
+   if cur>=5 then tell(p,"Max spacesuit tier reached!") return end
+   local nxt=list[5]
+   local okPaid,fromBank=spendCoins(p,nxt.price)
+   if not okPaid then tell(p,"Not enough Space Credits (need "..nxt.price.." SC)") return end
+   applySuitAttrs(p,5)
+   tell(p,"Upgraded to "..nxt.name.."! (Max O2: "..nxt.maxO2..", HP: "..nxt.maxHP..")"..bankNote(fromBank))
+  else
+   if not (near(p,"MiningTerminal") or near(p,"PartsTerminal")) then return end
+   if cur>=4 then
+    tell(p,"Tier V is Black Market exclusive! Fly to Obsidian Rift.") return
+   end
+   local nxt=list[cur+1]
+   local okPaid,fromBank=spendCoins(p,nxt.price)
+   if not okPaid then tell(p,"Not enough Space Credits (need "..nxt.price.." SC)") return end
+   applySuitAttrs(p,cur+1)
+   tell(p,"Upgraded to "..nxt.name.."! (Max O2: "..nxt.maxO2..", HP: "..nxt.maxHP..")"..bankNote(fromBank))
+  end
  elseif action=="CreateClan" then
   if r.clanId then tell(p,"Leave your current clan first.") return end
   local cleanName=sanitizeClanText(n,3,18,false)
@@ -1143,20 +1192,35 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
  elseif action=="UpgradeTool" then
   if r.dev and n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
-   applySuitAttrs(p,(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades) or 4)
+   applySuitAttrs(p,(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades) or 5)
    tell(p,toolNameFor(#catalog.handTools).." unlocked! Ship Mining Drills now available.")
   else
-   if not (near(p,"MiningTerminal") or near(p,"PartsTerminal")) then return end
    local cur=math.clamp(number(p:GetAttribute("ToolTier")),1,#catalog.handTools)
-   if cur>=#catalog.handTools then tell(p,"Max hand tool tier reached") return end
-   local nxt=catalog.handTools[cur+1]
-   local okPaid,fromBank=spendCoins(p,nxt.price)
-   if not okPaid then tell(p,"Not enough Space Credits (need "..nxt.price.." Space Credits)") return end
-   p:SetAttribute("ToolTier",cur+1)
-   if cur+1>=#catalog.handTools then
+   local wantTier5=(n=="Tier5") or (cur==4 and nearBlackMarket(p))
+   if wantTier5 then
+    if not nearBlackMarket(p) then
+     tell(p,"Tier V is Black Market exclusive! Fly to Obsidian Rift.") return
+    end
+    if cur>=5 then tell(p,"Max hand tool tier reached") return end
+    local nxt=catalog.handTools[5]
+    local okPaid,fromBank=spendCoins(p,nxt.price)
+    if not okPaid then tell(p,"Not enough Space Credits (need "..nxt.price.." Space Credits)") return end
+    p:SetAttribute("ToolTier",5)
     tell(p,nxt.name.." unlocked! Ship Mining Drills now available."..bankNote(fromBank))
    else
-    tell(p,"Upgraded to "..nxt.name.."!"..bankNote(fromBank))
+    if not (near(p,"MiningTerminal") or near(p,"PartsTerminal")) then return end
+    if cur>=4 then
+     tell(p,"Tier V is Black Market exclusive! Fly to Obsidian Rift.") return
+    end
+    local nxt=catalog.handTools[cur+1]
+    local okPaid,fromBank=spendCoins(p,nxt.price)
+    if not okPaid then tell(p,"Not enough Space Credits (need "..nxt.price.." Space Credits)") return end
+    p:SetAttribute("ToolTier",cur+1)
+    if cur+1>=4 then
+     tell(p,nxt.name.." unlocked! Ship Mining Drills now available."..bankNote(fromBank))
+    else
+     tell(p,"Upgraded to "..nxt.name.."!"..bankNote(fromBank))
+    end
    end
   end
  elseif action=="Sell" then
@@ -1267,8 +1331,8 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
-   applySuitAttrs(p,(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades) or 4)
-   tell(p,"Tool tier set to T4 Mk-III Quantum Extractor")
+   applySuitAttrs(p,(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades) or 5)
+   tell(p,"Tool tier set to T"..#catalog.handTools.." "..toolNameFor(#catalog.handTools))
   elseif valid(n,#catalog.handTools) then
    p:SetAttribute("ToolTier",n)
    tell(p,"Tool tier set to T"..n.." "..catalog.handTools[n].name)
@@ -1289,8 +1353,8 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
    end
    tell(p,"Capital Kit granted! (22 block types added)")
   elseif n=="AllBlocks9999" then
-   p:SetAttribute("ToolTier",#catalog.handTools)
-   applySuitAttrs(p,(type(catalog.suitUpgrades)=="table" and #catalog.suitUpgrades) or 4)
+   p:SetAttribute("ToolTier",5)
+   applySuitAttrs(p,5)
    for _,item in catalog.products do
     if item[5] then
      local attr=item[3]
@@ -1314,7 +1378,7 @@ event.OnServerEvent:Connect(function(p,action,n,s,colOrExtra)
      p:SetAttribute(item.key,math.max(number(p:GetAttribute(item.key)),10))
     end
    end
-   tell(p,"All 155 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
+   tell(p,"All "..MAX_BLOCK_ID.." blocks set to 9999! Tool Tier 5, Suit Tier 5 & 10x consumables unlocked.")
   elseif n=="CoffeePack" then
    p:SetAttribute("AlbaRaw",math.min(1000000000,(p:GetAttribute("AlbaRaw") or 0)+2000))
    p:SetAttribute("JavaRaw",math.min(1000000000,(p:GetAttribute("JavaRaw") or 0)+2000))

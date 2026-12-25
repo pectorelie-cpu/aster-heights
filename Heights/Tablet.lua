@@ -129,10 +129,96 @@ local function fmtGrams(g)
  if g>=1000 then return string.format("%.2f kg",g/1000) end
  return g.." g"
 end
+local function fmtSC(n)
+ local v=math.max(0,math.floor((tonumber(n) or 0)+0.5))
+ local s=tostring(v)
+ local out=s
+ while true do
+  local nxt,k=string.gsub(out,"^(-?%d+)(%d%d%d)","%1,%2")
+  out=nxt
+  if k==0 then break end
+ end
+ return out
+end
 local function fmtCoinsBtn(n)
- local txt=tostring(math.floor(tonumber(n) or 0)).." SC"
- local sz=#txt>12 and 10 or (#txt>10 and 11 or 12)
+ local txt=fmtSC(n).." SC"
+ local sz=#txt>13 and 10 or (#txt>10 and 11 or 12)
  return txt,sz
+end
+local TIER_ROMAN={"I","II","III","IV","V"}
+local TIER_COLORS={ice,emerald,amber,violet,"ff3b6b"}
+local function getSpecTier(spec)
+ if not spec then return 1 end
+ if type(spec.tier)=="number" then
+  return math.clamp(math.floor(spec.tier+0.5),1,5)
+ end
+ if spec.blackMarketOnly==true then return 5 end
+ local req=tonumber(spec.requiresTool) or 0
+ local price=tonumber(spec.price) or 0
+ if req>=4 or price>=24000 then return 4 end
+ if req==3 or price>=10000 then return 3 end
+ if req==2 or price>=3000 then return 2 end
+ return 1
+end
+local function isStandardBlock(spec)
+ return spec~=nil and spec.deprecated~=true and spec.blackMarketOnly~=true
+end
+local function isBMBlock(spec)
+ return spec~=nil and spec.deprecated~=true and spec.blackMarketOnly==true
+end
+local function fmtMass(cbRef,spec)
+ if not spec then return "—" end
+ local m=nil
+ if cbRef and type(cbRef.mass)=="function" then
+  local ok,res=pcall(cbRef.mass,spec.id)
+  if ok and type(res)=="number" then m=res end
+ end
+ if not m then
+  if type(spec.mass)=="number" then m=spec.mass
+  else m=((spec.sx or 1)*(spec.sy or 1)*(spec.sz or 1))*1.8 end
+ end
+ return string.format("%.1f kg",m)
+end
+local function statsTextForBlock(cbRef,spec)
+ if not spec then return "" end
+ if cbRef and type(cbRef.statsLines)=="function" then
+  local ok,lines=pcall(cbRef.statsLines,spec.id)
+  if ok and type(lines)=="table" and #lines>0 then
+   local clean={}
+   for _,ln in ipairs(lines) do
+    if type(ln)=="string" and ln~="" then table.insert(clean,ln) end
+   end
+   if #clean>0 then return table.concat(clean,"  •  ") end
+  end
+ end
+ local bits={}
+ if spec.hp then table.insert(bits,"HP "..tostring(spec.hp)) end
+ if spec.damage then table.insert(bits,"DMG "..tostring(spec.damage)) end
+ if spec.cooldown and spec.damage then table.insert(bits,string.format("CD %.2fs",spec.cooldown)) end
+ if spec.range then table.insert(bits,"RNG "..tostring(spec.range)) end
+ if spec.thrust then table.insert(bits,"THRUST "..tostring(spec.thrust)) end
+ if spec.maxSpeed then table.insert(bits,"MAX "..tostring(spec.maxSpeed).." SU/s") end
+ if spec.genRate then table.insert(bits,"GEN "..tostring(spec.genRate).."/s") end
+ if spec.energy then table.insert(bits,"CAP "..tostring(spec.energy)) end
+ if spec.brake then table.insert(bits,"BRAKE "..tostring(spec.brake)) end
+ if spec.torque then table.insert(bits,"GYRO "..tostring(spec.torque)) end
+ if spec.shield then table.insert(bits,"SHIELD +"..math.floor(spec.shield*100).."%") end
+ if spec.ammo then table.insert(bits,"AMMO +"..tostring(spec.ammo)) end
+ if spec.cargo then table.insert(bits,"CARGO +"..tostring(spec.cargo).." kg") end
+ if spec.o2 then table.insert(bits,"O2 +"..tostring(spec.o2)) end
+ if spec.fuel then table.insert(bits,"FUEL +"..tostring(spec.fuel)) end
+ if spec.drillYield then table.insert(bits,"YIELD ×"..tostring(spec.drillYield)) end
+ if spec.beanBonus then table.insert(bits,"BEANS +"..math.floor((spec.beanBonus-1)*100+0.5).."%") end
+ if spec.boreRadius then table.insert(bits,"BORE "..tostring(spec.boreRadius)) end
+ if spec.batch then table.insert(bits,"BATCH ×"..tostring(spec.batch)) end
+ if spec.airtight then table.insert(bits,"AIRTIGHT") end
+ if spec.conveyor then table.insert(bits,"PIPE-READY") end
+ if spec.requiresTool then table.insert(bits,"NEEDS T"..tostring(spec.requiresTool).." TOOL") end
+ if #bits==0 then
+  local d=(cbRef and cbRef.friendlyDesc and cbRef.friendlyDesc(spec.id)) or spec.desc
+  return d or "Ship building block"
+ end
+ return table.concat(bits,"  •  ")
 end
 local function blockStatLine(spec)
  local bits={"#"..spec.id,"HP "..(spec.hp or 100)}
@@ -341,6 +427,119 @@ local function mkQtyToggle(parent,px,py,onChange)
  style()
  return function() return qty end
 end
+local function makeInspector(parent,px,py,pw,ph,accHex,bgHex,getCBFn)
+ local card=Instance.new("Frame",parent)
+ card.Position=UDim2.fromOffset(px,py) card.Size=UDim2.fromOffset(pw,ph)
+ card.BackgroundColor3=C(bgHex or "091620") card.BackgroundTransparency=.08 card.BorderSizePixel=0
+ Instance.new("UICorner",card).CornerRadius=UDim.new(0,10)
+ local cSt=stroke(card,accHex or ice,.32)
+ cSt.Thickness=1.3
+ local cBar=accent(card,0,10,4,ph-20,accHex or ice,.10)
+ local thumbSz=math.min(92,ph-30)
+ local vp=mkThumb(card,12,12,thumbSz,accHex or ice)
+ local vpBox=vp.Parent
+ local vpStroke=stroke(vpBox,accHex or ice,.36)
+ local tx=12+thumbSz+12
+ local tw=pw-tx-12
+ local badge=tile(card,tx,10,118,20,"TIER I",10,accHex or ice,ink,nil,.12,Enum.Font.GothamBold,4)
+ local badgeSt=stroke(badge,accHex or ice,.32)
+ local metaLbl=tile(card,tx+124,10,tw-124,20,"",10,"9bb6c6",nil,nil,nil,Enum.Font.GothamBold)
+ metaLbl.TextXAlignment=Enum.TextXAlignment.Right
+ metaLbl.TextTruncate=Enum.TextTruncate.AtEnd
+ local titleLbl=tile(card,tx,32,tw,24,"Select an item to inspect",16,ivory,nil,nil,nil,Enum.Font.GothamBold)
+ titleLbl.TextXAlignment=Enum.TextXAlignment.Left
+ titleLbl.TextTruncate=Enum.TextTruncate.AtEnd
+ local statsH=math.max(34,ph-114)
+ local statsLbl=tile(card,tx,56,tw,statsH,"",11,"b8d0dc",nil,nil,nil,Enum.Font.GothamMedium)
+ statsLbl.TextXAlignment=Enum.TextXAlignment.Left
+ statsLbl.TextYAlignment=Enum.TextYAlignment.Top
+ statsLbl.TextWrapped=true
+ statsLbl.TextTruncate=Enum.TextTruncate.AtEnd
+ local ownedLbl=tile(card,12,ph-52,thumbSz+4,18,"",10,ice,nil,nil,nil,Enum.Font.GothamBold)
+ ownedLbl.TextXAlignment=Enum.TextXAlignment.Center
+ ownedLbl.TextTruncate=Enum.TextTruncate.AtEnd
+ local priceLbl=tile(card,12,ph-32,thumbSz+4,20,"",12,gold,nil,nil,nil,Enum.Font.GothamBold)
+ priceLbl.TextXAlignment=Enum.TextXAlignment.Center
+ priceLbl.TextTruncate=Enum.TextTruncate.AtEnd
+ local btnY=ph-48
+ local btnH=38
+ local buyAction=nil
+ local secAction=nil
+ local buyBtn=tile(card,tx,btnY,tw,btnH,"",13,gold,"261d0f",function()
+  if buyAction then buyAction() end
+ end,.12,Enum.Font.GothamBold,7)
+ buyBtn:SetAttribute("DynamicStyle",true)
+ local buySt=stroke(buyBtn,gold,.20)
+ buySt.Thickness=1.4
+ local secBtn=tile(card,tx,btnY,116,btnH,"",11,emerald,"0f3020",function()
+  if secAction then secAction() end
+ end,.12,Enum.Font.GothamBold,7)
+ secBtn:SetAttribute("DynamicStyle",true)
+ secBtn.Visible=false
+ local secSt=stroke(secBtn,emerald,.22)
+ local lastPreviewKey=nil
+ local function setData(d)
+  if not d then return end
+  local bCol=d.badgeCol or accHex or ice
+  cSt.Color=C(bCol)
+  cBar.BackgroundColor3=C(bCol)
+  vpStroke.Color=C(bCol)
+  badge.Text=d.badge or "ITEM"
+  badge.TextColor3=C(bCol)
+  badge.Size=UDim2.fromOffset(d.badgeW or 118,20)
+  badgeSt.Color=C(bCol)
+  metaLbl.Position=UDim2.fromOffset(tx+(d.badgeW or 118)+6,10)
+  metaLbl.Size=UDim2.fromOffset(tw-(d.badgeW or 118)-6,20)
+  metaLbl.Text=d.meta or ""
+  titleLbl.Text=d.title or ""
+  statsLbl.Text=d.stats or ""
+  ownedLbl.Text=d.owned or ""
+  ownedLbl.TextColor3=C(d.ownedCol or ice)
+  priceLbl.Text=d.price or ""
+  priceLbl.TextColor3=C(d.priceCol or gold)
+  buyAction=d.onBuy
+  buyBtn.Text=d.btnText or "—"
+  buyBtn.TextSize=d.btnSize or (#(d.btnText or "")>26 and 11 or 13)
+  buyBtn.TextColor3=C(d.btnCol or gold)
+  buyBtn.BackgroundColor3=C(d.btnBg or "261d0f")
+  buyBtn.BackgroundTransparency=d.onBuy and .10 or .34
+  buySt.Color=C(d.btnStroke or d.btnCol or gold)
+  buySt.Transparency=d.onBuy and .16 or .56
+  if d.secText and d.onSec then
+   secAction=d.onSec
+   local sw=d.secW or 126
+   secBtn.Visible=true
+   secBtn.Position=UDim2.fromOffset(tx,btnY)
+   secBtn.Size=UDim2.fromOffset(sw,btnH)
+   secBtn.Text=d.secText
+   secBtn.TextColor3=C(d.secCol or emerald)
+   secBtn.BackgroundColor3=C(d.secBg or "0f3020")
+   secSt.Color=C(d.secStroke or d.secCol or emerald)
+   buyBtn.Position=UDim2.fromOffset(tx+sw+8,btnY)
+   buyBtn.Size=UDim2.fromOffset(tw-sw-8,btnH)
+  else
+   secAction=nil
+   secBtn.Visible=false
+   buyBtn.Position=UDim2.fromOffset(tx,btnY)
+   buyBtn.Size=UDim2.fromOffset(tw,btnH)
+  end
+  local pKey=d.previewKey or ""
+  if pKey~=lastPreviewKey then
+   lastPreviewKey=pKey
+   vp:SetAttribute("Rendered",false)
+   task.spawn(function()
+    local cbNow=getCBFn and getCBFn()
+    if not cbNow or not vp or not vp.Parent or lastPreviewKey~=pKey then return end
+    if d.blockId and cbNow.renderPreview then
+     pcall(cbNow.renderPreview,vp,d.blockId)
+    elseif d.itemType and cbNow.renderItemPreview then
+     pcall(cbNow.renderItemPreview,vp,d.itemType,d.itemKey)
+    end
+   end)
+  end
+ end
+ return {frame=card,setData=setData,vp=vp,titleY=32,tx=tx,tw=tw}
+end
 local function parseSuiteFloor(suiteVal,roof)
  local num=tonumber(suiteVal)
  if not num and type(suiteVal)=="string" then
@@ -450,7 +649,7 @@ return function(signal,life,freeze,canResume)
    return
   end
   if part.Name=="BlackMarketTerminal" then
-   drawDiamondScreen("ff3b6b","c84bff","OBSIDIAN RIFT","BLACK MARKET CONTRABAND  •  6 BLOCKS + 2 STIMS","F  /  OPEN BLACK MARKET","CONTRABAND")
+   drawDiamondScreen("ff3b6b","c84bff","OBSIDIAN RIFT","TIER V VOID GEAR  •  PARTS  •  STIMS","F  /  OPEN BLACK MARKET","TIER V VOID")
    return
   end
   if part.Name=="BlackMarketFence" then
@@ -477,11 +676,11 @@ return function(signal,life,freeze,canResume)
    return
   end
   if part.Name=="MiningTerminal" then
-   drawDiamondScreen(gold,emerald,"MINING SHOP","TOOLS  •  PARTS  •  SELL ORE","F  /  OPEN SHOP")
+   drawDiamondScreen(gold,emerald,"MINING SHOP","PICKAXES  •  SUITS  •  SELL CARGO","F  /  OPEN SHOP")
    return
   end
   if part.Name=="PartsTerminal" then
-   drawDiamondScreen(ice,amber,"PARTS SHOP","PIPES  •  DRILLS  •  SHIP PARTS","F  /  OPEN SHOP")
+   drawDiamondScreen(ice,amber,"PARTS SHOP","TIERS I–IV  •  SHIP PARTS & DRILLS","F  /  OPEN SHOP")
    return
   end
   if part.Name=="BankTerminal" then
@@ -577,6 +776,96 @@ return function(signal,life,freeze,canResume)
   for _,p in orb:GetDescendants() do check(p) end
  end)
 
+ local savedLTM=setmetatable({},{__mode="k"})
+ local savedBB=setmetatable({},{__mode="k"})
+ local hideConns={}
+ local playersHidden=false
+ local function hideInst(inst)
+  if not inst then return end
+  pcall(function()
+   if inst:IsA("BasePart") or inst:IsA("Decal") then
+    if savedLTM[inst]==nil then
+     savedLTM[inst]=inst.LocalTransparencyModifier
+    end
+    inst.LocalTransparencyModifier=1
+   elseif inst:IsA("BillboardGui") and inst.Name=="PlayerNameplate" then
+    if savedBB[inst]==nil then
+     savedBB[inst]=inst.Enabled
+    end
+    inst.Enabled=false
+   end
+  end)
+ end
+ local function hideCharacter(ch)
+  if not ch then return end
+  pcall(function()
+   for _,d in ipairs(ch:GetDescendants()) do hideInst(d) end
+   local c=ch.DescendantAdded:Connect(function(d)
+    if playersHidden then hideInst(d) end
+   end)
+   table.insert(hideConns,c)
+  end)
+ end
+ local function watchHidePlayer(pl)
+  if not pl then return end
+  pcall(function()
+   if pl.Character then hideCharacter(pl.Character) end
+   local c=pl.CharacterAdded:Connect(function(ch)
+    if playersHidden then hideCharacter(ch) end
+   end)
+   table.insert(hideConns,c)
+  end)
+ end
+ local function enforceHiddenPlayers()
+  if not playersHidden then return end
+  pcall(function()
+   for inst in pairs(savedLTM) do
+    if inst and inst.Parent then inst.LocalTransparencyModifier=1 end
+   end
+   for bb in pairs(savedBB) do
+    if bb and bb.Parent then bb.Enabled=false end
+   end
+  end)
+ end
+ local function hideAllPlayersLocal()
+  pcall(function() player:SetAttribute("TabletOpen",true) end)
+  if playersHidden then
+   enforceHiddenPlayers()
+   return
+  end
+  playersHidden=true
+  for _,c in ipairs(hideConns) do pcall(function() c:Disconnect() end) end
+  hideConns={}
+  pcall(function()
+   local plSvc=game.Players or game:GetService("Players")
+   for _,pl in ipairs(plSvc:GetPlayers()) do
+    watchHidePlayer(pl)
+   end
+   local pa=plSvc.PlayerAdded:Connect(function(pl)
+    if playersHidden then watchHidePlayer(pl) end
+   end)
+   table.insert(hideConns,pa)
+  end)
+ end
+ local function restoreAllPlayersLocal()
+  for _,c in ipairs(hideConns) do pcall(function() c:Disconnect() end) end
+  hideConns={}
+  playersHidden=false
+  pcall(function() player:SetAttribute("TabletOpen",nil) end)
+  pcall(function()
+   for inst,prev in pairs(savedLTM) do
+    if inst and inst.Parent then inst.LocalTransparencyModifier=prev end
+   end
+  end)
+  savedLTM=setmetatable({},{__mode="k"})
+  pcall(function()
+   for bb,prev in pairs(savedBB) do
+    if bb and bb.Parent then bb.Enabled=prev end
+   end
+  end)
+  savedBB=setmetatable({},{__mode="k"})
+ end
+
  function tablet.active() return session~=nil end
  function tablet.close(immediate)
   local s=session
@@ -587,6 +876,7 @@ return function(signal,life,freeze,canResume)
    return
   end
   session=nil
+  restoreAllPlayersLocal()
   run:UnbindFromRenderStep("AsterTerminal")
   s.gui:Destroy()
   if idle[s.part] then idle[s.part].Enabled=true end
@@ -791,7 +1081,7 @@ return function(signal,life,freeze,canResume)
   for _,tab in ipairs(tabs) do
    local list={}
    for _,spec in ipairs(cb.blocks) do
-    if not spec.blackMarketOnly and tab.match(spec) then table.insert(list,spec) end
+    if isStandardBlock(spec) and tab.match(spec) then table.insert(list,spec) end
    end
    byTab[tab.id]=list
   end
@@ -799,6 +1089,7 @@ return function(signal,life,freeze,canResume)
   local activeIdx=1
   local buyQty=1
   local onlyAfford=false
+  local selectedSpec=byTab.ALL[1]
   local countLbl=tile(s,160,213,248,26,"",12,ice,nil,nil,nil,Enum.Font.GothamBold)
   countLbl.TextTruncate=Enum.TextTruncate.AtEnd
   local refreshFoundry
@@ -811,6 +1102,7 @@ return function(signal,life,freeze,canResume)
    buyQty=q
    if refreshFoundry then refreshFoundry() end
   end)
+  local inspector=makeInspector(s,32,468,536,146,ice,"091620",getCB)
 
   local function setCat(idx)
    activeIdx=idx
@@ -825,6 +1117,14 @@ return function(signal,life,freeze,canResume)
     stroke(catBtns[i],on and cCol or ice,on and .18 or .74)
     catBars[i].BackgroundColor3=C(on and cCol or ice)
     catBars[i].BackgroundTransparency=on and .06 or .78
+   end
+   local curList=byTab[tabs[idx].id] or {}
+   if #curList>0 then
+    local found=false
+    for _,sp in ipairs(curList) do
+     if selectedSpec and sp.id==selectedSpec.id then found=true break end
+    end
+    if not found then selectedSpec=curList[1] end
    end
    ctx.queuePreviews(catJobs[idx] or {},myGen)
    if refreshFoundry then refreshFoundry() end
@@ -841,55 +1141,53 @@ return function(signal,life,freeze,canResume)
    catBtns[i]=btn
    catBars[i]=accent(btn,8,26,115,2,tab.color or ice,.78)
    local sc=Instance.new("ScrollingFrame",s)
-   sc.Position=UDim2.fromOffset(28,246) sc.Size=UDim2.fromOffset(548,366)
+   sc.Position=UDim2.fromOffset(28,246) sc.Size=UDim2.fromOffset(548,216)
    sc.ScrollBarThickness=4 sc.ScrollBarImageColor3=C(tab.color or ice) sc.ScrollBarImageTransparency=.35
    sc.BackgroundTransparency=1 sc.BorderSizePixel=0
    sc.Visible=false
    addScrollPadding(sc,4)
    local layout=Instance.new("UIListLayout",sc)
    layout.SortOrder=Enum.SortOrder.LayoutOrder
-   layout.Padding=UDim.new(0,6)
+   layout.Padding=UDim.new(0,5)
    catPages[i]=sc
    catLayouts[i]=layout
    catJobs[i]={}
    catRows[i]={}
    for j,spec in ipairs(list) do
+    local tNum=getSpecTier(spec)
+    local tCol=TIER_COLORS[tNum] or ice
     local acc=spec.accent or tab.color or ice
-    local btnRow=tile(sc,0,0,530,62,"",12,ivory,glass,function()
-     buyBlockQty(remote,spec.id,buyQty)
+    local btnRow=tile(sc,0,0,530,54,"",12,ivory,glass,function()
+     selectedSpec=spec
+     if refreshFoundry then refreshFoundry() end
     end,.24,Enum.Font.GothamMedium,8)
     btnRow:SetAttribute("DynamicStyle",true)
     btnRow.LayoutOrder=j
-    stroke(btnRow,acc,.52)
-    local bar=accent(btnRow,0,6,3,50,acc,.16)
-    local vp=mkThumb(btnRow,10,6,50,acc)
+    local rSt=stroke(btnRow,acc,.52)
+    local bar=accent(btnRow,0,6,3,42,acc,.16)
+    local vp=mkThumb(btnRow,8,5,44,acc)
     table.insert(catJobs[i],{vp=vp,blockId=spec.id})
-    local nm=tile(btnRow,68,8,224,23,spec.name,15,ivory,nil,nil,nil,Enum.Font.GothamBold)
+    local nm=tile(btnRow,60,6,226,22,spec.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
     nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
-    local stLine=tile(btnRow,68,33,224,20,descForBlock(cb,spec),11,"a8c2d0",nil,nil,nil,Enum.Font.GothamMedium)
+    local stLine=tile(btnRow,60,28,226,18,fmtMass(cb,spec).."  •  "..descForBlock(cb,spec),10,"a8c2d0",nil,nil,nil,Enum.Font.GothamMedium)
     stLine.TextXAlignment=Enum.TextXAlignment.Left stLine.TextTruncate=Enum.TextTruncate.AtEnd
+    local tBadge=tile(btnRow,290,7,44,18,"T"..(TIER_ROMAN[tNum] or tNum),10,tCol,ink,nil,.14,Enum.Font.GothamBold,4)
+    stroke(tBadge,tCol,.42)
     local fpTxt,fpCol=footprintBadge(spec,cb)
-    local fp=tile(btnRow,296,9,58,20,fpTxt,10,fpCol,ink,nil,.14,Enum.Font.GothamBold,4)
+    local fp=tile(btnRow,290,29,44,18,fpTxt,9,fpCol,ink,nil,.14,Enum.Font.GothamBold,4)
     stroke(fp,fpCol,.42)
     local lockBadge
     if spec.requiresTool then
-     local lw=spec.conveyor==true and 26 or 58
-     lockBadge=tile(btnRow,296,33,lw,20,"T"..spec.requiresTool,10,amber,ink,nil,.14,Enum.Font.GothamBold,4)
+     lockBadge=tile(btnRow,338,7,32,18,"L"..spec.requiresTool,9,amber,ink,nil,.14,Enum.Font.GothamBold,4)
      stroke(lockBadge,amber,.35)
     end
-    if spec.conveyor==true then
-     local px=spec.requiresTool and 324 or 296
-     local pw=spec.requiresTool and 30 or 58
-     local pipeBadge=tile(btnRow,px,33,pw,20,"PIPE",9,amber,ink,nil,.24,Enum.Font.GothamBold,4)
-     stroke(pipeBadge,amber,.45)
-    end
-    local qtyLbl=tile(btnRow,356,0,54,62,"x0",13,ice,nil,nil,nil,Enum.Font.GothamBold)
+    local qtyLbl=tile(btnRow,338,28,68,20,"x0",12,ice,nil,nil,nil,Enum.Font.GothamBold)
     qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
     local pTxt,pSz=fmtCoinsBtn(spec.price)
-    local priceLbl=tile(btnRow,416,13,104,36,pTxt,pSz,gold,"261d0f",nil,.16,Enum.Font.GothamBold,6)
+    local priceLbl=tile(btnRow,412,11,108,32,pTxt,pSz,gold,"261d0f",nil,.16,Enum.Font.GothamBold,6)
     priceLbl.TextTruncate=Enum.TextTruncate.AtEnd
     stroke(priceLbl,gold,.36)
-    table.insert(catRows[i],{row=btnRow,spec=spec,bar=bar,name=nm,qty=qtyLbl,price=priceLbl,lock=lockBadge,acc=acc})
+    table.insert(catRows[i],{row=btnRow,stroke=rSt,spec=spec,bar=bar,name=nm,qty=qtyLbl,price=priceLbl,lock=lockBadge,acc=acc})
    end
   end
 
@@ -905,6 +1203,7 @@ return function(signal,life,freeze,canResume)
    local shown=0
    for _,entry in ipairs(rows) do
     local spec=entry.spec
+    local isSel=selectedSpec and selectedSpec.id==spec.id
     local qty=player:GetAttribute("Stock"..spec.id) or 0
     local locked=spec.requiresTool~=nil and tier<spec.requiresTool
     local cost=spec.price*buyQty
@@ -912,6 +1211,10 @@ return function(signal,life,freeze,canResume)
     local vis=(not onlyAfford) or canBuy
     entry.row.Visible=vis
     if vis then shown+=1 end
+    entry.row.BackgroundColor3=C(isSel and hover or glass)
+    entry.row.BackgroundTransparency=isSel and .08 or .24
+    entry.stroke.Color=C(isSel and gold or entry.acc)
+    entry.stroke.Transparency=isSel and .10 or .54
     entry.qty.Text="x"..qty
     entry.qty.TextColor3=C(qty>0 and emerald or ice)
     if entry.lock then entry.lock.Visible=locked end
@@ -919,27 +1222,56 @@ return function(signal,life,freeze,canResume)
      entry.bar.BackgroundColor3=C(amber)
      entry.name.TextColor3=C("a8b4c0")
      entry.price.Text="NEED T"..spec.requiresTool
-     entry.price.TextSize=11
+     entry.price.TextSize=10
      entry.price.TextColor3=C(amber)
     else
-     entry.bar.BackgroundColor3=C(entry.acc)
-     entry.name.TextColor3=C(ivory)
+     entry.bar.BackgroundColor3=C(isSel and gold or entry.acc)
+     entry.name.TextColor3=C(isSel and gold or ivory)
      local pTxt,pSz=fmtCoinsBtn(cost)
      entry.price.Text=pTxt
      entry.price.TextSize=pSz
      entry.price.TextColor3=C(canBuy and gold or "b8a48c")
     end
    end
-   catPages[activeIdx].CanvasSize=UDim2.fromOffset(0,shown*68+10)
-   countLbl.Text=string.format("%s • %d shown (×%d)",tabs[activeIdx].label,shown,buyQty)
+   catPages[activeIdx].CanvasSize=UDim2.fromOffset(0,shown*59+10)
+   countLbl.Text=string.format("%s • %d (×%d)",tabs[activeIdx].label,shown,buyQty)
    countLbl.TextColor3=C(tabs[activeIdx].color or ice)
+   if selectedSpec then
+    local sp=selectedSpec
+    local tNum=getSpecTier(sp)
+    local tCol=TIER_COLORS[tNum] or ice
+    local fpTxt=footprintBadge(sp,cb)
+    local owned=player:GetAttribute("Stock"..sp.id) or 0
+    local locked=sp.requiresTool~=nil and tier<sp.requiresTool
+    local cost=sp.price*buyQty
+    local canBuy=(not locked) and credits>=cost
+    inspector.setData({
+     previewKey="block:"..sp.id,
+     blockId=sp.id,
+     badge="TIER "..(TIER_ROMAN[tNum] or tNum),
+     badgeW=84,
+     badgeCol=tCol,
+     meta="#"..sp.id.."  •  "..fpTxt.."  •  "..fmtMass(cb,sp),
+     title=sp.name,
+     stats=statsTextForBlock(cb,sp),
+     owned="Owned: x"..owned,
+     ownedCol=owned>0 and emerald or ice,
+     price=fmtSC(cost).." SC",
+     priceCol=canBuy and gold or amber,
+     btnText=locked and ("LOCKED — NEED TIER "..sp.requiresTool.." TOOL") or string.format("BUY NOW (×%d) — %s SC",buyQty,fmtSC(cost)),
+     btnCol=locked and amber or (canBuy and emerald or ivory),
+     btnBg=locked and "221810" or (canBuy and "0d2f1e" or "1b1718"),
+     btnStroke=locked and amber or (canBuy and emerald or amber),
+     onBuy=(not locked) and function() buyBlockQty(remote,sp.id,buyQty) end or nil,
+    })
+   end
   end
   ctx.setExtraRefresh(refreshFoundry)
   setCat(1)
  end
 
  local function buildArmory(ctx)
-  local s,remote=ctx.s,ctx.remote
+  local s,remote,catalog=ctx.s,ctx.remote,ctx.catalog
   local cb=getCB()
   local banner=tile(s,32,144,368,32,"WEAPONS, TURRETS & SHIELDS",13,crimson,glass,nil,.28,Enum.Font.GothamBold,4)
   stroke(banner,crimson,.42)
@@ -956,59 +1288,100 @@ return function(signal,life,freeze,canResume)
   end
   local list={}
   for _,spec in ipairs(cb.blocks) do
-   if not spec.blackMarketOnly and (spec.cat=="Weapons" or spec.role=="shield") then
+   if isStandardBlock(spec) and (spec.cat=="Weapons" or spec.role=="shield") then
     table.insert(list,spec)
    end
   end
   table.sort(list,function(a,b) return a.id<b.id end)
+  local selectedSpec=list[1]
   local sc=Instance.new("ScrollingFrame",s)
-  sc.Position=UDim2.fromOffset(28,186) sc.Size=UDim2.fromOffset(548,426)
-  sc.CanvasSize=UDim2.fromOffset(0,#list*74+10)
+  sc.Position=UDim2.fromOffset(28,186) sc.Size=UDim2.fromOffset(548,270)
+  sc.CanvasSize=UDim2.fromOffset(0,#list*62+10)
   sc.ScrollBarThickness=4 sc.ScrollBarImageColor3=C(crimson) sc.ScrollBarImageTransparency=.35
   sc.BackgroundTransparency=1 sc.BorderSizePixel=0
   addScrollPadding(sc,4)
+  local inspector=makeInspector(s,32,462,536,152,crimson,"140910",getCB)
   local armRows,armJobs={},{}
   for i,spec in ipairs(list) do
+   local tNum=getSpecTier(spec)
+   local tCol=TIER_COLORS[tNum] or crimson
    local acc=spec.accent or crimson
    local roleTxt=spec.role=="turret" and "TURRET" or (spec.role=="weapon" and "FIXED" or (spec.role=="shield" and "SHIELD" or (spec.role=="ammo" and "AMMO" or "RADAR")))
-   local row=tile(sc,0,(i-1)*74,530,66,"",12,ivory,glass,function()
-    buyBlockQty(remote,spec.id,buyQty)
+   local row=tile(sc,0,(i-1)*62,530,56,"",12,ivory,glass,function()
+    selectedSpec=spec
+    if refreshArmory then refreshArmory() end
    end,.24,Enum.Font.GothamMedium,8)
    row:SetAttribute("DynamicStyle",true)
-   stroke(row,acc,.52)
-   local bar=accent(row,0,6,3,54,acc,.16)
-   local vp=mkThumb(row,10,7,52,acc)
+   local rSt=stroke(row,acc,.52)
+   local bar=accent(row,0,6,3,44,acc,.16)
+   local vp=mkThumb(row,8,6,44,acc)
    table.insert(armJobs,{vp=vp,blockId=spec.id})
-   local nm=tile(row,70,9,220,25,spec.name,15,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   local nm=tile(row,60,6,226,22,spec.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
    nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
-   local stLine=tile(row,70,36,220,21,descForBlock(cb,spec),11,"b8ccd8",nil,nil,nil,Enum.Font.GothamMedium)
+   local stLine=tile(row,60,30,226,18,fmtMass(cb,spec).."  •  "..descForBlock(cb,spec),10,"b8ccd8",nil,nil,nil,Enum.Font.GothamMedium)
    stLine.TextXAlignment=Enum.TextXAlignment.Left stLine.TextTruncate=Enum.TextTruncate.AtEnd
-   local fpTxt,fpCol=footprintBadge(spec,cb)
-   local fp=tile(row,294,10,56,21,fpTxt,10,fpCol,ink,nil,.14,Enum.Font.GothamBold,4)
-   stroke(fp,fpCol,.42)
-   local rb=tile(row,294,35,56,21,roleTxt,10,acc,ink,nil,.16,Enum.Font.GothamBold,4)
+   local tBadge=tile(row,290,7,48,18,"T"..(TIER_ROMAN[tNum] or tNum),10,tCol,ink,nil,.14,Enum.Font.GothamBold,4)
+   stroke(tBadge,tCol,.42)
+   local rb=tile(row,290,29,48,18,roleTxt,9,acc,ink,nil,.16,Enum.Font.GothamBold,4)
    stroke(rb,acc,.42)
-   local qtyLbl=tile(row,354,0,54,66,"x0",13,ice,nil,nil,nil,Enum.Font.GothamBold)
+   local qtyLbl=tile(row,344,0,62,56,"x0",12,ice,nil,nil,nil,Enum.Font.GothamBold)
    qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
    local pTxt,pSz=fmtCoinsBtn(spec.price)
-   local priceLbl=tile(row,414,15,106,36,pTxt,pSz,gold,"261d0f",nil,.16,Enum.Font.GothamBold,6)
+   local priceLbl=tile(row,412,12,108,32,pTxt,pSz,gold,"261d0f",nil,.16,Enum.Font.GothamBold,6)
    priceLbl.TextTruncate=Enum.TextTruncate.AtEnd
    stroke(priceLbl,gold,.36)
-   table.insert(armRows,{spec=spec,bar=bar,name=nm,qty=qtyLbl,price=priceLbl,acc=acc})
+   table.insert(armRows,{row=row,stroke=rSt,spec=spec,bar=bar,name=nm,qty=qtyLbl,price=priceLbl,acc=acc})
   end
   ctx.queuePreviews(armJobs,ctx.bumpGen())
   refreshArmory=function()
    local credits=player:GetAttribute("Credits") or 0
+   local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
    for _,entry in ipairs(armRows) do
     local spec=entry.spec
+    local isSel=selectedSpec and selectedSpec.id==spec.id
     local qty=player:GetAttribute("Stock"..spec.id) or 0
     local cost=spec.price*buyQty
+    entry.row.BackgroundColor3=C(isSel and hover or glass)
+    entry.row.BackgroundTransparency=isSel and .08 or .24
+    entry.stroke.Color=C(isSel and gold or entry.acc)
+    entry.stroke.Transparency=isSel and .10 or .54
+    entry.bar.BackgroundColor3=C(isSel and gold or entry.acc)
+    entry.name.TextColor3=C(isSel and gold or ivory)
     entry.qty.Text="x"..qty
     entry.qty.TextColor3=C(qty>0 and emerald or ice)
     local pTxt,pSz=fmtCoinsBtn(cost)
     entry.price.Text=pTxt
     entry.price.TextSize=pSz
     entry.price.TextColor3=C(credits>=cost and gold or "b8a48c")
+   end
+   if selectedSpec then
+    local sp=selectedSpec
+    local tNum=getSpecTier(sp)
+    local tCol=TIER_COLORS[tNum] or crimson
+    local fpTxt=footprintBadge(sp,cb)
+    local owned=player:GetAttribute("Stock"..sp.id) or 0
+    local locked=sp.requiresTool~=nil and tier<sp.requiresTool
+    local cost=sp.price*buyQty
+    local canBuy=(not locked) and credits>=cost
+    inspector.setData({
+     previewKey="block:"..sp.id,
+     blockId=sp.id,
+     badge="TIER "..(TIER_ROMAN[tNum] or tNum),
+     badgeW=84,
+     badgeCol=tCol,
+     meta="#"..sp.id.."  •  "..fpTxt.."  •  "..fmtMass(cb,sp),
+     title=sp.name,
+     stats=statsTextForBlock(cb,sp),
+     owned="Owned: x"..owned,
+     ownedCol=owned>0 and emerald or ice,
+     price=fmtSC(cost).." SC",
+     priceCol=canBuy and gold or amber,
+     btnText=locked and ("LOCKED — NEED TIER "..sp.requiresTool.." TOOL") or string.format("BUY NOW (×%d) — %s SC",buyQty,fmtSC(cost)),
+     btnCol=locked and amber or (canBuy and emerald or ivory),
+     btnBg=locked and "221810" or (canBuy and "0d2f1e" or "1b1718"),
+     btnStroke=locked and amber or (canBuy and emerald or amber),
+     onBuy=(not locked) and function() buyBlockQty(remote,sp.id,buyQty) end or nil,
+    })
    end
   end
   ctx.setExtraRefresh(refreshArmory)
@@ -1362,7 +1735,7 @@ return function(signal,life,freeze,canResume)
    local d1,d2,pipes,storage,hull,pwr,wpn={},{},{},{},{},{},{}
    if cb and cb.blocks then
     for _,spec in ipairs(cb.blocks) do
-     if spec.blackMarketOnly then continue end
+     if not isStandardBlock(spec) then continue end
      if spec.isDecor and spec.decorSize=="1×1" then table.insert(d1,spec) end
      if spec.isDecor and spec.decorSize=="2×2" then table.insert(d2,spec) end
      if spec.isPipe==true then table.insert(pipes,spec) end
@@ -1896,110 +2269,361 @@ return function(signal,life,freeze,canResume)
   local s,remote,catalog=ctx.s,ctx.remote,ctx.catalog
   local bmCol,bmAlt="ff3b6b","c84bff"
   local cb=getCB()
-  local hdr=tile(s,32,94,358,34,"OBSIDIAN RIFT  •  CONTRABAND ONLY",12,bmCol,"260a14",nil,.12,Enum.Font.GothamBold,8)
-  stroke(hdr,bmCol,.24)
-  accent(hdr,0,4,3,26,bmCol,.06)
+  local tabs={
+   {label="TIER V GEAR",col=bmCol},
+   {label="TIER V PARTS",col=bmAlt},
+  }
+  local tabBtns,tabBars,pages={},{},{}
+  local activeTab=1
   local buyQty=1
+  local gearJobs,partJobs={},{}
   local refreshBM
-  mkQtyToggle(s,398,94,170,34,function() return buyQty end,function(q) buyQty=q if refreshBM then refreshBM() end end)
 
-  local sc=Instance.new("ScrollingFrame",s)
-  sc.Position=UDim2.fromOffset(28,136) sc.Size=UDim2.fromOffset(548,476)
-  sc.ScrollBarThickness=5 sc.ScrollBarImageColor3=C(bmCol) sc.ScrollBarImageTransparency=.26
-  sc.BackgroundTransparency=1 sc.BorderSizePixel=0
-  addScrollPadding(sc,4)
-  local listL=Instance.new("UIListLayout",sc) listL.SortOrder=Enum.SortOrder.LayoutOrder listL.Padding=UDim.new(0,7)
+  for i,t in ipairs(tabs) do
+   local bx=32+(i-1)*272
+   local btn=tile(s,bx,138,264,34,t.label,13,ivory,"1a0812",function()
+    activeTab=i
+    local myGen=ctx.bumpGen()
+    for j=1,#tabs do
+     local on=j==i
+     pages[j].Visible=on
+     tabBtns[j].TextColor3=C(on and gold or ivory)
+     tabBtns[j].BackgroundColor3=C(on and "2e0d1d" or "160811")
+     tabBtns[j].BackgroundTransparency=on and .08 or .36
+     stroke(tabBtns[j],on and tabs[j].col or "4f2538",on and .12 or .62)
+     tabBars[j].BackgroundColor3=C(on and tabs[j].col or "4f2538")
+     tabBars[j].BackgroundTransparency=on and .04 or .72
+    end
+    ctx.queuePreviews(pages[i]:GetAttribute("GenKey")=="gear" and gearJobs or partJobs,myGen)
+    if refreshBM then refreshBM() end
+   end,.30,Enum.Font.GothamBold,7)
+   btn:SetAttribute("DynamicStyle",true)
+   tabBtns[i]=btn
+   tabBars[i]=accent(btn,10,30,244,2,t.col,.72)
+   local pg=Instance.new("Frame",s)
+   pg.Position=UDim2.fromOffset(0,178) pg.Size=UDim2.fromOffset(600,260)
+   pg.BackgroundTransparency=1 pg.BorderSizePixel=0
+   pg:SetAttribute("GenKey",i==1 and "gear" or "parts")
+   pages[i]=pg
+  end
 
-  local jobs,blockRows,consRows={}, {}, {}
-  local order=0
+  -- Build Tier V Gear entries (Pickaxe Tier V + Spacesuit Tier V + Void Stims)
+  local tool5=(catalog.handTools and catalog.handTools[5]) or {
+   name="Void Rift Pickaxe",price=165000,minYield=8,maxYield=12,cooldown=0.18,range=28,style="drill3",accent=bmCol,planets="ALL PLANETS + VOID BONUS",unlocksShipDrill=true
+  }
+  local suit5=(catalog.suitUpgrades and catalog.suitUpgrades[5]) or {
+   tier=5,name="Void Obsidian Exo-Suit",price=190000,maxO2=500,maxHP=320,drainMult=0.25,refillMult=1.75,walkSpeed=24,sprintSpeed=36,accent=bmAlt,desc="Apex contraband void suit."
+  }
+  local baseCd=(catalog.handTools and catalog.handTools[1] and catalog.handTools[1].cooldown) or 0.68
+  local gearItems={
+   {
+    kind="tool5",
+    name=tool5.name or "Pickaxe Tier V (Void)",
+    sub=string.format("Power %d–%d • %.1f× Speed • Reach %d",tool5.minYield or 8,tool5.maxYield or 12,baseCd/math.max(0.05,tool5.cooldown or 0.18),tool5.range or 28),
+    price=tool5.price or 165000,
+    acc=tool5.accent or bmCol,
+    itemType="tool",
+    itemKey=tool5.style or "drill3",
+    badge="TIER V (VOID)",
+    stats=string.format("Power: %d–%d  •  Speed: %.1f×  •  Reach: %d studs\nPlanets: %s%s",tool5.minYield or 8,tool5.maxYield or 12,baseCd/math.max(0.05,tool5.cooldown or 0.18),tool5.range or 28,tool5.planets or "ALL PLANETS + VOID BONUS",tool5.unlocksShipDrill and "  •  Ship Drills" or ""),
+   },
+   {
+    kind="suit5",
+    name=suit5.name or "Spacesuit Tier V (Void)",
+    sub=string.format("O2 %d • HP %d • -%d%% Drain • SPD %d",suit5.maxO2 or 500,suit5.maxHP or 320,math.floor((1-(suit5.drainMult or 0.25))*100+0.5),suit5.walkSpeed or 24),
+    price=suit5.price or 190000,
+    acc=suit5.accent or bmAlt,
+    itemType="suit",
+    itemKey="5",
+    badge="TIER V (VOID)",
+    stats=string.format("Max O2: %d  •  Max HP: %d  •  Drain: -%d%%  •  Refill: %.2f×\nWalk Speed: %d  •  Sprint Speed: %d",suit5.maxO2 or 500,suit5.maxHP or 320,math.floor((1-(suit5.drainMult or 0.25))*100+0.5),suit5.refillMult or 1.75,suit5.walkSpeed or 24,suit5.sprintSpeed or math.floor((suit5.walkSpeed or 24)*1.5)),
+   },
+  }
+  local bmStims={}
+  for _,it in ipairs(catalog.consumables or {}) do
+   if it.blackMarketOnly then table.insert(bmStims,it) end
+  end
+  if #bmStims==0 then
+   bmStims={
+    {key="VoidEspresso",name="Void Espresso Shot",price=150,max=20,accent=bmCol,desc="+100 HP • Super Speed & Jump (45s)"},
+    {key="SmugglerStim",name="Contraband Rift Stim",price=240,max=20,accent=bmAlt,desc="+100 HP • Max Overdrive Boost (60s)"},
+   }
+  end
+  for _,it in ipairs(bmStims) do
+   table.insert(gearItems,{
+    kind="stim",
+    raw=it,
+    name=it.name,
+    sub=it.desc or itemEffectBadge(it),
+    price=it.price or 150,
+    acc=it.accent or bmCol,
+    itemType="consumable",
+    itemKey=it.key,
+    badge="CONTRABAND STIM",
+    stats=string.format("%s\nMax bag capacity: %d  •  Instant contraband overdrive!",it.desc or "Void boost!",it.max or 20),
+   })
+  end
+
+  local gearScroll=Instance.new("ScrollingFrame",pages[1])
+  gearScroll.Position=UDim2.fromOffset(28,0) gearScroll.Size=UDim2.fromOffset(548,256)
+  gearScroll.ScrollBarThickness=4 gearScroll.ScrollBarImageColor3=C(bmCol) gearScroll.ScrollBarImageTransparency=.26
+  gearScroll.BackgroundTransparency=1 gearScroll.BorderSizePixel=0
+  addScrollPadding(gearScroll,4)
+  gearScroll.CanvasSize=UDim2.fromOffset(0,#gearItems*62+8)
+
+  local gearRows={}
+  local selGearIdx=1
+  for i,g in ipairs(gearItems) do
+   local row=tile(gearScroll,0,(i-1)*62,530,56,"",12,ivory,"180812",function()
+    selGearIdx=i
+    if refreshBM then refreshBM() end
+   end,.16,Enum.Font.GothamMedium,8)
+   row:SetAttribute("DynamicStyle",true)
+   local rSt=stroke(row,g.acc,.46)
+   local bar=accent(row,0,6,3,44,g.acc,.08)
+   local vp=mkThumb(row,8,6,44,g.acc)
+   table.insert(gearJobs,{vp=vp,itemType=g.itemType,itemKey=g.itemKey})
+   local nm=tile(row,60,6,282,22,g.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
+   local sub=tile(row,60,29,282,19,g.sub,10,"cca8ba",nil,nil,nil,Enum.Font.GothamMedium)
+   sub.TextXAlignment=Enum.TextXAlignment.Left sub.TextTruncate=Enum.TextTruncate.AtEnd
+   local stLbl=tile(row,346,6,60,44,"",10,bmAlt,nil,nil,nil,Enum.Font.GothamBold)
+   stLbl.TextXAlignment=Enum.TextXAlignment.Right
+   local pTxt,pSz=fmtCoinsBtn(g.price)
+   local pLbl=tile(row,412,12,108,32,pTxt,pSz,gold,"2c0d18",nil,.12,Enum.Font.GothamBold,6)
+   stroke(pLbl,bmCol,.28)
+   table.insert(gearRows,{item=g,row=row,stroke=rSt,bar=bar,name=nm,stLbl=stLbl,pLbl=pLbl})
+  end
+
+  -- Tab 2: Tier V Ship Parts
+  local pSub=tile(pages[2],32,2,368,26,"TIER V VOID SHIP PARTS  •  CONTRABAND ONLY",11,bmAlt,nil,nil,nil,Enum.Font.GothamBold)
+  pSub.TextXAlignment=Enum.TextXAlignment.Left
+  mkQtyToggle(pages[2],412,2,function(q)
+   buyQty=q
+   if refreshBM then refreshBM() end
+  end)
   local bmBlocks={}
   if cb and cb.blocks then
    for _,sp in ipairs(cb.blocks) do
-    if sp.blackMarketOnly then table.insert(bmBlocks,sp) end
+    if isBMBlock(sp) then table.insert(bmBlocks,sp) end
    end
    table.sort(bmBlocks,function(a,b) return a.id<b.id end)
   end
-  for _,sp in ipairs(bmBlocks) do
-   order+=1
-   local card=Instance.new("Frame",sc) card.LayoutOrder=order card.Size=UDim2.fromOffset(530,72)
-   card.BackgroundColor3=C("170a14") card.BackgroundTransparency=.12 card.BorderSizePixel=0
-   Instance.new("UICorner",card).CornerRadius=UDim.new(0,10)
-   local cst=stroke(card,sp.accent or bmCol,.32)
-   accent(card,0,8,4,56,sp.accent or bmCol,.08)
-   local vp=mkThumb(card,10,9,54,sp.accent or bmCol)
-   table.insert(jobs,{vp=vp,blockId=sp.id})
-   local nm=tile(card,72,8,248,22,sp.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
+  local partScroll=Instance.new("ScrollingFrame",pages[2])
+  partScroll.Position=UDim2.fromOffset(28,32) partScroll.Size=UDim2.fromOffset(548,224)
+  partScroll.ScrollBarThickness=4 partScroll.ScrollBarImageColor3=C(bmAlt) partScroll.ScrollBarImageTransparency=.26
+  partScroll.BackgroundTransparency=1 partScroll.BorderSizePixel=0
+  addScrollPadding(partScroll,4)
+  partScroll.CanvasSize=UDim2.fromOffset(0,#bmBlocks*60+8)
+
+  local partRows={}
+  local selBlock=bmBlocks[1]
+  for i,sp in ipairs(bmBlocks) do
+   local acc=sp.accent or bmCol
+   local row=tile(partScroll,0,(i-1)*60,530,54,"",12,ivory,"180814",function()
+    selBlock=sp
+    if refreshBM then refreshBM() end
+   end,.16,Enum.Font.GothamMedium,8)
+   row:SetAttribute("DynamicStyle",true)
+   local rSt=stroke(row,acc,.42)
+   local bar=accent(row,0,6,3,42,acc,.08)
+   local vp=mkThumb(row,8,5,44,acc)
+   table.insert(partJobs,{vp=vp,blockId=sp.id})
+   local nm=tile(row,60,6,226,22,sp.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
    nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
-   local badge=tile(card,322,10,48,18,"BM",9,bmCol,ink,nil,.10,Enum.Font.GothamBold,4)
-   stroke(badge,bmCol,.26)
-   local descTxt=(cb and cb.friendlyDesc and cb.friendlyDesc(sp.id)) or sp.desc or "Contraband ship block!"
-   local desc=tile(card,72,32,298,18,descTxt,11,ice,nil,nil,nil,Enum.Font.GothamMedium)
+   local desc=tile(row,60,28,226,18,fmtMass(cb,sp).."  •  "..descForBlock(cb,sp),10,"cca8ba",nil,nil,nil,Enum.Font.GothamMedium)
    desc.TextXAlignment=Enum.TextXAlignment.Left desc.TextTruncate=Enum.TextTruncate.AtEnd
-   local ownLbl=tile(card,72,50,200,16,"",10,bmAlt,nil,nil,nil,Enum.Font.GothamBold)
-   ownLbl.TextXAlignment=Enum.TextXAlignment.Left
-   local buyBtn=tile(card,376,16,144,40,"BUY",12,gold,"2c0d18",function()
-    remote:FireServer("BuyBlock",sp.id,buyQty)
-   end,.10,Enum.Font.GothamBold,8)
-   buyBtn:SetAttribute("DynamicStyle",true)
-   local bst=stroke(buyBtn,bmCol,.20)
-   table.insert(blockRows,{spec=sp,card=card,stroke=cst,own=ownLbl,btn=buyBtn,btnStroke=bst})
+   local tBadge=tile(row,290,7,48,18,"T-V",10,bmCol,ink,nil,.10,Enum.Font.GothamBold,4)
+   stroke(tBadge,bmCol,.26)
+   local fpTxt,fpCol=footprintBadge(sp,cb)
+   local fp=tile(row,290,29,48,18,fpTxt,9,fpCol,ink,nil,.14,Enum.Font.GothamBold,4)
+   stroke(fp,fpCol,.42)
+   local ownLbl=tile(row,344,0,62,54,"x0",12,bmAlt,nil,nil,nil,Enum.Font.GothamBold)
+   ownLbl.TextXAlignment=Enum.TextXAlignment.Right
+   local pTxt,pSz=fmtCoinsBtn(sp.price)
+   local pLbl=tile(row,412,11,108,32,pTxt,pSz,gold,"2c0d18",nil,.12,Enum.Font.GothamBold,6)
+   stroke(pLbl,bmCol,.28)
+   table.insert(partRows,{spec=sp,row=row,stroke=rSt,bar=bar,name=nm,ownLbl=ownLbl,pLbl=pLbl,acc=acc})
   end
-  for _,it in ipairs(catalog.consumables or {}) do
-   if it.blackMarketOnly then
-    order+=1
-    local card=Instance.new("Frame",sc) card.LayoutOrder=order card.Size=UDim2.fromOffset(530,72)
-    card.BackgroundColor3=C("160a22") card.BackgroundTransparency=.12 card.BorderSizePixel=0
-    Instance.new("UICorner",card).CornerRadius=UDim.new(0,10)
-    stroke(card,it.accent or bmAlt,.30)
-    accent(card,0,8,4,56,it.accent or bmAlt,.08)
-    local vp=mkThumb(card,10,9,54,it.accent or bmAlt)
-    table.insert(jobs,{vp=vp,itemType="consumable",itemKey=it.key})
-    local nm=tile(card,72,8,210,22,it.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
-    nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
-    local desc=tile(card,72,32,210,20,it.desc or "Boost!",10,ice,nil,nil,nil,Enum.Font.GothamMedium)
-    desc.TextXAlignment=Enum.TextXAlignment.Left desc.TextTruncate=Enum.TextTruncate.AtEnd
-    local ownLbl=tile(card,72,50,180,16,"",10,emerald,nil,nil,nil,Enum.Font.GothamBold)
-    ownLbl.TextXAlignment=Enum.TextXAlignment.Left
-    local eatBtn=tile(card,290,16,120,40,"EAT NOW ("..it.price..")",11,emerald,"0d2a1d",function()
-     remote:FireServer("BuyItem",it.key,1)
-     task.delay(0.25,function() signal:FireServer("UseConsumable",it.key) end)
-    end,.10,Enum.Font.GothamBold,8)
-    eatBtn:SetAttribute("DynamicStyle",true) stroke(eatBtn,emerald,.22)
-    local bagBtn=tile(card,416,16,104,40,"+ BAG ("..it.price..")",11,bmAlt,"210d30",function()
-     remote:FireServer("BuyItem",it.key,1)
-    end,.12,Enum.Font.GothamBold,8)
-    bagBtn:SetAttribute("DynamicStyle",true) stroke(bagBtn,bmAlt,.26)
-    table.insert(consRows,{item=it,own=ownLbl})
-   end
-  end
-  sc.CanvasSize=UDim2.fromOffset(0,order*79+12)
-  ctx.queuePreviews(jobs,ctx.bumpGen())
+
+  local inspector=makeInspector(s,32,442,536,172,bmCol,"14060e",getCB)
 
   refreshBM=function()
-   local totalCoins=(tonumber(player:GetAttribute("Credits")) or 0)+(tonumber(player:GetAttribute("Bank")) or 0)
+   local cash=tonumber(player:GetAttribute("Credits")) or 0
+   local bank=tonumber(player:GetAttribute("Bank")) or 0
+   local totalCoins=cash+bank
    local toolTier=tonumber(player:GetAttribute("ToolTier")) or 1
-   for _,r in ipairs(blockRows) do
-    local sp=r.spec
-    local have=tonumber(player:GetAttribute("Stock"..sp.id)) or 0
-    local cost=sp.price*buyQty
-    r.own.Text="Owned: "..tostring(have)..(sp.requiresTool and ("  •  Needs Tier "..sp.requiresTool.." Tool") or "")
-    if sp.requiresTool and toolTier<sp.requiresTool then
-     r.btn.Text="NEEDS TIER "..sp.requiresTool
-     r.btn.TextColor3=C(amber) r.btnStroke.Color=C(amber)
-    elseif totalCoins>=cost then
-     r.btn.Text=fmtCoinsBtn("BUY",cost,buyQty)
-     r.btn.TextColor3=C(emerald) r.btnStroke.Color=C(emerald)
+   local suitTier=tonumber(player:GetAttribute("SuitTier")) or 1
+
+   for i,r in ipairs(gearRows) do
+    local g=r.item
+    local isSel=(i==selGearIdx)
+    r.row.BackgroundColor3=C(isSel and "300d1f" or "180812")
+    r.stroke.Color=C(isSel and gold or g.acc)
+    r.stroke.Transparency=isSel and .08 or .48
+    r.bar.BackgroundColor3=C(isSel and gold or g.acc)
+    r.name.TextColor3=C(isSel and gold or ivory)
+    if g.kind=="tool5" then
+     r.stLbl.Text=toolTier>=5 and "OWNED" or "TIER V"
+     r.stLbl.TextColor3=C(toolTier>=5 and emerald or bmCol)
+    elseif g.kind=="suit5" then
+     r.stLbl.Text=suitTier>=5 and "OWNED" or "TIER V"
+     r.stLbl.TextColor3=C(suitTier>=5 and emerald or bmAlt)
     else
-     r.btn.Text=fmtCoinsBtn("NEED",cost,buyQty)
-     r.btn.TextColor3=C("b88090") r.btnStroke.Color=C(bmCol)
+     local have=tonumber(player:GetAttribute(g.raw.key)) or 0
+     r.stLbl.Text="BAG "..have
+     r.stLbl.TextColor3=C(have>0 and emerald or ice)
     end
    end
-   for _,r in ipairs(consRows) do
-    local have=tonumber(player:GetAttribute(r.item.key)) or 0
-    r.own.Text="In bag: "..tostring(have).." / "..tostring(r.item.max or 20)
+
+   for _,r in ipairs(partRows) do
+    local sp=r.spec
+    local isSel=selBlock and selBlock.id==sp.id
+    local have=tonumber(player:GetAttribute("Stock"..sp.id)) or 0
+    local cost=sp.price*buyQty
+    r.row.BackgroundColor3=C(isSel and "300d1f" or "180814")
+    r.stroke.Color=C(isSel and gold or r.acc)
+    r.stroke.Transparency=isSel and .08 or .44
+    r.bar.BackgroundColor3=C(isSel and gold or r.acc)
+    r.name.TextColor3=C(isSel and gold or ivory)
+    r.ownLbl.Text="x"..have
+    r.ownLbl.TextColor3=C(have>0 and emerald or bmAlt)
+    local pTxt,pSz=fmtCoinsBtn(cost)
+    r.pLbl.Text=pTxt r.pLbl.TextSize=pSz
+    r.pLbl.TextColor3=C(totalCoins>=cost and gold or "b88090")
+   end
+
+   if activeTab==1 then
+    local g=gearItems[selGearIdx]
+    if g then
+     local canAfford=totalCoins>=g.price
+     if g.kind=="tool5" then
+      local owned=toolTier>=5
+      inspector.setData({
+       previewKey="item:tool:"..g.itemKey,
+       itemType=g.itemType,
+       itemKey=g.itemKey,
+       badge="TIER V (VOID)",
+       badgeW=116,
+       badgeCol=bmCol,
+       meta="VOID EQUIPMENT",
+       title=g.name,
+       stats=g.stats,
+       owned=owned and "EQUIPPED" or ("Current: T"..toolTier),
+       ownedCol=owned and emerald or bmCol,
+       price=fmtSC(g.price).." SC",
+       priceCol=canAfford and gold or "b88090",
+       btnText=owned and "OWNED — VOID PICKAXE UNLOCKED" or string.format("BUY CONTRABAND — %s SC",fmtSC(g.price)),
+       btnCol=owned and emerald or (canAfford and gold or "d090a4"),
+       btnBg=owned and "0d2f1e" or (canAfford and "350c1e" or "210c14"),
+       btnStroke=owned and emerald or (canAfford and bmCol or "70354a"),
+       onBuy=(not owned) and function() remote:FireServer("UpgradeTool","Tier5") end or nil,
+      })
+     elseif g.kind=="suit5" then
+      local owned=suitTier>=5
+      inspector.setData({
+       previewKey="item:suit:"..g.itemKey,
+       itemType=g.itemType,
+       itemKey=g.itemKey,
+       badge="TIER V (VOID)",
+       badgeW=116,
+       badgeCol=bmAlt,
+       meta="VOID EXO-SUIT",
+       title=g.name,
+       stats=g.stats,
+       owned=owned and "EQUIPPED" or ("Current: MK-"..suitTier),
+       ownedCol=owned and emerald or bmAlt,
+       price=fmtSC(g.price).." SC",
+       priceCol=canAfford and gold or "b88090",
+       btnText=owned and "OWNED — VOID SUIT UNLOCKED" or string.format("BUY CONTRABAND — %s SC",fmtSC(g.price)),
+       btnCol=owned and emerald or (canAfford and gold or "d090a4"),
+       btnBg=owned and "0d2f1e" or (canAfford and "2c0d36" or "210c14"),
+       btnStroke=owned and emerald or (canAfford and bmAlt or "70354a"),
+       onBuy=(not owned) and function() remote:FireServer("UpgradeSuit","Tier5") end or nil,
+      })
+     else
+      local it=g.raw
+      local have=tonumber(player:GetAttribute(it.key)) or 0
+      local maxCap=it.max or 20
+      inspector.setData({
+       previewKey="item:consumable:"..it.key,
+       itemType=g.itemType,
+       itemKey=g.itemKey,
+       badge="CONTRABAND",
+       badgeW=106,
+       badgeCol=g.acc,
+       meta="STIMULANT",
+       title=it.name,
+       stats=g.stats,
+       owned=string.format("Bag: %d / %d",have,maxCap),
+       ownedCol=have>0 and emerald or ice,
+       price=fmtSC(it.price).." SC",
+       priceCol=canAfford and gold or "b88090",
+       secText="EAT NOW",
+       secW=110,
+       secCol=emerald,
+       secBg="0d2a1d",
+       secStroke=emerald,
+       onSec=function()
+        remote:FireServer("BuyItem",it.key,1)
+        task.delay(0.25,function() signal:FireServer("UseConsumable",it.key) end)
+       end,
+       btnText=string.format("BUY CONTRABAND — %s SC",fmtSC(it.price)),
+       btnCol=canAfford and gold or "d090a4",
+       btnBg=canAfford and "2f0c20" or "210c14",
+       btnStroke=canAfford and g.acc or "70354a",
+       onBuy=function() remote:FireServer("BuyItem",it.key,1) end,
+      })
+     end
+    end
+   else
+    if selBlock then
+     local sp=selBlock
+     local have=tonumber(player:GetAttribute("Stock"..sp.id)) or 0
+     local cost=sp.price*buyQty
+     local locked=sp.requiresTool~=nil and toolTier<sp.requiresTool
+     local canAfford=(not locked) and totalCoins>=cost
+     local fpTxt=footprintBadge(sp,cb)
+     inspector.setData({
+      previewKey="block:"..sp.id,
+      blockId=sp.id,
+      badge="TIER V (VOID)",
+      badgeW=116,
+      badgeCol=bmCol,
+      meta="#"..sp.id.."  •  "..fpTxt.."  •  "..fmtMass(cb,sp),
+      title=sp.name,
+      stats=statsTextForBlock(cb,sp),
+      owned="Owned: x"..have,
+      ownedCol=have>0 and emerald or bmAlt,
+      price=fmtSC(cost).." SC",
+      priceCol=canAfford and gold or "b88090",
+      btnText=locked and ("LOCKED — NEED TIER "..sp.requiresTool.." TOOL") or string.format("BUY CONTRABAND (×%d) — %s SC",buyQty,fmtSC(cost)),
+      btnCol=locked and amber or (canAfford and gold or "d090a4"),
+      btnBg=locked and "221810" or (canAfford and "350c1e" or "210c14"),
+      btnStroke=locked and amber or (canAfford and bmCol or "70354a"),
+      onBuy=(not locked) and function() remote:FireServer("BuyBlock",sp.id,buyQty) end or nil,
+     })
+    else
+     inspector.setData({
+      badge="TIER V (VOID)",
+      badgeCol=bmCol,
+      title="No Tier V ship parts loaded",
+      stats="CapitalBlocks catalog unavailable.",
+      btnText="UNAVAILABLE",
+      onBuy=nil,
+     })
+    end
    end
   end
+
   ctx.setExtraRefresh(refreshBM)
+  -- Activate Tab 1
+  pages[1].Visible=true pages[2].Visible=false
+  tabBtns[1].TextColor3=C(gold) tabBtns[1].BackgroundColor3=C("2e0d1d") tabBtns[1].BackgroundTransparency=.08
+  stroke(tabBtns[1],bmCol,.12) tabBars[1].BackgroundTransparency=.04
+  tabBtns[2].TextColor3=C(ivory) tabBtns[2].BackgroundColor3=C("160811") tabBtns[2].BackgroundTransparency=.36
+  stroke(tabBtns[2],"4f2538",.62) tabBars[2].BackgroundTransparency=.72
+  ctx.queuePreviews(gearJobs,ctx.bumpGen())
   refreshBM()
  end
 
@@ -2135,11 +2759,14 @@ return function(signal,life,freeze,canResume)
 
  local function buildMining(ctx)
   local s,remote,catalog=ctx.s,ctx.remote,ctx.catalog
-  local tabNames={"TOOLS","SUIT & O2","SHIP PARTS","SELL CARGO"}
-  local tabBtns,tabBars,pages,mTabJobs={},{},{},{{},{},{},{}}
+  local tabNames={"PICKAXES (I–IV)","SPACESUITS (I–IV)","SELL CARGO"}
+  local tabBtns,tabBars,pages,mTabJobs={},{},{},{{},{},{}}
+  local activeTab=1
+  local refreshMining
   local function setTab(idx)
+   activeTab=idx
    local myGen=ctx.bumpGen()
-   for i=1,4 do
+   for i=1,3 do
     local on=i==idx
     pages[i].Visible=on
     tabBtns[i].TextColor3=C(on and gold or ivory)
@@ -2150,456 +2777,406 @@ return function(signal,life,freeze,canResume)
     tabBars[i].BackgroundTransparency=on and .08 or .78
    end
    ctx.queuePreviews(mTabJobs[idx] or {},myGen)
+   if refreshMining then refreshMining() end
   end
   for i,label in ipairs(tabNames) do
-   local bx=32+(i-1)*136
-   local btn=tile(s,bx,150,128,46,label,13,ivory,glass,function() setTab(i) end,.42,Enum.Font.GothamBold,6)
+   local bx=32+(i-1)*181
+   local btn=tile(s,bx,144,174,40,label,12,ivory,glass,function() setTab(i) end,.42,Enum.Font.GothamBold,6)
    btn:SetAttribute("DynamicStyle",true)
    tabBtns[i]=btn
-   tabBars[i]=accent(btn,8,42,112,2,ice,.78)
+   tabBars[i]=accent(btn,8,36,158,2,ice,.78)
    local page=Instance.new("Frame",s)
-   page.Position=UDim2.fromOffset(0,206) page.Size=UDim2.fromOffset(600,406)
+   page.Position=UDim2.fromOffset(0,192) page.Size=UDim2.fromOffset(600,424)
    page.BackgroundTransparency=1 page.BorderSizePixel=0
    pages[i]=page
   end
 
-  -- Tab 1: Hand Tools — clickable next tool card + planet unlock hints
-  local TOOL_PLANETS={
-   "Aster, NOVA-9, JAVA-7",
-   "+ CRYO-4 Giant",
-   "+ PYRO-X Giant",
-   "+ AETHER-9 & Drills",
-  }
-  local baseCd=(catalog.handTools[1] and catalog.handTools[1].cooldown) or 0.55
-  local toolCards={}
-  for i,tool in ipairs(catalog.handTools) do
-   local acc=tool.accent or ice
-   local card=tile(pages[1],32,4+(i-1)*78,536,70,"",12,ivory,glass,function()
-    local cur=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
-    if i==cur+1 then remote:FireServer("UpgradeTool") end
-   end,.24,Enum.Font.GothamMedium,8)
-   card:SetAttribute("DynamicStyle",true)
-   local cst=stroke(card,acc,.58)
-   local cbar=accent(card,0,6,3,58,acc,.18)
-   local vp=mkThumb(card,10,8,54,acc)
-   table.insert(mTabJobs[1],{vp=vp,itemType="tool",itemKey=tool.style})
-   local title=tile(card,72,9,322,25,"T"..i.."  •  "..tool.name,17,ivory,nil,nil,nil,Enum.Font.GothamBold)
-   title.TextXAlignment=Enum.TextXAlignment.Left title.TextTruncate=Enum.TextTruncate.AtEnd
-   local mult=baseCd/math.max(0.05,tool.cooldown or baseCd)
-   local speedTxt=i==1 and "1.0× Speed" or string.format("%.1f× Faster",mult)
-   local pHint=TOOL_PLANETS[i] or ""
-   local statsW=tool.unlocksShipDrill and 192 or 322
-   local stats=tile(card,72,38,statsW,22,string.format("Power %d–%d • %s • %s",tool.minYield,tool.maxYield,speedTxt,pHint),11,ivory,nil,nil,nil,Enum.Font.GothamMedium)
-   stats.TextXAlignment=Enum.TextXAlignment.Left stats.TextTransparency=.16 stats.TextTruncate=Enum.TextTruncate.AtEnd
-   if tool.unlocksShipDrill then
-    local badge=tile(card,268,38,126,22,"UNLOCKS SHIP DRILL",10,violet,ink,nil,.14,Enum.Font.GothamBold,4)
-    stroke(badge,violet,.42)
-   end
-   local tag=tile(card,402,16,122,38,"",12,gold,ink,nil,.18,Enum.Font.GothamBold,6)
-   tag.TextWrapped=true
-   local tst=stroke(tag,gold,.48)
-   toolCards[i]={card=card,stroke=cst,bar=cbar,title=title,tag=tag,tagStroke=tst,acc=acc,tool=tool}
+  -- Filter Tier I-IV personal gear ONLY (skip blackMarketOnly Tier V!)
+  local toolList={}
+  for i,t in ipairs(catalog.handTools or {}) do
+   if i<=4 and t.blackMarketOnly~=true then table.insert(toolList,t) end
   end
-  local upgradeBtn=tile(pages[1],32,322,536,68,"",17,gold,"2b1e0a",function()
-   local cur=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
-   if cur<#catalog.handTools then remote:FireServer("UpgradeTool") end
-  end,.16,Enum.Font.GothamBold,8)
-  upgradeBtn:SetAttribute("DynamicStyle",true)
-  local upgStroke=stroke(upgradeBtn,gold,.22)
-  local upgBar=accent(upgradeBtn,0,8,4,52,gold,.10)
-
-  -- Tab 2: Spacesuit & O2 Upgrades (persisted SuitTier 1..4)
-  local suitList=catalog.suitUpgrades or {
+  local suitSrc=catalog.suitUpgrades or {
    {tier=1,name="Standard EVA Suit",price=0,maxO2=100,maxHP=100,drainMult=1.0,refillMult=1.0,walkSpeed=14,accent="84f5ed",desc="Basic pressurized station suit."},
    {tier=2,name="Reinforced Survey Suit",price=3500,maxO2=160,maxHP=130,drainMult=0.80,refillMult=1.15,walkSpeed=16,accent="66e896",desc="+60% O2 tank • -20% drain • +30 HP"},
    {tier=3,name="Cryo-Thermal Deep Suit",price=11500,maxO2=240,maxHP=170,drainMult=0.60,refillMult=1.25,walkSpeed=18,accent="ffb971",desc="240 O2 • -40% drain • +70 HP • Faster"},
    {tier=4,name="Aether Apex Exo-Suit",price=32000,maxO2=350,maxHP=220,drainMult=0.40,refillMult=1.40,walkSpeed=20,accent="c6a4ff",desc="350 O2 • -60% drain • +120 HP • Max Speed"},
   }
-  local suitCards={}
-  for i,sp in ipairs(suitList) do
-   local acc=sp.accent or ice
-   local card=tile(pages[2],32,4+(i-1)*78,536,70,"",12,ivory,glass,function()
-    local cur=math.clamp(math.floor(tonumber(player:GetAttribute("SuitTier")) or 1),1,#suitList)
-    if i==cur+1 then remote:FireServer("UpgradeSuit") end
+  local suitList={}
+  for i,sp in ipairs(suitSrc) do
+   if i<=4 and sp.blackMarketOnly~=true then table.insert(suitList,sp) end
+  end
+
+  local TOOL_PLANETS={
+   "Aster, NOVA-9, JAVA-7",
+   "+ CRYO-4 Giant",
+   "+ PYRO-X Giant",
+   "+ AETHER-9 & Ship Drills",
+  }
+  local baseCd=(toolList[1] and toolList[1].cooldown) or 0.68
+  local initToolTier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,math.max(1,#toolList))
+  local initSuitTier=math.clamp(math.floor(tonumber(player:GetAttribute("SuitTier")) or 1),1,math.max(1,#suitList))
+  local selTool=math.min(initToolTier+1,#toolList)
+  local selSuit=math.min(initSuitTier+1,#suitList)
+
+  -- Tab 1: Pickaxes (I-IV) + Tier V hint + Inspector Card
+  local tHint=tile(pages[1],32,2,536,24,"Tier V Void Gear → Black Market (Obsidian Rift)",11,"ff6b8e","1c0a14",nil,.20,Enum.Font.GothamBold,6)
+  stroke(tHint,"ff3b6b",.48)
+  local toolCards={}
+  for i,tool in ipairs(toolList) do
+   local acc=tool.accent or TIER_COLORS[i] or ice
+   local card=tile(pages[1],32,32+(i-1)*53,536,48,"",12,ivory,glass,function()
+    selTool=i
+    if refreshMining then refreshMining() end
    end,.24,Enum.Font.GothamMedium,8)
    card:SetAttribute("DynamicStyle",true)
-   local cst=stroke(card,acc,.58)
-   local cbar=accent(card,0,6,3,58,acc,.18)
-   local vp=mkThumb(card,10,8,54,acc)
-   table.insert(mTabJobs[2],{vp=vp,itemType="suit",itemKey=tostring(i)})
-   local title=tile(card,72,9,322,25,"MK-"..i.."  •  "..sp.name,16,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   local cst=stroke(card,acc,.56)
+   local cbar=accent(card,0,6,3,36,acc,.16)
+   local vp=mkThumb(card,8,5,38,acc)
+   table.insert(mTabJobs[1],{vp=vp,itemType="tool",itemKey=tool.style})
+   local title=tile(card,54,5,332,20,"T"..(TIER_ROMAN[i] or i).."  •  "..tool.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
    title.TextXAlignment=Enum.TextXAlignment.Left title.TextTruncate=Enum.TextTruncate.AtEnd
-   local drainPct=math.round((1-(sp.drainMult or 1))*100)
-   local statLine=string.format("O2 %d • HP %d • -%d%% Drain • SPD %d",sp.maxO2 or 100,sp.maxHP or 100,drainPct,sp.walkSpeed or 14)
-   local stats=tile(card,72,38,322,22,statLine,11,ivory,nil,nil,nil,Enum.Font.GothamMedium)
-   stats.TextXAlignment=Enum.TextXAlignment.Left stats.TextTransparency=.16 stats.TextTruncate=Enum.TextTruncate.AtEnd
-   local tag=tile(card,402,16,122,38,"",12,gold,ink,nil,.18,Enum.Font.GothamBold,6)
-   tag.TextWrapped=true
-   local tst=stroke(tag,gold,.48)
+   local mult=baseCd/math.max(0.05,tool.cooldown or baseCd)
+   local stats=tile(card,54,25,332,17,string.format("Power %d–%d • %.1f× Speed • Reach %d • %s",tool.minYield,tool.maxYield,mult,tool.range or 16,tool.planets or TOOL_PLANETS[i] or ""),10,"b8d0dc",nil,nil,nil,Enum.Font.GothamMedium)
+   stats.TextXAlignment=Enum.TextXAlignment.Left stats.TextTruncate=Enum.TextTruncate.AtEnd
+   local tag=tile(card,396,10,128,28,"",11,gold,ink,nil,.16,Enum.Font.GothamBold,6)
+   local tst=stroke(tag,gold,.46)
+   toolCards[i]={card=card,stroke=cst,bar=cbar,title=title,tag=tag,tagStroke=tst,acc=acc,tool=tool}
+  end
+  local toolInspector=makeInspector(pages[1],32,250,536,170,gold,"091620",getCB)
+
+  -- Tab 2: Spacesuits (I-IV) + Tier V hint + Inspector Card
+  local sHint=tile(pages[2],32,2,536,24,"Tier V Void Gear → Black Market (Obsidian Rift)",11,"ff6b8e","1c0a14",nil,.20,Enum.Font.GothamBold,6)
+  stroke(sHint,"ff3b6b",.48)
+  local suitCards={}
+  for i,sp in ipairs(suitList) do
+   local acc=sp.accent or TIER_COLORS[i] or ice
+   local card=tile(pages[2],32,32+(i-1)*53,536,48,"",12,ivory,glass,function()
+    selSuit=i
+    if refreshMining then refreshMining() end
+   end,.24,Enum.Font.GothamMedium,8)
+   card:SetAttribute("DynamicStyle",true)
+   local cst=stroke(card,acc,.56)
+   local cbar=accent(card,0,6,3,36,acc,.16)
+   local vp=mkThumb(card,8,5,38,acc)
+   table.insert(mTabJobs[2],{vp=vp,itemType="suit",itemKey=tostring(i)})
+   local title=tile(card,54,5,332,20,"MK-"..(TIER_ROMAN[i] or i).."  •  "..sp.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   title.TextXAlignment=Enum.TextXAlignment.Left title.TextTruncate=Enum.TextTruncate.AtEnd
+   local drainPct=math.floor((1-(sp.drainMult or 1))*100+0.5)
+   local stats=tile(card,54,25,332,17,string.format("O2 %d • HP %d • -%d%% Drain • SPD %d",sp.maxO2 or 100,sp.maxHP or 100,drainPct,sp.walkSpeed or 14),10,"b8d0dc",nil,nil,nil,Enum.Font.GothamMedium)
+   stats.TextXAlignment=Enum.TextXAlignment.Left stats.TextTruncate=Enum.TextTruncate.AtEnd
+   local tag=tile(card,396,10,128,28,"",11,gold,ink,nil,.16,Enum.Font.GothamBold,6)
+   local tst=stroke(tag,gold,.46)
    suitCards[i]={card=card,stroke=cst,bar=cbar,title=title,tag=tag,tagStroke=tst,acc=acc,spec=sp}
   end
-  local upgradeSuitBtn=tile(pages[2],32,322,536,68,"",17,gold,"2b1e0a",function()
-   local cur=math.clamp(math.floor(tonumber(player:GetAttribute("SuitTier")) or 1),1,#suitList)
-   if cur<#suitList then remote:FireServer("UpgradeSuit") end
-  end,.16,Enum.Font.GothamBold,8)
-  upgradeSuitBtn:SetAttribute("DynamicStyle",true)
-  local upgSuitStroke=stroke(upgradeSuitBtn,gold,.22)
-  local upgSuitBar=accent(upgradeSuitBtn,0,8,4,52,gold,.10)
+  local suitInspector=makeInspector(pages[2],32,250,536,170,emerald,"091620",getCB)
 
-  -- Tab 3: Ship Parts with qty toggle + preserved entry.acc bar colors
-  local buyQty=1
-  local refreshMining
-  local pHdr=tile(pages[3],32,4,368,26,"BUY SHIP PARTS & DRILLS",12,ice,nil,nil,nil,Enum.Font.GothamBold)
-  pHdr.TextXAlignment=Enum.TextXAlignment.Left
-  mkQtyToggle(pages[3],412,4,function(q)
-   buyQty=q
-   if refreshMining then refreshMining() end
-  end)
-  local cbParts=getCB()
-  local extraSpecs={}
-  if cbParts and cbParts.blocks then
-   for _,spec in ipairs(cbParts.blocks) do
-    if spec.id>=143 and spec.id<=149 then table.insert(extraSpecs,spec) end
-   end
-   table.sort(extraSpecs,function(a,b) return a.id<b.id end)
-  end
-  local partsScroll=Instance.new("ScrollingFrame",pages[3])
-  partsScroll.Position=UDim2.fromOffset(28,36) partsScroll.Size=UDim2.fromOffset(548,362)
-  partsScroll.CanvasSize=UDim2.fromOffset(0,(#catalog.products+#extraSpecs)*68+10)
-  partsScroll.ScrollBarThickness=4 partsScroll.ScrollBarImageColor3=C(ice) partsScroll.ScrollBarImageTransparency=.4
-  partsScroll.BackgroundTransparency=1 partsScroll.BorderSizePixel=0
-  addScrollPadding(partsScroll,4)
-  local partRows={}
-  for i,item in ipairs(catalog.products or {}) do
-   local spec=cbParts and item[5] and cbParts.get(item[5]) or nil
-   local acc=(spec and spec.accent) or ice
-   local btn=tile(partsScroll,0,(i-1)*68,530,62,"",14,ivory,glass,function()
-    buyBlockQty(remote,item[5],item[5] and buyQty or 1,i)
-   end,.24,Enum.Font.GothamMedium,8)
-   btn:SetAttribute("DynamicStyle",true)
-   stroke(btn,acc,.52)
-   local bar=accent(btn,0,6,3,50,acc,.22)
-   local vp=mkThumb(btn,10,6,50,acc)
-   if item[5] then
-    table.insert(mTabJobs[3],{vp=vp,blockId=item[5]})
-   elseif item[3]=="Coffee" then
-    table.insert(mTabJobs[3],{vp=vp,itemType="commodity",itemKey="Coffee"})
-   else
-    table.insert(mTabJobs[3],{vp=vp,itemType="bot",itemKey="CompanionBots"})
-   end
-   local nameLbl=tile(btn,68,8,224,24,item[1],15,ivory,nil,nil,nil,Enum.Font.GothamBold)
-   nameLbl.TextXAlignment=Enum.TextXAlignment.Left nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   local descTxt=spec and descForBlock(cbParts,spec) or (item[3]=="Coffee" and "Classic coffee beans!" or "Cute helper droid!")
-   local descLbl=tile(btn,68,34,224,20,descTxt,11,"a8c2d0",nil,nil,nil,Enum.Font.GothamMedium)
-   descLbl.TextXAlignment=Enum.TextXAlignment.Left descLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   if spec then
-    local fpTxt,fpCol=footprintBadge(spec,cbParts)
-    local fp=tile(btn,296,21,54,20,fpTxt,10,fpCol,ink,nil,.14,Enum.Font.GothamBold,4)
-    stroke(fp,fpCol,.42)
-   end
-   local qtyLbl=tile(btn,354,0,54,62,"x0",13,ice,nil,nil,nil,Enum.Font.GothamBold)
-   qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
-   local pTxt,pSz=fmtCoinsBtn(item[2])
-   local priceLbl=tile(btn,414,13,106,36,pTxt,pSz,gold,"261d0f",nil,.16,Enum.Font.GothamBold,6)
-   priceLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   stroke(priceLbl,gold,.36)
-   partRows[i]={bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item=item,acc=acc}
-  end
-  local baseCount=#(catalog.products or {})
-  for j,spec in ipairs(extraSpecs) do
-   local rowIdx=baseCount+j
-   local acc=spec.accent or ice
-   local btn=tile(partsScroll,0,(rowIdx-1)*68,530,62,"",14,ivory,glass,function()
-    buyBlockQty(remote,spec.id,buyQty)
-   end,.24,Enum.Font.GothamMedium,8)
-   btn:SetAttribute("DynamicStyle",true)
-   stroke(btn,acc,.52)
-   local bar=accent(btn,0,6,3,50,acc,.22)
-   local vp=mkThumb(btn,10,6,50,acc)
-   table.insert(mTabJobs[3],{vp=vp,blockId=spec.id})
-   local nameLbl=tile(btn,68,8,224,24,spec.name,15,ivory,nil,nil,nil,Enum.Font.GothamBold)
-   nameLbl.TextXAlignment=Enum.TextXAlignment.Left nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   local descLbl=tile(btn,68,34,224,20,descForBlock(cbParts,spec),11,"a8c2d0",nil,nil,nil,Enum.Font.GothamMedium)
-   descLbl.TextXAlignment=Enum.TextXAlignment.Left descLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   local fpTxt,fpCol=footprintBadge(spec,cbParts)
-   local fp=tile(btn,296,21,54,20,fpTxt,10,fpCol,ink,nil,.14,Enum.Font.GothamBold,4)
-   stroke(fp,fpCol,.42)
-   local qtyLbl=tile(btn,354,0,54,62,"x0",13,ice,nil,nil,nil,Enum.Font.GothamBold)
-   qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
-   local pTxt,pSz=fmtCoinsBtn(spec.price)
-   local priceLbl=tile(btn,414,13,106,36,pTxt,pSz,gold,"261d0f",nil,.16,Enum.Font.GothamBold,6)
-   priceLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   stroke(priceLbl,gold,.36)
-   partRows[rowIdx]={bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item={spec.name,spec.price,"Stock"..spec.id,spec.max or 9999,spec.id,spec.requiresTool},acc=acc}
-  end
-
-  -- Tab 4: Sell Market (atomic SellAll + dynamic Titan bonus)
+  -- Tab 3: Sell Cargo
   local _,titanPct=getTitanPct(catalog)
-  local sellAllMarketBtn=tile(pages[4],32,2,536,44,"SELL ALL COFFEE & ORE",16,emerald,"0b291c",function()
+  local sellAllMarketBtn=tile(pages[3],32,2,536,44,"SELL ALL COFFEE & ORE",16,emerald,"0b291c",function()
    remote:FireServer("SellAll")
   end,.12,Enum.Font.GothamBold,6)
   sellAllMarketBtn:SetAttribute("DynamicStyle",true)
   local samSt=stroke(sellAllMarketBtn,emerald,.18)
   samSt.Thickness=1.6
   accent(sellAllMarketBtn,0,4,4,36,emerald,.08)
-
-  local titanBanner=tile(pages[4],32,52,536,28,string.format("★ +%d%% TITAN BONUS ACTIVE",titanPct),12,gold,"261d0a",nil,.18,Enum.Font.GothamBold,2)
+  local titanBanner=tile(pages[3],32,52,536,28,string.format("★ +%d%% TITAN BONUS ACTIVE",titanPct),12,gold,"261d0a",nil,.18,Enum.Font.GothamBold,2)
   stroke(titanBanner,gold,.32)
   accent(titanBanner,0,2,3,24,gold,.08)
   titanBanner.Visible=false
-  local refreshMarket,marketScroll,mktJobs=buildMarketRows(ctx,pages[4],28,52,548,346,1,0)
-  mTabJobs[4]=mktJobs
+  local refreshMarket,marketScroll,mktJobs=buildMarketRows(ctx,pages[3],28,52,548,364,1,0)
+  mTabJobs[3]=mktJobs
 
   refreshMining=function()
-   local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
-   local suitTier=math.clamp(math.floor(tonumber(player:GetAttribute("SuitTier")) or 1),1,#suitList)
+   local rawTool=math.floor(tonumber(player:GetAttribute("ToolTier")) or 1)
+   local rawSuit=math.floor(tonumber(player:GetAttribute("SuitTier")) or 1)
+   local tier=math.clamp(rawTool,1,math.max(1,#toolList))
+   local suitTier=math.clamp(rawSuit,1,math.max(1,#suitList))
    local credits=player:GetAttribute("Credits") or 0
-   for i,entry in ipairs(suitCards) do
-    local eq=i==suitTier
-    local owned=i<suitTier
-    local isNext=i==suitTier+1
-    entry.card.BackgroundColor3=C(eq and hover or (isNext and "1c2214" or glass))
-    entry.card.BackgroundTransparency=eq and .16 or (isNext and .18 or .38)
-    entry.stroke.Color=C(eq and gold or owned and emerald or (isNext and gold or entry.acc))
-    entry.stroke.Transparency=eq and .18 or (isNext and .20 or (owned and .48 or .72))
-    entry.bar.BackgroundColor3=C(eq and gold or owned and emerald or entry.acc)
-    entry.title.TextColor3=C(eq and gold or owned and ivory or (isNext and gold or "cfd8e3"))
-    if eq then
-     entry.tag.Text="EQUIPPED" entry.tag.TextSize=12 entry.tag.TextColor3=C(gold) entry.tagStroke.Color=C(gold)
-    elseif owned then
-     entry.tag.Text="OWNED" entry.tag.TextSize=12 entry.tag.TextColor3=C(emerald) entry.tagStroke.Color=C(emerald)
-    elseif isNext then
-     local canAfford=credits>=entry.spec.price
-     entry.tag.Text="UPGRADE NOW\n"..entry.spec.price.." SC" entry.tag.TextSize=10
-     entry.tag.TextColor3=C(canAfford and gold or amber) entry.tagStroke.Color=C(canAfford and gold or amber)
-    else
-     entry.tag.Text=entry.spec.price.." SC" entry.tag.TextSize=11
-     entry.tag.TextColor3=C(credits>=entry.spec.price and ice or amber) entry.tagStroke.Color=C(credits>=entry.spec.price and ice or amber)
-    end
-   end
-   if suitTier<#suitList then
-    local nxt=suitList[suitTier+1]
-    local canAfford=credits>=nxt.price
-    upgradeSuitBtn.Text=string.format("UPGRADE SUIT — %d SC  (O2 %d • HP %d)",nxt.price,nxt.maxO2 or 100,nxt.maxHP or 100)
-    upgradeSuitBtn.TextColor3=C(canAfford and gold or ivory)
-    upgradeSuitBtn.TextTransparency=canAfford and 0 or .28
-    upgSuitStroke.Color=C(canAfford and gold or ice) upgSuitStroke.Transparency=canAfford and .22 or .68
-    upgSuitBar.BackgroundColor3=C(canAfford and gold or ice)
-   else
-    upgradeSuitBtn.Text="MAX EXO-SUIT UNLOCKED  •  350 O2 / 220 HP"
-    upgradeSuitBtn.TextColor3=C(emerald)
-    upgradeSuitBtn.TextTransparency=0
-    upgSuitStroke.Color=C(emerald) upgSuitStroke.Transparency=.32
-    upgSuitBar.BackgroundColor3=C(emerald)
-   end
+
    for i,entry in ipairs(toolCards) do
-    local eq=i==tier
-    local owned=i<tier
-    local isNext=i==tier+1
-    entry.card.BackgroundColor3=C(eq and hover or (isNext and "1c2214" or glass))
-    entry.card.BackgroundTransparency=eq and .16 or (isNext and .18 or .38)
-    entry.stroke.Color=C(eq and gold or owned and emerald or (isNext and gold or entry.acc))
-    entry.stroke.Transparency=eq and .18 or (isNext and .20 or (owned and .48 or .72))
-    entry.bar.BackgroundColor3=C(eq and gold or owned and emerald or entry.acc)
-    entry.title.TextColor3=C(eq and gold or owned and ivory or (isNext and gold or "cfd8e3"))
+    local eq=(rawTool==i)
+    local owned=(rawTool>i)
+    local isNext=(rawTool==i-1)
+    local isSel=(selTool==i)
+    entry.card.BackgroundColor3=C(isSel and hover or (eq and "122634" or glass))
+    entry.card.BackgroundTransparency=isSel and .08 or .28
+    entry.stroke.Color=C(isSel and gold or (eq and emerald or (isNext and gold or entry.acc)))
+    entry.stroke.Transparency=isSel and .10 or (eq and .26 or .64)
+    entry.bar.BackgroundColor3=C(isSel and gold or (eq and emerald or entry.acc))
+    entry.title.TextColor3=C(isSel and gold or (eq and emerald or ivory))
     if eq then
-     entry.tag.Text="EQUIPPED"
-     entry.tag.TextSize=12
-     entry.tag.TextColor3=C(gold)
-     entry.tagStroke.Color=C(gold)
+     entry.tag.Text="EQUIPPED" entry.tag.TextColor3=C(gold) entry.tagStroke.Color=C(gold)
     elseif owned then
-     entry.tag.Text="OWNED"
-     entry.tag.TextSize=12
-     entry.tag.TextColor3=C(emerald)
-     entry.tagStroke.Color=C(emerald)
+     entry.tag.Text="OWNED" entry.tag.TextColor3=C(emerald) entry.tagStroke.Color=C(emerald)
     elseif isNext then
-     local canAfford=credits>=entry.tool.price
-     entry.tag.Text="UPGRADE NOW\n"..entry.tool.price.." SC"
-     entry.tag.TextSize=10
-     entry.tag.TextColor3=C(canAfford and gold or amber)
-     entry.tagStroke.Color=C(canAfford and gold or amber)
+     entry.tag.Text=fmtSC(entry.tool.price).." SC" entry.tag.TextColor3=C(credits>=entry.tool.price and gold or amber) entry.tagStroke.Color=C(credits>=entry.tool.price and gold or amber)
     else
-     entry.tag.Text=entry.tool.price.." SC"
-     entry.tag.TextSize=11
-     entry.tag.TextColor3=C(credits>=entry.tool.price and ice or amber)
-     entry.tagStroke.Color=C(credits>=entry.tool.price and ice or amber)
+     entry.tag.Text=fmtSC(entry.tool.price).." SC" entry.tag.TextColor3=C("a8b8c6") entry.tagStroke.Color=C("4a5e6c")
     end
    end
-   if tier<#catalog.handTools then
-    local nxt=catalog.handTools[tier+1]
-    local canAfford=credits>=nxt.price
-    upgradeBtn.Text=string.format("UPGRADE NOW — %d SC",nxt.price)
-    upgradeBtn.TextColor3=C(canAfford and gold or ivory)
-    upgradeBtn.TextTransparency=canAfford and 0 or .28
-    upgStroke.Color=C(canAfford and gold or ice) upgStroke.Transparency=canAfford and .22 or .68
-    upgBar.BackgroundColor3=C(canAfford and gold or ice)
-   else
-    upgradeBtn.Text="MAX TOOL UNLOCKED  •  SHIP DRILL READY"
-    upgradeBtn.TextColor3=C(emerald)
-    upgradeBtn.TextTransparency=0
-    upgStroke.Color=C(emerald) upgStroke.Transparency=.32
-    upgBar.BackgroundColor3=C(emerald)
+   local tSpec=toolList[selTool]
+   if tSpec then
+    local mult=baseCd/math.max(0.05,tSpec.cooldown or baseCd)
+    local pHint=tSpec.planets or TOOL_PLANETS[selTool] or "Aster, NOVA-9, JAVA-7"
+    local isEq=(rawTool==selTool)
+    local isOwned=(rawTool>selTool)
+    local isNext=(rawTool==selTool-1)
+    local canAfford=credits>=(tSpec.price or 0)
+    local statTxt=string.format("Power: %d–%d  •  Speed: %.1f×  •  Reach: %d studs\nPlanets: %s%s",tSpec.minYield or 1,tSpec.maxYield or 1,mult,tSpec.range or 16,pHint,tSpec.unlocksShipDrill and "  •  Unlocks Ship Drills" or "")
+    toolInspector.setData({
+     previewKey="item:tool:"..tostring(tSpec.style),
+     itemType="tool",
+     itemKey=tSpec.style,
+     badge="TIER "..(TIER_ROMAN[selTool] or selTool),
+     badgeW=84,
+     badgeCol=tSpec.accent or TIER_COLORS[selTool] or ice,
+     meta="PICKAXE",
+     title=tSpec.name,
+     stats=statTxt,
+     owned=isEq and "EQUIPPED" or (isOwned and "OWNED" or (rawTool>=5 and "VOID OWNED" or ("Current: T"..rawTool))),
+     ownedCol=(isEq or isOwned or rawTool>=5) and emerald or ice,
+     price=(tSpec.price or 0)==0 and "FREE" or (fmtSC(tSpec.price).." SC"),
+     priceCol=canAfford and gold or amber,
+     btnText=isEq and "EQUIPPED" or (isOwned and "OWNED" or (isNext and string.format("UPGRADE NOW — %s SC",fmtSC(tSpec.price)) or ("LOCKED — NEED TIER "..(selTool-1)))),
+     btnCol=isEq and gold or (isOwned and emerald or (isNext and (canAfford and gold or ivory) or amber)),
+     btnBg=isEq and "1d2618" or (isOwned and "0d2f1e" or (isNext and (canAfford and "2b1e0a" or "211818") or "1b1714")),
+     btnStroke=isEq and gold or (isOwned and emerald or (isNext and (canAfford and gold or amber) or "685842")),
+     onBuy=isNext and function() remote:FireServer("UpgradeTool") end or nil,
+    })
    end
-   for _,entry in ipairs(partRows) do
-    local item=entry.item
-    local qty=player:GetAttribute(item[3]) or 0
-    local locked=item[6]~=nil and tier<item[6]
-    local mult=item[5] and buyQty or 1
-    local cost=item[2]*mult
-    entry.qty.Text="x"..qty
-    entry.qty.TextColor3=C(qty>0 and emerald or ice)
-    if locked then
-     entry.bar.BackgroundColor3=C(amber)
-     entry.name.TextColor3=C("a8b4c0")
-     entry.price.Text="NEED T"..item[6]
-     entry.price.TextSize=11
-     entry.price.TextColor3=C(amber)
+
+   for i,entry in ipairs(suitCards) do
+    local eq=(rawSuit==i)
+    local owned=(rawSuit>i)
+    local isNext=(rawSuit==i-1)
+    local isSel=(selSuit==i)
+    entry.card.BackgroundColor3=C(isSel and hover or (eq and "122634" or glass))
+    entry.card.BackgroundTransparency=isSel and .08 or .28
+    entry.stroke.Color=C(isSel and gold or (eq and emerald or (isNext and gold or entry.acc)))
+    entry.stroke.Transparency=isSel and .10 or (eq and .26 or .64)
+    entry.bar.BackgroundColor3=C(isSel and gold or (eq and emerald or entry.acc))
+    entry.title.TextColor3=C(isSel and gold or (eq and emerald or ivory))
+    if eq then
+     entry.tag.Text="EQUIPPED" entry.tag.TextColor3=C(gold) entry.tagStroke.Color=C(gold)
+    elseif owned then
+     entry.tag.Text="OWNED" entry.tag.TextColor3=C(emerald) entry.tagStroke.Color=C(emerald)
+    elseif isNext then
+     entry.tag.Text=fmtSC(entry.spec.price).." SC" entry.tag.TextColor3=C(credits>=entry.spec.price and gold or amber) entry.tagStroke.Color=C(credits>=entry.spec.price and gold or amber)
     else
-     entry.bar.BackgroundColor3=C(entry.acc or ice)
-     entry.name.TextColor3=C(ivory)
-     local pTxt,pSz=fmtCoinsBtn(cost)
-     entry.price.Text=item[5] and pTxt or (item[2].." SC (×1)")
-     entry.price.TextSize=item[5] and pSz or 10
-     entry.price.TextColor3=C(credits>=cost and gold or "b8a48c")
+     entry.tag.Text=fmtSC(entry.spec.price).." SC" entry.tag.TextColor3=C("a8b8c6") entry.tagStroke.Color=C("4a5e6c")
     end
    end
+   local sSpec=suitList[selSuit]
+   if sSpec then
+    local drainPct=math.floor((1-(sSpec.drainMult or 1))*100+0.5)
+    local isEq=(rawSuit==selSuit)
+    local isOwned=(rawSuit>selSuit)
+    local isNext=(rawSuit==selSuit-1)
+    local canAfford=credits>=(sSpec.price or 0)
+    local walkSpd=sSpec.walkSpeed or 14
+    local sprintSpd=sSpec.sprintSpeed or math.floor(walkSpd*1.5)
+    local statTxt=string.format("Max O2: %d  •  Max HP: %d  •  Drain: -%d%%  •  Refill: %.2f×\nWalk Speed: %d  •  Sprint Speed: %d",sSpec.maxO2 or 100,sSpec.maxHP or 100,drainPct,sSpec.refillMult or 1.0,walkSpd,sprintSpd)
+    suitInspector.setData({
+     previewKey="item:suit:"..tostring(selSuit),
+     itemType="suit",
+     itemKey=tostring(selSuit),
+     badge="TIER "..(TIER_ROMAN[selSuit] or selSuit),
+     badgeW=84,
+     badgeCol=sSpec.accent or TIER_COLORS[selSuit] or emerald,
+     meta="SPACESUIT",
+     title=sSpec.name,
+     stats=statTxt,
+     owned=isEq and "EQUIPPED" or (isOwned and "OWNED" or (rawSuit>=5 and "VOID OWNED" or ("Current: MK-"..rawSuit))),
+     ownedCol=(isEq or isOwned or rawSuit>=5) and emerald or ice,
+     price=(sSpec.price or 0)==0 and "FREE" or (fmtSC(sSpec.price).." SC"),
+     priceCol=canAfford and gold or amber,
+     btnText=isEq and "EQUIPPED" or (isOwned and "OWNED" or (isNext and string.format("UPGRADE NOW — %s SC",fmtSC(sSpec.price)) or ("LOCKED — NEED TIER "..(selSuit-1)))),
+     btnCol=isEq and gold or (isOwned and emerald or (isNext and (canAfford and gold or ivory) or amber)),
+     btnBg=isEq and "1d2618" or (isOwned and "0d2f1e" or (isNext and (canAfford and "2b1e0a" or "211818") or "1b1714")),
+     btnStroke=isEq and gold or (isOwned and emerald or (isNext and (canAfford and gold or amber) or "685842")),
+     onBuy=isNext and function() remote:FireServer("UpgradeSuit") end or nil,
+    })
+   end
+
    local totalVal,titanOn=refreshMarket()
    titanBanner.Visible=titanOn
-   sellAllMarketBtn.Text=totalVal>0 and string.format("SELL ALL COFFEE & ORE (+%d Space Credits)",totalVal) or "SELL ALL COFFEE & ORE"
+   sellAllMarketBtn.Text=totalVal>0 and string.format("SELL ALL COFFEE & ORE (+%s Space Credits)",fmtSC(totalVal)) or "SELL ALL COFFEE & ORE"
    if titanOn then
     marketScroll.Position=UDim2.fromOffset(28,84)
-    marketScroll.Size=UDim2.fromOffset(548,314)
+    marketScroll.Size=UDim2.fromOffset(548,332)
    else
     marketScroll.Position=UDim2.fromOffset(28,52)
-    marketScroll.Size=UDim2.fromOffset(548,346)
+    marketScroll.Size=UDim2.fromOffset(548,364)
    end
   end
   ctx.setExtraRefresh(refreshMining)
-  refreshMining()
   setTab(1)
  end
 
  local function buildParts(ctx)
   local s,remote,catalog=ctx.s,ctx.remote,ctx.catalog
   local buyQty=1
+  local activeTier=0 -- 0 = ALL, 1..4 = Tier I..IV
   local refreshParts
-  local pHdr=tile(s,32,144,368,26,"STARTER PIPES, DRILLS & SHIP PARTS",12,ice,nil,nil,nil,Enum.Font.GothamBold)
-  pHdr.TextXAlignment=Enum.TextXAlignment.Left
-  mkQtyToggle(s,412,144,function(q)
+  local tierBtns={}
+  local tierLabels={"ALL","I","II","III","IV"}
+  for i,lbl in ipairs(tierLabels) do
+   local tVal=i-1
+   local tCol=tVal==0 and ice or TIER_COLORS[tVal]
+   local btn=tile(s,32+(i-1)*58,142,54,28,lbl,11,ivory,glass,function()
+    activeTier=tVal
+    if refreshParts then refreshParts() end
+   end,.38,Enum.Font.GothamBold,6)
+   btn:SetAttribute("DynamicStyle",true)
+   tierBtns[i]={btn=btn,tVal=tVal,col=tCol}
+  end
+  local countLbl=tile(s,326,142,82,28,"",10,ice,nil,nil,nil,Enum.Font.GothamBold)
+  countLbl.TextTruncate=Enum.TextTruncate.AtEnd
+  mkQtyToggle(s,412,143,function(q)
    buyQty=q
    if refreshParts then refreshParts() end
   end)
+
   local cbParts=getCB()
-  local seenIds={}
-  for _,item in ipairs(catalog.products or {}) do
-   if item[5] then seenIds[item[5]]=true end
-  end
-  local extraSpecs={}
-  if cbParts and cbParts.get then
-   for _,id in ipairs(EXPANDED_PARTS_IDS) do
-    if not seenIds[id] then
-     local sp=cbParts.get(id)
-     if sp then table.insert(extraSpecs,sp) seenIds[id]=true end
-    end
+  local allSpecs={}
+  if cbParts and cbParts.blocks then
+   for _,spec in ipairs(cbParts.blocks) do
+    if isStandardBlock(spec) then table.insert(allSpecs,spec) end
    end
+   table.sort(allSpecs,function(a,b)
+    local ta,tb=getSpecTier(a),getSpecTier(b)
+    if ta~=tb then return ta<tb end
+    local pa,pb=a.price or 0,b.price or 0
+    if pa~=pb then return pa<pb end
+    return a.id<b.id
+   end)
   end
+  local selectedSpec=allSpecs[1]
   local partsScroll=Instance.new("ScrollingFrame",s)
-  partsScroll.Position=UDim2.fromOffset(28,176) partsScroll.Size=UDim2.fromOffset(548,412)
-  partsScroll.CanvasSize=UDim2.fromOffset(0,(#(catalog.products or {})+#extraSpecs)*68+10)
-  partsScroll.ScrollBarThickness=4 partsScroll.ScrollBarImageColor3=C(ice) partsScroll.ScrollBarImageTransparency=.4
+  partsScroll.Position=UDim2.fromOffset(28,176) partsScroll.Size=UDim2.fromOffset(548,258)
+  partsScroll.ScrollBarThickness=4 partsScroll.ScrollBarImageColor3=C(ice) partsScroll.ScrollBarImageTransparency=.35
   partsScroll.BackgroundTransparency=1 partsScroll.BorderSizePixel=0
   addScrollPadding(partsScroll,4)
+  local listL=Instance.new("UIListLayout",partsScroll)
+  listL.SortOrder=Enum.SortOrder.LayoutOrder
+  listL.Padding=UDim.new(0,5)
+  local inspector=makeInspector(s,32,440,536,174,ice,"091620",getCB)
+
   local partRows,ptJobs={},{}
-  for i,item in ipairs(catalog.products or {}) do
-   local spec=cbParts and item[5] and cbParts.get(item[5]) or nil
-   local acc=(spec and spec.accent) or ice
-   local btn=tile(partsScroll,0,(i-1)*68,530,62,"",14,ivory,glass,function()
-    buyBlockQty(remote,item[5],item[5] and buyQty or 1,i)
+  for idx,spec in ipairs(allSpecs) do
+   local tNum=getSpecTier(spec)
+   local tCol=TIER_COLORS[tNum] or ice
+   local acc=spec.accent or tCol
+   local btn=tile(partsScroll,0,0,530,54,"",12,ivory,glass,function()
+    selectedSpec=spec
+    if refreshParts then refreshParts() end
    end,.24,Enum.Font.GothamMedium,8)
    btn:SetAttribute("DynamicStyle",true)
-   stroke(btn,acc,.52)
-   local bar=accent(btn,0,6,3,50,acc,.22)
-   local vp=mkThumb(btn,10,6,50,acc)
-   if item[5] then
-    table.insert(ptJobs,{vp=vp,blockId=item[5]})
-   elseif item[3]=="Coffee" then
-    table.insert(ptJobs,{vp=vp,itemType="commodity",itemKey="Coffee"})
-   else
-    table.insert(ptJobs,{vp=vp,itemType="bot",itemKey="CompanionBots"})
-   end
-   local nameLbl=tile(btn,68,8,224,24,item[1],15,ivory,nil,nil,nil,Enum.Font.GothamBold)
-   nameLbl.TextXAlignment=Enum.TextXAlignment.Left nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   local descTxt=spec and descForBlock(cbParts,spec) or (item[3]=="Coffee" and "Classic coffee beans!" or "Cute helper droid!")
-   local descLbl=tile(btn,68,34,224,20,descTxt,11,"a8c2d0",nil,nil,nil,Enum.Font.GothamMedium)
-   descLbl.TextXAlignment=Enum.TextXAlignment.Left descLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   if spec then
-    local fpTxt,fpCol=footprintBadge(spec,cbParts)
-    local fp=tile(btn,296,21,54,20,fpTxt,10,fpCol,ink,nil,.14,Enum.Font.GothamBold,4)
-    stroke(fp,fpCol,.42)
-   end
-   local qtyLbl=tile(btn,354,0,54,62,"x0",13,ice,nil,nil,nil,Enum.Font.GothamBold)
-   qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
-   local pTxt,pSz=fmtCoinsBtn(item[2])
-   local priceLbl=tile(btn,414,13,106,36,pTxt,pSz,gold,"261d0f",nil,.16,Enum.Font.GothamBold,6)
-   priceLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   stroke(priceLbl,gold,.36)
-   partRows[i]={bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item=item,acc=acc}
-  end
-  local baseCount=#(catalog.products or {})
-  for j,spec in ipairs(extraSpecs) do
-   local rowIdx=baseCount+j
-   local acc=spec.accent or ice
-   local btn=tile(partsScroll,0,(rowIdx-1)*68,530,62,"",14,ivory,glass,function()
-    buyBlockQty(remote,spec.id,buyQty)
-   end,.24,Enum.Font.GothamMedium,8)
-   btn:SetAttribute("DynamicStyle",true)
-   stroke(btn,acc,.52)
-   local bar=accent(btn,0,6,3,50,acc,.22)
-   local vp=mkThumb(btn,10,6,50,acc)
+   btn.LayoutOrder=idx
+   local rSt=stroke(btn,acc,.52)
+   local bar=accent(btn,0,6,3,42,acc,.18)
+   local vp=mkThumb(btn,8,5,44,acc)
    table.insert(ptJobs,{vp=vp,blockId=spec.id})
-   local nameLbl=tile(btn,68,8,224,24,spec.name,15,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   local nameLbl=tile(btn,60,6,226,22,spec.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
    nameLbl.TextXAlignment=Enum.TextXAlignment.Left nameLbl.TextTruncate=Enum.TextTruncate.AtEnd
-   local descLbl=tile(btn,68,34,224,20,descForBlock(cbParts,spec),11,"a8c2d0",nil,nil,nil,Enum.Font.GothamMedium)
+   local descLbl=tile(btn,60,28,226,18,fmtMass(cbParts,spec).."  •  "..descForBlock(cbParts,spec),10,"a8c2d0",nil,nil,nil,Enum.Font.GothamMedium)
    descLbl.TextXAlignment=Enum.TextXAlignment.Left descLbl.TextTruncate=Enum.TextTruncate.AtEnd
+   local tBadge=tile(btn,290,7,48,18,"T"..(TIER_ROMAN[tNum] or tNum),10,tCol,ink,nil,.14,Enum.Font.GothamBold,4)
+   stroke(tBadge,tCol,.42)
    local fpTxt,fpCol=footprintBadge(spec,cbParts)
-   local fp=tile(btn,296,21,54,20,fpTxt,10,fpCol,ink,nil,.14,Enum.Font.GothamBold,4)
+   local fp=tile(btn,290,29,48,18,fpTxt,9,fpCol,ink,nil,.14,Enum.Font.GothamBold,4)
    stroke(fp,fpCol,.42)
-   local qtyLbl=tile(btn,354,0,54,62,"x0",13,ice,nil,nil,nil,Enum.Font.GothamBold)
+   local qtyLbl=tile(btn,344,0,62,54,"x0",12,ice,nil,nil,nil,Enum.Font.GothamBold)
    qtyLbl.TextXAlignment=Enum.TextXAlignment.Right
    local pTxt,pSz=fmtCoinsBtn(spec.price)
-   local priceLbl=tile(btn,414,13,106,36,pTxt,pSz,gold,"261d0f",nil,.16,Enum.Font.GothamBold,6)
+   local priceLbl=tile(btn,412,11,108,32,pTxt,pSz,gold,"261d0f",nil,.16,Enum.Font.GothamBold,6)
    priceLbl.TextTruncate=Enum.TextTruncate.AtEnd
    stroke(priceLbl,gold,.36)
-   partRows[rowIdx]={bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,item={spec.name,spec.price,"Stock"..spec.id,spec.max or 9999,spec.id,spec.requiresTool},acc=acc}
+   partRows[idx]={row=btn,stroke=rSt,bar=bar,name=nameLbl,qty=qtyLbl,price=priceLbl,spec=spec,tier=tNum,acc=acc}
   end
   ctx.queuePreviews(ptJobs,ctx.bumpGen())
-  local kioskNote=tile(s,28,592,544,22,"More decor & furniture at Self-Order Kiosks!",12,sakura,nil,nil,nil,Enum.Font.GothamMedium)
-  kioskNote.TextTransparency=.20
+
   refreshParts=function()
-   local tier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
+   local toolTier=math.clamp(math.floor(tonumber(player:GetAttribute("ToolTier")) or 1),1,#catalog.handTools)
    local credits=player:GetAttribute("Credits") or 0
+   for _,tb in ipairs(tierBtns) do
+    local on=(activeTier==tb.tVal)
+    tb.btn.TextColor3=C(on and gold or ivory)
+    tb.btn.BackgroundColor3=C(on and hover or glass)
+    tb.btn.BackgroundTransparency=on and .10 or .40
+    stroke(tb.btn,on and tb.col or ice,on and .16 or .72)
+   end
+   local shown=0
    for _,entry in ipairs(partRows) do
-    local item=entry.item
-    local qty=player:GetAttribute(item[3]) or 0
-    local locked=item[6]~=nil and tier<item[6]
-    local mult=item[5] and buyQty or 1
-    local cost=item[2]*mult
+    local spec=entry.spec
+    local vis=(activeTier==0) or (entry.tier==activeTier)
+    entry.row.Visible=vis
+    if vis then shown+=1 end
+    local isSel=selectedSpec and selectedSpec.id==spec.id
+    local qty=player:GetAttribute("Stock"..spec.id) or 0
+    local locked=spec.requiresTool~=nil and toolTier<spec.requiresTool
+    local cost=(spec.price or 0)*buyQty
+    entry.row.BackgroundColor3=C(isSel and hover or glass)
+    entry.row.BackgroundTransparency=isSel and .08 or .24
+    entry.stroke.Color=C(isSel and gold or entry.acc)
+    entry.stroke.Transparency=isSel and .10 or .54
     entry.qty.Text="x"..qty
     entry.qty.TextColor3=C(qty>0 and emerald or ice)
     if locked then
      entry.bar.BackgroundColor3=C(amber)
      entry.name.TextColor3=C("a8b4c0")
-     entry.price.Text="NEED T"..item[6]
-     entry.price.TextSize=11
+     entry.price.Text="NEED T"..spec.requiresTool
+     entry.price.TextSize=10
      entry.price.TextColor3=C(amber)
     else
-     entry.bar.BackgroundColor3=C(entry.acc or ice)
-     entry.name.TextColor3=C(ivory)
+     entry.bar.BackgroundColor3=C(isSel and gold or entry.acc)
+     entry.name.TextColor3=C(isSel and gold or ivory)
      local pTxt,pSz=fmtCoinsBtn(cost)
-     entry.price.Text=item[5] and pTxt or (item[2].." SC (×1)")
-     entry.price.TextSize=item[5] and pSz or 10
+     entry.price.Text=pTxt
+     entry.price.TextSize=pSz
      entry.price.TextColor3=C(credits>=cost and gold or "b8a48c")
     end
+   end
+   partsScroll.CanvasSize=UDim2.fromOffset(0,shown*59+10)
+   countLbl.Text=shown.." PARTS"
+   if selectedSpec then
+    local sp=selectedSpec
+    local tNum=getSpecTier(sp)
+    local tCol=TIER_COLORS[tNum] or ice
+    local fpTxt=footprintBadge(sp,cbParts)
+    local owned=player:GetAttribute("Stock"..sp.id) or 0
+    local locked=sp.requiresTool~=nil and toolTier<sp.requiresTool
+    local cost=(sp.price or 0)*buyQty
+    local canBuy=(not locked) and credits>=cost
+    inspector.setData({
+     previewKey="block:"..sp.id,
+     blockId=sp.id,
+     badge="TIER "..(TIER_ROMAN[tNum] or tNum),
+     badgeW=84,
+     badgeCol=tCol,
+     meta="#"..sp.id.."  •  "..fpTxt.."  •  "..fmtMass(cbParts,sp),
+     title=sp.name,
+     stats=statsTextForBlock(cbParts,sp),
+     owned="Owned: x"..owned,
+     ownedCol=owned>0 and emerald or ice,
+     price=fmtSC(cost).." SC",
+     priceCol=canBuy and gold or amber,
+     btnText=locked and ("LOCKED — NEED TIER "..sp.requiresTool.." TOOL") or string.format("BUY NOW (×%d) — %s SC",buyQty,fmtSC(cost)),
+     btnCol=locked and amber or (canBuy and emerald or ivory),
+     btnBg=locked and "221810" or (canBuy and "0d2f1e" or "1b1718"),
+     btnStroke=locked and amber or (canBuy and emerald or amber),
+     onBuy=(not locked) and function() buyBlockQty(remote,sp.id,buyQty) end or nil,
+    })
+   else
+    inspector.setData({
+     badge="PARTS SHOP",
+     badgeCol=ice,
+     title="No parts loaded",
+     stats="Tier I–IV ship parts catalog unavailable.",
+     btnText="UNAVAILABLE",
+     onBuy=nil,
+    })
    end
   end
   ctx.setExtraRefresh(refreshParts)
@@ -2621,6 +3198,7 @@ return function(signal,life,freeze,canResume)
   local state={part=part,gui=g,lift=lift,start=cam.CFrame,focus=cam.Focus,fov=cam.FieldOfView,
    kind=cam.CameraType,mode=player.CameraMode,icon=input.MouseIconEnabled,behavior=input.MouseBehavior,t=0}
   session=state
+  hideAllPlayersLocal()
   idle[part].Enabled=false
   local number=player:GetAttribute("Suite") or "—"
   if landing then
@@ -2828,6 +3406,7 @@ return function(signal,life,freeze,canResume)
    cam.CFrame=state.start:Lerp(F(center+normal*d,center),t)
    cam.Focus=F(center) cam.FieldOfView=state.fov+(48-state.fov)*t
    input.MouseBehavior=Enum.MouseBehavior.Default
+   enforceHiddenPlayers()
    g.AlwaysOnTop=t>.97
   end)
  end
