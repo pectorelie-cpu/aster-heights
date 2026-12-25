@@ -53,11 +53,11 @@ local OS=(function()
 ${load('OrbitalStation')}
 end)()
 
--- 1. Verify exact 149 unique blocks across 8 categories (incl. Pipes 101..105, Decor 106..115, Storage 116..121, Interior/Bath/Plants 122..140, Drop-Down Ramps 141..142, Drills 143..147, High-Speed Thrusters 148..149)
+-- 1. Verify exact 155 unique blocks across 8 categories (incl. Pipes 101..105, Decor 106..115, Storage 116..121, Interior/Bath/Plants 122..140, Drop-Down Ramps 141..142, Drills 143..147, High-Speed Thrusters 148..149, Black Market 150..155)
 assert(#CB.categories==8,"expected 8 categories")
-assert(#CB.blocks==149,"expected EXACTLY 149 blocks, got "..#CB.blocks)
+assert(#CB.blocks==155,"expected EXACTLY 155 blocks, got "..#CB.blocks)
 local seenCats={}
-for i=1,149 do
+for i=1,155 do
  local sp=CB.get(i)
  assert(sp and sp.id==i and type(sp.name)=="string" and sp.price>0,"invalid block "..i)
  assert(type(CB.mass(i))=="number" and CB.mass(i)>0,"block "..i.." must have strictly positive CB.mass")
@@ -67,8 +67,9 @@ for i=1,149 do
 end
 assert(type(CB.renderPreview)=="function" and type(CB.renderItemPreview)=="function" and type(CB.friendlyDesc)=="function","CB universal preview helpers missing")
 assert(CB.ENGINE_PIPE_MIN_BLOCKS==6 and CB.get(41).conveyor==true and CB.get(77).conveyor==true,"CB pipe threshold or 41/77 conveyor flags missing")
-assert(origins.coffeeGrades[2].sellPerKg==120 and origins.coffeeGrades[6].sellPerKg==220,"slower coffeeGrades sellPerKg mismatch")
--- Verify all 149 blocks conveyorPort grid-cell center alignment
+assert(origins.coffeeGrades[2].sellPerKg==85 and origins.coffeeGrades[6].sellPerKg==155,"harder coffeeGrades sellPerKg mismatch")
+assert(#origins.coffeeGrades==20 and #origins.planets==5 and origins.blackMarket.bonus==1.65,"5 planets / 20 coffee grades / Black Market +65% mismatch")
+-- Verify all 155 blocks conveyorPort grid-cell center alignment
 do
  local portCount,badPorts=0,0
  local convPortCounts={}
@@ -79,7 +80,7 @@ do
   for _,c in list do if math.abs(val-c)<=0.001 then return true end end
   return false
  end
- for i=1,149 do
+ for i=1,155 do
   local sp=CB.get(i)
   convPortCounts[i]=0
   CB.sculpt(i,0,0,0,0,function() return Instance.new("Part") end,{
@@ -108,8 +109,8 @@ end
 -- Verify engine maxSpeed progression (300 -> 340 -> 400 -> 450 -> 500 -> 520 SU/s)
 assert(CB.maxSpeed(3)==300 and CB.maxSpeed(47)==300 and CB.maxSpeed(48)==340,"starter/ion maxSpeed mismatch")
 assert(CB.maxSpeed(49)==400 and CB.maxSpeed(50)==400,"upgraded thruster 400 SU/s mismatch")
-assert(CB.maxSpeed(51)==450 and CB.maxSpeed(52)==500 and CB.maxSpeed(148)==450 and CB.maxSpeed(149)==520,"capital thruster maxSpeed mismatch")
-assert(CB.isEngine(148) and CB.isEngine(149) and CB.get(148).conveyor and CB.get(149).conveyor,"new engines 148..149 flags mismatch")
+assert(CB.maxSpeed(51)==450 and CB.maxSpeed(52)==500 and CB.maxSpeed(148)==450 and CB.maxSpeed(149)==520 and CB.maxSpeed(150)==680 and CB.maxSpeed(151)==960,"capital/black-market thruster maxSpeed mismatch")
+assert(CB.isEngine(148) and CB.isEngine(149) and CB.isEngine(150) and CB.isEngine(151) and CB.get(150).blackMarketOnly and CB.get(151).blackMarketOnly,"new engines 148..151 flags mismatch")
 -- Verify new drills 143..147 + starter-friendly 143 (no requiresTool gate) + sculpt geometry
 for i=143,149 do
  local count=0
@@ -262,7 +263,7 @@ assert(station,"Workspace.OrbitalStation missing")
 assert(#OS.landingPads==6,"expected 6 Aetheria landing pads")
 local bayCount=0 for k=13,16 do if OS.capitalBays[k] then bayCount+=1 end end
 assert(bayCount==4,"expected 4 Aetheria mega-bays 13..16")
-assert(OS.titanBay==17 and OS.titanLeaseFee==12000 and OS.capitalBays[17],"expected Titan Mega-Yard Bay 17")
+assert(OS.titanBay==17 and OS.titanLeaseFee==25000 and OS.capitalBays[17],"expected Titan Mega-Yard Bay 17 (25,000 fee)")
 local tlim=OS.capitalBays[17].gridLimits
 assert(tlim[1]==12 and tlim[2]==14 and tlim[3]==17,"Titan Bay 17 gridLimits mismatch")
 local foundBay17=false
@@ -404,7 +405,7 @@ do
  assert((o2Char:GetAttribute("SuitO2") or 0)>drained and o2Char:GetAttribute("CabinO2State")=="PRESSURIZED","SuitO2 should recharge in safe atmo")
 end
 
-print("Capital: 149 blocks (incl. Drills 143-147, Drives 148-149), Mass/Speed tiers, Full Pipe Graph, Dual-Helm, Pooled Ammo (10/1920), Wired Toilet/Ramp Actions, Cabin O2, Titan Bay 17 & Alba/Java coffee OK")
+print("Capital: 155 blocks (incl. Drills 143-147, Drives 148-149, Black Market 150-155), Mass/Speed tiers, Full Pipe Graph, Dual-Helm, Pooled Ammo (10/1920), Wired Toilet/Ramp Actions, Cabin O2, Titan Bay 17 (25k) & 5-planet coffee OK")
 `)
 try{
  cp.execFileSync('tools/luau.exe',[file],{stdio:'inherit'})

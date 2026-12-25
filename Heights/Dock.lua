@@ -12,7 +12,7 @@ local edit,travel=false,false
 local editMeta=nil
 
 local CB
-local TITAN_FEE,TITAN_BONUS_PCT=12000,25
+local TITAN_FEE,TITAN_BONUS_PCT=25000,25
 do
  local ok,org=pcall(function() return require(rep:WaitForChild("Origins",3)) end)
  if ok and type(org)=="table" and type(org.titanYard)=="table" then
@@ -116,11 +116,17 @@ local FALLBACK_BLOCKS={
  {id=147,name="Quantum Singularity Extractor",cat="Industry",sx=2,sy=2,sz=3,role="drill",conveyor=true,mass=22.0,accent="c6a4ff"},
  {id=148,name="Hyper-Ion Drive",cat="Propulsion",sx=2,sy=2,sz=2,role="engine",maxSpeed=450,mass=10.0,accent="84f5ed"},
  {id=149,name="Nova Antimatter Thruster",cat="Propulsion",sx=3,sy=3,sz=3,role="engine",maxSpeed=520,mass=24.0,accent="c6a4ff"},
+ {id=150,name="Phantom Smuggler Drive",cat="Propulsion",sx=2,sy=2,sz=2,role="engine",conveyor=true,maxSpeed=680,mass=14.0,accent="c6a4ff"},
+ {id=151,name="Rift Warp Core",cat="Propulsion",sx=3,sy=2,sz=3,role="engine",conveyor=true,maxSpeed=960,mass=28.0,accent="ff4d6d"},
+ {id=152,name="Contraband Void Drill",cat="Industry",sx=2,sy=2,sz=3,role="drill",conveyor=true,mass=24.0,accent="ff4d6d"},
+ {id=153,name="Smuggler Stealth Hold",cat="Industry",sx=3,sy=2,sz=3,role="cargo",conveyor=true,isStorage=true,cargo=900,mass=18.0,accent="c6a4ff"},
+ {id=154,name="Overclocked Void Reactor",cat="Power",sx=2,sy=2,sz=2,role="generator",conveyor=true,mass=16.0,accent="ff4d6d"},
+ {id=155,name="Black-Market Railcannon",cat="Weapons",sx=2,sy=2,sz=3,role="weapon",conveyor=true,mass=20.0,accent="ff4d6d"},
 }
 
-local MAX_BLOCK_ID=149
+local MAX_BLOCK_ID=155
 
--- 9 friendly, kid-readable category tabs for the E ship build menu (all 149 blocks)
+-- 9 friendly, kid-readable category tabs for the E ship build menu (all 155 blocks)
 local ESSENTIALS_IDS={2,3,4,5,1,7,6,8,9,101,102,104,143,148,149,11,10,16,15,12,13,14,17}
 
 local INV_TABS={
@@ -302,6 +308,13 @@ local FRIENDLY_DESCS={
  [147]="Super quantum drill!",
  [148]="Fast 450 SU/s drive!",
  [149]="Max 520 SU/s drive!",
+ -- Black Market 150..155
+ [150]="Smuggled 680 SU/s drive!",
+ [151]="Rogue 960 SU/s engine!",
+ [152]="Deep-core abyss drill!",
+ [153]="Huge stealth cargo hold!",
+ [154]="Dark-matter power core!",
+ [155]="Heavy obsidian cannon!",
 }
 
 local function friendlyDesc(spec)
@@ -663,6 +676,35 @@ local function buildNewBlockPreview(wm,kind)
    pvCyl(wm,3.6,.68,sx,-.85,.1,copper,M.Metal,"Z")
    pvCyl(wm,.18,.82,sx,-.85,-1.75,amber,M.Neon,"Z")
   end
+ elseif kind==150 then
+  pvPart(wm,3.4,2.8,3.6,0,0,.4,dark,M.Metal)
+  pvCyl(wm,1.6,2.8,0,0,-1.25,slate,M.Metal,"Z")
+  pvCyl(wm,.28,3.1,0,0,-1.55,violet,M.Neon,"Z")
+  pvCyl(wm,.22,2.2,0,0,-1.95,cyan,M.Neon,"Z")
+ elseif kind==151 then
+  pvPart(wm,4.6,3.2,4.4,0,0,.5,dark,M.Metal)
+  pvCyl(wm,1.8,3.2,0,0,-1.4,slate,M.Metal,"Z")
+  pvCyl(wm,.32,3.5,0,0,-1.7,crimson,M.Neon,"Z")
+  pvCyl(wm,.26,2.5,0,0,-2.15,violet,M.Neon,"Z")
+ elseif kind==152 then
+  pvPart(wm,3.8,3.2,2.8,0,0,1.2,dark,M.Metal)
+  pvCyl(wm,2.8,1.8,0,0,-.9,steel,M.Metal,"Z")
+  pvCyl(wm,.26,2.4,0,0,-1.5,crimson,M.Neon,"Z")
+  pvBall(wm,1.1,0,0,-2.6,crimson,M.Neon)
+ elseif kind==153 then
+  pvPart(wm,4.6,3.2,4.6,0,0,0,dark,M.Metal)
+  pvPart(wm,4.8,.28,4.8,0,1.2,0,violet,M.Neon)
+  pvPart(wm,4.8,.28,4.8,0,-1.2,0,brass,M.Metal)
+ elseif kind==154 then
+  pvCyl(wm,2.8,3.4,0,0,0,dark,M.Metal,"Y")
+  pvCyl(wm,.28,3.8,0,.4,0,crimson,M.Neon,"Y")
+  pvCyl(wm,.28,3.8,0,-.4,0,violet,M.Neon,"Y")
+  pvBall(wm,1.5,0,0,0,crimson,M.Neon)
+ elseif kind==155 then
+  pvPart(wm,3.4,2.8,2.6,0,0,1.1,dark,M.Metal)
+  pvCyl(wm,3.6,1.1,0,0,-1.2,steel,M.Metal,"Z")
+  pvCyl(wm,.22,1.6,0,0,-1.4,crimson,M.Neon,"Z")
+  pvCyl(wm,.22,1.6,0,0,-2.2,violet,M.Neon,"Z")
  end
 end
 
@@ -681,7 +723,7 @@ local function buildBlockPreview(vp,kind,spec)
  wm.Name="PreviewModel"
  local accent=(spec and spec.accent) or ice
 
- if kind>=143 and kind<=149 then
+ if kind>=143 and kind<=155 then
   if CB and CB.renderPreview then
    local okP=pcall(CB.renderPreview,vp,kind)
    if okP and #vp:GetChildren()>0 then return end
@@ -820,6 +862,12 @@ local SHORT_NAMES={
  [147]="Qntm Drill",
  [148]="450 Drive",
  [149]="520 Drive",
+ [150]="680 Drive",
+ [151]="960 Drive",
+ [152]="Abyss Drl",
+ [153]="BM Vault",
+ [154]="Sing. Gen",
+ [155]="Obs. Rail",
 }
 
 local function shortName(spec)
@@ -877,7 +925,7 @@ local function isControllable(mKind)
   or mKind==32 or mKind==33 or mKind==81 or mKind==82 or mKind==100
   or mKind==114 or mKind==122 or mKind==123 or mKind==124 or mKind==125
   or mKind==136 or mKind==138 or mKind==141 or mKind==142
-  or (mKind>=143 and mKind<=147)
+  or (mKind>=143 and mKind<=147) or mKind==150 or mKind==151 or mKind==152 or mKind==154 or mKind==155
 end
 
 local FALLBACK_ACTION_LABELS={
@@ -885,6 +933,7 @@ local FALLBACK_ACTION_LABELS={
  [114]="BREW ESPRESSO",[136]="CINEMA",[138]="MED-POD",
  [141]="DROP RAMP",[142]="MEGA RAMP",
  [143]="DRILL",[144]="DRILL",[145]="DRILL",[146]="DRILL",[147]="DRILL",
+ [150]="DRIVE",[151]="DRIVE",[152]="DRILL",[154]="POWER",[155]="WEAPON",
  [32]="AIRLOCK",[33]="HANGAR GATE",[82]="AIR VENT",[81]="GRAVITY",
  [9]="DRILL",[89]="DRILL",[90]="DRILL",[13]="ROASTER",[94]="ROASTER",
  [14]="INFUSER",[95]="INFUSER",[15]="LIGHTS",[17]="SHIELD",[100]="SIREN",
@@ -1709,15 +1758,15 @@ function D.init(signal,freeze,canResume)
    table.insert(byTab.HULL,spec)
   end
   -- ENGINES & FLIGHT
-  if cat=="Propulsion" or role=="helm" or role=="landingGear" or role=="engine" or (id>=148 and id<=149) then
+  if cat=="Propulsion" or role=="helm" or role=="landingGear" or role=="engine" or (id>=148 and id<=151) then
    table.insert(byTab.ENGINES,spec)
   end
   -- MINING & FARM
-  if role=="drill" or role=="roaster" or role=="infuser" or role=="cargo" or role=="refinery" or (id>=143 and id<=147) then
+  if role=="drill" or role=="roaster" or role=="infuser" or role=="cargo" or role=="refinery" or (id>=143 and id<=147) or id==152 or id==153 then
    table.insert(byTab.MINING,spec)
   end
   -- WEAPONS & TOOLS
-  if cat=="Weapons" or role=="drill" or role=="gunnerSeat" or (id>=143 and id<=147) then
+  if cat=="Weapons" or role=="drill" or role=="gunnerSeat" or (id>=143 and id<=147) or id==152 or id==155 then
    table.insert(byTab.WEAPONS,spec)
   end
   -- POWER & PIPES
@@ -2049,7 +2098,7 @@ function D.init(signal,freeze,canResume)
    table.insert(blocks,b)
    local bk=b[4]
    if bk==2 or bk==59 or bk==60 then hasHelm=true end
-   if bk==3 or (bk>=47 and bk<=52) or bk==148 or bk==149 then hasEng=true end
+   if bk==3 or (bk>=47 and bk<=52) or (bk>=148 and bk<=151) then hasEng=true end
    if bk==4 or (bk>=55 and bk<=57) then hasGyro=true end
   end
   local totalMass,maxSpd,accel=0,0,0
@@ -2080,12 +2129,12 @@ function D.init(signal,freeze,canResume)
      m=1.8
     end
     totalMass+=m
-    if (spec and spec.role=="engine") or kind==3 or (kind>=47 and kind<=52) or kind==148 or kind==149 then
+    if (spec and spec.role=="engine") or kind==3 or (kind>=47 and kind<=52) or (kind>=148 and kind<=151) then
      propCount+=1
      totalThrust+=(spec and type(spec.thrust)=="number") and spec.thrust or 47
      local spd=(CB and type(CB.maxSpeed)=="function") and CB.maxSpeed(kind) or (spec and spec.maxSpeed)
      if not spd then
-      spd=(kind==149 and 520) or (kind==52 and 500) or (kind==148 and 450)
+      spd=(kind==151 and 960) or (kind==150 and 680) or (kind==149 and 520) or (kind==52 and 500) or (kind==148 and 450)
        or ((kind==50 or kind==51) and 400) or ((kind==48 or kind==49) and 340) or 300
      end
      if spd>maxSpd then maxSpd=spd end
@@ -3474,7 +3523,7 @@ function D.init(signal,freeze,canResume)
 
   -- Role-colored ghost direction arrow (FRONT cyan / EXHAUST amber / DROPS green)
   local fdx,fdz=blockForward(buildRot)
-  local isEng=(activeKind==3 or (activeKind>=47 and activeKind<=52) or activeKind==148 or activeKind==149)
+  local isEng=(activeKind==3 or (activeKind>=47 and activeKind<=52) or (activeKind>=148 and activeKind<=151))
   local isRamp=(activeKind==141 or activeKind==142)
   local fwd=isEng and V(-fdx,0,-fdz) or V(fdx,0,fdz)
   local aColHex=isEng and amber or (isRamp and green or "00fff2")

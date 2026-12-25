@@ -7,16 +7,20 @@ local signal=Instance.new("RemoteEvent",game.ReplicatedStorage)
 signal.Name="AsterSignal"
 local Hotel=require(script.Parent.Suites)
 local FALLBACK_HAND_TOOLS={
- {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.55,minYield=1,maxYield=2,range=16},
- {name="Mk-I Core Drill",price=950,radius=4.6,cooldown=0.40,minYield=2,maxYield=3,range=18},
- {name="Mk-II Plasma Bore",price=3400,radius=6.0,cooldown=0.30,minYield=3,maxYield=5,range=20},
- {name="Mk-III Quantum Extractor",price=9500,radius=7.6,cooldown=0.22,minYield=5,maxYield=8,range=22,unlocksShipDrill=true},
+ {name="Survey Pickaxe",price=0,radius=3.4,cooldown=0.68,minYield=1,maxYield=1,range=16},
+ {name="Mk-I Core Drill",price=2200,radius=4.6,cooldown=0.48,minYield=1,maxYield=2,range=18},
+ {name="Mk-II Plasma Bore",price=7800,radius=6.0,cooldown=0.35,minYield=2,maxYield=4,range=20},
+ {name="Mk-III Quantum Extractor",price=24000,radius=7.6,cooldown=0.25,minYield=4,maxYield=6,range=22,unlocksShipDrill=true},
 }
 local FALLBACK_PLANETS={
- {name="NOVA-9",center={0,2200,-10000},atmo=720,coffee="Alba"},
- {name="JAVA-7",center={-6500,2400,-6800},atmo=680,coffee="Java"},
+ {name="NOVA-9",center={0,2200,-10000},radius=560,atmo=720,coffee="Alba",hasOxygen=false,o2Drain=4.5,o2RefillRate=0},
+ {name="JAVA-7",center={-6500,2400,-6800},radius=500,atmo=680,coffee="Java",hasOxygen=true,o2Drain=0,o2RefillRate=18},
+ {name="CRYO-4",center={19500,3400,-19500},radius=1050,atmo=1320,coffee="Cryo",hasOxygen=false,o2Drain=6.0,o2RefillRate=0},
+ {name="PYRO-X",center={-25500,4200,-24500},radius=1280,atmo=1600,coffee="Pyro",hasOxygen=false,o2Drain=8.0,o2RefillRate=0},
+ {name="AETHER-9",center={26500,5200,26500},radius=1450,atmo=1820,coffee="Aether",hasOxygen=true,o2Drain=0,o2RefillRate=24},
 }
-local catalog={handTools=FALLBACK_HAND_TOOLS,planets=FALLBACK_PLANETS}
+local FALLBACK_BM={name="OBSIDIAN RIFT",center={0,6200,-112000},padRadius=260,safeRadius=240}
+local catalog={handTools=FALLBACK_HAND_TOOLS,planets=FALLBACK_PLANETS,blackMarket=FALLBACK_BM}
 task.spawn(function()
  local ok,mod=pcall(function()
   return require(game.ReplicatedStorage:WaitForChild("Origins",15))
@@ -35,7 +39,14 @@ signal.OnServerEvent:Connect(Hotel.controlSuite)
 local lastDig={}
 local lastPropInteract={}
 local lastConsume={}
-local CONSUMABLE_KEYS={"CyberEspresso","MedGelCoffee","CaramelEnergyBar","NitroColdBrew","CoffeePizza","CoffeeBurger"}
+local CONSUMABLE_KEYS={"CyberEspresso","MedGelCoffee","CaramelEnergyBar","NitroColdBrew","CoffeePizza","CoffeeBurger","VoidEspresso","SmugglerStim"}
+local ALL_COFFEE_KEYS={
+ "AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused",
+ "JavaRaw","JavaRoasted","JavaGround","JavaInfused",
+ "CryoRaw","CryoRoasted","CryoGround","CryoInfused",
+ "PyroRaw","PyroRoasted","PyroGround","PyroInfused",
+ "AetherRaw","AetherRoasted","AetherGround","AetherInfused",
+}
 local function getConsumable(itemKey)
  local byKey=catalog and catalog.consumableByKey
  if not byKey then
@@ -54,7 +65,7 @@ end
 local buffTokens={}
 local interactables={}
 local oreNodes={}
-local ORE_REGEN_SECONDS=18
+local ORE_REGEN_SECONDS=32
 local djTrackIndex=0
 local chessMoveIndex=0
 local DEFAULT_STATS={WalkSpeed=14,JumpHeight=3.4}
@@ -647,7 +658,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   elseif kind=="Telescope" then
    signal:FireClient(pl,"","Scope")
   elseif kind=="StarChart" then
-   Hotel.message(pl,"Star Chart  •  NOVA-9 (bring suit air, Alba beans)  •  JAVA-7 (fresh air, Java beans)  •  Aetheria Station (Skybus S1).","Chime")
+   Hotel.message(pl,"Star Chart  •  5 Planets: NOVA-9 (Alba), JAVA-7 (Java, fresh air), CRYO-4 (Cryo), PYRO-X (Pyro), AETHER-9 (Aether, fresh air)  •  OBSIDIAN RIFT Black Market 112k SU North.","Chime")
   elseif kind=="Ticket" then
    local stIdx=tonumber(prop.meta) or 1
    local okT1,T1=pcall(function() return require(game.ReplicatedStorage:WaitForChild("LineT1",5)) end)
@@ -675,7 +686,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   elseif kind=="FireCab" then
    Hotel.message(pl,"Fire safety kit ready! Pressure looks good.","Chime")
   elseif kind=="HoloTable" then
-   Hotel.message(pl,"Station Map  •  Hotel, Line T1, Line T2 Coffee Exchange, Skybus S1 to Aetheria, Dry Docks, NOVA-9 & JAVA-7 (fresh air)!","Chime")
+   Hotel.message(pl,"Station Map  •  Hotel, Line T1, Line T2 Coffee Exchange, Skybus S1 to Aetheria, 5 Planets (JAVA-7 & AETHER-9 fresh air), OBSIDIAN RIFT Black Market (112k SU N)!","Chime")
   elseif kind=="Pedestal" then
    Hotel.message(pl,tostring(prop.meta or "Shipyard module showcase."),"Chime")
   end
@@ -747,7 +758,7 @@ signal.OnServerEvent:Connect(function(pl,key,on)
    local yield=math.random(tool.minYield,tool.maxYield)+1
    local total=(pl:GetAttribute("Ore") or 0)+yield
    pl:SetAttribute("Ore",total)
-   local albaGain=math.random(120,200)*tier
+   local albaGain=math.random(70,130)*tier
    pl:SetAttribute("AlbaRaw",(pl:GetAttribute("AlbaRaw") or 0)+albaGain)
    signal:FireClient(pl,"","DigHit",{on,yield,total,"Alba",albaGain})
    return
@@ -800,16 +811,16 @@ signal.OnServerEvent:Connect(function(pl,key,on)
   local total=(pl:GetAttribute("Ore") or 0)+yield
   pl:SetAttribute("Ore",total)
   local beanName,beanGrams
-  if hitPlanet then
-   if hitPlanet.name=="NOVA-9" or hitPlanet.coffee=="Alba" then
-    beanGrams=math.random(250,450)*tier
-    beanName="Alba"
-    pl:SetAttribute("AlbaRaw",(pl:GetAttribute("AlbaRaw") or 0)+beanGrams)
-   elseif hitPlanet.name=="JAVA-7" or hitPlanet.coffee=="Java" then
-    beanGrams=math.random(250,450)*tier
-    beanName="Java"
-    pl:SetAttribute("JavaRaw",(pl:GetAttribute("JavaRaw") or 0)+beanGrams)
-   end
+  if hitPlanet and hitPlanet.coffee then
+   local cName=tostring(hitPlanet.coffee)
+   local lo,hi=200,360
+   if cName=="Cryo" then lo,hi=240,420
+   elseif cName=="Pyro" then lo,hi=280,480
+   elseif cName=="Aether" then lo,hi=320,540 end
+   beanGrams=math.random(lo,hi)*tier
+   beanName=cName
+   local attrKey=cName.."Raw"
+   pl:SetAttribute(attrKey,(pl:GetAttribute(attrKey) or 0)+beanGrams)
   end
   signal:FireClient(pl,"","DigHit",{on,yield,total,beanName,beanGrams})
   return
@@ -850,14 +861,9 @@ local function join(pl)
  pl:SetAttribute("RoastedCoffee",0)
  pl:SetAttribute("GroundCoffee",0)
  pl:SetAttribute("InfusedCoffee",0)
- pl:SetAttribute("AlbaRaw",0)
- pl:SetAttribute("AlbaRoasted",0)
- pl:SetAttribute("AlbaGround",0)
- pl:SetAttribute("AlbaInfused",0)
- pl:SetAttribute("JavaRaw",0)
- pl:SetAttribute("JavaRoasted",0)
- pl:SetAttribute("JavaGround",0)
- pl:SetAttribute("JavaInfused",0)
+ for _,ck in ipairs(ALL_COFFEE_KEYS) do
+  pl:SetAttribute(ck,0)
+ end
  pl:SetAttribute("Stock101",8)
  pl:SetAttribute("Stock102",4)
  pl:SetAttribute("Stock103",2)
@@ -917,14 +923,42 @@ local function getPlanetSpec(name,fallbackCenter,fallbackAtmo,fallbackOxygen)
  end
  return fallbackCenter,fallbackAtmo,fallbackOxygen
 end
+task.spawn(function()
+ -- Attach ProximityPrompts to Black Market Meteor terminals when present in Workspace.Map
+ local function wireBMPrompt(obj,title,action)
+  if not obj then return end
+  local target=obj:IsA("BasePart") and obj or obj:FindFirstChildWhichIsA("BasePart",true)
+  if not target or target:FindFirstChildOfClass("ProximityPrompt") then return end
+  local q=Instance.new("ProximityPrompt")
+  q.ObjectText=title
+  q.ActionText=action
+  q.KeyboardKeyCode=Enum.KeyCode.F
+  q.MaxActivationDistance=12
+  q.HoldDuration=0.1
+  q.RequiresLineOfSight=false
+  q.Parent=target
+ end
+ for _=1,12 do
+  local curMap=workspace:FindFirstChild("Map")
+  local bm=curMap and curMap:FindFirstChild("Black Market Meteor")
+  if bm then
+   wireBMPrompt(bm:FindFirstChild("BlackMarketTerminal",true),"BLACK MARKET CONTRABAND","Browse Gear (F)")
+   wireBMPrompt(bm:FindFirstChild("BlackMarketFence",true),"SMUGGLER FENCE (+65%)","Sell Coffee (F)")
+   break
+  end
+  task.wait(1)
+ end
+end)
 local lastO2Tick=os.clock()
 local lastHypoxiaWarn=setmetatable({},{__mode="k"})
 while task.wait(.5) do
  local nowTick=os.clock()
  local dt=math.clamp(nowTick-lastO2Tick,0.1,1.5)
  lastO2Tick=nowTick
- local javaPos,javaAtmo,javaO2=getPlanetSpec("JAVA-7",Vector3.new(-6500,2400,-6800),680,true)
- local novaPos,novaAtmo,novaO2=getPlanetSpec("NOVA-9",Vector3.new(0,2200,-10000),720,false)
+ local bmCfg=(type(catalog.blackMarket)=="table" and catalog.blackMarket) or FALLBACK_BM
+ local bmPos=toVec3(bmCfg.center) or Vector3.new(0,6200,-112000)
+ local bmSafeRad=tonumber(bmCfg.safeRadius) or 240
+ local planetsList=(type(catalog.planets)=="table" and #catalog.planets>0) and catalog.planets or FALLBACK_PLANETS
  local aethCenter=(orbitalStation and orbitalStation.center) or (catalog.station and toVec3(catalog.station.center)) or Vector3.new(2200,2650,-3200)
  for pl in pairs(active) do
   local char=pl.Character local root=char and char.PrimaryPart
@@ -935,65 +969,77 @@ while task.wait(.5) do
     Hotel.message(pl,"Rescue beacon active. You are back in your suite.","Chime")
    else
     local dxA,dzA=p.X-aethCenter.X,p.Z-aethCenter.Z
+    local dxB,dzB=p.X-bmPos.X,p.Z-bmPos.Z
     if (dxA*dxA+dzA*dzA)<450*450 and p.Y<2560 then
      root.AssemblyLinearVelocity=Vector3.zero
      char:PivotTo(CFrame.new(aethCenter.X-2,aethCenter.Y+3.6,aethCenter.Z+136))
      char:SetAttribute("SuitO2",100)
      Hotel.message(pl,"Rescue beacon active! You are back on Aetheria.","Chime")
+    elseif (dxB*dxB+dzB*dzB)<(bmSafeRad+180)*(bmSafeRad+180) and p.Y<bmPos.Y-90 and p.Y>bmPos.Y-520 then
+     root.AssemblyLinearVelocity=Vector3.zero
+     char:PivotTo(CFrame.new(bmPos.X,bmPos.Y+22,bmPos.Z+60))
+     char:SetAttribute("SuitO2",100)
+     Hotel.message(pl,"Smuggler drone fished you out! Back on Obsidian Rift pad.","Chime")
     end
    end
   end
   if root and not char:GetAttribute("Piloting") and not char:GetAttribute("CrewShip") then
    local pos=root.Position
-   local dJava=(pos-javaPos).Magnitude
-   local dNova=(pos-novaPos).Magnitude
    local dAeth=(pos-aethCenter).Magnitude
+   local dBM=(pos-bmPos).Magnitude
    local inAsterDome=(pos.X*pos.X+pos.Z*pos.Z<560*560 and pos.Y>1520 and pos.Y<1980)
    local inAetheria=(dAeth<580)
+   local inBM=(dBM<=bmSafeRad)
    local cabinState=char:GetAttribute("CabinO2State")
    local suitO2=char:GetAttribute("SuitO2")
    if type(suitO2)~="number" then suitO2=100 end
-   if inAsterDome or inAetheria then
+   if inAsterDome or inAetheria or inBM then
     char:SetAttribute("SuitO2",100)
     char:SetAttribute("AtmoO2State","SAFE")
     if cabinState and not char:GetAttribute("S1Riding") then
      char:SetAttribute("CabinO2State",nil)
     end
-   elseif dJava<=javaAtmo then
-    if javaO2 then
-     suitO2=math.min(100,suitO2+18*dt)
-     char:SetAttribute("SuitO2",suitO2)
-     char:SetAttribute("AtmoO2State","BREATHABLE")
-     if cabinState and not char:GetAttribute("S1Riding") then
-      char:SetAttribute("CabinO2State",nil)
-     end
-    else
-     suitO2=math.max(0,suitO2-3.5*dt)
-     char:SetAttribute("SuitO2",suitO2)
-     char:SetAttribute("AtmoO2State","TOXIC_NO_O2")
-    end
-   elseif dNova<=novaAtmo then
-    if novaO2 or cabinState=="PRESSURIZED" or cabinState=="SHIP O2" then
-     suitO2=math.min(100,suitO2+18*dt)
-     char:SetAttribute("SuitO2",suitO2)
-     char:SetAttribute("AtmoO2State","BREATHABLE")
-    else
-     suitO2=math.max(0,suitO2-3.5*dt)
-     char:SetAttribute("SuitO2",suitO2)
-     char:SetAttribute("AtmoO2State","TOXIC_NO_O2")
-     if suitO2<=0 then
-      local h=char:FindFirstChildOfClass("Humanoid")
-      if h and h.Health>0 then
-       h.Health=math.max(0,h.Health-4*dt)
-      end
-      if nowTick>=(lastHypoxiaWarn[pl] or 0) then
-       lastHypoxiaWarn[pl]=nowTick+4
-       Hotel.message(pl,"Out of suit air! Get back to your ship or Aster Station.","Chime")
-      end
-     end
-    end
    else
-    char:SetAttribute("AtmoO2State",nil)
+    local hitP,hitDist=nil,math.huge
+    for _,plSpec in ipairs(planetsList) do
+     local pPos=toVec3(plSpec.center)
+     local pAtmo=tonumber(plSpec.atmo) or 700
+     if pPos then
+      local d=(pos-pPos).Magnitude
+      if d<=pAtmo and d<hitDist then
+       hitP=plSpec hitDist=d
+      end
+     end
+    end
+    if hitP then
+     local hasO2=(hitP.hasOxygen==true)
+     local refill=tonumber(hitP.o2RefillRate) or 18
+     local drain=tonumber(hitP.o2Drain) or 4.5
+     if hasO2 or cabinState=="PRESSURIZED" or cabinState=="SHIP O2" then
+      suitO2=math.min(100,suitO2+refill*dt)
+      char:SetAttribute("SuitO2",suitO2)
+      char:SetAttribute("AtmoO2State","BREATHABLE")
+      if hasO2 and cabinState and not char:GetAttribute("S1Riding") then
+       char:SetAttribute("CabinO2State",nil)
+      end
+     else
+      suitO2=math.max(0,suitO2-drain*dt)
+      char:SetAttribute("SuitO2",suitO2)
+      char:SetAttribute("AtmoO2State","TOXIC_NO_O2")
+      if suitO2<=0 then
+       local h=char:FindFirstChildOfClass("Humanoid")
+       if h and h.Health>0 then
+        h.Health=math.max(0,h.Health-5*dt)
+       end
+       if nowTick>=(lastHypoxiaWarn[pl] or 0) then
+        lastHypoxiaWarn[pl]=nowTick+4
+        Hotel.message(pl,"Out of suit air on "..(hitP.name or "planet").."! Get back to your ship or Aster Station.","Chime")
+       end
+      end
+     end
+    else
+     char:SetAttribute("AtmoO2State",nil)
+    end
    end
   end
  end

@@ -37,17 +37,17 @@ function D.parked(parts,coffee)
   local spec=CB and CB.get and CB.get(kind) or nil
   local m=(CB and type(CB.mass)=="function" and CB.mass(kind)) or (spec and type(spec.mass)=="number" and spec.mass) or 1.8
   totalMass+=m
-  if kind==3 or (kind>=47 and kind<=52) or kind==148 or kind==149 or (spec and spec.role=="engine") then
+  if kind==3 or (kind>=47 and kind<=52) or kind==148 or kind==149 or kind==150 or kind==151 or (spec and spec.role=="engine") then
    propCount+=1
    totalThrust+=(spec and type(spec.thrust)=="number") and spec.thrust or 47
    local spd=(CB and type(CB.maxSpeed)=="function" and CB.maxSpeed(kind)) or (spec and spec.maxSpeed)
    if not spd then
-    spd=(kind==149 and 520) or (kind==52 and 500) or (kind==148 and 450)
+    spd=(kind==151 and 960) or (kind==150 and 680) or (kind==149 and 520) or (kind==52 and 500) or (kind==148 and 450)
      or ((kind==50 or kind==51) and 400) or ((kind==48 or kind==49) and 340) or 300
    end
    if spd>shipMaxSpeed then shipMaxSpeed=spd end
   end
-  if kind==9 or kind==89 or kind==90 or (kind>=143 and kind<=147) or (spec and spec.role=="drill") then
+  if kind==9 or kind==89 or kind==90 or (kind>=143 and kind<=147) or kind==152 or (spec and spec.role=="drill") then
    hasDrill=true
   end
   if spec and spec.isPipe==true or (kind>=101 and kind<=105) then
@@ -66,18 +66,18 @@ function D.parked(parts,coffee)
    local limit=(spec and spec.fuel) or (kind==86 and 45 or kind==87 and 340 or 80)
    limits[2]+=limit
    table.insert(bins[2],{i,limit,limit})
-  elseif kind==8 or kind==92 or kind==93 or (kind>=116 and kind<=121) or (spec and spec.role=="cargo") then
-   local fallback=(kind==92 and 12 or kind==93 and 180 or kind==116 and 20 or kind==117 and 25 or kind==118 and 90 or kind==119 and 220 or kind==120 and 520 or kind==121 and 35 or 25)
+  elseif kind==8 or kind==92 or kind==93 or (kind>=116 and kind<=121) or kind==153 or (spec and spec.role=="cargo") then
+   local fallback=(kind==153 and 900 or kind==92 and 12 or kind==93 and 180 or kind==116 and 20 or kind==117 and 25 or kind==118 and 90 or kind==119 and 220 or kind==120 and 520 or kind==121 and 35 or 25)
    local limit=(spec and spec.cargo) or fallback
    limits[3]+=limit
    table.insert(bins[3],{i,0,limit})
   end
-  local eCap=(spec and spec.energy) or (kind==10 and 150 or kind==37 and 60 or kind==38 and 420 or kind==39 and 950 or kind==42 and 80 or kind==43 and 220 or kind==44 and 500 or kind==45 and 1800 or kind==58 and 150 or 0)
+  local eCap=(spec and spec.energy) or (kind==154 and 500 or kind==10 and 150 or kind==37 and 60 or kind==38 and 420 or kind==39 and 950 or kind==42 and 80 or kind==43 and 220 or kind==44 and 500 or kind==45 and 1800 or kind==58 and 150 or 0)
   if eCap>0 then
    energyMax+=eCap
    table.insert(bins[4],{i,eCap,eCap})
   end
-  local gRate=(spec and spec.genRate) or (kind==11 and 18 or kind==40 and 32 or kind==41 and 28 or kind==42 and 45 or kind==43 and 140 or kind==44 and 280 or kind==45 and 750 or 0)
+  local gRate=(spec and spec.genRate) or (kind==154 and 75 or kind==11 and 18 or kind==40 and 32 or kind==41 and 28 or kind==42 and 45 or kind==43 and 140 or kind==44 and 280 or kind==45 and 750 or 0)
   if gRate>0 then
    genRate+=gRate
   end
@@ -105,9 +105,9 @@ function D.parked(parts,coffee)
      local ni=idxToNew[i]
      local k=kinds[i]
      if ni then
-      if (k==9 or k==89 or k==90 or (k>=143 and k<=147)) and g.drillFed and g.drillFed[ni]==false then dOk=false end
+      if (k==9 or k==89 or k==90 or (k>=143 and k<=147) or k==152) and g.drillFed and g.drillFed[ni]==false then dOk=false end
       if (k==7 or k==86 or k==87) and g.fuelTankFed and g.fuelTankFed[ni]==false then fOk=false end
-      if (k==3 or (k>=47 and k<=52) or k==148 or k==149) and g.engineFuelFed and g.engineFuelFed[ni]==false and (hasExtFuel or #blkList>enginePipeMin) then fOk=false end
+      if (k==3 or (k>=47 and k<=52) or k==148 or k==149 or k==150 or k==151) and g.engineFuelFed and g.engineFuelFed[ni]==false and (hasExtFuel or #blkList>enginePipeMin) then fOk=false end
       if (k==6 or k==84 or k==85) and g.o2TankFed and g.o2TankFed[ni]==false then oOk=false end
      end
     end
@@ -226,7 +226,7 @@ function D.manifest(gui)
   end
  end
  local function isBreathableSrc(src)
-  return src=="BAY" or src=="DOME" or src=="AETHERIA" or src=="JAVA-7 O2" or src=="NOVA-9 O2" or src=="BREATHABLE"
+  return src=="BAY" or src=="DOME" or src=="AETHERIA" or src=="JAVA-7 O2" or src=="AETHER-9 O2" or src=="NOVA-9 O2" or src=="OBSIDIAN RIFT" or src=="BREATHABLE"
  end
  local function update(summary,bins,step)
   if not panel.Visible or not summary or not bins then return end
@@ -331,11 +331,14 @@ function D.manifest(gui)
    elseif o2Code=="AETHERIA" then
     atmoLabel.Text="AIR: AETHERIA"
     atmoLabel.TextColor3=C("66e896")
-   elseif o2Code=="JAVA-7" or o2Code=="BREATHABLE" then
-    atmoLabel.Text="AIR: JAVA-7 FRESH!"
+   elseif o2Code=="JAVA-7" or o2Code=="AETHER-9" or o2Code=="BREATHABLE" then
+    atmoLabel.Text=o2Code=="BREATHABLE" and "AIR: FRESH!" or ("AIR: "..o2Code.." FRESH!")
     atmoLabel.TextColor3=C("66e896")
-   elseif o2Code=="NO_O2" or o2Code=="NOVA-9" or o2Code=="TOXIC_NO_O2" then
-    atmoLabel.Text="AIR: NOVA-9 NO AIR!"
+   elseif o2Code=="OBSIDIAN RIFT" or o2Code=="BLACK MARKET" then
+    atmoLabel.Text="AIR: BLACK MARKET OK"
+    atmoLabel.TextColor3=C("ff3b6b")
+   elseif o2Code=="NO_O2" or o2Code=="NOVA-9" or o2Code=="CRYO-4" or o2Code=="PYRO-X" or o2Code=="TOXIC_NO_O2" then
+    atmoLabel.Text=(o2Code=="NO_O2" or o2Code=="TOXIC_NO_O2") and "AIR: NO AIR!" or ("AIR: "..o2Code.." NO AIR!")
     atmoLabel.TextColor3=C("ffb971")
    elseif o2Code=="VACUUM" then
     atmoLabel.Text="AIR: SPACE NO AIR"
@@ -384,8 +387,13 @@ function D.new(canopy)
  local DEST_PLANETS={
   {center=V(0,2200,-10000),rad=560,soi=1500,atmo=720,name="NOVA-9",hasO2=false},
   {center=V(-6500,2400,-6800),rad=500,soi=1400,atmo=680,name="JAVA-7",hasO2=true},
+  {center=V(19500,3400,-19500),rad=1050,soi=2600,atmo=1320,name="CRYO-4",hasO2=false},
+  {center=V(-25500,4200,-24500),rad=1280,soi=3100,atmo=1600,name="PYRO-X",hasO2=false},
+  {center=V(26500,5200,26500),rad=1450,soi=3500,atmo=1820,name="AETHER-9",hasO2=true},
  }
  local A_CENTER,A_NAME=V(2200,2650,-3200),"AETHERIA"
+ local BM_CENTER,BM_NAME,BM_RAD=V(0,6200,-112000),"OBSIDIAN RIFT",260
+ local BAY_CENTER=V(0,1600,0)
  do
   local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)
   if ok and type(cat)=="table" then
@@ -413,10 +421,25 @@ function D.new(canopy)
     A_CENTER=V(s.center[1],s.center[2],s.center[3])
     A_NAME=s.name or A_NAME
    end
+   if type(cat.blackMarket)=="table" and type(cat.blackMarket.center)=="table" then
+    local bm=cat.blackMarket
+    BM_CENTER=V(bm.center[1],bm.center[2],bm.center[3])
+    BM_NAME=bm.name or BM_NAME
+    BM_RAD=bm.padRadius or BM_RAD
+   end
   end
  end
  local function isBreathableHudSrc(src)
-  return src=="BAY" or src=="DOME" or src==A_NAME or src=="JAVA-7 O2" or src=="NOVA-9 O2" or src=="BREATHABLE"
+  return src=="BAY" or src=="DOME" or src==A_NAME or src=="JAVA-7 O2" or src=="AETHER-9 O2" or src=="NOVA-9 O2" or src==BM_NAME or src=="BREATHABLE"
+ end
+ local function fmtEta(dist,speed)
+  if dist<400 then return nil end
+  local spd=math.max(tonumber(speed) or 0,1)
+  if spd<15 then return nil end
+  local sec=math.ceil(dist/spd)
+  if sec>=3600 then return string.format("%dh%02dm",math.floor(sec/3600),math.floor((sec%3600)/60)) end
+  if sec>=60 then return string.format("%dm %02ds",math.floor(sec/60),sec%60) end
+  return string.format("%ds",sec)
  end
  local CYAN,AMBER,WHITE,SLATE,CORAL,GLASS="7ef2eb","f5b864","e6f0f5","6f8d9c","ff6b52","060d14"
  local cCyan,cAmber,cWhite,cSlate,cCoral=C(CYAN),C(AMBER),C(WHITE),C(SLATE),C(CORAL)
@@ -573,12 +596,32 @@ function D.new(canopy)
    if d-p.rad<pDist-nP.rad or pDist==math.huge then nP=p pDist=d end
   end
   local aDist=(pos-A_CENTER).Magnitude
-  local useStation=(not near) and (aDist<=1500) and (aDist<(pDist-nP.rad))
-  local destCenter=useStation and A_CENTER or nP.center
-  local destName=useStation and A_NAME or nP.name
-  local destDist=useStation and aDist or pDist
-  local inSOI=(not near) and (not useStation) and pDist<=nP.soi
-  local inAtmo=(not near) and (not useStation) and pDist<=nP.atmo
+  local bmDist=(pos-BM_CENTER).Magnitude
+  local navPick=pl and pl.GetAttribute and pl:GetAttribute("NavTarget") or nil
+  local lockedCenter,lockedName,lockedDist,lockedBM=nil,nil,nil,false
+  if type(navPick)=="string" and navPick~="" then
+   if navPick==BM_NAME then
+    lockedCenter,lockedName,lockedDist,lockedBM=BM_CENTER,BM_NAME,bmDist,true
+   elseif navPick==A_NAME then
+    lockedCenter,lockedName,lockedDist=A_CENTER,A_NAME,aDist
+   elseif navPick=="ASTER BAY" then
+    lockedCenter,lockedName,lockedDist=BAY_CENTER,"ASTER BAY",(pos-BAY_CENTER).Magnitude
+   else
+    for _,p in DEST_PLANETS do
+     if p.name==navPick then
+      lockedCenter,lockedName,lockedDist=p.center,p.name,(pos-p.center).Magnitude
+      break
+     end
+    end
+   end
+  end
+  local useBM=(not near) and (lockedBM or ((not lockedCenter) and bmDist<=2500))
+  local useStation=(not near) and (not useBM) and ((lockedCenter and lockedName==A_NAME) or ((not lockedCenter) and aDist<=1500 and aDist<(pDist-nP.rad)))
+  local destCenter=lockedCenter or (useBM and BM_CENTER) or (useStation and A_CENTER) or nP.center
+  local destName=lockedName or (useBM and BM_NAME) or (useStation and A_NAME) or nP.name
+  local destDist=lockedDist or (useBM and bmDist) or (useStation and aDist) or pDist
+  local inSOI=(not near) and (not useStation) and (not useBM) and pDist<=nP.soi
+  local inAtmo=(not near) and (not useStation) and (not useBM) and pDist<=nP.atmo
   local P_NAME=nP.name
   local P_RAD=nP.rad
   local brakes=data[8] or 0
@@ -689,19 +732,27 @@ function D.new(canopy)
    local behind=p.Z>0
    navIcon.Position=UDim2.fromOffset(nx-14,ny-14)
    navIcon.Text=behind and (p.X>=0 and "▸" or "◂") or "◇"
-   local nCol=behind and cAmber or (target and (gateOpen and cCyan or cAmber) or ((inAtmo or useStation) and cCyan or cAmber))
+   local bmCol=C("ff3b6b")
+   local nCol=behind and cAmber or (target and (gateOpen and cCyan or cAmber) or (useBM and bmCol) or ((inAtmo or useStation) and cCyan or cAmber))
    navIcon.TextColor3=nCol
-   navTag.Position=UDim2.fromOffset(nx-90,ny+14)
+   navTag.Position=UDim2.fromOffset(nx-115,ny+14)
+   navTag.Size=UDim2.fromOffset(230,16)
+   local etaStr=fmtEta(d.Magnitude,rawSpeed)
+   local etaSuffix=etaStr and (" • ETA "..etaStr) or ""
    if target then
     navTag.Text=string.format("%s  •  %s",behind and "TURN BACK" or string.format("BAY %02d",bay),fmtDist(d.Magnitude))
+   elseif lockedCenter then
+    navTag.Text=string.format("%s • %s%s",destName,fmtDist(destDist),etaSuffix)
+   elseif useBM then
+    navTag.Text=string.format("%s • %s%s",BM_NAME,fmtDist(bmDist),etaSuffix)
    elseif useStation then
     navTag.Text=string.format("%s  •  %s",A_NAME,fmtDist(aDist))
    elseif inSOI then
     navTag.Text=string.format("%s  •  ALT %d SU",P_NAME,math.max(0,math.round(pDist-P_RAD)))
    else
-    navTag.Text=string.format("%s  •  %s",destName,fmtDist(destDist))
+    navTag.Text=string.format("%s • %s%s",destName,fmtDist(destDist),etaSuffix)
    end
-   navTag.TextColor3=behind and cAmber or cWhite
+   navTag.TextColor3=behind and cAmber or (useBM and bmCol or cWhite)
   end
 
   -- Drill hit micro-feedback (optional data[19])
@@ -794,10 +845,10 @@ function D.new(canopy)
    local gatePrompt=gateOpen and "L CLOSE GATE" or "L OPEN BAY GATE"
    local dockPrompt=canLand and "O DOCK   •   " or ""
    keybinds.Text=dockPrompt..gatePrompt.."   •   W/S THRUST/BRAKE • Q/E ROLL   •   X EXIT   •   V VIEW"
-  elseif inSOI or useStation then
-   keybinds.Text="G AUTO-LAND   •   W/S THRUST/BRAKE • Q/E ROLL   •   SPACE/CTRL TRIM   •   X EVA   •   HOLD BACKSPACE BAY"
+  elseif inSOI or useStation or useBM then
+   keybinds.Text="G AUTO-LAND   •   N NAV   •   W/S THRUST/BRAKE • Q/E ROLL   •   SPACE/CTRL TRIM   •   X EVA"
   else
-   keybinds.Text="W/S THRUST/BRAKE • Q/E ROLL   •   SPACE/CTRL TRIM   •   LMB DRILL   •   X EVA   •   HOLD BACKSPACE BAY"
+   keybinds.Text="N NAV   •   W/S THRUST/BRAKE • Q/E ROLL   •   SPACE/CTRL TRIM   •   LMB DRILL   •   X EVA"
   end
 
   -- Animated cockpit hands & twin joysticks (with smooth roll response)

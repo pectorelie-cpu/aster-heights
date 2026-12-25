@@ -98,7 +98,7 @@ local BAY_X_OFFSETS = { -135, -45, 45, 135 }
 local TITAN_BAY_INDEX = 17
 local TITAN_X_OFFSET = 260
 local TITAN_Z_OFFSET = -195
-local TITAN_LEASE_FEE = 12000
+local TITAN_LEASE_FEE = 25000
 local REGISTRY_Z_OFFSET = -115
 
 -- Build initial metadata before __call so callers can inspect coordinates immediately
@@ -862,6 +862,44 @@ local function buildConcourse(root, center)
 		table.insert(orreryItems, { part = pt, rel = orreryOrigin:ToObjectSpace(pt.CFrame), speed = 0.42 })
 	end
 
+	-- Expanded universe miniature planets: Cryo-4 (cyan), Pyro-X (ember), Aether-9 (emerald-gold) + Obsidian Rift (crimson rogue dot)
+	local cryoTilt = CFA(math.rad(16), math.rad(20), math.rad(-10))
+	local cryoRel = cryoTilt * CF(13.8, 0.6, 0)
+	local cryo = mkPart(f, orreryOrigin * cryoRel, V(1.35, 1.35, 1.35), PAL.cyan, false, Mat.Neon, 0.06, "OrreryCryo4")
+	cryo.Shape = Enum.PartType.Ball
+	local cryoOrbit = mkRing(f, orreryOrigin * cryoTilt, 13.8, 36, 0.08, 0.08, PAL.cyan, Mat.Neon, false, "OrreryOrbitCryo4")
+	table.insert(orreryItems, { part = cryo, rel = cryoRel, speed = 0.28 })
+	for _, pt in ipairs(cryoOrbit) do
+		pt.Transparency = 0.55
+		table.insert(orreryItems, { part = pt, rel = orreryOrigin:ToObjectSpace(pt.CFrame), speed = 0.09 })
+	end
+
+	local pyroTilt = CFA(math.rad(-20), math.rad(-18), math.rad(12))
+	local pyroRel = pyroTilt * CF(-15.6, -0.4, 3.2)
+	local pyro = mkPart(f, orreryOrigin * pyroRel, V(1.5, 1.5, 1.5), "ff6a33", false, Mat.Neon, 0.04, "OrreryPyroX")
+	pyro.Shape = Enum.PartType.Ball
+	local pyroRing = mkRing(f, orreryOrigin * pyroRel * CFA(0.35, 0, -0.2), 1.3, 12, 0.1, 0.06, "ff8c42", Mat.Neon, false, "PyroXRing")
+	table.insert(orreryItems, { part = pyro, rel = pyroRel, speed = -0.24 })
+	for _, pt in ipairs(pyroRing) do
+		table.insert(orreryItems, { part = pt, rel = orreryOrigin:ToObjectSpace(pt.CFrame), speed = -0.24 })
+	end
+
+	local aetherTilt = CFA(math.rad(12), math.rad(-32), math.rad(8))
+	local aetherRel = aetherTilt * CF(17.8, 1.2, -4.2)
+	local aether = mkPart(f, orreryOrigin * aetherRel, V(1.75, 1.75, 1.75), "6de89e", false, Mat.Neon, 0.05, "OrreryAether9")
+	aether.Shape = Enum.PartType.Ball
+	local aetherRing = mkRing(f, orreryOrigin * aetherRel * CFA(0.28, 0, 0.35), 1.55, 14, 0.12, 0.08, PAL.gold, Mat.Neon, false, "Aether9GoldRing")
+	table.insert(orreryItems, { part = aether, rel = aetherRel, speed = 0.18 })
+	for _, pt in ipairs(aetherRing) do
+		table.insert(orreryItems, { part = pt, rel = orreryOrigin:ToObjectSpace(pt.CFrame), speed = 0.18 })
+	end
+
+	local riftTilt = CFA(math.rad(-34), math.rad(14), math.rad(-22))
+	local riftRel = riftTilt * CF(0, 2.8, -22.5)
+	local obsidianRift = mkPart(f, orreryOrigin * riftRel, V(0.75, 0.75, 0.75), "d92644", false, Mat.Neon, 0.08, "OrreryObsidianRift")
+	obsidianRift.Shape = Enum.PartType.Ball
+	table.insert(orreryItems, { part = obsidianRift, rel = riftRel, speed = -0.11 })
+
 	-- ----------------------------------------------------------
 	-- 1d. Clean Perimeter Balustrade (36 segments, symmetrical openings)
 	-- ----------------------------------------------------------
@@ -1268,10 +1306,10 @@ local function buildCommercialTerminals(root, center)
 	-- ----------------------------------------------------------
 	do
 		local pos = center + V(-34, 0, -18)
-		local m, bCF = buildPavilion("CapitalFoundryBooth", pos, center, PAL.cyan, "CAPITAL PARTS FOUNDRY", "149-BLOCK SHIPYARD CATALOG")
+		local m, bCF = buildPavilion("CapitalFoundryBooth", pos, center, PAL.cyan, "CAPITAL PARTS FOUNDRY", "149 STANDARD + 6 BLACK MARKET")
 		local screen = mkPart(m, bCF * CF(0, 4.75, -0.68), V(4.55, 3.8, 0.18), "0c1a26", false, Mat.SmoothPlastic, 0, "CapitalFoundry")
 		screen:SetAttribute("Commerce", "CAPITAL PARTS FOUNDRY")
-		mkPrompt(screen, "Capital Parts Foundry", "Open Capital Foundry (149 Blocks)", 10, 0.16)
+		mkPrompt(screen, "Capital Parts Foundry", "Open Capital Foundry (149 Std + 6 BM)", 10, 0.16)
 		mkLight(screen, PAL.cyan, 1.4, 24)
 
 		-- Miniature rotating reactor/block hologram above canopy

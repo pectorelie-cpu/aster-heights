@@ -25,7 +25,7 @@ if game.GameId>0 then
 end
 local profiles={}
 local api={}
-local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CyberEspresso","MedGelCoffee","CaramelEnergyBar","NitroColdBrew","CoffeePizza","CoffeeBurger"}
+local fields={"Credits","Bank","Plates","Retro","OxygenTanks","FuelTanks","CargoPods","Coffee","Cockpits","Reactors","Gyros","CompanionBots","MiningDrills","Ore","Batteries","Generators","CrewSeats","Roasters","Infusers","Spotlights","Wings","ShieldCaps","ToolTier","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CryoRaw","CryoRoasted","CryoGround","CryoInfused","PyroRaw","PyroRoasted","PyroGround","PyroInfused","AetherRaw","AetherRoasted","AetherGround","AetherInfused","CyberEspresso","MedGelCoffee","CaramelEnergyBar","NitroColdBrew","CoffeePizza","CoffeeBurger","VoidEspresso","SmugglerStim"}
 local STARTER_CAP={[18]=2,[32]=1,[34]=2,[101]=8,[102]=4,[103]=2,[104]=2,[105]=2}
 local LEGACY_STARTER={
  Plates=2,Cockpits=1,Reactors=1,Gyros=1,Retro=2,
@@ -33,20 +33,25 @@ local LEGACY_STARTER={
  Batteries=1,Generators=0,CrewSeats=0,Roasters=0,
  Infusers=0,Spotlights=0,Wings=0,ShieldCaps=0
 }
-local MAX_BLOCK_ID=149
+local MAX_BLOCK_ID=155
 local MAX_CAP_STOCK=9999
 local MAX_SLOTS=4
-local VAULT_KEYS={"Ore","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
+local VAULT_KEYS={"Ore","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee","RefinedAlloy","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CryoRaw","CryoRoasted","CryoGround","CryoInfused","PyroRaw","PyroRoasted","PyroGround","PyroInfused","AetherRaw","AetherRoasted","AetherGround","AetherInfused"}
 local VAULT_KEY_SET={}
 for _,k in VAULT_KEYS do VAULT_KEY_SET[k]=true end
-local GRAM_KEYS={AlbaRaw=true,AlbaRoasted=true,AlbaGround=true,AlbaInfused=true,JavaRaw=true,JavaRoasted=true,JavaGround=true,JavaInfused=true}
-local PROCESS_ALL_PERSONAL_KEYS={"Coffee","RoastedCoffee","GroundCoffee","AlbaRaw","AlbaRoasted","AlbaGround","JavaRaw","JavaRoasted","JavaGround"}
+local GRAM_KEYS={AlbaRaw=true,AlbaRoasted=true,AlbaGround=true,AlbaInfused=true,JavaRaw=true,JavaRoasted=true,JavaGround=true,JavaInfused=true,CryoRaw=true,CryoRoasted=true,CryoGround=true,CryoInfused=true,PyroRaw=true,PyroRoasted=true,PyroGround=true,PyroInfused=true,AetherRaw=true,AetherRoasted=true,AetherGround=true,AetherInfused=true}
+local RAW_BEAN_KEYS={AlbaRaw=true,JavaRaw=true,CryoRaw=true,PyroRaw=true,AetherRaw=true}
+local PROCESS_ALL_PERSONAL_KEYS={"Coffee","RoastedCoffee","GroundCoffee","AlbaRaw","AlbaRoasted","AlbaGround","JavaRaw","JavaRoasted","JavaGround","CryoRaw","CryoRoasted","CryoGround","PyroRaw","PyroRoasted","PyroGround","AetherRaw","AetherRoasted","AetherGround"}
 local EXCHANGE_CENTER=Vector3.new(400,1700,-60)
 local EXCHANGE_BONUS=1.25
+local bmCfg=catalog.blackMarket or {}
+local BM_CENTER=bmCfg.center and Vector3.new(bmCfg.center[1],bmCfg.center[2],bmCfg.center[3]) or Vector3.new(0,6200,-112000)
+local BM_SAFE_RAD=bmCfg.safeRadius or 240
+local BM_BONUS=bmCfg.bonus or 1.65
 local ROAST_STAGES={
- Roast={{"Coffee","RoastedCoffee"},{"AlbaRaw","AlbaRoasted"},{"JavaRaw","JavaRoasted"}},
- Grind={{"RoastedCoffee","GroundCoffee"},{"AlbaRoasted","AlbaGround"},{"JavaRoasted","JavaGround"}},
- Infuse={{"GroundCoffee","InfusedCoffee"},{"AlbaGround","AlbaInfused"},{"JavaGround","JavaInfused"}},
+ Roast={{"Coffee","RoastedCoffee"},{"AlbaRaw","AlbaRoasted"},{"JavaRaw","JavaRoasted"},{"CryoRaw","CryoRoasted"},{"PyroRaw","PyroRoasted"},{"AetherRaw","AetherRoasted"}},
+ Grind={{"RoastedCoffee","GroundCoffee"},{"AlbaRoasted","AlbaGround"},{"JavaRoasted","JavaGround"},{"CryoRoasted","CryoGround"},{"PyroRoasted","PyroGround"},{"AetherRoasted","AetherGround"}},
+ Infuse={{"GroundCoffee","InfusedCoffee"},{"AlbaGround","AlbaInfused"},{"JavaGround","JavaInfused"},{"CryoGround","CryoInfused"},{"PyroGround","PyroInfused"},{"AetherGround","AetherInfused"}},
 }
 local CAPITAL_KIT={
  {18,20},{32,4},{33,2},{34,4},{35,2},{81,2},{82,4},{74,2},{61,2},{43,2},{38,2},
@@ -219,6 +224,7 @@ local function blockInfo(kind)
    requiresTool=spec.requiresTool or (leg and leg[6]),
    max=spec.max or (leg and leg[4]) or MAX_CAP_STOCK,
    devOnly=(spec.devOnly==true) or (devByKind[kind] and (type(spec.price)~="number" or spec.price<=0)),
+   blackMarketOnly=(spec.blackMarketOnly==true),
    leg=leg
   }
  end
@@ -368,7 +374,7 @@ function api.depositToVault(p,itemsTable)
  if totalCoffeeKg>0 or totalOre>0 then queueSave(p,r) end
  return math.floor(totalCoffeeKg*100+0.5)/100,totalOre
 end
-function api.sellVault(p,mode)
+local function sellVaultWithBonus(p,mode,bonusMult,label)
  local r=profiles[p]
  if not r then return 0,"Profile unavailable" end
  r.vault=r.vault or {}
@@ -396,7 +402,7 @@ function api.sellVault(p,mode)
    end
   end
   if move>0 then
-   earnedSC+=lineSellValue(k,move,EXCHANGE_BONUS,titanMult)
+   earnedSC+=lineSellValue(k,move,bonusMult,titanMult)
    if k=="Ore" or k=="RefinedAlloy" then
     soldOre+=move
    elseif GRAM_KEYS[k] then
@@ -413,8 +419,15 @@ function api.sellVault(p,mode)
  local cash=number(p:GetAttribute("Credits"))
  p:SetAttribute("Credits",math.min(1000000000,cash+earnedSC))
  if r.online then save(p) end
- local summary=string.format("Sold everything for +%d Coins! (+25%% Coffee Shop Bonus!%s)",earnedSC,titanBonus and (" +"..titanPct.."% Titan!") or "")
+ local pct=math.floor((bonusMult-1)*100+0.5)
+ local summary=string.format("Sold everything%s for +%d Coins! (+%d%% %s!%s)",label=="Black Market" and " at Black Market" or "",earnedSC,pct,label,titanBonus and (" +"..titanPct.."% Titan!") or "")
  return earnedSC,summary
+end
+function api.sellVault(p,mode)
+ return sellVaultWithBonus(p,mode,EXCHANGE_BONUS,"Coffee Shop Bonus")
+end
+function api.sellBlackMarketAll(p)
+ return sellVaultWithBonus(p,"All",BM_BONUS,"Black Market")
 end
 local FRIENDLY_VAULT_NAMES={
  Ore="Space Ore",
@@ -431,8 +444,20 @@ local FRIENDLY_VAULT_NAMES={
  JavaRoasted="Java Roasted",
  JavaGround="Java Ground",
  JavaInfused="Java Super Coffee",
+ CryoRaw="Cryo Raw Beans",
+ CryoRoasted="Cryo Roasted",
+ CryoGround="Cryo Ground",
+ CryoInfused="Cryo Super Coffee",
+ PyroRaw="Pyro Raw Beans",
+ PyroRoasted="Pyro Roasted",
+ PyroGround="Pyro Ground",
+ PyroInfused="Pyro Super Coffee",
+ AetherRaw="Aether Raw Beans",
+ AetherRoasted="Aether Roasted",
+ AetherGround="Aether Ground",
+ AetherInfused="Aether Super Coffee",
 }
-function api.sellExchangeItem(p,key,amountOrAll)
+local function sellItemWithBonus(p,key,amountOrAll,bonusMult,isBlackMarket)
  local r=profiles[p]
  if not r then return 0,"Profile unavailable" end
  if type(key)~="string" or not FRIENDLY_VAULT_NAMES[key] then
@@ -460,15 +485,27 @@ function api.sellExchangeItem(p,key,amountOrAll)
  if fromVault>0 then r.vault[key]=vHave-fromVault end
  if fromBag>0 then p:SetAttribute(key,pHave-fromBag) end
  local titanMult,titanBonus,titanPct=titanMultFor(p)
- local earnedSC=lineSellValue(key,want,EXCHANGE_BONUS,titanMult)
+ local earnedSC=lineSellValue(key,want,bonusMult,titanMult)
  syncVaultAttrs(p,r)
  if earnedSC<=0 then return 0,"Nothing to sell" end
  local cash=number(p:GetAttribute("Credits"))
  p:SetAttribute("Credits",math.min(1000000000,cash+earnedSC))
  if r.online then save(p) end
  local titanNote=titanBonus and (" +"..titanPct.."% Titan!") or ""
- local summary=string.format("Sold %s for +%d Coins! (+25%% Bonus!%s)",FRIENDLY_VAULT_NAMES[key],earnedSC,titanNote)
+ local pct=math.floor((bonusMult-1)*100+0.5)
+ local summary
+ if isBlackMarket then
+  summary=string.format("Sold %s at Black Market for +%d Coins! (+%d%% Bonus!%s)",FRIENDLY_VAULT_NAMES[key],earnedSC,pct,titanNote)
+ else
+  summary=string.format("Sold %s for +%d Coins! (+%d%% Bonus!%s)",FRIENDLY_VAULT_NAMES[key],earnedSC,pct,titanNote)
+ end
  return earnedSC,summary
+end
+function api.sellExchangeItem(p,key,amountOrAll)
+ return sellItemWithBonus(p,key,amountOrAll,EXCHANGE_BONUS,false)
+end
+function api.sellBlackMarketItem(p,key,amountOrAll)
+ return sellItemWithBonus(p,key,amountOrAll,BM_BONUS,true)
 end
 function api.roastVault(p,stage)
  local r=profiles[p]
@@ -479,16 +516,16 @@ function api.roastVault(p,stage)
  if stage=="ProcessAll" then
   order={"Roast","Grind","Infuse"}
   -- One-click upgrade: pull raw/roasted/ground coffee from personal backpack into vault first.
-  -- Only pull multiples of 10g for raw planet beans (AlbaRaw/JavaRaw) so <10g never vanishes.
+  -- Only pull multiples of 10g for raw planet beans so <10g never vanishes.
   for _,k in PROCESS_ALL_PERSONAL_KEYS do
    local have=number(p:GetAttribute(k))
-   if k=="AlbaRaw" or k=="JavaRaw" then
+   if RAW_BEAN_KEYS[k] then
     have=math.floor(have/10)*10
    end
    if have>0 then
     local cur=number(r.vault[k])
     local add=math.min(have,1000000000-cur)
-    if k=="AlbaRaw" or k=="JavaRaw" then
+    if RAW_BEAN_KEYS[k] then
      add=math.floor(add/10)*10
     end
     if add>0 then
@@ -635,7 +672,7 @@ local function dist(a,b)
  local d=a-b
  return math.sqrt(d.X*d.X+d.Y*d.Y+d.Z*d.Z)
 end
-local KIOSK_NAMES={"PartsTerminal","MiningTerminal","CapitalFoundry","ArmoryTerminal","SelfOrderKiosk","VendingTerminal","PizzaTablet","BurgerTablet"}
+local KIOSK_NAMES={"PartsTerminal","MiningTerminal","CapitalFoundry","ArmoryTerminal","SelfOrderKiosk","VendingTerminal","PizzaTablet","BurgerTablet","BlackMarketTerminal","BlackMarketFence"}
 local KIOSK_SET={}
 for _,kName in KIOSK_NAMES do KIOSK_SET[kName]=true end
 local function instPos(inst)
@@ -675,13 +712,23 @@ local function nearSet(p,nameSet)
   if checkContainer(map:FindFirstChild("Aster Coffee Exchange"),nameSet,pos) then return true end
   if checkContainer(map:FindFirstChild("Aster Valley"),nameSet,pos) then return true end
   if checkContainer(map:FindFirstChild("Aster Hotel"),nameSet,pos) then return true end
+  if checkContainer(map:FindFirstChild("Black Market Meteor"),nameSet,pos) then return true end
  end
+ if checkContainer(workspace:FindFirstChild("Black Market Meteor"),nameSet,pos) then return true end
  if checkContainer(workspace:FindFirstChild("MiningShop"),nameSet,pos) then return true end
  if checkContainer(workspace:FindFirstChild("OrbitalStation"),nameSet,pos) then return true end
  return false
 end
 local function near(p,name)
  return nearSet(p,{[name]=true})
+end
+local function nearBlackMarket(p)
+ local c=p.Character
+ local root=c and c.PrimaryPart
+ if not root or c:GetAttribute("Flying") then return false end
+ if dist(root.Position,BM_CENTER)<=math.max(260,BM_SAFE_RAD) then return true end
+ if near(p,"BlackMarketTerminal") or near(p,"BlackMarketFence") then return true end
+ return false
 end
 local function nearExchange(p)
  local c=p.Character
@@ -748,6 +795,9 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   end
   if not isGrant then
    if info.devOnly and not r.dev then return end
+   if info.blackMarketOnly and not nearBlackMarket(p) then
+    tell(p,"Black Market exclusive! Fly to Obsidian Rift.") return
+   end
    if info.requiresTool and (p:GetAttribute("ToolTier") or 1)<info.requiresTool then
     tell(p,"Unlock "..toolNameFor(info.requiresTool).." (Tier "..info.requiresTool..") first") return
    end
@@ -795,6 +845,9 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   if not nearAnyKiosk(p) then return end
   local item=type(n)=="string" and catalog.consumableByKey and catalog.consumableByKey[n]
   if not item then return end
+  if item.blackMarketOnly and not nearBlackMarket(p) then
+   tell(p,"Black Market exclusive! Fly to Obsidian Rift.") return
+  end
   local qty=s==nil and 1 or s
   if not valid(qty,20) then return end
   local cur=number(p:GetAttribute(n))
@@ -839,6 +892,9 @@ event.OnServerEvent:Connect(function(p,action,n,s)
    if not info or info.devOnly or type(info.price)~="number" or info.price<0 then
     tell(p,"Invalid order item") return
    end
+   if info.blackMarketOnly and not nearBlackMarket(p) then
+    tell(p,"Black Market exclusive! Fly to Obsidian Rift.") return
+   end
    if info.requiresTool and toolTier<info.requiresTool then
     tell(p,"Unlock "..toolNameFor(info.requiresTool).." (Tier "..info.requiresTool..") first") return
    end
@@ -856,6 +912,9 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   end
   for key,qty in itemReq do
    local item=catalog.consumableByKey[key]
+   if item.blackMarketOnly and not nearBlackMarket(p) then
+    tell(p,"Black Market exclusive! Fly to Obsidian Rift.") return
+   end
    local cur=number(p:GetAttribute(key))
    if cur+qty>item.max then tell(p,item.name.." capacity reached") return end
    totalCost+=item.price*qty
@@ -988,6 +1047,26 @@ event.OnServerEvent:Connect(function(p,action,n,s)
   local stage=(n=="Roast" or n=="Grind" or n=="Infuse" or n=="ProcessAll") and n or "ProcessAll"
   local _,msg=api.roastVault(p,stage)
   tell(p,msg)
+ elseif action=="SellBlackMarketItem" then
+  if not nearBlackMarket(p) then
+   tell(p,"Black Market exclusive! Fly to Obsidian Rift.") return
+  end
+  local _,summary=api.sellBlackMarketItem(p,n,s)
+  tell(p,summary)
+  return
+ elseif action=="SellBlackMarketAll" then
+  if not nearBlackMarket(p) then
+   tell(p,"Black Market exclusive! Fly to Obsidian Rift.") return
+  end
+  local _,summary=api.sellBlackMarketAll(p)
+  tell(p,summary)
+  return
+ elseif action=="RoastBlackMarket" then
+  if not nearBlackMarket(p) then
+   tell(p,"Black Market exclusive! Fly to Obsidian Rift.") return
+  end
+  local _,msg=api.roastVault(p,"ProcessAll")
+  tell(p,msg)
  elseif r.dev and action=="DevTool" then
   if n=="MaxTool" or n=="DevMax" then
    p:SetAttribute("ToolTier",#catalog.handTools)
@@ -1036,12 +1115,15 @@ event.OnServerEvent:Connect(function(p,action,n,s)
      p:SetAttribute(item.key,math.max(number(p:GetAttribute(item.key)),10))
     end
    end
-   tell(p,"All 149 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
+   tell(p,"All 155 blocks set to 9999! Tool Tier 4 & 10x consumables unlocked.")
   elseif n=="CoffeePack" then
    p:SetAttribute("AlbaRaw",math.min(1000000000,(p:GetAttribute("AlbaRaw") or 0)+2000))
    p:SetAttribute("JavaRaw",math.min(1000000000,(p:GetAttribute("JavaRaw") or 0)+2000))
+   p:SetAttribute("CryoRaw",math.min(1000000000,(p:GetAttribute("CryoRaw") or 0)+2000))
+   p:SetAttribute("PyroRaw",math.min(1000000000,(p:GetAttribute("PyroRaw") or 0)+2000))
+   p:SetAttribute("AetherRaw",math.min(1000000000,(p:GetAttribute("AetherRaw") or 0)+2000))
    p:SetAttribute("Ore",math.min(1000000000,(p:GetAttribute("Ore") or 0)+50))
-   tell(p,"Added +2kg Alba & Java Raw Beans + 50 kg Ore.")
+   tell(p,"Added +2kg Alba, Java, Cryo, Pyro & Aether Raw Beans + 50 kg Ore.")
   else return end
  elseif r.dev and action=="Credit" and valid(n,100000) then
   p:SetAttribute("Credits",math.min(1000000000,cash+n)) tell(p,"Added "..n.." Coins")

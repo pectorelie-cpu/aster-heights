@@ -1361,6 +1361,36 @@ if not server then
 
  task.spawn(discoverVendorBots)
  table.insert(residents,stepVendorBots)
+ -- Gentle idle animation for Black Market Meteor smugglers (safe no-op if absent)
+ local bmVendors={}
+ local bmSearchDone=false
+ local function stepBlackMarketVendors(root)
+  if not bmSearchDone then
+   local map=workspace:FindFirstChild("Map")
+   local bm=map and map:FindFirstChild("Black Market Meteor")
+   if bm then
+    for idx,name in ipairs({"Vendor_Smuggler","Vendor_Fence"}) do
+     local m=bm:FindFirstChild(name)
+     if m and m:IsA("Model") then
+      local pivot=m:GetPivot()
+      table.insert(bmVendors,{model=m,base=pivot,phase=idx*1.7})
+     end
+    end
+    if #bmVendors>0 then bmSearchDone=true end
+   end
+  end
+  if #bmVendors==0 then return end
+  local now=os.clock()
+  local rPos=root.Position
+  for _,v in ipairs(bmVendors) do
+   if v.model and v.model.Parent and (v.base.Position-rPos).Magnitude<=160 then
+    local bob=math.sin(now*1.9+v.phase)*.22
+    local yaw=math.sin(now*.75+v.phase)*.09
+    v.model:PivotTo(v.base*CFrame.new(0,bob,0)*CFrame.Angles(0,yaw,0))
+   end
+  end
+ end
+ table.insert(residents,stepBlackMarketVendors)
 end
 function life.active(on)
  if on==hotel then return end

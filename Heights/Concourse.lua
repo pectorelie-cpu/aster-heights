@@ -120,7 +120,8 @@ return function(yard,p,lit,sign,signal)
   local instructions={
    "Press B on deck to build! 1-9 picks a slot, E opens all blocks, Right-Click deletes, and R rotates!",
    "Connect 1x1 Pipes from your Cockpit or Cargo Pod to your Roaster, Grinder, and Drills!",
-   "Mine Alba beans on NOVA-9 and rare Java beans on JAVA-7! Roast and brew them for way more Coins!",
+   "Mine 5 planets: NOVA-9 (Alba), JAVA-7 (Java, fresh air), CRYO-4 (Cryo), PYRO-X (Pyro), and giant AETHER-9 (Aether, fresh air)!",
+   "Rumor says smugglers built the OBSIDIAN RIFT Black Market 112,000 SU north! Press [N] in your ship to lock Nav!",
    "Use Slots 1-4 at your bay terminal to save 4 ships. Click UNLOCK TO EDIT anytime!",
    "Press C in Build Mode to wire buttons, seats, and sensors to Doors, Ramps, and Lights!",
    "Visit Aetheria Orbital Yard for big 15x11x21 bays and Titan Bay 17 (25x15x35 +25% sales)!",

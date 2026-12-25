@@ -61,11 +61,23 @@ function W.toggle(remote,freeze)
  end)
 end
 local function location(pos)
+ if (pos-Vector3.new(0,6200,-112000)).Magnitude<=420 then
+  return "OBSIDIAN RIFT","BLACK MARKET  •  +65% BONUS COINS"
+ end
  if (pos-Vector3.new(0,2200,-10000)).Magnitude<=1500 then
   return "NOVA-9 PLANET","NO AIR  •  USE SUIT O2"
  end
  if (pos-Vector3.new(-6500,2400,-6800)).Magnitude<=1400 then
   return "JAVA-7 PLANET","FRESH AIR  •  SAFE TO BREATHE"
+ end
+ if (pos-Vector3.new(19500,3400,-19500)).Magnitude<=2600 then
+  return "CRYO-4 GIANT","SUB-ZERO  •  NO O2"
+ end
+ if (pos-Vector3.new(-25500,4200,-24500)).Magnitude<=3100 then
+  return "PYRO-X GIANT","SCORCHING ASH  •  NO O2"
+ end
+ if (pos-Vector3.new(26500,5200,26500)).Magnitude<=3500 then
+  return "AETHER-9 GIANT","FRESH AIR  •  HYPER-O2"
  end
  if (pos-Vector3.new(2460,2655,-3325)).Magnitude<=180 then
   return "TITAN BAY 17","MEGA-YARD  •  +25% MARKET BONUS"

@@ -37,13 +37,14 @@ do
 end
 do
  local d=origins.products[8]
- assert(type(d)=="table" and d[1]=="Mining drill" and d[2]==2800 and d[3]=="MiningDrills" and d[4]==8 and d[5]==9 and d[6]==4,"Origins.products[8] must be Mining drill requiring ToolTier 4")
+ assert(type(d)=="table" and d[1]=="Mining drill" and d[2]==5500 and d[3]=="MiningDrills" and d[4]==8 and d[5]==9 and d[6]==4,"Origins.products[8] must be Mining drill requiring ToolTier 4")
  assert(#origins.products==16,"Origins.products must have 16 items")
  assert(#origins.handTools==4 and origins.handTools[1].name=="Survey Pickaxe" and origins.handTools[4].unlocksShipDrill,"Origins.handTools must have 4 tiers")
- assert(#origins.commodities==6 and origins.commodities[5].sell==72 and origins.commodities[6].key=="RefinedAlloy" and origins.commodities[6].sell==28,"Origins.commodities must have 6 grades including RefinedAlloy")
+ assert(#origins.commodities==6 and origins.commodities[5].sell==52 and origins.commodities[6].key=="RefinedAlloy" and origins.commodities[6].sell==20,"Origins.commodities must have 6 grades including RefinedAlloy")
  assert(type(origins.station)=="table" and origins.station.name=="AETHERIA" and origins.station.bonus==1.15,"Origins.station AETHERIA missing")
- assert(type(origins.planets)=="table" and #origins.planets==2 and origins.planets[2].name=="JAVA-7","Origins.planets must include NOVA-9 and JAVA-7")
- assert(type(origins.coffeeGrades)=="table" and #origins.coffeeGrades==8 and origins.coffeeGrades[2].sellPerKg==120 and origins.coffeeGrades[6].sellPerKg==220,"Origins.coffeeGrades must have 8 Alba/Java grades (slower economy)")
+ assert(type(origins.planets)=="table" and #origins.planets==5 and origins.planets[2].name=="JAVA-7" and origins.planets[3].name=="CRYO-4" and origins.planets[4].name=="PYRO-X" and origins.planets[5].name=="AETHER-9","Origins.planets must include all 5 planets")
+ assert(type(origins.blackMarket)=="table" and origins.blackMarket.name=="OBSIDIAN RIFT" and origins.blackMarket.bonus==1.65,"Origins.blackMarket missing")
+ assert(type(origins.coffeeGrades)=="table" and #origins.coffeeGrades==20 and origins.coffeeGrades[2].sellPerKg==85 and origins.coffeeGrades[6].sellPerKg==155,"Origins.coffeeGrades must have 20 5-planet grades (harder economy)")
  assert(#origins.channels==4,"Origins.channels must have 4 wiring channels")
 end
 game.ReplicatedStorage.Origins=origins
@@ -64,6 +65,10 @@ ${atmoFn}
  assert(atmosphere(V(-6500,2400,-6800))=="JAVA-7","JAVA-7 center check broken")
  assert(atmosphere(V(-6500+680,2400,-6800))=="JAVA-7","JAVA-7 680 boundary check broken")
  assert(atmosphere(V(-6500+681,2400,-6800))=="VACUUM","JAVA-7 681 should be VACUUM")
+ assert(atmosphere(V(19500,3400,-19500))=="CRYO-4","CRYO-4 center check broken")
+ assert(atmosphere(V(-25500,4200,-24500))=="PYRO-X","PYRO-X center check broken")
+ assert(atmosphere(V(26500,5200,26500))=="AETHER-9","AETHER-9 center check broken")
+ assert(atmosphere(V(0,6200,-112000))=="OBSIDIAN RIFT","OBSIDIAN RIFT Black Market Meteor check broken")
 end
 local deck=(function()
 local C=Color3.fromHex local D={}

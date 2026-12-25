@@ -11,7 +11,7 @@ local now=0 local os={clock=function()now+=.25 return now end}
 local Vector3={new=vector.create}
 local close
 local location=vector.create(0,0,0)
-local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} end return self end}
+local workspace={FindFirstChild=function(self,name) if name=="BankTerminal" or name=="PartsTerminal" or name=="MiningTerminal" or name=="CapitalFoundry" or name=="ArmoryTerminal" or name=="OrbitalExchange" then return {Position=location} elseif name=="BlackMarketTerminal" or name=="BlackMarketFence" then return {Position=vector.create(0,6200,-112000)} end return self end}
 local Instance={new=function()return {FireClient=function(_,p,msg)p.msg=msg end,OnServerEvent={Connect=function(_,f)handler=f end}}end}
 local saved={}
 local store={}
@@ -48,20 +48,20 @@ for f=1,3 do for g=1,6 do
 end end
 local dev=guest(8) register(dev) assert(dev.Developer)
 assert(dev.ToolTier==1 and dev.Stock9==0 and dev.Stock10==1 and dev.Stock18==2 and dev.Stock32==1 and dev.Stock34==2 and dev.Stock101==8 and dev.Stock102==4 and dev.Stock103==2 and dev.Stock104==2 and dev.Ore==0)
-handler(dev,2,4,3) handler(dev,"Credit",60000) handler(dev,"Deposit",1200)
-assert(dev.Credits==58800 and dev.Bank==1200)
+handler(dev,2,4,3) handler(dev,"Credit",100000) handler(dev,"Deposit",1200)
+assert(dev.Credits==98800 and dev.Bank==1200)
 handler(dev,"Withdraw",-7) handler(dev,"Withdraw",0/0) assert(dev.Bank==1200)
 handler(dev,"Withdraw",200) handler(dev,"Buy",3) handler(dev,"Grant",5)
-assert(dev.Bank==1000 and dev.Credits==57750 and dev.Stock6==1 and dev.Stock8==1)
-handler(dev,"Buy",7) assert(dev.Credits==55350 and dev.CompanionBots==1)
+assert(dev.Bank==1000 and dev.Credits==96900 and dev.Stock6==1 and dev.Stock8==1)
+handler(dev,"Buy",7) assert(dev.Credits==92400 and dev.CompanionBots==1)
 -- Mining drill (product 8) MUST be blocked until ToolTier >= 4
-handler(dev,"Buy",8) assert(dev.MiningDrills==0 and dev.Stock9==0 and dev.Credits==55350)
--- Upgrade hand tool 1->2->3->4 (950 + 3400 + 9500 = 13850 SC)
-handler(dev,"UpgradeTool") assert(dev.ToolTier==2 and dev.Credits==54400)
-handler(dev,"UpgradeTool") assert(dev.ToolTier==3 and dev.Credits==51000)
-handler(dev,"UpgradeTool") assert(dev.ToolTier==4 and dev.Credits==41500)
--- Now Mining drill purchase succeeds (2800 SC)!
-handler(dev,"Buy",8) assert(dev.Credits==38700 and dev.MiningDrills==1 and dev.Stock9==1)
+handler(dev,"Buy",8) assert(dev.MiningDrills==0 and dev.Stock9==0 and dev.Credits==92400)
+-- Upgrade hand tool 1->2->3->4 (2200 + 7800 + 24000 = 34000 Coins)
+handler(dev,"UpgradeTool") assert(dev.ToolTier==2 and dev.Credits==90200)
+handler(dev,"UpgradeTool") assert(dev.ToolTier==3 and dev.Credits==82400)
+handler(dev,"UpgradeTool") assert(dev.ToolTier==4 and dev.Credits==58400)
+-- Now Mining drill purchase succeeds (5500 Coins)!
+handler(dev,"Buy",8) assert(dev.Credits==52900 and dev.MiningDrills==1 and dev.Stock9==1)
 -- Buy all 8 new ship blocks (products 9..16 -> Stock10..Stock17)
 local expectedSpend=0
 for i=9,16 do
@@ -71,7 +71,7 @@ for i=9,16 do
  assert(dev[prod[3]]==1,"expected "..prod[3].."==1")
  assert(dev["Stock"..prod[5]]==(prod[5]==10 and 2 or 1),"expected Stock"..prod[5])
 end
-assert(dev.Credits==38700-expectedSpend)
+assert(dev.Credits==52900-expectedSpend)
 -- Grant & Buy devParts (indices 17..19)
 for i=17,19 do handler(dev,"Buy",i) assert(dev["Stock"..(i-15)]==1) handler(dev,"Grant",i) assert(dev["Stock"..(i-15)]==2) end
 -- Test Sell Market for Ore + Coffee grades (base rates before approaching OrbitalExchange)
@@ -83,10 +83,10 @@ workspace.FindFirstChild=function(self,name)
 end
 local cBefore=dev.Credits
 dev:SetAttribute("Ore",10) dev:SetAttribute("RoastedCoffee",2) dev:SetAttribute("GroundCoffee",1) dev:SetAttribute("InfusedCoffee",1)
-handler(dev,"Sell","Ore",4) assert(dev.Ore==6 and dev.Credits==cBefore+4*8,"sell ore "..tostring(dev.Credits-cBefore))
-handler(dev,"Sell","RoastedCoffee","All") assert(dev.RoastedCoffee==0 and dev.Credits==cBefore+32+36,"sell roasted")
-handler(dev,"Sell","GroundCoffee",1) assert(dev.GroundCoffee==0 and dev.Credits==cBefore+32+36+34,"sell ground")
-handler(dev,"Sell","InfusedCoffee",1) assert(dev.InfusedCoffee==0 and dev.Credits==cBefore+32+36+34+72,"sell infused")
+handler(dev,"Sell","Ore",4) assert(dev.Ore==6 and dev.Credits==cBefore+4*5,"sell ore "..tostring(dev.Credits-cBefore))
+handler(dev,"Sell","RoastedCoffee","All") assert(dev.RoastedCoffee==0 and dev.Credits==cBefore+20+24,"sell roasted")
+handler(dev,"Sell","GroundCoffee",1) assert(dev.GroundCoffee==0 and dev.Credits==cBefore+20+24+24,"sell ground")
+handler(dev,"Sell","InfusedCoffee",1) assert(dev.InfusedCoffee==0 and dev.Credits==cBefore+20+24+24+52,"sell infused")
 -- Test BuyBlock / GrantBlock for capital blocks (18..100) + CapitalKit + Orbital +15% bonus
 handler(dev,"BuyBlock",32) assert(dev.Stock32==2,"expected BuyBlock Airlock Door -> Stock32==2")
 handler(dev,"GrantBlock",74,2) assert(dev.Stock74==2,"expected GrantBlock Turret -> Stock74==2")
@@ -94,7 +94,7 @@ handler(dev,"DevTool","RefinedAlloy",4) assert(dev.RefinedAlloy==4,"dev alloy")
 handler(dev,"DevTool","CapitalKit") assert((dev.Stock18 or 0)>=22 and (dev.Stock81 or 0)>=2 and (dev.Stock59 or 0)>=1,"capital kit")
 atOrbital=true
 local cbBefore=dev.Credits
-handler(dev,"Sell","RefinedAlloy",2) assert(dev.RefinedAlloy==2 and dev.Credits==cbBefore+math.ceil(2*28*1.15),"expected +15% orbital bonus sell")
+handler(dev,"Sell","RefinedAlloy",2) assert(dev.RefinedAlloy==2 and dev.Credits==cbBefore+math.ceil(2*20*1.15),"expected +15% orbital bonus sell")
 atOrbital=false
 local savedCredits=dev.Credits
 dev:SetAttribute("Ore",42) dev:SetAttribute("InfusedCoffee",3)
@@ -112,17 +112,17 @@ local bp,links=register.blueprint(back,nil,nil,1)
 local bp2=register.blueprint(back,nil,nil,2)
 assert(bp[1][4]==6 and bp[1][5]==2 and links and links[1][1]==1 and links[1][2]==2 and links[1][3]==2,"back bp/links")
 assert(bp2 and #bp2==2 and bp2[1][4]==2,"expected Slot 2 persisted across reconnect")
--- Test CoffeePack, gram-accurate Alba/Java sell & AllBlocks9999 dev cheat
+-- Test CoffeePack (all 5 planets), gram-accurate Alba/Java/Cryo/Pyro/Aether sell & AllBlocks9999 dev cheat
 handler(back,"DevTool","CoffeePack")
-assert(back.AlbaRaw==2000 and back.JavaRaw==2000,"CoffeePack failed")
+assert(back.AlbaRaw==2000 and back.JavaRaw==2000 and back.CryoRaw==2000 and back.PyroRaw==2000 and back.AetherRaw==2000,"CoffeePack failed")
 back:SetAttribute("JavaRoasted",100)
 local jb=back.Credits
 atOrbital=true
 handler(back,"Sell","JavaRoasted",100)
-assert(back.JavaRoasted==0 and back.Credits==jb+math.ceil(0.1*220*1.15),"JavaRoasted 100g orbital sell failed")
+assert(back.JavaRoasted==0 and back.Credits==jb+math.ceil(0.1*155*1.15),"JavaRoasted 100g orbital sell failed")
 atOrbital=false
 handler(back,"DevTool","AllBlocks9999")
-assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.Stock141==9999 and back.Stock142==9999 and back.Stock143==9999 and back.Stock149==9999 and back.ToolTier==4,"AllBlocks9999 failed")
+assert(back.Stock1==9999 and back.Stock9==9999 and back.Stock18==9999 and back.Stock101==9999 and back.Stock105==9999 and back.Stock106==9999 and back.Stock115==9999 and back.Stock116==9999 and back.Stock140==9999 and back.Stock141==9999 and back.Stock142==9999 and back.Stock143==9999 and back.Stock149==9999 and back.Stock150==9999 and back.Stock155==9999 and back.ToolTier==4,"AllBlocks9999 failed")
 -- Test ExchangeVault deposit, persistence, industrial roast/grind/infuse & +25% bonus sale
 do
  local vp=guest(123) register(vp)
@@ -143,7 +143,7 @@ do
  -- Sell ONLY JavaRoasted via SellExchangeItem (+25% bonus) while leaving AlbaRoasted, RoastedCoffee & Ore untouched!
  local preSpecCred=vp2.Credits or 0
  handler(vp2,"SellExchangeItem","JavaRoasted","All")
- local expectedJava=math.ceil(0.05*220*1.25)
+ local expectedJava=math.ceil(0.05*155*1.25)
  assert((vp2.Vault_JavaRoasted or 0)==0,"JavaRoasted should be sold out")
  assert((vp2.Credits or 0)==preSpecCred+expectedJava,"SellExchangeItem JavaRoasted payout mismatch: got "..tostring((vp2.Credits or 0)-preSpecCred).." expected "..tostring(expectedJava))
  assert(vp2.Vault_AlbaRoasted==100 and vp2.Vault_RoastedCoffee==2 and vp2.Vault_Ore==4,"SellExchangeItem must NOT sell other coffees or ore")
@@ -159,8 +159,31 @@ do
  handler(vp2,"SellExchangeVault","Vault")
  assert(vp2.Credits==lockedCred and vp2.Vault_Coffee==1,"distant SellExchangeVault must be blocked")
 end
-assert((back.CyberEspresso or 0)>=10 and (back.CoffeePizza or 0)>=10 and (back.CoffeeBurger or 0)>=10,"AllBlocks9999 consumables failed")
--- Test BuyItem, atomic BuyCart (decor + new storage/bath/plant 120/122/123/128), and Titan +50% sell bonus
+assert((back.CyberEspresso or 0)>=10 and (back.CoffeePizza or 0)>=10 and (back.CoffeeBurger or 0)>=10 and (back.VoidEspresso or 0)>=10 and (back.SmugglerStim or 0)>=10,"AllBlocks9999 consumables failed")
+-- Test blackMarketOnly gate & Black Market Meteor (+65% Fence + RoastBlackMarket)
+do
+ local sm=guest(777) register(sm)
+ handler(sm,1,1,1)
+ sm:SetAttribute("Credits",500000)
+ sm.Character.PrimaryPart.Position=vector.create(0,1600,0)
+ handler(sm,"BuyBlock",150,1)
+ handler(sm,"BuyItem","VoidEspresso",1)
+ assert((sm.Stock150 or 0)==0 and (sm.VoidEspresso or 0)==0,"blackMarketOnly items must be blocked away from Black Market Meteor")
+ -- Move right to Obsidian Rift BlackMarketTerminal
+ sm.Character.PrimaryPart.Position=vector.create(0,6200,-112000)
+ handler(sm,"BuyBlock",150,1)
+ handler(sm,"BuyItem","VoidEspresso",1)
+ assert(sm.Stock150==1 and sm.VoidEspresso==1 and sm.Credits==500000-95000-150,"Black Market purchase at meteor failed")
+ -- Test RoastBlackMarket (ProcessAll: Raw->Roasted->Ground->Infused in vault) & SellBlackMarketItem (+65%)
+ sm:SetAttribute("AetherRaw",1000)
+ handler(sm,"RoastBlackMarket")
+ assert(sm.AetherRaw==0 and sm.Vault_AetherInfused==100,"RoastBlackMarket ProcessAll 10:1 compression failed")
+ local preBM=sm.Credits
+ handler(sm,"SellBlackMarketItem","AetherInfused","All")
+ local expectBM=math.ceil(0.1*3800*1.65)
+ assert(sm.Vault_AetherInfused==0 and sm.Credits==preBM+expectBM,"SellBlackMarketItem +65% payout mismatch: "..tostring(sm.Credits-preBM).." vs "..tostring(expectBM))
+end
+-- Test BuyItem, atomic BuyCart (decor + new storage/bath/plant 120/122/123/128), and Titan +25% sell bonus
 local buyer=guest(88) register(buyer)
 handler(buyer,1,2,1)
 buyer:SetAttribute("Credits",500)
@@ -171,8 +194,8 @@ workspace.FindFirstChild=function(self,name)
 end
 -- Single BuyItem
 handler(buyer,"BuyItem","CyberEspresso",2)
-assert(buyer.CyberEspresso==2 and buyer.Credits==500-2*15,"BuyItem failed")
--- Atomic BuyCart rollback on insufficient credits (cost: 350 + 1630 + 35 = 2015 > 470)
+assert(buyer.CyberEspresso==2 and buyer.Credits==500-2*20,"BuyItem failed")
+-- Atomic BuyCart rollback on insufficient credits (cost: 530 + 2450 + 45 = 3025 > 460)
 local beforeCred=buyer.Credits
 handler(buyer,"BuyCart",{
  {type="block",id=106,qty=1},
@@ -181,7 +204,7 @@ handler(buyer,"BuyCart",{
 })
 assert(buyer.Credits==beforeCred and (buyer.Stock106 or 0)==0 and (buyer.Stock111 or 0)==0 and (buyer.CoffeePizza or 0)==0,"BuyCart should roll back atomically when underfunded")
 -- Fund and commit BuyCart (includes 120 Titan Freight Hold, 122 Shower, 123 Toilet, 128 Fern)
-buyer:SetAttribute("Credits",buyer.Credits+20000)
+buyer:SetAttribute("Credits",buyer.Credits+25000)
 local preCartCred=buyer.Credits
 handler(buyer,"BuyCart",{
  {type="block",id=106,qty=1},
@@ -193,14 +216,14 @@ handler(buyer,"BuyCart",{
  {type="item",id="CoffeePizza",qty=2},
  {type="item",id="CyberEspresso",qty=1},
 })
-local expectedCost=350+1630+10500+600+480+380+2*35+15
+local expectedCost=530+2450+16000+900+720+570+2*45+20
 assert(buyer.Credits==preCartCred-expectedCost and buyer.Stock106==1 and buyer.Stock111==1 and buyer.Stock120==1 and buyer.Stock122==1 and buyer.Stock123==1 and buyer.Stock128==1 and buyer.CoffeePizza==2 and buyer.CyberEspresso==3,"BuyCart atomic commit failed")
 -- Titan +25% Sell Market bonus + TitanLeased persistence across reconnect
 buyer:SetAttribute("TitanLeased",true)
 buyer:SetAttribute("Ore",10)
 local tb=buyer.Credits
 handler(buyer,"Sell","Ore",10)
-assert(buyer.Ore==0 and buyer.Credits==tb+math.ceil(10*8*1.25),"Titan +25% sell bonus failed")
+assert(buyer.Ore==0 and buyer.Credits==tb+math.ceil(10*5*1.25),"Titan +25% sell bonus failed")
 -- Verify Coffee / 1 kg arbitrage fix & Stock105 starter cap
 assert(catalog.products[6][2]==95,"Coffee / 1 kg must be 95 Coins to prevent arbitrage")
 assert(buyer.Stock105==2,"new profile must start with Stock105==2")
@@ -216,7 +239,7 @@ assert(buyer.AlbaRaw==0 and buyer.JavaRaw==0 and buyer.Credits>pre1g,"atomic Sel
 buyer:SetAttribute("Credits",100)
 buyer:SetAttribute("Bank",2000)
 handler(buyer,"BuyBlock",106,3)
-assert(buyer.Stock106==4 and buyer.Credits==0 and buyer.Bank==1050,"BuyBlock qty=3 with Bank auto-spend failed")
+assert(buyer.Stock106==4 and buyer.Credits==0 and buyer.Bank==510,"BuyBlock qty=3 with Bank auto-spend failed")
 -- Verify TitanLeased survives reconnect
 close(buyer)
 local buyerBack=guest(88) register(buyerBack)

@@ -10,12 +10,14 @@ local emerald,violet,amber,crimson,sakura="66e896","c6a4ff","ffb971","ff6758","f
 local bronze,copper="d2a97e","d2894e"
 local ORBITAL_TERMS={CapitalFoundry=true,ArmoryTerminal=true,OrbitalExchange=true}
 local EXCHANGE_TERMS={CoffeeExchangeTerminal=true,ExchangeRoastTerminal=true}
+local BM_TERMS={BlackMarketTerminal=true,BlackMarketFence=true}
 local KIOSK_TERMS={SelfOrderKiosk=true,VendingTerminal=true,PizzaTablet=true,BurgerTablet=true}
 local WATCHED_MAP_CONTAINERS={
  Exchange=true,
  ["Aster Valley"]=true,
  ["Aster Hotel"]=true,
  ["Aster Coffee Exchange"]=true,
+ ["Black Market Meteor"]=true,
 }
 local FRIENDLY_COMM={
  Ore="Space Ore",
@@ -40,15 +42,33 @@ local FRIENDLY_EX={
  JavaRoasted={name="Java Roasted",origin="JAVA-7",col="66e896"},
  JavaGround={name="Java Ground",origin="JAVA-7",col="66f5d5"},
  JavaInfused={name="Java Super Coffee",origin="JAVA-7",col="c6a4ff"},
+ CryoRaw={name="Cryo Raw Beans",origin="CRYO-4",col="8cc8e6"},
+ CryoRoasted={name="Cryo Roasted",origin="CRYO-4",col="6ce4ff"},
+ CryoGround={name="Cryo Ground",origin="CRYO-4",col="a8f3ff"},
+ CryoInfused={name="Cryo Super Coffee",origin="CRYO-4",col="c6f9ff"},
+ PyroRaw={name="Pyro Raw Beans",origin="PYRO-X",col="c97a63"},
+ PyroRoasted={name="Pyro Roasted",origin="PYRO-X",col="ff7c4d"},
+ PyroGround={name="Pyro Ground",origin="PYRO-X",col="ff5c38"},
+ PyroInfused={name="Pyro Super Coffee",origin="PYRO-X",col="ffaa55"},
+ AetherRaw={name="Aether Raw Beans",origin="AETHER-9",col="7be3b8"},
+ AetherRoasted={name="Aether Roasted",origin="AETHER-9",col="48f5a8"},
+ AetherGround={name="Aether Ground",origin="AETHER-9",col="98ffcf"},
+ AetherInfused={name="Aether Super Coffee",origin="AETHER-9",col="ffe47a"},
 }
 local GRAM_KEYS={
  AlbaRaw=true,AlbaRoasted=true,AlbaGround=true,AlbaInfused=true,
  JavaRaw=true,JavaRoasted=true,JavaGround=true,JavaInfused=true,
+ CryoRaw=true,CryoRoasted=true,CryoGround=true,CryoInfused=true,
+ PyroRaw=true,PyroRoasted=true,PyroGround=true,PyroInfused=true,
+ AetherRaw=true,AetherRoasted=true,AetherGround=true,AetherInfused=true,
 }
 local ROAST_CHAINS={
  {keys={"Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee"},gram=false},
  {keys={"AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused"},gram=true},
  {keys={"JavaRaw","JavaRoasted","JavaGround","JavaInfused"},gram=true},
+ {keys={"CryoRaw","CryoRoasted","CryoGround","CryoInfused"},gram=true},
+ {keys={"PyroRaw","PyroRoasted","PyroGround","PyroInfused"},gram=true},
+ {keys={"AetherRaw","AetherRoasted","AetherGround","AetherInfused"},gram=true},
 }
 local EXPANDED_PARTS_IDS={101,102,103,104,105,143,144,145,148,149}
 
@@ -212,6 +232,8 @@ local function headerTitleFor(part,lift)
  if part.Name=="MiningTerminal" then return "MINING SHOP" end
  if part.Name=="PartsTerminal" then return "PARTS SHOP" end
  if part.Name=="BankTerminal" then return "BANK" end
+ if part.Name=="BlackMarketTerminal" then return "BLACK MARKET" end
+ if part.Name=="BlackMarketFence" then return "SMUGGLER FENCE +65%" end
  if EXCHANGE_TERMS[part.Name] then return "COFFEE SHOP" end
  if KIOSK_TERMS[part.Name] then
   local m=getKioskMode(part)
@@ -427,6 +449,14 @@ return function(signal,life,freeze,canResume)
    end
    return
   end
+  if part.Name=="BlackMarketTerminal" then
+   drawDiamondScreen("ff3b6b","c84bff","OBSIDIAN RIFT","BLACK MARKET CONTRABAND  •  6 BLOCKS + 2 STIMS","F  /  OPEN BLACK MARKET","CONTRABAND")
+   return
+  end
+  if part.Name=="BlackMarketFence" then
+   drawDiamondScreen("ff3b6b",gold,"SMUGGLER FENCE","+65% BLACK MARKET COINS  •  OVER-ROAST","F  /  SELL CONTRABAND","NO QUESTIONS")
+   return
+  end
   if EXCHANGE_TERMS[part.Name] then
    drawDiamondScreen(gold,emerald,"COFFEE SHOP","+25% EXTRA COINS  •  EASY STEPS","F  /  OPEN COFFEE SHOP")
    return
@@ -488,7 +518,7 @@ return function(signal,life,freeze,canResume)
 
  local function isTerminalPart(p)
   if not p:IsA("BasePart") then return false end
-  return p:GetAttribute("Commerce")~=nil or KIOSK_TERMS[p.Name]==true or ORBITAL_TERMS[p.Name]==true or EXCHANGE_TERMS[p.Name]==true or p.Name=="MiningTerminal" or p.Name=="PartsTerminal" or p.Name=="BankTerminal"
+  return p:GetAttribute("Commerce")~=nil or KIOSK_TERMS[p.Name]==true or ORBITAL_TERMS[p.Name]==true or EXCHANGE_TERMS[p.Name]==true or BM_TERMS[p.Name]==true or p.Name=="MiningTerminal" or p.Name=="PartsTerminal" or p.Name=="BankTerminal"
  end
  local function watchContainer(container)
   if not container or watchedContainers[container] then return end
@@ -761,7 +791,7 @@ return function(signal,life,freeze,canResume)
   for _,tab in ipairs(tabs) do
    local list={}
    for _,spec in ipairs(cb.blocks) do
-    if tab.match(spec) then table.insert(list,spec) end
+    if not spec.blackMarketOnly and tab.match(spec) then table.insert(list,spec) end
    end
    byTab[tab.id]=list
   end
@@ -926,7 +956,7 @@ return function(signal,life,freeze,canResume)
   end
   local list={}
   for _,spec in ipairs(cb.blocks) do
-   if spec.cat=="Weapons" or spec.role=="shield" then
+   if not spec.blackMarketOnly and (spec.cat=="Weapons" or spec.role=="shield") then
     table.insert(list,spec)
    end
   end
@@ -1285,11 +1315,14 @@ return function(signal,life,freeze,canResume)
   modeLbl.TextXAlignment=Enum.TextXAlignment.Right
 
   local cb=getCB()
-  local consumables=catalog.consumables or {}
+  local consumables={}
+  for _,it in ipairs(catalog.consumables or {}) do
+   if not it.blackMarketOnly then table.insert(consumables,it) end
+  end
   local consByKey=catalog.consumableByKey or {}
   local function addIfPresent(out,seen,key)
    local it=consByKey[key]
-   if it and not seen[key] then seen[key]=true table.insert(out,it) end
+   if it and not it.blackMarketOnly and not seen[key] then seen[key]=true table.insert(out,it) end
   end
 
   local kioskTabs={}
@@ -1329,6 +1362,7 @@ return function(signal,life,freeze,canResume)
    local d1,d2,pipes,storage,hull,pwr,wpn={},{},{},{},{},{},{}
    if cb and cb.blocks then
     for _,spec in ipairs(cb.blocks) do
+     if spec.blackMarketOnly then continue end
      if spec.isDecor and spec.decorSize=="1×1" then table.insert(d1,spec) end
      if spec.isDecor and spec.decorSize=="2×2" then table.insert(d2,spec) end
      if spec.isPipe==true then table.insert(pipes,spec) end
@@ -1858,6 +1892,247 @@ return function(signal,life,freeze,canResume)
   rebuildCart()
  end
 
+ local function buildBlackMarketShop(ctx)
+  local s,remote,catalog=ctx.s,ctx.remote,ctx.catalog
+  local bmCol,bmAlt="ff3b6b","c84bff"
+  local cb=getCB()
+  local hdr=tile(s,32,94,358,34,"OBSIDIAN RIFT  •  CONTRABAND ONLY",12,bmCol,"260a14",nil,.12,Enum.Font.GothamBold,8)
+  stroke(hdr,bmCol,.24)
+  accent(hdr,0,4,3,26,bmCol,.06)
+  local buyQty=1
+  local refreshBM
+  mkQtyToggle(s,398,94,170,34,function() return buyQty end,function(q) buyQty=q if refreshBM then refreshBM() end end)
+
+  local sc=Instance.new("ScrollingFrame",s)
+  sc.Position=UDim2.fromOffset(28,136) sc.Size=UDim2.fromOffset(548,476)
+  sc.ScrollBarThickness=5 sc.ScrollBarImageColor3=C(bmCol) sc.ScrollBarImageTransparency=.26
+  sc.BackgroundTransparency=1 sc.BorderSizePixel=0
+  addScrollPadding(sc,4)
+  local listL=Instance.new("UIListLayout",sc) listL.SortOrder=Enum.SortOrder.LayoutOrder listL.Padding=UDim.new(0,7)
+
+  local jobs,blockRows,consRows={}, {}, {}
+  local order=0
+  local bmBlocks={}
+  if cb and cb.blocks then
+   for _,sp in ipairs(cb.blocks) do
+    if sp.blackMarketOnly then table.insert(bmBlocks,sp) end
+   end
+   table.sort(bmBlocks,function(a,b) return a.id<b.id end)
+  end
+  for _,sp in ipairs(bmBlocks) do
+   order+=1
+   local card=Instance.new("Frame",sc) card.LayoutOrder=order card.Size=UDim2.fromOffset(530,72)
+   card.BackgroundColor3=C("170a14") card.BackgroundTransparency=.12 card.BorderSizePixel=0
+   Instance.new("UICorner",card).CornerRadius=UDim.new(0,10)
+   local cst=stroke(card,sp.accent or bmCol,.32)
+   accent(card,0,8,4,56,sp.accent or bmCol,.08)
+   local vp=mkThumb(card,10,9,54,sp.accent or bmCol)
+   table.insert(jobs,{vp=vp,blockId=sp.id})
+   local nm=tile(card,72,8,248,22,sp.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
+   local badge=tile(card,322,10,48,18,"BM",9,bmCol,ink,nil,.10,Enum.Font.GothamBold,4)
+   stroke(badge,bmCol,.26)
+   local descTxt=(cb and cb.friendlyDesc and cb.friendlyDesc(sp.id)) or sp.desc or "Contraband ship block!"
+   local desc=tile(card,72,32,298,18,descTxt,11,ice,nil,nil,nil,Enum.Font.GothamMedium)
+   desc.TextXAlignment=Enum.TextXAlignment.Left desc.TextTruncate=Enum.TextTruncate.AtEnd
+   local ownLbl=tile(card,72,50,200,16,"",10,bmAlt,nil,nil,nil,Enum.Font.GothamBold)
+   ownLbl.TextXAlignment=Enum.TextXAlignment.Left
+   local buyBtn=tile(card,376,16,144,40,"BUY",12,gold,"2c0d18",function()
+    remote:FireServer("BuyBlock",sp.id,buyQty)
+   end,.10,Enum.Font.GothamBold,8)
+   buyBtn:SetAttribute("DynamicStyle",true)
+   local bst=stroke(buyBtn,bmCol,.20)
+   table.insert(blockRows,{spec=sp,card=card,stroke=cst,own=ownLbl,btn=buyBtn,btnStroke=bst})
+  end
+  for _,it in ipairs(catalog.consumables or {}) do
+   if it.blackMarketOnly then
+    order+=1
+    local card=Instance.new("Frame",sc) card.LayoutOrder=order card.Size=UDim2.fromOffset(530,72)
+    card.BackgroundColor3=C("160a22") card.BackgroundTransparency=.12 card.BorderSizePixel=0
+    Instance.new("UICorner",card).CornerRadius=UDim.new(0,10)
+    stroke(card,it.accent or bmAlt,.30)
+    accent(card,0,8,4,56,it.accent or bmAlt,.08)
+    local vp=mkThumb(card,10,9,54,it.accent or bmAlt)
+    table.insert(jobs,{vp=vp,itemType="consumable",itemKey=it.key})
+    local nm=tile(card,72,8,210,22,it.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
+    nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
+    local desc=tile(card,72,32,210,20,it.desc or "Boost!",10,ice,nil,nil,nil,Enum.Font.GothamMedium)
+    desc.TextXAlignment=Enum.TextXAlignment.Left desc.TextTruncate=Enum.TextTruncate.AtEnd
+    local ownLbl=tile(card,72,50,180,16,"",10,emerald,nil,nil,nil,Enum.Font.GothamBold)
+    ownLbl.TextXAlignment=Enum.TextXAlignment.Left
+    local eatBtn=tile(card,290,16,120,40,"EAT NOW ("..it.price..")",11,emerald,"0d2a1d",function()
+     remote:FireServer("BuyItem",it.key,1)
+     task.delay(0.25,function() signal:FireServer("UseConsumable",it.key) end)
+    end,.10,Enum.Font.GothamBold,8)
+    eatBtn:SetAttribute("DynamicStyle",true) stroke(eatBtn,emerald,.22)
+    local bagBtn=tile(card,416,16,104,40,"+ BAG ("..it.price..")",11,bmAlt,"210d30",function()
+     remote:FireServer("BuyItem",it.key,1)
+    end,.12,Enum.Font.GothamBold,8)
+    bagBtn:SetAttribute("DynamicStyle",true) stroke(bagBtn,bmAlt,.26)
+    table.insert(consRows,{item=it,own=ownLbl})
+   end
+  end
+  sc.CanvasSize=UDim2.fromOffset(0,order*79+12)
+  ctx.queuePreviews(jobs,ctx.bumpGen())
+
+  refreshBM=function()
+   local totalCoins=(tonumber(player:GetAttribute("Credits")) or 0)+(tonumber(player:GetAttribute("Bank")) or 0)
+   local toolTier=tonumber(player:GetAttribute("ToolTier")) or 1
+   for _,r in ipairs(blockRows) do
+    local sp=r.spec
+    local have=tonumber(player:GetAttribute("Stock"..sp.id)) or 0
+    local cost=sp.price*buyQty
+    r.own.Text="Owned: "..tostring(have)..(sp.requiresTool and ("  •  Needs Tier "..sp.requiresTool.." Tool") or "")
+    if sp.requiresTool and toolTier<sp.requiresTool then
+     r.btn.Text="NEEDS TIER "..sp.requiresTool
+     r.btn.TextColor3=C(amber) r.btnStroke.Color=C(amber)
+    elseif totalCoins>=cost then
+     r.btn.Text=fmtCoinsBtn("BUY",cost,buyQty)
+     r.btn.TextColor3=C(emerald) r.btnStroke.Color=C(emerald)
+    else
+     r.btn.Text=fmtCoinsBtn("NEED",cost,buyQty)
+     r.btn.TextColor3=C("b88090") r.btnStroke.Color=C(bmCol)
+    end
+   end
+   for _,r in ipairs(consRows) do
+    local have=tonumber(player:GetAttribute(r.item.key)) or 0
+    r.own.Text="In bag: "..tostring(have).." / "..tostring(r.item.max or 20)
+   end
+  end
+  ctx.setExtraRefresh(refreshBM)
+  refreshBM()
+ end
+
+ local function buildBlackMarketFence(ctx)
+  local s,remote,catalog=ctx.s,ctx.remote,ctx.catalog
+  local bmCol,bmAlt="ff3b6b","c84bff"
+  local bmMult=(catalog.blackMarket and catalog.blackMarket.bonus) or 1.65
+  local bmPct=math.floor((bmMult-1)*100+0.5)
+  local titanMult=getTitanPct(catalog)
+
+  local hdr=tile(s,32,94,322,34,"SMUGGLER FENCE  •  +"..bmPct.."% BONUS COINS",12,bmCol,"260a14",nil,.12,Enum.Font.GothamBold,8)
+  stroke(hdr,bmCol,.24) accent(hdr,0,4,3,26,bmCol,.06)
+  local coinPill=tile(s,362,94,206,34,"My Coins: 0",14,gold,"261d0f",nil,.12,Enum.Font.GothamBold,8)
+  stroke(coinPill,gold,.26)
+
+  local roastBtn=tile(s,32,138,262,50,"ILLEGAL OVER-ROAST ALL\n(FREE • 10:1 BEANS)",11,bmAlt,"220b30",function()
+   remote:FireServer("RoastBlackMarket")
+  end,.10,Enum.Font.GothamBold,8)
+  roastBtn:SetAttribute("DynamicStyle",true) roastBtn.TextWrapped=true
+  stroke(roastBtn,bmAlt,.18)
+
+  local sellAllBtn=tile(s,306,138,262,50,"NOTHING TO SELL YET",13,emerald,"0a2e1e",function()
+   remote:FireServer("SellBlackMarketAll")
+  end,.08,Enum.Font.GothamBold,8)
+  sellAllBtn:SetAttribute("DynamicStyle",true) sellAllBtn.TextWrapped=true
+  stroke(sellAllBtn,emerald,.14)
+
+  local showAll=false
+  local tipLbl=tile(s,32,196,378,24,"Sells Vault + Bag for +"..bmPct.."% extra Coins!",11,ice,nil,nil,nil,Enum.Font.GothamBold)
+  tipLbl.TextXAlignment=Enum.TextXAlignment.Left
+  local refreshFence
+  local toggleBtn=tile(s,416,196,152,24,"Show All Prices",11,ivory,glass,function()
+   showAll=not showAll if refreshFence then refreshFence() end
+  end,.30,Enum.Font.GothamBold,6)
+  toggleBtn:SetAttribute("DynamicStyle",true)
+
+  local sc=Instance.new("ScrollingFrame",s)
+  sc.Position=UDim2.fromOffset(28,226) sc.Size=UDim2.fromOffset(548,386)
+  sc.ScrollBarThickness=5 sc.ScrollBarImageColor3=C(bmCol) sc.ScrollBarImageTransparency=.26
+  sc.BackgroundTransparency=1 sc.BorderSizePixel=0
+  addScrollPadding(sc,4)
+  local listL=Instance.new("UIListLayout",sc) listL.SortOrder=Enum.SortOrder.LayoutOrder listL.Padding=UDim.new(0,6)
+
+  local items={}
+  for _,comm in ipairs(catalog.commodities or {}) do
+   table.insert(items,{key=comm.key,unit=comm.unit,base=comm.sell,isGrade=false})
+  end
+  for _,grade in ipairs(catalog.coffeeGrades or {}) do
+   table.insert(items,{key=grade.key,unit="g",base=grade.sellPerKg,isGrade=true})
+  end
+  local function combinedQty(key)
+   return (tonumber(player:GetAttribute("Vault_"..key)) or 0)+(tonumber(player:GetAttribute(key)) or 0)
+  end
+  local function calcVal(base,tMult)
+   if base<=0 then return 0 end
+   local total=base*bmMult*tMult
+   return math.ceil(total-1e-9)
+  end
+  local cards,jobs={},{}
+  for idx,e in ipairs(items) do
+   local meta=FRIENDLY_EX[e.key] or {name=e.key,origin="SHOP",col=bmCol}
+   local card=Instance.new("Frame",sc) card.LayoutOrder=idx card.Size=UDim2.fromOffset(530,62)
+   card.BackgroundColor3=C("170a14") card.BackgroundTransparency=.14 card.BorderSizePixel=0
+   Instance.new("UICorner",card).CornerRadius=UDim.new(0,10)
+   local cst=stroke(card,meta.col,.42)
+   accent(card,0,8,4,46,meta.col,.10)
+   local vp=mkThumb(card,10,6,50,meta.col)
+   table.insert(jobs,{vp=vp,itemType="commodity",itemKey=e.key})
+   local nm=tile(card,68,7,214,22,meta.name,14,ivory,nil,nil,nil,Enum.Font.GothamBold)
+   nm.TextXAlignment=Enum.TextXAlignment.Left nm.TextTruncate=Enum.TextTruncate.AtEnd
+   local pill=tile(card,286,9,66,18,meta.origin,9,meta.col,ink,nil,.14,Enum.Font.GothamBold,4)
+   stroke(pill,meta.col,.36)
+   local info=tile(card,68,33,282,20,"",11,ice,nil,nil,nil,Enum.Font.GothamMedium)
+   info.TextXAlignment=Enum.TextXAlignment.Left info.TextTruncate=Enum.TextTruncate.AtEnd
+   local btn=tile(card,358,11,162,40,"NONE",12,emerald,"0f3020",function()
+    if combinedQty(e.key)<=0 then return end
+    remote:FireServer("SellBlackMarketItem",e.key,"All")
+   end,.10,Enum.Font.GothamBold,8)
+   btn:SetAttribute("DynamicStyle",true)
+   local bst=stroke(btn,emerald,.28)
+   table.insert(cards,{entry=e,meta=meta,card=card,stroke=cst,info=info,btn=btn,btnStroke=bst})
+  end
+  ctx.queuePreviews(jobs,ctx.bumpGen())
+
+  local statusCard=tile(s,32,620,536,56,"",13,ivory,"180a14",nil,.14,Enum.Font.GothamBold,8)
+  stroke(statusCard,bmCol,.40)
+  local statusLbl=tile(statusCard,16,4,504,48,"Welcome to Obsidian Rift. Bring outer-planet beans for max payout!",13,gold,nil,nil,nil,Enum.Font.GothamBold)
+  statusLbl.TextWrapped=true
+  local msgUntil=0
+  ctx.setOnServerMsg(function(msg)
+   if type(msg)~="string" or msg=="" then return end
+   local low=string.lower(msg)
+   local isErr=string.find(low,"exclusive",1,true) or string.find(low,"don't",1,true) or string.find(low,"no coffee",1,true) or string.find(low,"nothing",1,true)
+   statusLbl.Text=msg statusLbl.TextColor3=C(isErr and amber or emerald)
+   msgUntil=os.clock()+4.5
+   task.delay(4.6,function() if ctx.isAlive() and refreshFence then refreshFence() end end)
+  end)
+
+  refreshFence=function()
+   coinPill.Text="My Coins: "..tostring(math.floor(tonumber(player:GetAttribute("Credits")) or 0))
+   local tMult=isTitanBonusActive() and titanMult or 1
+   local total,vis=0,0
+   for _,c in ipairs(cards) do
+    local e=c.entry
+    local tot=combinedQty(e.key)
+    local unitP=calcVal(e.base,tMult)
+    local val=0
+    if tot>0 then
+     val=calcVal(e.isGrade and ((tot/1000)*e.base) or (tot*e.base),tMult)
+     c.info.Text=e.isGrade and string.format("HAVE: %s • %d Coins/kg",fmtGrams(tot),unitP) or string.format("HAVE: %d %s • %d Coins/%s",tot,e.unit,unitP,e.unit)
+     c.btn.Text=string.format("SELL (+%d Coins)",val)
+     c.btn.TextColor3=C(emerald) c.btnStroke.Color=C(emerald) c.stroke.Color=C(c.meta.col)
+    else
+     c.info.Text=e.isGrade and string.format("%d Coins/kg (+%d%%)",unitP,bmPct) or string.format("%d Coins/%s (+%d%%)",unitP,e.unit,bmPct)
+     c.btn.Text="NONE" c.btn.TextColor3=C("6a8290") c.btnStroke.Color=C("3a4e5c") c.stroke.Color=C("384e5e")
+    end
+    total+=val
+    local sh=(tot>0) or showAll
+    c.card.Visible=sh
+    if sh then vis+=1 end
+   end
+   sc.CanvasSize=UDim2.fromOffset(0,vis*68+10)
+   toggleBtn.Text=showAll and "Hide Empty (0)" or "Show All Prices"
+   sellAllBtn.Text=total>0 and string.format("SELL ALL (+%d Coins)",total) or "NOTHING TO SELL YET"
+   if os.clock()>=msgUntil then
+    statusLbl.Text=total>0 and string.format("Total payout ready: +%d Coins (+%d%% Black Market!)",total,bmPct) or "Mine CRYO-4, PYRO-X & AETHER-9 for huge Black Market payouts!"
+    statusLbl.TextColor3=C(total>0 and emerald or ivory)
+   end
+  end
+  ctx.setExtraRefresh(refreshFence)
+  refreshFence()
+ end
+
  local function buildMining(ctx)
   local s,remote,catalog=ctx.s,ctx.remote,ctx.catalog
   local tabNames={"TOOLS","SHIP PARTS","SELL ORE & BEANS"}
@@ -2287,8 +2562,10 @@ return function(signal,life,freeze,canResume)
    local isArmory=part.Name=="ArmoryTerminal"
    local isOrbEx=part.Name=="OrbitalExchange"
    local isExchange=EXCHANGE_TERMS[part.Name]==true
+   local isBMShop=part.Name=="BlackMarketTerminal"
+   local isBMFence=part.Name=="BlackMarketFence"
    local isKiosk=KIOSK_TERMS[part.Name]==true
-   local compactTop=isMining or isFoundry or isArmory or isOrbEx or isExchange
+   local compactTop=isMining or isFoundry or isArmory or isOrbEx or isExchange or isBMShop or isBMFence
    local funds,status
    local extraRefresh,onServerMsg
    local previewGen=0
@@ -2308,7 +2585,7 @@ return function(signal,life,freeze,canResume)
     status=tile(s,18,622,564,56,"",16,gold,nil,nil,nil,Enum.Font.GothamMedium)
     status.TextTransparency=.12
     status.TextWrapped=true
-    if isExchange then
+    if isExchange or isBMFence then
      funds.Visible=false
      status.Visible=false
     end
@@ -2349,6 +2626,10 @@ return function(signal,life,freeze,canResume)
     buildOrbital(ctx)
    elseif isExchange then
     buildExchange(ctx)
+   elseif isBMShop then
+    buildBlackMarketShop(ctx)
+   elseif isBMFence then
+    buildBlackMarketFence(ctx)
    elseif isKiosk then
     buildKiosk(ctx)
    elseif isMining then
@@ -2469,7 +2750,7 @@ return function(signal,life,freeze,canResume)
  prompts.PromptTriggered:Connect(function(prompt,who)
   if who and who~=player then return end
   local targetPart=prompt and prompt.Parent
-  if targetPart and targetPart:IsA("BasePart") and (targetPart.Name=="MiningTerminal" or targetPart.Name=="PartsTerminal" or targetPart.Name=="BankTerminal" or ORBITAL_TERMS[targetPart.Name] or EXCHANGE_TERMS[targetPart.Name] or KIOSK_TERMS[targetPart.Name] or targetPart:GetAttribute("Commerce")~=nil) and not session and canResume() then
+  if targetPart and targetPart:IsA("BasePart") and (targetPart.Name=="MiningTerminal" or targetPart.Name=="PartsTerminal" or targetPart.Name=="BankTerminal" or ORBITAL_TERMS[targetPart.Name] or EXCHANGE_TERMS[targetPart.Name] or KIOSK_TERMS[targetPart.Name] or BM_TERMS[targetPart.Name] or targetPart:GetAttribute("Commerce")~=nil) and not session and canResume() then
    tablet.open("Commerce",targetPart)
   end
  end)

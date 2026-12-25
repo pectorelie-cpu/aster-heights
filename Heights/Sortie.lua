@@ -9,8 +9,23 @@ local function vdot(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end
 local P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME,P_HAS_O2=V(0,2200,-10000),560,1500,720,"NOVA-9",false
 local J_CENTER,J_RAD,J_SOI,J_ATMO,J_NAME,J_HAS_O2=V(-6500,2400,-6800),500,1400,680,"JAVA-7",true
 local A_CENTER,A_NAME,A_PAD_RAD=V(2200,2650,-3200),"AETHERIA",240
-local TITAN_SORTIE_BASE,TITAN_SORTIE_PER_BLOCK,TITAN_SORTIE_CAP,TITAN_COOP_BONUS,TITAN_MINING_MULT=450,15,2500,0.50,2.5
-local SELL_PRICES={Ore=8,Coffee=6,RoastedCoffee=18,GroundCoffee=34,InfusedCoffee=72,RefinedAlloy=28,AlbaRaw=8,AlbaRoasted=120,AlbaGround=240,AlbaInfused=480,JavaRaw=14,JavaRoasted=220,JavaGround=440,JavaInfused=880}
+local BM_CENTER,BM_NAME,BM_PAD_RAD,BM_SAFE_RAD=V(0,6200,-112000),"OBSIDIAN RIFT",260,240
+local PLANET_LIST={
+ {name="NOVA-9",center=V(0,2200,-10000),radius=560,soi=1500,atmo=720,gravity=128,coffee="Alba",hasOxygen=false},
+ {name="JAVA-7",center=V(-6500,2400,-6800),radius=500,soi=1400,atmo=680,gravity=118,coffee="Java",hasOxygen=true},
+ {name="CRYO-4",center=V(19500,3400,-19500),radius=1050,soi=2600,atmo=1320,gravity=162,coffee="Cryo",hasOxygen=false},
+ {name="PYRO-X",center=V(-25500,4200,-24500),radius=1280,soi=3100,atmo=1600,gravity=188,coffee="Pyro",hasOxygen=false},
+ {name="AETHER-9",center=V(26500,5200,26500),radius=1450,soi=3500,atmo=1820,gravity=205,coffee="Aether",hasOxygen=true},
+}
+local TITAN_SORTIE_BASE,TITAN_SORTIE_PER_BLOCK,TITAN_SORTIE_CAP,TITAN_COOP_BONUS,TITAN_MINING_MULT=120,4,650,0.50,1.5
+local SELL_PRICES={
+ Ore=5,Coffee=4,RoastedCoffee=12,GroundCoffee=24,InfusedCoffee=52,RefinedAlloy=20,
+ AlbaRaw=5,AlbaRoasted=85,AlbaGround=170,AlbaInfused=340,
+ JavaRaw=9,JavaRoasted=155,JavaGround=310,JavaInfused=620,
+ CryoRaw=18,CryoRoasted=320,CryoGround=640,CryoInfused=1280,
+ PyroRaw=32,PyroRoasted=560,PyroGround=1120,PyroInfused=2240,
+ AetherRaw=55,AetherRoasted=950,AetherGround=1900,AetherInfused=3800,
+}
 do
  local ok,cat=pcall(function()return require(game.ReplicatedStorage.Origins)end)
  if ok and type(cat)=="table" then
@@ -31,19 +46,37 @@ do
    if p.hasOxygen~=nil then P_HAS_O2=p.hasOxygen==true end
   end
   if type(cat.planets)=="table" then
+   local loaded={}
    for _,p in cat.planets do
     if type(p)=="table" and type(p.center)=="table" then
+     local ctr=V(p.center[1],p.center[2],p.center[3])
+     table.insert(loaded,{
+      name=p.name or "PLANET",
+      center=ctr,
+      radius=p.radius or 500,
+      soi=p.soi or 1400,
+      atmo=p.atmo or 680,
+      gravity=p.gravity or 128,
+      coffee=p.coffee or "Alba",
+      hasOxygen=p.hasOxygen==true,
+     })
      if p.name=="NOVA-9" then
-      P_CENTER=V(p.center[1],p.center[2],p.center[3])
-      P_RAD=p.radius or P_RAD P_SOI=p.soi or P_SOI P_ATMO=p.atmo or P_ATMO P_NAME=p.name
+      P_CENTER=ctr P_RAD=p.radius or P_RAD P_SOI=p.soi or P_SOI P_ATMO=p.atmo or P_ATMO P_NAME=p.name
       if p.hasOxygen~=nil then P_HAS_O2=p.hasOxygen==true end
      elseif p.name=="JAVA-7" then
-      J_CENTER=V(p.center[1],p.center[2],p.center[3])
-      J_RAD=p.radius or J_RAD J_SOI=p.soi or J_SOI J_ATMO=p.atmo or J_ATMO J_NAME=p.name
+      J_CENTER=ctr J_RAD=p.radius or J_RAD J_SOI=p.soi or J_SOI J_ATMO=p.atmo or J_ATMO J_NAME=p.name
       if p.hasOxygen~=nil then J_HAS_O2=p.hasOxygen==true end
      end
     end
    end
+   if #loaded>0 then PLANET_LIST=loaded end
+  end
+  if type(cat.blackMarket)=="table" then
+   local bm=cat.blackMarket
+   if type(bm.center)=="table" then BM_CENTER=V(bm.center[1],bm.center[2],bm.center[3]) end
+   BM_NAME=bm.name or BM_NAME
+   BM_PAD_RAD=bm.padRadius or BM_PAD_RAD
+   BM_SAFE_RAD=bm.safeRadius or BM_SAFE_RAD
   end
   if type(cat.station)=="table" then
    local s=cat.station
@@ -62,12 +95,18 @@ do
  end
 end
 local function nearestPlanet(pos)
- local d1=mag(pos-P_CENTER)
- local d2=mag(pos-J_CENTER)
- if d2-J_RAD<d1-P_RAD then
-  return J_CENTER,J_RAD,J_SOI,J_ATMO,J_NAME,d2
+ local best=PLANET_LIST[1]
+ local bestD=mag(pos-best.center)
+ local bestAlt=bestD-best.radius
+ for i=2,#PLANET_LIST do
+  local p=PLANET_LIST[i]
+  local d=mag(pos-p.center)
+  local alt=d-p.radius
+  if alt<bestAlt then
+   best=p bestD=d bestAlt=alt
+  end
  end
- return P_CENTER,P_RAD,P_SOI,P_ATMO,P_NAME,d1
+ return best.center,best.radius,best.soi,best.atmo,best.name,bestD,best
 end
 local CB
 do
@@ -85,11 +124,11 @@ local function isHelm(k)
 end
 local function isEngine(k)
  if CB and CB.isEngine then return CB.isEngine(k) end
- return k==3 or (k>=47 and k<=52) or k==148 or k==149
+ return k==3 or (k>=47 and k<=52) or k==148 or k==149 or k==150 or k==151
 end
 local function isDrill(k)
  if CB and CB.isDrill then return CB.isDrill(k) end
- return k==9 or k==89 or k==90 or (k>=143 and k<=147)
+ return k==9 or k==89 or k==90 or (k>=143 and k<=147) or k==152
 end
 local function isRetro(k)
  if CB and CB.isRetro then return CB.isRetro(k) end
@@ -112,7 +151,8 @@ end
 local FALLBACK_MASS={
  [1]=2.5,[2]=3.0,[3]=1.5,[4]=1.0,[5]=1.0,[6]=2.0,[7]=2.0,[8]=2.5,
  [9]=3.0,[10]=2.0,[11]=1.2,[12]=1.2,[13]=3.0,[14]=3.0,[15]=0.6,[16]=1.4,[17]=3.2,
- [143]=2.2,[144]=6.5,[145]=5.0,[146]=15.0,[147]=22.0,[148]=10.0,[149]=24.0
+ [143]=2.2,[144]=6.5,[145]=5.0,[146]=15.0,[147]=22.0,[148]=10.0,[149]=24.0,
+ [150]=14.0,[151]=28.0,[152]=16.0,[153]=24.0,[154]=14.0,[155]=18.0
 }
 local function blockMass(k)
  if CB and CB.mass then
@@ -124,7 +164,7 @@ local function blockMass(k)
  return FALLBACK_MASS[k] or 2.0
 end
 local FALLBACK_MAX_SPEED={
- [48]=340,[49]=400,[50]=400,[51]=450,[52]=500,[148]=450,[149]=520
+ [48]=340,[49]=400,[50]=400,[51]=450,[52]=500,[148]=450,[149]=520,[150]=680,[151]=960
 }
 local function engineMaxSpeed(k)
  if CB and CB.maxSpeed then
@@ -144,6 +184,7 @@ local FALLBACK_DRILL={
  [145]={yield=4,range=185,bore=8,bean=1},
  [146]={yield=7,range=125,bore=14,bean=1},
  [147]={yield=10,range=240,bore=16,bean=1.6},
+ [152]={yield=15,range=280,bore=18,bean=2.0},
 }
 local function drillProps(k)
  local s=blockSpec(k)
@@ -484,8 +525,7 @@ return function(pl,b,x,signal,say)
   if type(b.shipCargo)=="table" then
    for ck,cv in pairs(b.shipCargo) do
     if type(cv)=="number" and cv>0 then
-     if ck=="AlbaRaw" or ck=="AlbaRoasted" or ck=="AlbaGround" or ck=="AlbaInfused"
-      or ck=="JavaRaw" or ck=="JavaRoasted" or ck=="JavaGround" or ck=="JavaInfused" then
+     if string.find(ck,"Raw$") or string.find(ck,"Roasted$") or string.find(ck,"Ground$") or string.find(ck,"Infused$") then
       usedG+=cv
      else
       usedG+=cv*1000
@@ -512,11 +552,11 @@ return function(pl,b,x,signal,say)
     local limit=(spec and spec.fuel) or (k==86 and 45 or k==87 and 340 or 80)
     table.insert(bins[2],{i,limit,limit})
    end
-  elseif k==8 or k==92 or k==93 or (k>=116 and k<=121) then
-   local limit=(spec and spec.cargo) or (k==92 and 12 or k==93 and 180 or k==116 and 20 or k==117 and 25 or k==118 and 90 or k==119 and 220 or k==120 and 520 or k==121 and 35 or 25)
+  elseif k==8 or k==92 or k==93 or (k>=116 and k<=121) or k==153 then
+   local limit=(spec and spec.cargo) or (k==92 and 12 or k==93 and 180 or k==116 and 20 or k==117 and 25 or k==118 and 90 or k==119 and 220 or k==120 and 520 or k==121 and 35 or k==153 and 900 or 25)
    table.insert(bins[3],{i,0,limit})
   end
-  local eCap=(spec and spec.energy) or (k==10 and 150 or k==37 and 60 or k==38 and 420 or k==39 and 950 or k==42 and 80 or k==43 and 220 or k==44 and 500 or k==45 and 1800 or k==58 and 150 or 0)
+  local eCap=(spec and spec.energy) or (k==10 and 150 or k==37 and 60 or k==38 and 420 or k==39 and 950 or k==42 and 80 or k==43 and 220 or k==44 and 500 or k==45 and 1800 or k==58 and 150 or k==154 and 500 or 0)
   if eCap>0 then
    table.insert(bins[4],{i,eCap,eCap})
   end
@@ -565,7 +605,9 @@ return function(pl,b,x,signal,say)
   if gate==0 and not cleared and math.abs(p.X-entry.X)<=(gateHalfW+1) and math.abs(p.Y-entry.Y)<=gateHalfH and math.abs(p.Z-bayMidZ)<=bayHalfZ then return "BAY" end
   if mag(p-P_CENTER)<=P_ATMO then return P_NAME end
   if mag(p-J_CENTER)<=J_ATMO then return J_NAME end
+  for i=3,#PLANET_LIST do local pl2=PLANET_LIST[i] if mag(p-pl2.center)<=pl2.atmo then return pl2.name end end
   if mag(p-A_CENTER)<=130 then return A_NAME end
+  if mag(p-BM_CENTER)<=BM_SAFE_RAD then return BM_NAME end
   return "VACUUM"
  end
  local notice,untilTime="",0
@@ -580,19 +622,17 @@ return function(pl,b,x,signal,say)
   if okSW and s then swSess=s end
  end
  local function isBreathableEnv(src)
-  return src=="DOME" or src=="BAY" or src==A_NAME or src=="JAVA-7 O2" or src=="NOVA-9 O2"
+  return src=="DOME" or src=="BAY" or src==A_NAME or src==BM_NAME or src=="JAVA-7 O2" or src=="NOVA-9 O2" or src=="AETHER-9 O2"
  end
  local function o2Source(p)
   local src=atmosphere(p)
-  if src==P_NAME then
-   if P_HAS_O2 then return P_NAME.." O2" end
-   if swSess and swSess.pressurized then return "CABIN" end
-   return P_NAME.." (NO O2)"
-  end
-  if src==J_NAME then
-   if J_HAS_O2 then return J_NAME.." O2" end
-   if swSess and swSess.pressurized then return "CABIN" end
-   return J_NAME.." (NO O2)"
+  if src==BM_NAME then return BM_NAME end
+  for _,pl2 in PLANET_LIST do
+   if src==pl2.name then
+    if pl2.hasOxygen then return pl2.name.." O2" end
+    if swSess and swSess.pressurized then return "CABIN" end
+    return pl2.name.." (NO O2)"
+   end
   end
   if src=="VACUUM" and aetheriaLanded then return A_NAME end
   if src=="VACUUM" and swSess and swSess.pressurized then return "CABIN" end
@@ -811,10 +851,18 @@ return function(pl,b,x,signal,say)
    atmoO2Code="DOME"
   elseif curO2Env==A_NAME then
    atmoO2Code="AETHERIA"
+  elseif curO2Env==BM_NAME then
+   atmoO2Code="OBSIDIAN RIFT"
   elseif curO2Env=="JAVA-7 O2" or curO2Env=="JAVA-7 (NO O2)" then
    atmoO2Code="JAVA-7"
   elseif curO2Env=="NOVA-9 O2" or curO2Env=="NOVA-9 (NO O2)" then
    atmoO2Code="NOVA-9"
+  elseif curO2Env=="CRYO-4 O2" or curO2Env=="CRYO-4 (NO O2)" then
+   atmoO2Code="CRYO-4"
+  elseif curO2Env=="PYRO-X O2" or curO2Env=="PYRO-X (NO O2)" then
+   atmoO2Code="PYRO-X"
+  elseif curO2Env=="AETHER-9 O2" or curO2Env=="AETHER-9 (NO O2)" then
+   atmoO2Code="AETHER-9"
   elseif curO2Env=="CABIN" or air>0 then
    atmoO2Code="SHIP_O2"
   else
@@ -1046,9 +1094,10 @@ return function(pl,b,x,signal,say)
    local effLand=(st.land==true) or (cp and cp.land==true) or false
    local effDrill=(st.drill==true) or (cp and cp.drill==true) or false
    local distance=(cf.Position-entry).Magnitude
-   local nCenter,nRad,nSOI,nAtmo,nName,pDist=nearestPlanet(cf.Position)
+   local nCenter,nRad,nSOI,nAtmo,nName,pDist,nPlanet=nearestPlanet(cf.Position)
    local pVec=cf.Position-nCenter
    local aDist=mag(cf.Position-A_CENTER)
+   local bmDist=mag(cf.Position-BM_CENTER)
    local localUp=unit(pVec)
    local prevCF=cf
    local braking=false
@@ -1104,7 +1153,7 @@ return function(pl,b,x,signal,say)
     if not shipParked then
     braking=not planetLanded and not autoLanding and live and fuel>0 and effBrake and brakes>0
     if (effDrill or activeDrillYield>0) and live and drills>0 and not shipParked and t>=nextDrill then
-     nextDrill=t+.55
+     nextDrill=t+.72
      local connectedDrillYield=effDrill and connAllYield or connActiveYield
      local connectedDrillRange=effDrill and connAllRange or connActiveRange
      local connectedBoreRadius=effDrill and connAllBore or connActiveBore
@@ -1136,14 +1185,16 @@ return function(pl,b,x,signal,say)
      if hit then
       local hp0=hit.Position
       local inDryDocks=mag(hp0-V(0,1550,-500))<420
-      local inNova=mag(hp0-P_CENTER)<=P_ATMO
-      local inJava=mag(hp0-J_CENTER)<=J_ATMO
+      local hitPlanet=nil
+      for _,pl2 in PLANET_LIST do
+       if mag(hp0-pl2.center)<=pl2.atmo then hitPlanet=pl2 break end
+      end
       local inOuterAster=hp0.X*hp0.X+hp0.Z*hp0.Z>460*460 or hp0.Y<1515
-      if not inDryDocks and (inNova or inJava or inOuterAster) then
-       if totals(bins[4])<2.5 then
+      if not inDryDocks and (hitPlanet~=nil or inOuterAster) then
+       if totals(bins[4])<3.5 then
         notify("LOW ENERGY — ADD BATTERIES / GENERATORS")
        else
-        adjust(bins[4],-2.5)
+        adjust(bins[4],-3.5)
         drillHit=hp0
         drillActiveUntil=t+.36
         if connectedDrillYield<=0 then
@@ -1154,9 +1205,9 @@ return function(pl,b,x,signal,say)
          local yield=2*dy
          if isTitan then yield=math.ceil(yield*TITAN_MINING_MULT) end
          pl:SetAttribute("Ore",(pl:GetAttribute("Ore") or 0)+yield)
-         if inNova or inJava then
-          local beanKey=inNova and "AlbaRaw" or "JavaRaw"
-          local beans=math.floor(math.random(140,280)*dy*connectedBeanBonus)
+         if hitPlanet~=nil then
+          local beanKey=(hitPlanet.coffee or "Alba").."Raw"
+          local beans=math.floor(math.random(110,220)*dy*connectedBeanBonus)
           if isTitan then beans=math.ceil(beans*TITAN_MINING_MULT) end
           local _,cargoMax=totals(bins[3])
           local usedG=math.floor(calcShipCargoKg()*1000+0.5)
@@ -1277,18 +1328,22 @@ return function(pl,b,x,signal,say)
     if effAutoLand then
      st.autoLand=false
      if cp then cp.autoLand=false end
-     if (aDist<350 or pDist<2200) and live and not hasGyro then
+     if (aDist<350 or bmDist<420 or pDist<(nRad+1640)) and live and not hasGyro then
       notify("GYRO REQUIRED")
+     elseif bmDist<420 and live and hasGyro then
+      autoLanding=not autoLanding
+      autoLandTarget="BM"
+      notify(autoLanding and "OBSIDIAN RIFT AUTO-LAND ENGAGED" or "AUTO-LAND CANCELLED")
      elseif aDist<350 and live and hasGyro then
       autoLanding=not autoLanding
       autoLandTarget="AETHERIA"
       notify(autoLanding and "AETHERIA AUTO-LAND ENGAGED" or "AUTO-LAND CANCELLED")
-     elseif pDist<2200 and live and hasGyro then
+     elseif pDist<(nRad+1640) and live and hasGyro then
       autoLanding=not autoLanding
       autoLandTarget=nName
       notify(autoLanding and (nName.." AUTO-LAND ENGAGED") or "AUTO-LAND CANCELLED")
-     elseif pDist>=2200 then
-      notify("APPROACH NOVA-9, JAVA-7 OR AETHERIA")
+     else
+      notify("APPROACH A PLANET, AETHERIA OR OBSIDIAN RIFT")
      end
     end
     local inDoor=math.abs(cf.Position.Z-gateZ)<radius+1 and math.abs(cf.Position.X-entry.X)<(gateHalfW+1)+radius and math.abs(cf.Position.Y-entry.Y)<gateHalfH+radius
@@ -1313,7 +1368,25 @@ return function(pl,b,x,signal,say)
      autoLanding=false
      if effGas or effLand then st.land=false if cp then cp.land=false end notify("AUTO-LAND CANCELLED") end
     end
-    if autoLanding and autoLandTarget=="AETHERIA" then
+    if autoLanding and autoLandTarget=="BM" then
+     local fwd=cf.LookVector-V(0,cf.LookVector.Y,0)
+     if mag(fwd)<.01 then fwd=V(0,0,-1) end
+     local levelTarget=CFrame.lookAt(cf.Position,cf.Position+unit(fwd),V(0,1,0))
+     cf=rotate(cf,cf:Lerp(levelTarget,1-math.exp(-4.0*dt)))
+     local toPad=(BM_CENTER+V(0,18+bottomClearance,60))-cf.Position
+     local distGoal=mag(toPad)
+     if distGoal<=3.5 then
+      local park=BM_CENTER+V(0,18+bottomClearance,60)
+      cf=CFrame.lookAt(park,park+unit(fwd),V(0,1,0))
+      vel=V() planetLanded=true aetheriaLanded=true autoLanding=false departed=true notify("OBSIDIAN RIFT LANDED")
+     else
+      local desired=unit(toPad)*math.clamp(distGoal*0.9,8,65)
+      local dv=desired-vel
+      local dvm=mag(dv)
+      if dvm>42*dt then dv=unit(dv)*(42*dt) end
+      vel+=dv
+     end
+    elseif autoLanding and autoLandTarget=="AETHERIA" then
      local padPos,padDist=findAetheriaPad(cf.Position)
      local fwd=cf.LookVector-V(0,cf.LookVector.Y,0)
      if mag(fwd)<.01 then fwd=V(0,0,-1) end
@@ -1390,7 +1463,7 @@ return function(pl,b,x,signal,say)
       vel+=lift
      elseif live and fuel>0 and effGas then
       if hasEngine then
-       adjust(bins[2],-3*math.min(4,engineThrust)*fuelBurnMult*dt)
+       adjust(bins[2],-3.4*math.min(4,engineThrust)*fuelBurnMult*dt)
        vel+=cf.LookVector*accelRate*dt
        if mag(vel)>shipMaxSpeed then vel=unit(vel)*shipMaxSpeed end
       else
@@ -1400,7 +1473,8 @@ return function(pl,b,x,signal,say)
       end
      end
      if pDist<nSOI then
-      local gPull=14*math.clamp(1-(pDist-nRad)/(nSOI-nRad),0,1)^1.5
+      local gScale=(nPlanet and nPlanet.gravity or 128)/128
+      local gPull=(14*gScale)*math.clamp(1-(pDist-nRad)/(nSOI-nRad),0,1)^1.5
       vel-=localUp*gPull*dt
       if pDist<(nRad+200) and hasGyro and live then
        vel+=localUp*(effVert*18*dt)
@@ -1431,7 +1505,15 @@ return function(pl,b,x,signal,say)
     if effLand then
      st.land=false
      if cp then cp.land=false end
-     if aDist<350 then
+     if bmDist<BM_PAD_RAD+120 then
+      if bmDist<=BM_PAD_RAD and mag(vel)<45 and live then
+       local fwd=cf.LookVector-V(0,cf.LookVector.Y,0)
+       if mag(fwd)<.01 then fwd=V(0,0,-1) end
+       local park=BM_CENTER+V(0,18+bottomClearance,60)
+       cf=CFrame.lookAt(park,park+unit(fwd),V(0,1,0))
+       vel=V() planetLanded=true aetheriaLanded=true departed=true notify("OBSIDIAN RIFT LANDED")
+      else notify("SLOW < 45 / PRESS G TO LAND") end
+     elseif aDist<350 then
       local padPos,padDist=findAetheriaPad(cf.Position)
       if padDist<=42 and mag(vel)<45 and live then
        local fwd=cf.LookVector-V(0,cf.LookVector.Y,0)
@@ -1508,7 +1590,7 @@ return function(pl,b,x,signal,say)
       local speed=-closing
       if speed>=60 then
        local excess=(speed-60)/100
-       local dmg=math.floor(18+(speed-60)*1.15+excess*excess*185)
+       local dmg=math.floor(22+(speed-60)*1.4+excess*excess*220)
        dmg=absorbWithShield(dmg)
        local blocksBroken=0
        local catastrophic=false

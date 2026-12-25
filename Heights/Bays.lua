@@ -67,8 +67,8 @@ wall(44,9,-370,52,21,.5) wall(23,9,-416,10,21,.5) wall(55,9,-416,32,21,.5)
 end
 local bays,owned,panels,busy={},{},{},{}
 local boundPrompts={}
-local MAX_BLOCK_ID=149
-local TITAN_FEE=12000
+local MAX_BLOCK_ID=155
+local TITAN_FEE=25000
 local TITAN_BONUS_PCT=25
 do
  local ok,org=pcall(function()
@@ -439,10 +439,10 @@ return function(signal)
  task.spawn(function()require(script.Parent.Concourse)(yard,p,lit,sign,signal)end)
  local STARTER_CAP={[18]=2,[32]=1,[34]=2,[101]=8,[102]=4,[103]=2,[104]=2,[105]=2}
  local CARGO_KG_ITEMS={"Ore","RefinedAlloy","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee"}
- local CARGO_GRAM_ITEMS={"AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
+ local CARGO_GRAM_ITEMS={"AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CryoRaw","CryoRoasted","CryoGround","CryoInfused","PyroRaw","PyroRoasted","PyroGround","PyroInfused","AetherRaw","AetherRoasted","AetherGround","AetherInfused"}
  local GRAM_ITEM_SET={}
  for _,k in CARGO_GRAM_ITEMS do GRAM_ITEM_SET[k]=true end
- local DEPOSIT_ITEMS={"Ore","RefinedAlloy","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused"}
+ local DEPOSIT_ITEMS={"Ore","RefinedAlloy","Coffee","RoastedCoffee","GroundCoffee","InfusedCoffee","AlbaRaw","AlbaRoasted","AlbaGround","AlbaInfused","JavaRaw","JavaRoasted","JavaGround","JavaInfused","CryoRaw","CryoRoasted","CryoGround","CryoInfused","PyroRaw","PyroRoasted","PyroGround","PyroInfused","AetherRaw","AetherRoasted","AetherGround","AetherInfused"}
  local function getOriginsCatalog()
   local rs=game:GetService("ReplicatedStorage")
   local mod=rs and rs.FindFirstChild and rs:FindFirstChild("Origins")
@@ -493,6 +493,8 @@ return function(signal)
     maxKg+=12
    elseif kind==93 then
     maxKg+=180
+   elseif kind==153 then
+    maxKg+=900
    end
   end
   return maxKg
@@ -693,7 +695,7 @@ return function(signal)
    or kind==97 or kind==98 or kind==99
  end
  local function isControllable(kind)
-  if kind>=143 and kind<=149 then return true end
+  if kind>=143 and kind<=155 and kind~=153 then return true end
   local cb=getCB()
   if cb and cb.isControllable then return cb.isControllable(kind) end
   return kind==3 or kind==5 or kind==9 or kind==13 or kind==14 or kind==15 or kind==17
@@ -705,8 +707,8 @@ return function(signal)
    or kind==136 or kind==138 or kind==141 or kind==142
  end
  local function defaultChannel(kind)
-  if kind>=143 and kind<=147 then return 1
-  elseif kind==148 or kind==149 then return 4
+  if (kind>=143 and kind<=147) or kind==152 then return 1
+  elseif kind==148 or kind==149 or kind==150 or kind==151 or kind==154 or kind==155 then return 4
   end
   local cb=getCB()
   if cb and cb.defaultChannel then return cb.defaultChannel(kind) end

@@ -200,12 +200,17 @@ local function updateHoloBadges(s18)
    o2Badge.Text="AETHERIA: FRESH AIR"
    o2Badge.TextColor3=Color3.fromHex("66e896")
    o2Stroke.Color=Color3.fromHex("66e896")
-  elseif code=="JAVA-7" or code=="BREATHABLE" then
-   o2Badge.Text="JAVA-7: FRESH AIR!"
+  elseif code=="JAVA-7" or code=="AETHER-9" or code=="BREATHABLE" then
+   o2Badge.Text=code=="BREATHABLE" and "FRESH AIR!" or (code..": FRESH AIR!")
    o2Badge.TextColor3=Color3.fromHex("66e896")
    o2Stroke.Color=Color3.fromHex("66e896")
-  elseif code=="NO_O2" or code=="NOVA-9" or code=="TOXIC_NO_O2" then
-   o2Badge.Text="NOVA-9: NO AIR!"
+  elseif code=="OBSIDIAN RIFT" or code=="BLACK MARKET" then
+   o2Badge.Text="BLACK MARKET: AIR OK"
+   o2Badge.TextColor3=Color3.fromHex("ff3b6b")
+   o2Stroke.Color=Color3.fromHex("ff3b6b")
+  elseif code=="NO_O2" or code=="NOVA-9" or code=="CRYO-4" or code=="PYRO-X" or code=="TOXIC_NO_O2" then
+   local pTag=(code=="NO_O2" or code=="TOXIC_NO_O2") and "NO AIR!" or (code..": NO AIR!")
+   o2Badge.Text=pTag
    o2Badge.TextColor3=Color3.fromHex("ffb971")
    o2Stroke.Color=Color3.fromHex("ffb971")
   elseif code=="VACUUM" then
@@ -270,10 +275,18 @@ local crewTriggerCh=nil
 local coPilotRequest=false
 local coPilotAutoLand=false
 local A_CENTER=Vector3.new(2200,2650,-3200)
+local BM_CENTER=Vector3.new(0,6200,-112000)
+local BM_NAME="OBSIDIAN RIFT"
+local BM_PAD_RAD=260
 local P_LIST={
- {name="NOVA-9",center=Vector3.new(0,2200,-10000),rad=560},
- {name="JAVA-7",center=Vector3.new(-6500,2400,-6800),rad=500},
+ {name="NOVA-9",center=Vector3.new(0,2200,-10000),rad=560,soi=1500},
+ {name="JAVA-7",center=Vector3.new(-6500,2400,-6800),rad=500,soi=1400},
+ {name="CRYO-4",center=Vector3.new(19500,3400,-19500),rad=1050,soi=2600},
+ {name="PYRO-X",center=Vector3.new(-25500,4200,-24500),rad=1280,soi=3100},
+ {name="AETHER-9",center=Vector3.new(26500,5200,26500),rad=1450,soi=3500},
 }
+local navTargets={"AUTO"}
+local navTargetIdx=1
 do
  local okO,orig=pcall(function()return require(game.ReplicatedStorage.Origins)end)
  if okO and type(orig)=="table" then
@@ -281,19 +294,36 @@ do
    local c=orig.station.center
    A_CENTER=Vector3.new(c[1],c[2],c[3])
   end
+  if type(orig.blackMarket)=="table" and type(orig.blackMarket.center)=="table" then
+   local bc=orig.blackMarket.center
+   BM_CENTER=Vector3.new(bc[1],bc[2],bc[3])
+   BM_NAME=orig.blackMarket.name or BM_NAME
+   BM_PAD_RAD=orig.blackMarket.padRadius or BM_PAD_RAD
+  end
   if type(orig.planets)=="table" and #orig.planets>0 then
    local list={}
    for _,p in orig.planets do
     if type(p)=="table" and type(p.center)=="table" then
-     table.insert(list,{name=p.name or "PLANET",center=Vector3.new(p.center[1],p.center[2],p.center[3]),rad=p.radius or 500})
+     table.insert(list,{name=p.name or "PLANET",center=Vector3.new(p.center[1],p.center[2],p.center[3]),rad=p.radius or 500,soi=p.soi or 1500})
     end
    end
    if #list>0 then P_LIST=list end
   elseif type(orig.planet)=="table" and type(orig.planet.center)=="table" then
    local p=orig.planet
-   P_LIST[1]={name=p.name or "NOVA-9",center=Vector3.new(p.center[1],p.center[2],p.center[3]),rad=p.radius or 560}
+   P_LIST[1]={name=p.name or "NOVA-9",center=Vector3.new(p.center[1],p.center[2],p.center[3]),rad=p.radius or 560,soi=p.soi or 1500}
   end
  end
+ for _,p in P_LIST do table.insert(navTargets,p.name) end
+ table.insert(navTargets,BM_NAME)
+ table.insert(navTargets,"AETHERIA")
+ table.insert(navTargets,"ASTER BAY")
+end
+local function cycleNavTarget()
+ navTargetIdx=(navTargetIdx%#navTargets)+1
+ local chosen=navTargets[navTargetIdx]
+ pl:SetAttribute("NavTarget",chosen=="AUTO" and nil or chosen)
+ gearHintText="NAV: "..chosen
+ gearHintUntil=os.clock()+2.2
 end
 local gearHintText=""
 local gearHintUntil=0
@@ -1067,6 +1097,8 @@ local function control(_,state,k)
    refresh(craft[18],bins,code==Enum.KeyCode.Right and 1 or -1)
   elseif code==Enum.KeyCode.T then
    toggleTurretCam()
+  elseif code==Enum.KeyCode.N then
+   cycleNavTarget()
   elseif code==Enum.KeyCode.V then
    if turretCamOn then stopTurretCam() end
    cockpit=not cockpit
@@ -1305,8 +1337,8 @@ local function start(c)
  pilotActionBar.Visible=true
  info.Text="PILOT ONLINE  /  FLIGHT READY"
  local tHint=#pilotTurrets>0 and "  /  [T] Turret Cam" or ""
- keys.Text="O Power On  /  V Cockpit  /  I Stores"..tHint.."  /  [1-4] Actions  /  X Exit"
- actions:BindActionAtPriority("CockpitControls",control,false,8000,Enum.KeyCode.O,Enum.KeyCode.G,Enum.KeyCode.X,Enum.KeyCode.L,Enum.KeyCode.I,Enum.KeyCode.V,Enum.KeyCode.T,Enum.KeyCode.R,Enum.KeyCode.Backspace,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.Q,Enum.KeyCode.A,Enum.KeyCode.E,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four)
+ keys.Text="O Power On  /  V Cockpit  /  I Stores  /  [N] Nav"..tHint.."  /  [1-4] Actions  /  X Exit"
+ actions:BindActionAtPriority("CockpitControls",control,false,8000,Enum.KeyCode.O,Enum.KeyCode.G,Enum.KeyCode.X,Enum.KeyCode.L,Enum.KeyCode.I,Enum.KeyCode.V,Enum.KeyCode.T,Enum.KeyCode.N,Enum.KeyCode.R,Enum.KeyCode.Backspace,Enum.KeyCode.Space,Enum.KeyCode.LeftControl,Enum.KeyCode.Q,Enum.KeyCode.A,Enum.KeyCode.E,Enum.KeyCode.Left,Enum.KeyCode.Right,Enum.KeyCode.One,Enum.KeyCode.Two,Enum.KeyCode.Three,Enum.KeyCode.Four)
  if pendingPower>os.clock() then power() end
  pendingPower=-1
  pcall(function() run:UnbindFromRenderStep("PilotMouseLock") end)
@@ -1390,13 +1422,16 @@ signal.OnClientEvent:Connect(function(_,key,data)
   end
  end
  local aDist=(data[1].Position-A_CENTER).Magnitude
- local aTxt=aDist<=1500 and string.format("  AETHERIA %d SU",math.round(aDist)) or ""
+ local bmDist=(data[1].Position-BM_CENTER).Magnitude
+ local aTxt=aDist<=1500 and string.format("  AETHERIA %d SU",math.round(aDist)) or (bmDist<=2200 and string.format("  %s %d SU",BM_NAME,math.round(bmDist)) or "")
  local nearP,nearDist,nearAlt=nil,math.huge,0
  for _,p in P_LIST do
   local d=(data[1].Position-p.center).Magnitude
-  if d<nearDist then nearDist=d nearP=p nearAlt=math.max(0,math.round(d-p.rad)) end
+  local alt=math.max(0,math.round(d-p.rad))
+  if not nearP or alt<nearAlt then nearDist=d nearP=p nearAlt=alt end
  end
- local pTxt=(nearP and nearDist<=1600) and string.format("  %s %d SU (ALT %d)",nearP.name,math.round(nearDist),nearAlt) or ""
+ local pShowRange=(nearP and nearP.soi and (nearP.soi+400)) or 1800
+ local pTxt=(nearP and nearDist<=pShowRange) and string.format("  %s %d SU (ALT %d)",nearP.name,math.round(nearDist),nearAlt) or ""
  local gHint=now<gearHintUntil and ("  ["..gearHintText.."]") or ""
  info.Text=string.format("%s  %03d SU/s  CAB %d  ENG %d  GYRO %d%s%s%s%s%s%s",data[6],math.round(data[2].Magnitude),data[3],data[4],data[5],drills,pwrTxt,sysTxt,pTxt,aTxt,gHint)
  local near=data[16] and data[16]<=750
@@ -1408,10 +1443,11 @@ signal.OnClientEvent:Connect(function(_,key,data)
   if data[17] then table.insert(segs,"[O] DOCK") end
   if near then
    table.insert(segs,data[12] and "[L] CLOSE GATE" or "[L] OPEN BAY GATE")
-  elseif (nearP and nearDist<=1600) or aDist<=350 then
-   local gTarget=aDist<=350 and "AETHERIA" or nearP.name
+  elseif (nearP and nearDist<=pShowRange) or aDist<=350 or bmDist<=800 then
+   local gTarget=bmDist<=800 and BM_NAME or (aDist<=350 and "AETHERIA" or nearP.name)
    table.insert(segs,"[G] AUTO-LAND "..gTarget)
   end
+  table.insert(segs,"[N] NAV")
   table.insert(segs,"W/S Thrust/Brake • Q/E Roll")
   if #pilotTurrets>0 then table.insert(segs,"[T] TURRET CAM") end
   table.insert(segs,"[X] EXIT • HOLD BACKSPACE BAY")

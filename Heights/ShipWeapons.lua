@@ -39,10 +39,20 @@ local CELL = (CB and CB.CELL) or 3
 
 local P_CENTER = V(0, 2200, -10000)
 local P_RAD = 560
+local PLANET_VOLUMES = {
+ {center = V(0, 2200, -10000), radius = 560, atmo = 720},
+ {center = V(-6500, 2400, -6800), radius = 500, atmo = 680},
+ {center = V(19500, 3400, -19500), radius = 1050, atmo = 1320},
+ {center = V(-25500, 4200, -24500), radius = 1280, atmo = 1600},
+ {center = V(26500, 5200, 26500), radius = 1450, atmo = 1820},
+}
 local SELL_PRICES = {
- Ore = 8, Coffee = 6, RoastedCoffee = 18, GroundCoffee = 34, InfusedCoffee = 72, RefinedAlloy = 28,
- AlbaRaw = 8, AlbaRoasted = 120, AlbaGround = 240, AlbaInfused = 480,
- JavaRaw = 14, JavaRoasted = 220, JavaGround = 440, JavaInfused = 880,
+ Ore = 5, Coffee = 4, RoastedCoffee = 12, GroundCoffee = 24, InfusedCoffee = 52, RefinedAlloy = 20,
+ AlbaRaw = 5, AlbaRoasted = 85, AlbaGround = 170, AlbaInfused = 340,
+ JavaRaw = 9, JavaRoasted = 155, JavaGround = 310, JavaInfused = 620,
+ CryoRaw = 18, CryoRoasted = 320, CryoGround = 640, CryoInfused = 1280,
+ PyroRaw = 32, PyroRoasted = 560, PyroGround = 1120, PyroInfused = 2240,
+ AetherRaw = 55, AetherRoasted = 950, AetherGround = 1900, AetherInfused = 3800,
 }
 if hasRoblox then
  local okO, orig = pcall(function()
@@ -53,6 +63,15 @@ if hasRoblox then
    local p = orig.planet
    P_CENTER = V(p.center[1], p.center[2], p.center[3])
    P_RAD = p.radius or P_RAD
+  end
+  if type(orig.planets) == "table" then
+   local loaded = {}
+   for _, p in ipairs(orig.planets) do
+    if type(p) == "table" and type(p.center) == "table" then
+     table.insert(loaded, {center = V(p.center[1], p.center[2], p.center[3]), radius = p.radius or 500, atmo = p.atmo or 680})
+    end
+   end
+   if #loaded > 0 then PLANET_VOLUMES = loaded end
   end
   if type(orig.commodities) == "table" then
    for _, it in ipairs(orig.commodities) do
@@ -577,8 +596,7 @@ local function updateCargoKgAttr(b)
  local totalG = 0
  for k, v in pairs(b.shipCargo) do
   if type(v) == "number" and v > 0 then
-   if k == "AlbaRaw" or k == "AlbaRoasted" or k == "AlbaGround" or k == "AlbaInfused"
-    or k == "JavaRaw" or k == "JavaRoasted" or k == "JavaGround" or k == "JavaInfused" then
+   if string.find(k, "Raw$") or string.find(k, "Roasted$") or string.find(k, "Ground$") or string.find(k, "Infused$") then
     totalG += v
    else
     totalG += v * 1000
@@ -1582,7 +1600,9 @@ local function buildRayFilter(b, sess)
 end
 
 local function isInMiningVolume(pos)
- if vdist(pos, P_CENTER) <= (P_RAD + 160) then return true end
+ for _, pv in ipairs(PLANET_VOLUMES) do
+  if vdist(pos, pv.center) <= (pv.atmo + 160) then return true end
+ end
  local x, y, z = vx(pos), vy(pos), vz(pos)
  return (x * x + z * z > 460 * 460) or (y < 1515)
 end
@@ -1960,27 +1980,20 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
     pipeWarn(sess, notify, "rst" .. tostring(idx), "PIPE ROASTER TO CARGO / COCKPIT!", t)
     return
    end
-   local javaRaw = getStock(b, pl, "JavaRaw")
-   local jTake, jOut, jCost = roastBatch(javaRaw, maxBatch)
-   if jTake >= 250 then
-    spendEnergy(jCost)
-    local okT, fs = takeStock(b, pl, "JavaRaw", jTake)
-    if okT then
-     giveStock(b, pl, "JavaRoasted", jOut, fs > 0)
-     say("ROASTED +" .. jOut .. "g JAVA (" .. tostring(SELL_PRICES.JavaRoasted or 220) .. " Coins/kg)")
+   for _, prefix in ipairs({"Aether", "Pyro", "Cryo", "Java", "Alba"}) do
+    local rawKey = prefix .. "Raw"
+    local rawAmt = getStock(b, pl, rawKey)
+    local rTake, rOut, rCost = roastBatch(rawAmt, maxBatch)
+    if rTake >= 250 then
+     spendEnergy(rCost)
+     local okT, fs = takeStock(b, pl, rawKey, rTake)
+     if okT then
+      local outKey = prefix .. "Roasted"
+      giveStock(b, pl, outKey, rOut, fs > 0)
+      say("ROASTED +" .. rOut .. "g " .. string.upper(prefix) .. " (" .. tostring(SELL_PRICES[outKey] or 85) .. " Coins/kg)")
+     end
+     return
     end
-    return
-   end
-   local albaRaw = getStock(b, pl, "AlbaRaw")
-   local aTake, aOut, aCost = roastBatch(albaRaw, maxBatch)
-   if aTake >= 250 then
-    spendEnergy(aCost)
-    local okT, fs = takeStock(b, pl, "AlbaRaw", aTake)
-    if okT then
-     giveStock(b, pl, "AlbaRoasted", aOut, fs > 0)
-     say("ROASTED +" .. aOut .. "g ALBA (" .. tostring(SELL_PRICES.AlbaRoasted or 120) .. " Coins/kg)")
-    end
-    return
    end
    local beans = getStock(b, pl, "Coffee")
    local batch = math.min(maxBatch, beans, math.floor(curEnergy / 10))
@@ -2016,54 +2029,34 @@ function SW.stepIndustry(sess, b, pl, t, hp, energy, bins, adjust, totals, modul
     pipeWarn(sess, notify, "inf" .. tostring(idx), "PIPE GRINDER TO ROASTER / CARGO!", t)
     return
    end
-   local javaRoasted = getStock(b, pl, "JavaRoasted")
-   if javaRoasted >= 100 then
-    local ore = getStock(b, pl, "Ore")
-    local iBatch = math.min(maxBatch, math.floor(javaRoasted / 100), ore, math.floor(curEnergy / 24))
-    if iBatch >= 1 then
-     spendEnergy(iBatch * 24)
-     local okT, fs = takeStock(b, pl, "JavaRoasted", iBatch * 100)
-     if okT then
-      takeStock(b, pl, "Ore", iBatch)
-      giveStock(b, pl, "JavaInfused", iBatch * 100, fs > 0)
-      say("INFUSED +" .. (iBatch * 100) .. "g JAVA RESERVE (" .. tostring(SELL_PRICES.JavaInfused or 880) .. " Coins/kg)")
+   for _, prefix in ipairs({"Aether", "Pyro", "Cryo", "Java", "Alba"}) do
+    local roastedKey = prefix .. "Roasted"
+    local roastedAmt = getStock(b, pl, roastedKey)
+    if roastedAmt >= 100 then
+     local ore = getStock(b, pl, "Ore")
+     local iBatch = math.min(maxBatch, math.floor(roastedAmt / 100), ore, math.floor(curEnergy / 24))
+     if iBatch >= 1 then
+      spendEnergy(iBatch * 24)
+      local okT, fs = takeStock(b, pl, roastedKey, iBatch * 100)
+      if okT then
+       takeStock(b, pl, "Ore", iBatch)
+       local outKey = prefix .. "Infused"
+       giveStock(b, pl, outKey, iBatch * 100, fs > 0)
+       say("INFUSED +" .. (iBatch * 100) .. "g " .. string.upper(prefix) .. " RESERVE (" .. tostring(SELL_PRICES[outKey] or 340) .. " Coins/kg)")
+      end
+      return
      end
-     return
-    end
-    local gBatch = math.min(maxBatch, math.floor(javaRoasted / 100), math.floor(curEnergy / 16))
-    if gBatch >= 1 then
-     spendEnergy(gBatch * 16)
-     local okT, fs = takeStock(b, pl, "JavaRoasted", gBatch * 100)
-     if okT then
-      giveStock(b, pl, "JavaGround", gBatch * 100, fs > 0)
-      say("GROUND +" .. (gBatch * 100) .. "g JAVA ESPRESSO (" .. tostring(SELL_PRICES.JavaGround or 440) .. " Coins/kg)")
+     local gBatch = math.min(maxBatch, math.floor(roastedAmt / 100), math.floor(curEnergy / 16))
+     if gBatch >= 1 then
+      spendEnergy(gBatch * 16)
+      local okT, fs = takeStock(b, pl, roastedKey, gBatch * 100)
+      if okT then
+       local outKey = prefix .. "Ground"
+       giveStock(b, pl, outKey, gBatch * 100, fs > 0)
+       say("GROUND +" .. (gBatch * 100) .. "g " .. string.upper(prefix) .. " ESPRESSO (" .. tostring(SELL_PRICES[outKey] or 170) .. " Coins/kg)")
+      end
+      return
      end
-     return
-    end
-   end
-   local albaRoasted = getStock(b, pl, "AlbaRoasted")
-   if albaRoasted >= 100 then
-    local ore = getStock(b, pl, "Ore")
-    local iBatch = math.min(maxBatch, math.floor(albaRoasted / 100), ore, math.floor(curEnergy / 24))
-    if iBatch >= 1 then
-     spendEnergy(iBatch * 24)
-     local okT, fs = takeStock(b, pl, "AlbaRoasted", iBatch * 100)
-     if okT then
-      takeStock(b, pl, "Ore", iBatch)
-      giveStock(b, pl, "AlbaInfused", iBatch * 100, fs > 0)
-      say("INFUSED +" .. (iBatch * 100) .. "g ALBA RESERVE (" .. tostring(SELL_PRICES.AlbaInfused or 480) .. " Coins/kg)")
-     end
-     return
-    end
-    local gBatch = math.min(maxBatch, math.floor(albaRoasted / 100), math.floor(curEnergy / 16))
-    if gBatch >= 1 then
-     spendEnergy(gBatch * 16)
-     local okT, fs = takeStock(b, pl, "AlbaRoasted", gBatch * 100)
-     if okT then
-      giveStock(b, pl, "AlbaGround", gBatch * 100, fs > 0)
-      say("GROUND +" .. (gBatch * 100) .. "g ALBA ESPRESSO (" .. tostring(SELL_PRICES.AlbaGround or 240) .. " Coins/kg)")
-     end
-     return
     end
    end
    local roasted = getStock(b, pl, "RoastedCoffee")
